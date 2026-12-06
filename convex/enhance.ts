@@ -65,13 +65,17 @@ const CATEGORY_SUBJECTS: Record<string, string> = {
   ACCESSORIES: "accessory",
 }
 
+/** What a piece is called in a prompt: "t-shirt", "sneakers", "jacket". */
+export function subjectOf(category: string, subcategory: string | undefined): string {
+  return (subcategory && SUBJECTS[subcategory]) || CATEGORY_SUBJECTS[category] || "item"
+}
+
 export function buildPrompt(
   category: string,
   subcategory: string | undefined,
   backdrop: "WHITE" | "GREY"
 ): string {
-  const subject =
-    (subcategory && SUBJECTS[subcategory]) || CATEGORY_SUBJECTS[category] || "item"
+  const subject = subjectOf(category, subcategory)
   return [
     `Turn this photo into a professional e-commerce product photo of the same ${subject}.`,
     // Fidelity first and at length: the closet reads its colour names and
@@ -127,7 +131,7 @@ export function imageSize(bytes: Uint8Array): { width: number; height: number } 
   return null
 }
 
-function imageType(bytes: Uint8Array): string {
+export function imageType(bytes: Uint8Array): string {
   if (bytes[0] === 0x89 && bytes[1] === 0x50) return "image/png"
   if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg"
   if (bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[8] === 0x57 && bytes[9] === 0x45) return "image/webp"
@@ -135,12 +139,13 @@ function imageType(bytes: Uint8Array): string {
 }
 
 // multipart/form-data, built by hand. Cloudflare requires multipart for this
-// model even with no image, and the image part must be named input_image_0.
-// Encoding it here rather than handing fetch a FormData keeps the exact bytes
-// on the wire under this file's control, and testable outside Convex.
+// model even with no image, and the image parts must be named input_image_0,
+// input_image_1 and so on. Encoding it here rather than handing fetch a
+// FormData keeps the exact bytes on the wire under this file's control, and
+// testable outside Convex.
 export function multipartBody(
   fields: Record<string, string>,
-  file: { name: string; filename: string; type: string; bytes: Uint8Array }
+  files: { name: string; filename: string; type: string; bytes: Uint8Array }[]
 ): { body: Uint8Array<ArrayBuffer>; contentType: string } {
   const boundary = `----wardrober${Math.random().toString(16).slice(2)}${Math.random().toString(16).slice(2)}`
   const encoder = new TextEncoder()
@@ -148,13 +153,16 @@ export function multipartBody(
   for (const [name, value] of Object.entries(fields)) {
     parts.push(encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`))
   }
-  parts.push(
-    encoder.encode(
-      `--${boundary}\r\nContent-Disposition: form-data; name="${file.name}"; filename="${file.filename}"\r\nContent-Type: ${file.type}\r\n\r\n`
+  for (const file of files) {
+    parts.push(
+      encoder.encode(
+        `--${boundary}\r\nContent-Disposition: form-data; name="${file.name}"; filename="${file.filename}"\r\nContent-Type: ${file.type}\r\n\r\n`
+      )
     )
-  )
-  parts.push(file.bytes)
-  parts.push(encoder.encode(`\r\n--${boundary}--\r\n`))
+    parts.push(file.bytes)
+    parts.push(encoder.encode("\r\n"))
+  }
+  parts.push(encoder.encode(`--${boundary}--\r\n`))
 
   const body = new Uint8Array(parts.reduce((total, part) => total + part.length, 0))
   let offset = 0
@@ -165,7 +173,7 @@ export function multipartBody(
   return { body, contentType: `multipart/form-data; boundary=${boundary}` }
 }
 
-type CloudflareReply = {
+export type CloudflareReply = {
   success?: boolean
   result?: { image?: unknown }
   errors?: { code?: number; message?: string }[]
@@ -174,7 +182,12 @@ type CloudflareReply = {
 // Turns Cloudflare's failures into something worth reading in the app. The
 // two that matter in practice are a token that's wrong and a day's free
 // allowance that's spent — the second isn't an error so much as a wait.
-export function describeFailure(status: number, reply: CloudflareReply | null, text: string): string {
+export function describeFailure(
+  status: number,
+  reply: CloudflareReply | null,
+  text: string,
+  what = "photo clean-up"
+): string {
   const message = reply?.errors?.find((error) => error.message)?.message ?? ""
   if (status === 401 || status === 403 || /authenticat|unauthori[sz]ed|invalid.*token/i.test(message)) {
     return `Cloudflare didn't accept the API token (HTTP ${status}). Check that CLOUDFLARE_API_TOKEN has Workers AI permission and CLOUDFLARE_ACCOUNT_ID is the account it was made in.`
@@ -183,7 +196,7 @@ export function describeFailure(status: number, reply: CloudflareReply | null, t
     return "Today's free Cloudflare allowance is used up — it resets at midnight UTC."
   }
   const detail = message || text.slice(0, 200) || "no details"
-  return `Cloudflare photo clean-up failed (HTTP ${status}): ${detail}`
+  return `Cloudflare ${what} failed (HTTP ${status}): ${detail}`
 }
 
 export function decodeBase64(base64: string): Uint8Array<ArrayBuffer> {
@@ -229,7 +242,7 @@ export const enhancePhoto = action({
         width: String(outputSide(args.width)),
         height: String(outputSide(args.height)),
       },
-      { name: "input_image_0", filename: "piece", type: imageType(input), bytes: input }
+      [{ name: "input_image_0", filename: "piece", type: imageType(input), bytes: input }]
     )
 
     const response = await fetch(

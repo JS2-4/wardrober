@@ -1,8 +1,9 @@
 "use node"
 
-import { action } from "./_generated/server"
+import { internalAction, type ActionCtx } from "./_generated/server"
 import { v } from "convex/values"
-import { api, internal } from "./_generated/api"
+import { internal } from "./_generated/api"
+import type { Id } from "./_generated/dataModel"
 
 // Rating an outfit is a matter of taste across several photos at once, which
 // is where a bigger model earns its keep, and outfits are rated far less often
@@ -196,103 +197,129 @@ function overallOf(scores: Record<ScoreKey, number>): number {
   return Math.round(((scores.cohesion + scores.silhouette + scores.style) / 3) * 10) / 10
 }
 
-export const analyzeOutfit = action({
-  args: { device: v.string(), id: v.id("outfits") },
+// Rates an outfit as soon as it's saved, and again when its page asks
+// (outfits.createOutfit, outfits.requestAnalysis). It runs on its own, so
+// what goes wrong is saved on the outfit for its page to show, rather than
+// thrown at nobody.
+export const analyzeOutfit = internalAction({
+  args: { id: v.id("outfits") },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
-    // getOutfit only finds the outfit, and its pieces, for its own device.
-    const outfit = await ctx.runQuery(api.outfits.getOutfit, { device: args.device, id: args.id })
-    if (!outfit) {
-      throw new Error("Outfit not found")
-    }
-    if (outfit.pieces.length === 0) {
-      throw new Error("This outfit has no pieces to analyze")
-    }
-
-    const apiKey = process.env.ANTHROPIC_API_KEY
-    if (!apiKey) {
-      throw new Error(
-        "ANTHROPIC_API_KEY is not set. Run: npx convex env set ANTHROPIC_API_KEY sk-ant-..."
-      )
-    }
-
-    // Two outerwear pieces are worn one over the other, so say which is which.
-    const layered =
-      outfit.pieces.some((piece) => piece.slot === "OUTERWEAR 1") &&
-      outfit.pieces.some((piece) => piece.slot === "OUTERWEAR 2")
-    const pieceName = (piece: (typeof outfit.pieces)[number]) =>
-      layered && piece.slot === "OUTERWEAR 1"
-        ? "outerwear worn under the other outerwear piece"
-        : layered && piece.slot === "OUTERWEAR 2"
-          ? "outerwear worn over the other outerwear piece"
-          : piece.category.toLowerCase()
-
-    const photos: unknown[] = []
-    for (const piece of outfit.pieces) {
-      if (!piece.frontImageUrl) continue
-      const imageResponse = await fetch(piece.frontImageUrl)
-      const contentType = imageResponse.headers.get("content-type") || "image/png"
-      const buffer = await imageResponse.arrayBuffer()
-      photos.push({
-        type: "image",
-        source: { type: "base64", media_type: contentType, data: Buffer.from(buffer).toString("base64") },
+    try {
+      await rate(ctx, args.id)
+    } catch (error) {
+      console.error(error)
+      await ctx.runMutation(internal.outfits.analysisFailed, {
+        id: args.id,
+        error: error instanceof Error ? error.message : String(error),
       })
-      photos.push({ type: "text", text: `The image above is the ${pieceName(piece)}.` })
     }
-
-    let reading: Reading | null = null
-    let correction = ""
-    let lastProblems = ""
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS && !reading; attempt++) {
-      const response = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "x-api-key": apiKey,
-          "anthropic-version": "2023-06-01",
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          model: MODEL,
-          max_tokens: 1500,
-          messages: [
-            {
-              role: "user",
-              content: [...photos, { type: "text", text: `${correction}${OUTFIT_RATING_GUIDE}\n\n${REPLY_SHAPE}` }],
-            },
-          ],
-        }),
-      })
-      if (!response.ok) {
-        throw new Error(`Claude API error: ${await response.text()}`)
-      }
-      const data = await response.json()
-      const blocks: { type?: unknown; text?: unknown }[] = Array.isArray(data?.content) ? data.content : []
-      const raw = blocks
-        .map((block) => (block.type === "text" && typeof block.text === "string" ? block.text : ""))
-        .join("")
-      let candidate: unknown = null
-      try {
-        candidate = JSON.parse(raw.replace(/```json\n?|```/g, "").trim())
-      } catch {
-        candidate = null
-      }
-      const result = candidate ? readReply(candidate) : { problems: ["the reply wasn't valid JSON"] }
-      if ("reading" in result) {
-        reading = result.reading
-      } else {
-        lastProblems = result.problems.join("; ")
-        correction = `IMPORTANT CORRECTION: your previous answer had a problem: ${lastProblems}. Fix it this time.\n\n`
-      }
-    }
-    if (!reading) {
-      throw new Error(`Couldn't rate this outfit after ${MAX_ATTEMPTS} tries (${lastProblems}). Try again.`)
-    }
-
-    await ctx.runMutation(internal.outfits.saveOutfitAnalysis, {
-      id: args.id,
-      ...reading,
-      rating: overallOf(reading.scores),
-    })
     return null
   },
 })
+
+async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
+  const outfit = await ctx.runQuery(internal.outfits.forAI, { id })
+  // Deleted since it was saved: nothing to rate, and nothing to say.
+  if (!outfit) return
+  if (outfit.pieces.length === 0) {
+    throw new Error("This outfit has no pieces to analyze")
+  }
+
+  const apiKey = process.env.ANTHROPIC_API_KEY
+  if (!apiKey) {
+    throw new Error(
+      "ANTHROPIC_API_KEY is not set. Run: npx convex env set ANTHROPIC_API_KEY sk-ant-..."
+    )
+  }
+
+  // Two outerwear pieces are worn one over the other, so say which is which.
+  const layered =
+    outfit.pieces.some((piece) => piece.slot === "OUTERWEAR 1") &&
+    outfit.pieces.some((piece) => piece.slot === "OUTERWEAR 2")
+  const pieceName = (piece: (typeof outfit.pieces)[number]) =>
+    layered && piece.slot === "OUTERWEAR 1"
+      ? "outerwear worn under the other outerwear piece"
+      : layered && piece.slot === "OUTERWEAR 2"
+        ? "outerwear worn over the other outerwear piece"
+        : piece.category.toLowerCase()
+
+  const photos: unknown[] = []
+  for (const piece of outfit.pieces) {
+    if (!piece.frontImageUrl) continue
+    const imageResponse = await fetch(piece.frontImageUrl)
+    const contentType = imageResponse.headers.get("content-type") || "image/png"
+    const buffer = await imageResponse.arrayBuffer()
+    photos.push({
+      type: "image",
+      source: { type: "base64", media_type: contentType, data: Buffer.from(buffer).toString("base64") },
+    })
+    photos.push({ type: "text", text: `The image above is the ${pieceName(piece)}.` })
+  }
+
+  let reading: Reading | null = null
+  let correction = ""
+  let lastProblems = ""
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS && !reading; attempt++) {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 1500,
+        messages: [
+          {
+            role: "user",
+            content: [...photos, { type: "text", text: `${correction}${OUTFIT_RATING_GUIDE}\n\n${REPLY_SHAPE}` }],
+          },
+        ],
+      }),
+      // So a rating that hangs still ends, and says so, well inside the ten
+      // minutes Convex gives an action.
+      signal: AbortSignal.timeout(120_000),
+    })
+    if (!response.ok) {
+      // Shown on the outfit's page, so the API's own message rather than
+      // its whole JSON.
+      const text = await response.text()
+      let message = text.slice(0, 300)
+      try {
+        message = JSON.parse(text)?.error?.message ?? message
+      } catch {
+        // Not JSON: the text it is.
+      }
+      throw new Error(`Claude API error (HTTP ${response.status}): ${message}`)
+    }
+    const data = await response.json()
+    const blocks: { type?: unknown; text?: unknown }[] = Array.isArray(data?.content) ? data.content : []
+    const raw = blocks
+      .map((block) => (block.type === "text" && typeof block.text === "string" ? block.text : ""))
+      .join("")
+    let candidate: unknown = null
+    try {
+      candidate = JSON.parse(raw.replace(/```json\n?|```/g, "").trim())
+    } catch {
+      candidate = null
+    }
+    const result = candidate ? readReply(candidate) : { problems: ["the reply wasn't valid JSON"] }
+    if ("reading" in result) {
+      reading = result.reading
+    } else {
+      lastProblems = result.problems.join("; ")
+      correction = `IMPORTANT CORRECTION: your previous answer had a problem: ${lastProblems}. Fix it this time.\n\n`
+    }
+  }
+  if (!reading) {
+    throw new Error(`Couldn't rate this outfit after ${MAX_ATTEMPTS} tries (${lastProblems}). Try again.`)
+  }
+
+  await ctx.runMutation(internal.outfits.saveOutfitAnalysis, {
+    id,
+    ...reading,
+    rating: overallOf(reading.scores),
+  })
+}

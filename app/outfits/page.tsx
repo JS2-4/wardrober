@@ -87,6 +87,18 @@ export default function OutfitsPage() {
   // Only read when there are no outfits, for what the empty page says.
   const closetPieces = useDeviceQuery(api.items.getAllItems, outfits?.length === 0 ? {} : "skip")
   const deleteOutfit = useDeviceMutation(api.outfits.deleteOutfit)
+  const makeMissingLooks = useDeviceMutation(api.outfits.makeMissingLooks)
+
+  // Outfits saved before there were pictures get theirs, in the background,
+  // once (convex/outfits.ts makeMissingLooks). Asked once a visit: the server
+  // only ever asks once per outfit anyway.
+  const askedForMissingLooks = useRef(false)
+  useEffect(() => {
+    if (askedForMissingLooks.current || !outfits) return
+    if (!outfits.some((outfit) => !outfit.lookImageId && !outfit.lookJob)) return
+    askedForMissingLooks.current = true
+    makeMissingLooks().catch((error) => console.error(error))
+  }, [outfits, makeMissingLooks])
 
   // Header state, mirroring the closet page so the two tabs behave
   // identically — same controls, same spots, same interactions.
@@ -379,64 +391,76 @@ export default function OutfitsPage() {
                 <Link
                   key={`${gridEpoch}-${outfit._id}`}
                   href={`/outfits/${outfit._id}`}
-                  /* 4fr / 1fr splits the tile into the main 2x2 of garments and
-                     a narrow accessory strip down the right — accessories land
-                     at about 19% of the tile width, present without competing
-                     with the clothes. The column is always rendered, even with
-                     no accessories, so every tile is the same shape; the 2x2
-                     already shows empty slots for outfits missing a jacket, so
-                     a reserved-but-empty strip is consistent with that. */
-                  className="group relative animate-fade-in-up grid max-w-[400px] grid-cols-[4fr_1fr] gap-1 bg-neutral-100 p-1 transition-transform duration-150 hover:scale-[1.02] hover:shadow-md active:scale-[0.98] dark:bg-neutral-900"
+                  /* Every tile is the 3:4 of the outfit's picture, whether or
+                     not it has one yet, so the grid's rows stay even. */
+                  className="group relative animate-fade-in-up aspect-[3/4] w-full max-w-[400px] bg-neutral-100 p-1 transition-transform duration-150 hover:scale-[1.02] hover:shadow-md active:scale-[0.98] dark:bg-neutral-900"
                   style={{ animationDelay: `${index * 60}ms` }}
                 >
-                  <div className="grid grid-cols-2 gap-1">
-                    {[
-                      outfit.shirtImageUrl,
-                      outfit.pantsImageUrl,
-                      outfit.shoesImageUrl,
-                      // One outerwear layer fits in the 2x2: the outer one,
-                      // or the hoodie when it's worn alone. A hoodie under
-                      // a jacket heads the strip beside it instead.
-                      outfit.jacketImageUrl ?? outfit.hoodieImageUrl,
-                    ]
-                      .filter(Boolean)
-                      .slice(0, 4)
-                      .map((url, i) => (
-                        <div
-                          key={i}
-                          className="aspect-square overflow-hidden bg-white dark:bg-neutral-800"
-                        >
-                          <img src={url as string} alt="" className="h-full w-full object-contain" />
-                        </div>
-                      ))}
-                  </div>
+                  {outfit.lookImageUrl ? (
+                    // The outfit's picture: a mannequin wearing it
+                    // (convex/look.ts). Keyed on the picture, so a new one
+                    // fades in over the pieces or the last picture.
+                    <img
+                      key={outfit.lookImageUrl}
+                      src={outfit.lookImageUrl}
+                      alt=""
+                      className="animate-fade-in h-full w-full bg-white object-cover"
+                    />
+                  ) : (
+                    /* Until then, the pieces. 4fr / 1fr splits the tile into
+                       a 2x2 of garments and a narrow accessory strip down the
+                       right — accessories land at about 19% of the tile
+                       width, present without competing with the clothes. The
+                       column is always rendered, even with no accessories;
+                       the 2x2 already shows empty slots for outfits missing a
+                       jacket, so a reserved-but-empty strip is consistent
+                       with that. */
+                    <div className="grid h-full grid-cols-[4fr_1fr] gap-1">
+                      <div className="grid min-h-0 grid-cols-2 grid-rows-2 gap-1">
+                        {[
+                          outfit.shirtImageUrl,
+                          outfit.pantsImageUrl,
+                          outfit.shoesImageUrl,
+                          // One outerwear layer fits in the 2x2: the outer
+                          // one, or the hoodie when it's worn alone. A hoodie
+                          // under a jacket heads the strip beside it instead.
+                          outfit.jacketImageUrl ?? outfit.hoodieImageUrl,
+                        ]
+                          .filter(Boolean)
+                          .slice(0, 4)
+                          .map((url, i) => (
+                            <div key={i} className="min-h-0 overflow-hidden bg-white dark:bg-neutral-800">
+                              <img src={url as string} alt="" className="h-full w-full object-contain" />
+                            </div>
+                          ))}
+                      </div>
 
-                  {/* Accessories stack vertically and DIVIDE the column height
-                      (flex-1 + min-h-0) rather than being fixed squares. That
-                      matters for more than looks: square accessory tiles have
-                      an intrinsic height, so four of them alongside a
-                      single-row 2x2 made the whole tile taller than its
-                      neighbours and stretched the row. Sizing them off the
-                      available height instead means the garments alone decide
-                      how tall a tile is, however many accessories it holds.
+                      {/* Accessories stack vertically and divide the column's
+                          height (flex-1 + min-h-0). Capped at 4 — beyond that
+                          each slice gets too short to read, and the cap
+                          matches the 2x2's own. */}
+                      <div className="flex min-h-0 flex-col gap-1">
+                        {[
+                          ...(outfit.jacketImageUrl && outfit.hoodieImageUrl ? [outfit.hoodieImageUrl] : []),
+                          ...(outfit.accessoryImageUrls ?? []),
+                        ]
+                          .slice(0, 4)
+                          .map((url, i) => (
+                            <div key={i} className="min-h-0 flex-1 overflow-hidden bg-white dark:bg-neutral-800">
+                              <img src={url} alt="" className="h-full w-full object-contain" />
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
 
-                      Capped at 4 — beyond that each slice gets too short to
-                      read, and the cap matches the 2x2's own. */}
-                  <div className="flex flex-col gap-1">
-                    {[
-                      ...(outfit.jacketImageUrl && outfit.hoodieImageUrl ? [outfit.hoodieImageUrl] : []),
-                      ...(outfit.accessoryImageUrls ?? []),
-                    ]
-                      .slice(0, 4)
-                      .map((url, i) => (
-                        <div
-                          key={i}
-                          className="min-h-0 flex-1 overflow-hidden bg-white dark:bg-neutral-800"
-                        >
-                          <img src={url} alt="" className="h-full w-full object-contain" />
-                        </div>
-                      ))}
-                  </div>
+                  {/* Said while the picture's being made: on the pieces the
+                      first time, on the old picture when it's made again. */}
+                  {outfit.lookMaking && (
+                    <span className="pointer-events-none absolute inset-x-1 bottom-1 animate-pulse bg-white/85 py-1.5 text-center text-[9px] tracking-[0.2em] text-black/60 dark:bg-neutral-900/85 dark:text-white/60">
+                      GENERATING LOOK
+                    </span>
+                  )}
 
                   {/* Delete affordance. pointer-events-none rather than
                       `disabled` when delete mode is off — a disabled button

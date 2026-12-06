@@ -31,10 +31,14 @@ function ownedBy(ctx: QueryCtx, table: TableNames, owner: string) {
   return ctx.db.query(table as "items").withIndex("by_owner", (q) => q.eq("owner", owner))
 }
 
-/** A document as it goes into a backup: without the device it belongs to. */
-function withoutOwner<D extends { owner?: string }>(doc: D): Omit<D, "owner"> {
+/**
+ * A document as it goes into a backup: without the device it belongs to, or
+ * any scheduled work it's waiting on (see jobFields).
+ */
+function forBackup<D extends { owner?: string }>(table: string, doc: D): Omit<D, "owner"> {
   const { owner, ...rest } = doc
   void owner
+  for (const field of jobFields(table)) delete (rest as Record<string, unknown>)[field]
   return rest
 }
 
@@ -53,6 +57,19 @@ type Shape = {
 
 function shapeOf(table: string): Shape {
   return (schema.tables as unknown as Record<string, { validator: Shape }>)[table].validator
+}
+
+// A document's own fields that point at a scheduled job: an outfit's picture
+// or rating still being made (convex/outfits.ts). They're about this
+// deployment's queue of work, not the closet, so they aren't backed up, and
+// a restored closet starts without them. Anywhere deeper than a document's
+// own fields, a job id is a link backupTables refuses like any other.
+function jobFields(table: string): Set<string> {
+  return new Set(
+    Object.entries(shapeOf(table).fields ?? {})
+      .filter(([, field]) => field.kind === "id" && field.tableName === "_scheduled_functions")
+      .map(([name]) => name)
+  )
 }
 
 function holdsIds(shape: Shape): boolean {
@@ -109,7 +126,10 @@ function backupTables(): string[] {
   for (const table of tables) {
     checkSupported(table, shapeOf(table))
     const targets = new Set<string>()
-    targetsOf(shapeOf(table), targets)
+    const jobs = jobFields(table)
+    for (const [name, field] of Object.entries(shapeOf(table).fields ?? {})) {
+      if (!jobs.has(name)) targetsOf(field, targets)
+    }
     targets.delete("_storage")
     for (const target of targets) {
       if (target === table || !tables.includes(target)) {
@@ -267,7 +287,7 @@ export const exportPage = query({
       })
     }
     return {
-      docs: page.page.map(withoutOwner),
+      docs: page.page.map((doc) => forBackup(table, doc)),
       files,
       missingFiles,
       isDone: page.isDone,
@@ -416,6 +436,7 @@ export const restoreBackup = mutation({
       const table = name as TableNames
       const shape = shapeOf(table)
       const known = shape.kind === "object" ? new Set(Object.keys(shape.fields ?? {})) : null
+      const jobs = jobFields(table)
       const ids = new Map<string, string>()
       newIds.set(table, ids)
       // Oldest first, as they were made, so lists ordered by creation come
@@ -424,7 +445,7 @@ export const restoreBackup = mutation({
       for (const doc of docs) {
         const fields: Record<string, unknown> = {}
         for (const [field, value] of Object.entries(doc)) {
-          if (field.startsWith("_") || field === "owner") continue
+          if (field.startsWith("_") || field === "owner" || jobs.has(field)) continue
           if (known && !known.has(field)) continue
           fields[field] = value
         }

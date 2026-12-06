@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
-import { useDeviceAction, useDeviceQuery } from "@/contexts/device"
+import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
 
@@ -41,8 +41,14 @@ export default function OutfitDetailPage() {
   const router = useRouter()
   const id = params.id as Id<"outfits">
   const outfit = useDeviceQuery(api.outfits.getOutfit, { id })
-  const analyzeOutfit = useDeviceAction(api.analyzeOutfit.analyzeOutfit)
-  const [isAnalyzing, setIsAnalyzing] = useState(false)
+  // Both run on the server by themselves (an outfit is rated and pictured as
+  // soon as it's saved); these only ask for them again. While one's under way
+  // the outfit says so (analyzing, lookMaking), so the page shows it however
+  // it was started, and after a reload too.
+  const requestAnalysis = useDeviceMutation(api.outfits.requestAnalysis)
+  const requestLook = useDeviceMutation(api.outfits.requestLook)
+  const [askedToAnalyze, setAskedToAnalyze] = useState(false)
+  const [askedForLook, setAskedForLook] = useState(false)
   const [activeTab, setActiveTab] = useState<Tab>("strengths")
 
   // ESC leaves the page, same destination as the × button. Placed above
@@ -59,14 +65,24 @@ export default function OutfitDetailPage() {
   }, [router])
 
   async function handleAnalyze() {
-    setIsAnalyzing(true)
+    setAskedToAnalyze(true)
     try {
-      await analyzeOutfit({ id })
+      await requestAnalysis({ id })
     } catch (err) {
       console.error(err)
-      alert("Analysis failed — check the terminal running npx convex dev for details.")
     } finally {
-      setIsAnalyzing(false)
+      setAskedToAnalyze(false)
+    }
+  }
+
+  async function handleLook() {
+    setAskedForLook(true)
+    try {
+      await requestLook({ id })
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setAskedForLook(false)
     }
   }
 
@@ -86,6 +102,10 @@ export default function OutfitDetailPage() {
     )
   }
 
+  const analyzing = askedToAnalyze || outfit.analyzing
+  const makingLook = askedForLook || outfit.lookMaking
+  const title = outfit.name ?? outfit.pieces.map((piece) => piece.code).join(" · ")
+
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-white text-black dark:bg-neutral-950 dark:text-white">
       <header className="flex items-center justify-between border-b border-black/10 px-8 py-4 dark:border-white/10">
@@ -102,11 +122,59 @@ export default function OutfitDetailPage() {
         {/* Images — scrolls independently, scrollbar hidden */}
         <div className="no-scrollbar overflow-y-auto md:w-1/2">
           <div className="flex min-h-full flex-col items-center gap-6 p-12">
+            {/* The outfit's picture, a mannequin wearing it (convex/look.ts),
+                above the pieces it's made from. */}
+            <div className="animate-fade-in-up flex w-full max-w-xl flex-col items-center gap-3">
+              <div className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden bg-neutral-50 dark:bg-neutral-900">
+                {outfit.lookImageUrl ? (
+                  <img
+                    key={outfit.lookImageUrl}
+                    src={outfit.lookImageUrl}
+                    alt={`A mannequin wearing ${title}`}
+                    className="animate-fade-in h-full w-full bg-white object-cover"
+                  />
+                ) : (
+                  <span
+                    className={`text-xs tracking-widest text-black/30 dark:text-white/30 ${makingLook ? "animate-pulse" : ""}`}
+                  >
+                    {makingLook ? "GENERATING LOOK..." : "NO LOOK YET"}
+                  </span>
+                )}
+                {makingLook && outfit.lookImageUrl && (
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 animate-pulse bg-white/85 py-2 text-center text-[10px] tracking-[0.2em] text-black/60">
+                    GENERATING A NEW LOOK...
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-4">
+                <p className="text-xs tracking-widest text-black/40 dark:text-white/40">LOOK</p>
+                <button
+                  type="button"
+                  onClick={handleLook}
+                  disabled={makingLook}
+                  className="text-[10px] tracking-[0.2em] text-black/50 transition-colors hover:text-black disabled:opacity-50 dark:text-white/50 dark:hover:text-white"
+                >
+                  {makingLook
+                    ? "GENERATING..."
+                    : outfit.lookError
+                      ? "TRY AGAIN"
+                      : outfit.lookImageUrl
+                        ? "REGENERATE"
+                        : "GENERATE LOOK"}
+                </button>
+              </div>
+              {outfit.lookError && !makingLook && (
+                <p role="alert" className="max-w-sm text-center text-[11px] leading-relaxed text-black/50 dark:text-white/50">
+                  {outfit.lookError}
+                </p>
+              )}
+            </div>
+
             {outfit.pieces.map((piece, index) => (
               <div
                 key={piece._id}
                 className="animate-fade-in-up flex w-full max-w-xl flex-col items-center gap-3"
-                style={{ animationDelay: `${index * 80}ms` }}
+                style={{ animationDelay: `${(index + 1) * 80}ms` }}
               >
                 <div className="flex aspect-[4/5] w-full items-center justify-center overflow-hidden">
                   {piece.frontImageUrl ? (
@@ -133,9 +201,7 @@ export default function OutfitDetailPage() {
         <div className="no-scrollbar flex flex-1 flex-col justify-start gap-6 overflow-y-auto px-8 pt-14 pb-14 md:pt-28">
           <div>
             <p className="text-xs tracking-widest text-black/40 dark:text-white/40">OUTFIT</p>
-            <h1 className="mt-1 text-2xl tracking-wide">
-              {outfit.name ?? outfit.pieces.map((piece) => piece.code).join(" · ")}
-            </h1>
+            <h1 className="mt-1 text-2xl tracking-wide">{title}</h1>
             {outfit.description && (
               <p className="mt-2 text-sm text-black/60 dark:text-white/60">
                 {outfit.description}
@@ -146,11 +212,17 @@ export default function OutfitDetailPage() {
           <div className="flex flex-col gap-2 text-xs tracking-widest">
             <div className="flex justify-between border-b border-black/10 py-2 dark:border-white/10">
               <span className="text-black/40 dark:text-white/40">KIND</span>
-              <span className="uppercase">{outfit.kind ?? "Not analyzed yet"}</span>
+              <span className="uppercase">{outfit.kind ?? (analyzing ? "Analyzing..." : "Not analyzed yet")}</span>
             </div>
             <div className="flex justify-between border-b border-black/10 py-2 dark:border-white/10">
               <span className="text-black/40 dark:text-white/40">RATING</span>
-              <span>{outfit.rating !== undefined ? `${ratingText(outfit.rating)}/10` : "Not analyzed yet"}</span>
+              <span>
+                {outfit.rating !== undefined
+                  ? `${ratingText(outfit.rating)}/10`
+                  : analyzing
+                    ? "Analyzing..."
+                    : "Not analyzed yet"}
+              </span>
             </div>
           </div>
 
@@ -257,20 +329,30 @@ export default function OutfitDetailPage() {
               <button
                 type="button"
                 onClick={handleAnalyze}
-                disabled={isAnalyzing}
+                disabled={analyzing}
                 className="self-start text-[10px] tracking-[0.2em] text-black/50 transition-colors hover:text-black disabled:opacity-50 dark:text-white/50 dark:hover:text-white"
               >
-                {isAnalyzing ? "RE-ANALYZING..." : "RE-ANALYZE"}
+                {analyzing ? "RE-ANALYZING..." : "RE-ANALYZE"}
               </button>
             </div>
           ) : (
+            // Saving an outfit rates it straight away, so this mostly says
+            // that's under way; it's a button for when that didn't work out.
             <button
               onClick={handleAnalyze}
-              disabled={isAnalyzing}
+              disabled={analyzing}
               className="self-start rounded-lg bg-black px-4 py-2 text-xs tracking-widest text-white transition-transform duration-150 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:hover:scale-100 dark:bg-neutral-200 dark:text-black"
             >
-              {isAnalyzing ? "ANALYZING..." : "ANALYZE OUTFIT"}
+              {analyzing ? "ANALYZING..." : outfit.analysisError ? "TRY AGAIN" : "ANALYZE OUTFIT"}
             </button>
+          )}
+
+          {/* Why the last rating didn't happen: no API key, no credit, a
+              reply that never checked out. */}
+          {outfit.analysisError && !analyzing && (
+            <p role="alert" className="text-[11px] leading-relaxed text-black/50 dark:text-white/50">
+              {outfit.analysisError}
+            </p>
           )}
         </div>
       </div>

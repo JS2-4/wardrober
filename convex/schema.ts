@@ -234,6 +234,19 @@ export default defineSchema({
     highestImpactImprovement: v.optional(v.string()),
     whenToWear: v.optional(v.string()),
     analyzedAt: v.optional(v.number()),
+    // The latest request to rate it, which runs as soon as the outfit is
+    // saved, and why it failed if it did. Its page shows ANALYZING while the
+    // request is still running.
+    analysisJob: v.optional(v.id("_scheduled_functions")),
+    analysisError: v.optional(v.string()),
+    // The outfit's picture: a mannequin in the builder drawing's pose wearing
+    // the outfit (convex/look.ts), made when it's saved. The outfits page
+    // shows it as the outfit's icon. With the latest request to make it, and
+    // why that failed if it did. An outfit with neither a picture nor a
+    // request is from before there were pictures (outfits.makeMissingLooks).
+    lookImageId: v.optional(v.id("_storage")),
+    lookJob: v.optional(v.id("_scheduled_functions")),
+    lookError: v.optional(v.string()),
     createdAt: v.number(),
     owner: v.optional(v.string()),
   }).index("by_owner", ["owner"]),

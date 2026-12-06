@@ -23,12 +23,16 @@ Built with Next.js, Convex and the Anthropic API.
   from the edit menu.
 - **Fragrances** get their own treatment: note pyramid, longevity, projection,
   and when to wear them, grounded with live web search.
-- **Build outfits** from the catalogue and have them rated on cohesion,
-  silhouette and style, each out of 10 with the reason, averaging to an
-  overall score. Each part of an outfit has its own slider (shirt, two
-  outerwear layers, pants, footwear, hat, chain, bag), and the part you're
-  picking lights up on a line drawing of the model. An outfit needs at least
-  a shirt, pants and footwear.
+- **Build outfits** from the catalogue. Each part of an outfit has its own
+  slider (shirt, two outerwear layers, pants, footwear, hat, chain, bag), and
+  the part you're picking lights up on a line drawing of the model. An outfit
+  needs at least a shirt, pants and footwear.
+- **Rated and pictured on save.** Saving an outfit has it rated straight away
+  on cohesion, silhouette and style, each out of 10 with the reason,
+  averaging to an overall score. It also gets a picture, used as its icon on
+  the outfits page: a faceless mannequin in the line drawing's pose, wearing
+  the outfit's own pieces, made from their photos. Outfits saved before
+  pictures existed get one the first time the outfits page opens.
 
 ## Stack
 
@@ -38,7 +42,7 @@ Built with Next.js, Convex and the Anthropic API.
 | Backend | Convex — schema, queries, mutations, actions, file storage |
 | AI | Anthropic API (Claude), with server-side web search for grounding |
 | Images | `@imgly/background-removal` in a Web Worker |
-| Photo clean-up | Cloudflare Workers AI (FLUX.2 [klein]), optional |
+| Photo clean-up, outfit pictures | Cloudflare Workers AI (FLUX.2 [klein]), optional |
 
 ## Notes on a few decisions
 
@@ -53,6 +57,14 @@ rejected empty fragrance notes, which forced the model to invent them — two
 unrelated fragrances came back with identical notes. The fix was an explicit
 decline path plus web-search grounding, so the model returns nothing rather
 than something plausible and wrong.
+
+**Outfit pictures are posed on the builder's drawing.** The server sends
+Cloudflare the line drawing for the pose, then the outfit's pieces, cropped
+from their photos and laid out on white in at most three more pictures
+(`convex/look.ts`, `convex/lookImages.ts`). Convex functions can't read the
+Next.js `public/` folder, so the drawing is copied into
+`convex/outfitModel.ts`; after changing it, run
+`node scripts/embed-outfit-model.mjs`.
 
 **Image processing runs off the main thread.** Background removal, edge
 cleanup and content-aware cropping happen in a Web Worker so the interface
@@ -73,7 +85,8 @@ reach the browser):
 
 ```bash
 npx convex env set ANTHROPIC_API_KEY sk-ant-...
-# Optional, for ENHANCE PHOTOS (Cloudflare Workers AI, free daily allowance):
+# Optional, for ENHANCE PHOTOS and outfit pictures (Cloudflare Workers AI,
+# free daily allowance):
 npx convex env set CLOUDFLARE_ACCOUNT_ID <account id>
 npx convex env set CLOUDFLARE_API_TOKEN <token with Workers AI permission>
 ```
@@ -90,8 +103,8 @@ else's.
   browser, it opens the same closet: that's how a browser whose data was
   cleared gets its closet back, and how two devices can share one. Keep it
   private, since it's the key to the closet.
-- **AI.** Analysis, outfit scores, size-chart reading and photo clean-up are on
-  for everyone, and run on your Anthropic and Cloudflare accounts, so anyone
+- **AI.** Analysis, outfit scores and pictures, size-chart reading and photo
+  clean-up are on for everyone, and run on your Anthropic and Cloudflare accounts, so anyone
   with the link can use them on your bill. A monthly spend limit in the
   Anthropic console caps what that can cost. Each device can keep up to 300
   pieces and 30 size charts, so nobody passing through can fill your free

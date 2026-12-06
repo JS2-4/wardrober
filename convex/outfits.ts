@@ -1,6 +1,14 @@
-import { query, mutation, internalMutation, type QueryCtx } from "./_generated/server"
+import {
+  query,
+  mutation,
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server"
 import { ConvexError, v } from "convex/values"
-import { Id } from "./_generated/dataModel"
+import { internal } from "./_generated/api"
+import { Doc, Id } from "./_generated/dataModel"
 import { ownerOf, owns } from "./device"
 
 // A piece as one closet sees it: missing if it's been deleted, or if it's
@@ -9,6 +17,28 @@ async function pieceOf(ctx: QueryCtx, owner: string, id: Id<"items"> | undefined
   if (!id) return null
   const item = await ctx.db.get(id)
   return owns(item, owner) ? item : null
+}
+
+// Whether a scheduled job (an outfit's picture or its rating) is still to
+// run or running. A job that's finished, failed or been cancelled isn't, and
+// Convex forgets finished jobs after a week, which reads the same.
+async function running(ctx: QueryCtx, job: Id<"_scheduled_functions"> | undefined): Promise<boolean> {
+  if (!job) return false
+  const state = (await ctx.db.system.get("_scheduled_functions", job))?.state.kind
+  return state === "pending" || state === "inProgress"
+}
+
+// Asks for the outfit's picture (convex/look.ts), in `delayMs`, and notes
+// the request so its page and the outfits page can say it's being made.
+async function startLook(ctx: MutationCtx, id: Id<"outfits">, delayMs = 0) {
+  const job = await ctx.scheduler.runAfter(delayMs, internal.look.makeLook, { id })
+  await ctx.db.patch("outfits", id, { lookJob: job, lookError: undefined })
+}
+
+// The same for its rating (convex/analyzeOutfit.ts).
+async function startAnalysis(ctx: MutationCtx, id: Id<"outfits">) {
+  const job = await ctx.scheduler.runAfter(0, internal.analyzeOutfit.analyzeOutfit, { id })
+  await ctx.db.patch("outfits", id, { analysisJob: job, analysisError: undefined })
 }
 
 export const getAllOutfits = query({
@@ -68,6 +98,10 @@ export const getAllOutfits = query({
           hoodieImageUrl,
           jacketImageUrl,
           accessoryImageUrls,
+          // The outfit's picture, its icon on the outfits page, and whether
+          // one is being made now.
+          lookImageUrl: outfit.lookImageId ? await ctx.storage.getUrl(outfit.lookImageId) : null,
+          lookMaking: await running(ctx, outfit.lookJob),
         }
       })
     )
@@ -84,6 +118,34 @@ const SLOTS = [
   ["jacketId", "OUTERWEAR 2"],
 ] as const
 
+// An outfit's pieces, in that order, each with what it's worn as.
+async function piecesOf(ctx: QueryCtx, owner: string, outfit: Doc<"outfits">) {
+  const slotted: { id: Id<"items">; slot: string }[] = []
+  for (const [field, slot] of SLOTS) {
+    const id = outfit[field]
+    if (id) slotted.push({ id, slot })
+  }
+  for (const id of outfit.accessoryIds) slotted.push({ id, slot: "ACCESSORY" })
+
+  const items = await Promise.all(slotted.map(({ id }) => pieceOf(ctx, owner, id)))
+
+  const pieces = []
+  for (const [i, item] of items.entries()) {
+    if (!item) continue
+    pieces.push({
+      _id: item._id,
+      category: item.category,
+      subcategory: item.subcategory,
+      code: item.code,
+      name: item.name,
+      slot: slotted[i].slot,
+      frontImageId: item.frontImageId,
+      frontImageUrl: item.frontImageId ? await ctx.storage.getUrl(item.frontImageId) : null,
+    })
+  }
+  return pieces
+}
+
 export const getOutfit = query({
   args: { device: v.string(), id: v.id("outfits") },
   handler: async (ctx, args) => {
@@ -91,29 +153,25 @@ export const getOutfit = query({
     const outfit = await ctx.db.get(args.id)
     if (!owns(outfit, owner)) return null
 
-    const slotted: { id: Id<"items">; slot: string }[] = []
-    for (const [field, slot] of SLOTS) {
-      const id = outfit[field]
-      if (id) slotted.push({ id, slot })
+    return {
+      ...outfit,
+      pieces: await piecesOf(ctx, owner, outfit),
+      lookImageUrl: outfit.lookImageId ? await ctx.storage.getUrl(outfit.lookImageId) : null,
+      lookMaking: await running(ctx, outfit.lookJob),
+      analyzing: await running(ctx, outfit.analysisJob),
     }
-    for (const id of outfit.accessoryIds) slotted.push({ id, slot: "ACCESSORY" })
+  },
+})
 
-    const items = await Promise.all(slotted.map(({ id }) => pieceOf(ctx, owner, id)))
-
-    const pieces = []
-    for (const [i, item] of items.entries()) {
-      if (!item) continue
-      pieces.push({
-        _id: item._id,
-        category: item.category,
-        code: item.code,
-        name: item.name,
-        slot: slotted[i].slot,
-        frontImageUrl: item.frontImageId ? await ctx.storage.getUrl(item.frontImageId) : null,
-      })
-    }
-
-    return { ...outfit, pieces }
+// An outfit's pieces for the AI that rates it and the one that makes its
+// picture, which run on their own (scheduled) and so have no device to ask
+// as. null once the outfit's been deleted.
+export const forAI = internalQuery({
+  args: { id: v.id("outfits") },
+  handler: async (ctx, args) => {
+    const outfit = await ctx.db.get(args.id)
+    if (!outfit?.owner) return null
+    return { pieces: await piecesOf(ctx, outfit.owner, outfit) }
   },
 })
 
@@ -160,7 +218,7 @@ export const createOutfit = mutation({
       if (seen.has(id)) throw new ConvexError("An outfit can't hold the same piece twice")
       seen.add(id)
     }
-    return await ctx.db.insert("outfits", {
+    const id = await ctx.db.insert("outfits", {
       owner,
       shirtId: args.shirtId,
       pantsId: args.pantsId,
@@ -170,19 +228,121 @@ export const createOutfit = mutation({
       accessoryIds: args.accessoryIds,
       createdAt: Date.now(),
     })
+    // Rated and pictured straight away, in the background: saving doesn't
+    // wait for either, and both carry on if the page is closed.
+    await startAnalysis(ctx, id)
+    await startLook(ctx, id)
+    return id
   },
 })
 
-// Deletes an outfit and nothing else. Unlike items.deleteItem, which also
-// removes the item's uploaded photos from storage, an outfit owns no files —
-// it only holds references to items that still exist in the closet. Deleting
-// the outfit must leave every piece in it untouched.
+// Rates an outfit (again): from its page, the first time if rating it on
+// save didn't work out, or after its pieces' photos have changed. Nothing
+// new is asked while a rating is still under way.
+export const requestAnalysis = mutation({
+  args: { device: v.string(), id: v.id("outfits") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const outfit = await ctx.db.get(args.id)
+    if (!owns(outfit, ownerOf(args.device))) throw new ConvexError("Outfit not found")
+    if (!(await running(ctx, outfit.analysisJob))) await startAnalysis(ctx, args.id)
+    return null
+  },
+})
+
+// Makes an outfit's picture again, or for the first time if making it on
+// save didn't work out. Nothing new is asked while one is still being made.
+export const requestLook = mutation({
+  args: { device: v.string(), id: v.id("outfits") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const outfit = await ctx.db.get(args.id)
+    if (!owns(outfit, ownerOf(args.device))) throw new ConvexError("Outfit not found")
+    if (!(await running(ctx, outfit.lookJob))) await startLook(ctx, args.id)
+    return null
+  },
+})
+
+// How many pictures for older outfits one visit to the outfits page asks
+// for, and how far apart: about the free day's worth of the Cloudflare
+// allowance at most, and gently enough not to bunch up.
+const MISSING_LOOKS_AT_ONCE = 40
+const MISSING_LOOKS_APART_MS = 6000
+
+// Pictures for the outfits saved before there were any: each one that has
+// never had a picture asked for gets one, once. One that fails isn't tried
+// again by itself; its page offers TRY AGAIN. The outfits page calls this.
+export const makeMissingLooks = mutation({
+  args: { device: v.string() },
+  returns: v.number(),
+  handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
+    const outfits = await ctx.db
+      .query("outfits")
+      .withIndex("by_owner", (q) => q.eq("owner", owner))
+      .order("desc")
+      .collect()
+    const missing = outfits.filter((outfit) => !outfit.lookImageId && !outfit.lookJob).slice(0, MISSING_LOOKS_AT_ONCE)
+    for (const [i, outfit] of missing.entries()) {
+      await startLook(ctx, outfit._id, i * MISSING_LOOKS_APART_MS)
+    }
+    return missing.length
+  },
+})
+
+// Deletes an outfit and its picture, and calls off anything still to be done
+// for it. Unlike items.deleteItem, it leaves every piece in it alone: an
+// outfit only holds references to items that stay in the closet.
 export const deleteOutfit = mutation({
   args: { device: v.string(), id: v.id("outfits") },
   handler: async (ctx, args) => {
     const outfit = await ctx.db.get(args.id)
     if (!owns(outfit, ownerOf(args.device))) return
+    for (const job of [outfit.lookJob, outfit.analysisJob]) {
+      if (job && (await ctx.db.system.get("_scheduled_functions", job))?.state.kind === "pending") {
+        await ctx.scheduler.cancel(job)
+      }
+    }
+    if (outfit.lookImageId) await ctx.storage.delete(outfit.lookImageId)
     await ctx.db.delete(args.id)
+  },
+})
+
+// A new picture for an outfit, from convex/look.ts. It replaces the last one,
+// which is deleted. If the outfit's been deleted while it was being made,
+// the picture goes too.
+export const saveLook = internalMutation({
+  args: { id: v.id("outfits"), storageId: v.id("_storage") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const outfit = await ctx.db.get(args.id)
+    if (!outfit) {
+      await ctx.storage.delete(args.storageId)
+      return null
+    }
+    if (outfit.lookImageId && outfit.lookImageId !== args.storageId) await ctx.storage.delete(outfit.lookImageId)
+    await ctx.db.patch("outfits", args.id, { lookImageId: args.storageId, lookError: undefined })
+    return null
+  },
+})
+
+// Why an outfit's picture couldn't be made. Any picture it had stays.
+export const lookFailed = internalMutation({
+  args: { id: v.id("outfits"), error: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (await ctx.db.get(args.id)) await ctx.db.patch("outfits", args.id, { lookError: args.error })
+    return null
+  },
+})
+
+// Why an outfit couldn't be rated. Any rating it had stays.
+export const analysisFailed = internalMutation({
+  args: { id: v.id("outfits"), error: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (await ctx.db.get(args.id)) await ctx.db.patch("outfits", args.id, { analysisError: args.error })
+    return null
   },
 })
 
@@ -204,6 +364,8 @@ export const saveOutfitAnalysis = internalMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { id, ...analysis } = args
+    // Deleted while it was being rated.
+    if (!(await ctx.db.get(id))) return null
     await ctx.db.patch("outfits", id, {
       ...analysis,
       // What a rating from before the three scores left behind.
@@ -211,6 +373,7 @@ export const saveOutfitAnalysis = internalMutation({
       biggestStrength: undefined,
       biggestWeakness: undefined,
       highestImpactImprovement: undefined,
+      analysisError: undefined,
       analyzedAt: Date.now(),
     })
     return null
