@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { LOOK_BLEND } from "@/components/OutfitModel"
+import { useToday, wornWhen } from "../wear"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
 
@@ -48,6 +49,10 @@ export default function OutfitDetailPage() {
   // it was started, and after a reload too.
   const requestAnalysis = useDeviceMutation(api.outfits.requestAnalysis)
   const requestLook = useDeviceMutation(api.outfits.requestLook)
+  const toggleFavorite = useDeviceMutation(api.outfits.toggleFavorite)
+  const setWornToday = useDeviceMutation(api.outfits.setWornToday)
+  const today = useToday()
+  const [settingWorn, setSettingWorn] = useState(false)
   const [askedToAnalyze, setAskedToAnalyze] = useState(false)
   const [askedForLook, setAskedForLook] = useState(false)
   const [activeTab, setActiveTab] = useState<Tab>("strengths")
@@ -73,6 +78,18 @@ export default function OutfitDetailPage() {
       console.error(err)
     } finally {
       setAskedToAnalyze(false)
+    }
+  }
+
+  async function handleWorn() {
+    if (!outfit) return
+    setSettingWorn(true)
+    try {
+      await setWornToday({ id, today, worn: !(outfit.lastWornAt !== undefined && outfit.lastWornAt >= today) })
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setSettingWorn(false)
     }
   }
 
@@ -104,6 +121,7 @@ export default function OutfitDetailPage() {
   }
 
   const analyzing = askedToAnalyze || outfit.analyzing
+  const wornToday = today > 0 && outfit.lastWornAt !== undefined && outfit.lastWornAt >= today
   const makingLook = askedForLook || outfit.lookMaking
   const title = outfit.name ?? outfit.pieces.map((piece) => piece.code).join(" · ")
 
@@ -126,14 +144,11 @@ export default function OutfitDetailPage() {
             {/* The outfit's picture, the builder's model wearing it (convex/look.ts),
                 above the pieces it's made from. */}
             <div className="animate-fade-in-up flex w-full max-w-xl flex-col items-center gap-3">
-              {/* With a picture, the page's own colour: the picture blends
-                  into what's behind it (LOOK_BLEND), and the fade-in makes
-                  this its own layer, so the page's colour has to be here. */}
-              <div
-                className={`relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden ${
-                  outfit.lookImageUrl ? "bg-white dark:bg-neutral-950" : "bg-neutral-50 dark:bg-neutral-900"
-                }`}
-              >
+              {/* The stage: dark in both themes, as the picture is drawn in
+                  light on dark and blends into what's behind it (LOOK_BLEND).
+                  The fade-in makes this its own layer, so the colour has to be
+                  here. In the dark it's the page's own, so it doesn't show. */}
+              <div className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded-2xl bg-neutral-950">
                 {outfit.lookImageUrl ? (
                   <img
                     key={outfit.lookImageUrl}
@@ -142,14 +157,12 @@ export default function OutfitDetailPage() {
                     className={`animate-fade-in h-full w-full object-contain ${LOOK_BLEND}`}
                   />
                 ) : (
-                  <span
-                    className={`text-xs tracking-widest text-black/30 dark:text-white/30 ${makingLook ? "animate-pulse" : ""}`}
-                  >
+                  <span className={`text-xs tracking-widest text-white/40 ${makingLook ? "animate-pulse" : ""}`}>
                     {makingLook ? "GENERATING LOOK..." : "NO LOOK YET"}
                   </span>
                 )}
                 {makingLook && outfit.lookImageUrl && (
-                  <span className="pointer-events-none absolute inset-x-0 bottom-0 animate-pulse bg-white/85 py-2 text-center text-[10px] tracking-[0.2em] text-black/60 dark:bg-neutral-900/85 dark:text-white/60">
+                  <span className="pointer-events-none absolute inset-x-0 bottom-4 animate-pulse text-center text-[10px] tracking-[0.2em] text-white/70">
                     GENERATING A NEW LOOK...
                   </span>
                 )}
@@ -209,12 +222,55 @@ export default function OutfitDetailPage() {
         <div className="no-scrollbar flex flex-1 flex-col justify-start gap-6 overflow-y-auto px-8 pt-14 pb-14 md:pt-28">
           <div>
             <p className="text-xs tracking-widest text-black/40 dark:text-white/40">OUTFIT</p>
-            <h1 className="mt-1 text-2xl tracking-wide">{title}</h1>
+            <div className="mt-1 flex items-start justify-between gap-4">
+              <h1 className="text-2xl tracking-wide">{title}</h1>
+              {/* The bookmark: FAVORITES on the outfits page. */}
+              <button
+                type="button"
+                onClick={() => toggleFavorite({ id }).catch((error) => console.error(error))}
+                aria-label={outfit.favorite ? "Remove from favorites" : "Add to favorites"}
+                aria-pressed={outfit.favorite === true}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/15 transition-colors hover:border-black/40 dark:border-white/15 dark:hover:border-white/40"
+              >
+                <svg viewBox="0 0 24 24" fill={outfit.favorite ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden className="h-[18px] w-[18px]">
+                  <path d="M6.5 3.5h11v17L12 16.2l-5.5 4.3v-17z" />
+                </svg>
+              </button>
+            </div>
             {outfit.description && (
               <p className="mt-2 text-sm text-black/60 dark:text-white/60">
                 {outfit.description}
               </p>
             )}
+
+            {/* WORE IT TODAY: RECENTLY WORN on the outfits page, and a wear
+                for each piece. Pressed again the same day, it takes it back. */}
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <button
+                type="button"
+                onClick={handleWorn}
+                disabled={today === 0 || settingWorn}
+                aria-pressed={wornToday}
+                className={`flex h-9 items-center gap-2 rounded-full border px-4 text-[10px] tracking-[0.2em] transition-colors disabled:opacity-50 ${
+                  wornToday
+                    ? "border-black bg-black text-white dark:border-white dark:bg-white dark:text-black"
+                    : "border-black/20 hover:border-black/50 dark:border-white/25 dark:hover:border-white/60"
+                }`}
+              >
+                {wornToday && (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="h-3.5 w-3.5">
+                    <path d="M5 12l5 5L20 7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+                {wornToday ? "WORN TODAY" : "WORE IT TODAY"}
+              </button>
+              {outfit.lastWornAt !== undefined && today > 0 && (
+                <p className="text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">
+                  {(outfit.timesWorn ?? 0) === 1 ? "WORN ONCE" : `WORN ${outfit.timesWorn ?? 0} TIMES`}
+                  {wornToday ? "" : ` · LAST ${wornWhen(outfit.lastWornAt, today)}`}
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-col gap-2 text-xs tracking-widest">

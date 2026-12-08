@@ -1,11 +1,11 @@
 // Copies the outfit builder's line drawing (public/outfit-model/*.png) into
 // convex/outfitModel.ts, where the server can read it: it's the body and pose
-// an outfit's picture is made in (convex/look.ts). With it goes
-// public/outfit-model/look-style.png, the example of how that picture is
-// drawn. Convex functions can't read the Next.js public folder, so these
-// travel with them.
+// an outfit's picture is made in (convex/look.ts). With it go head.png, the
+// top of the head for when no hat's worn, and look-style.png, the example of
+// how that picture is drawn. Convex functions can't read the Next.js public
+// folder, so these travel with them.
 //
-// Run it after changing either:
+// Run it after changing any of them:
 //   node scripts/embed-outfit-model.mjs
 
 import { readFile, writeFile } from "node:fs/promises"
@@ -31,9 +31,13 @@ await writeFile(
     ...entries,
     "]",
     "",
+    "// The top of the head, for when no hat's worn: the cap layer covers it. A PNG",
+    "// (base64), the same size as the layers.",
+    `export const OUTFIT_MODEL_BARE_HEAD: string = ${JSON.stringify(await base64("head"))}`,
+    "",
     "// How an outfit's picture is drawn: an example, a PNG (base64), 255x510.",
     `export const OUTFIT_LOOK_STYLE: string = ${JSON.stringify(await base64("look-style"))}`,
     "",
   ].join("\n")
 )
-console.log(`Wrote convex/outfitModel.ts (${LAYERS.length} layers and the style example)`)
+console.log(`Wrote convex/outfitModel.ts (${LAYERS.length} layers, the bare head and the style example)`)

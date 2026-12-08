@@ -42,9 +42,11 @@ async function startAnalysis(ctx: MutationCtx, id: Id<"outfits">) {
 }
 
 // The kind of picture an outfit gets now. 1: a mannequin on white. 2: the
-// outfit builder's model, drawn the way the builder draws it in the dark. An
-// outfit whose picture is of an older kind gets a new one (makeMissingLooks).
-export const LOOK_VERSION = 2
+// outfit builder's model, drawn the way the builder draws it in the dark, in
+// greys. 3: the same, in the pieces' own colours, with only the accessories
+// the outfit has. An outfit whose picture is of an older kind gets a new one
+// (makeMissingLooks).
+export const LOOK_VERSION = 3
 
 // What the pages need to know about an outfit's picture: the picture,
 // whether a new one's being made, and whether it's of an older kind.
@@ -113,6 +115,8 @@ export const getAllOutfits = query({
           hoodieImageUrl,
           jacketImageUrl,
           accessoryImageUrls,
+          // What the outfits page counts: its pieces still in the closet.
+          pieceCount: [shirt, pants, shoes, hoodie, jacket, ...accessories].filter(Boolean).length,
           // The outfit's picture, its icon on the outfits page, and whether
           // one is on its way.
           ...(await lookStatus(ctx, outfit)),
@@ -246,6 +250,52 @@ export const createOutfit = mutation({
     await startAnalysis(ctx, id)
     await startLook(ctx, id)
     return id
+  },
+})
+
+// The bookmark on an outfit: FAVORITES on the outfits page.
+export const toggleFavorite = mutation({
+  args: { device: v.string(), id: v.id("outfits") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const outfit = await ctx.db.get(args.id)
+    if (!owns(outfit, ownerOf(args.device))) throw new ConvexError("Outfit not found")
+    await ctx.db.patch("outfits", args.id, { favorite: !outfit.favorite })
+    return null
+  },
+})
+
+// WORE IT TODAY on an outfit's page, and pressing it again to take it back.
+// Wearing an outfit is a wear for each of its pieces too (their Times worn).
+// `today` is when the day began where you are, so that a day's wear counts
+// once however often it's pressed.
+export const setWornToday = mutation({
+  args: { device: v.string(), id: v.id("outfits"), today: v.number(), worn: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
+    const outfit = await ctx.db.get(args.id)
+    if (!owns(outfit, owner)) throw new ConvexError("Outfit not found")
+    // A day starts at most a day and a bit ago, wherever you are.
+    const now = Date.now()
+    if (args.today > now + 5 * 60 * 1000 || args.today < now - 26 * 60 * 60 * 1000) {
+      throw new ConvexError("That isn't today")
+    }
+    const wornToday = outfit.lastWornAt !== undefined && outfit.lastWornAt >= args.today
+    if (args.worn === wornToday) return null
+    await ctx.db.patch(
+      "outfits",
+      args.id,
+      args.worn
+        ? { lastWornAt: now, previousWornAt: outfit.lastWornAt, timesWorn: (outfit.timesWorn ?? 0) + 1 }
+        : { lastWornAt: outfit.previousWornAt, previousWornAt: undefined, timesWorn: Math.max(0, (outfit.timesWorn ?? 0) - 1) }
+    )
+    for (const piece of await piecesOf(ctx, owner, outfit)) {
+      const item = await ctx.db.get(piece._id)
+      if (!item) continue
+      await ctx.db.patch(piece._id, { timesWorn: Math.max(0, (item.timesWorn ?? 0) + (args.worn ? 1 : -1)) })
+    }
+    return null
   },
 })
 

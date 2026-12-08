@@ -6,20 +6,136 @@ import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import MenuPanel from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon, TrashIcon } from "@/components/HeaderActionButton"
-import { LOOK_BLEND } from "@/components/OutfitModel"
+import { LOOK_BLEND, OutfitModel } from "@/components/OutfitModel"
+import { useToday, wornWhen } from "./wear"
 
-// SORT BY options, in the order they appear in the dropdown. Deliberately
-// shorter than the closet's list — an outfit has far fewer sortable
-// attributes than a garment, and offering a COLOR sort here would mean
-// inventing a colour for a set of four pieces.
-type SortMode = "RECENTLY_ADDED" | "OLDEST" | "HIGHEST_RATED" | "NAME"
+// The outfits page: the outfits as cards, each its picture (the builder's
+// model wearing it, convex/look.ts) over its name and how many pieces it has,
+// in four tabs. FAVORITES are the bookmarked ones; COLLECTIONS are grouped
+// by the style their analysis gave them; RECENTLY WORN are the ones you've
+// pressed WORE IT TODAY on, last worn first.
+type Tab = "ALL" | "FAVORITES" | "COLLECTIONS" | "WORN"
 
-const sortOptions: { key: SortMode; label: string }[] = [
-  { key: "RECENTLY_ADDED", label: "RECENTLY ADDED" },
-  { key: "OLDEST", label: "OLDEST" },
-  { key: "HIGHEST_RATED", label: "HIGHEST RATED" },
-  { key: "NAME", label: "NAME" },
+const TABS: { key: Tab; label: string }[] = [
+  { key: "ALL", label: "ALL OUTFITS" },
+  { key: "FAVORITES", label: "FAVORITES" },
+  { key: "COLLECTIONS", label: "COLLECTIONS" },
+  { key: "WORN", label: "RECENTLY WORN" },
 ]
+
+type Outfit = NonNullable<ReturnType<typeof useDeviceQuery<typeof api.outfits.getAllOutfits>>>[number]
+
+function BookmarkIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden className="h-5 w-5">
+      <path d="M6.5 3.5h11v17L12 16.2l-5.5 4.3v-17z" />
+    </svg>
+  )
+}
+
+// What a tab with nothing in it says, and how to change that.
+function EmptyTab({ title, hint }: { title: string; hint: string }) {
+  return (
+    <div className="animate-fade-in flex flex-col items-center justify-center gap-3 py-24 text-center">
+      <p className="text-xs tracking-[0.2em]">{title}</p>
+      <p className="max-w-[320px] text-sm text-black/45 dark:text-white/45">{hint}</p>
+    </div>
+  )
+}
+
+function OutfitCard({
+  outfit,
+  index,
+  subtitle,
+  deleteMode,
+  pendingDelete,
+  onDelete,
+  onFavorite,
+}: {
+  outfit: Outfit
+  index: number
+  subtitle: string
+  deleteMode: boolean
+  pendingDelete: boolean
+  onDelete: () => void
+  onFavorite: () => void
+}) {
+  const name = outfit.name ?? "Untitled outfit"
+  // Same three-state rule as the closet tiles: pinned visible while this
+  // outfit's confirm dialog is open (moving the mouse toward the dialog would
+  // otherwise drop :hover), hover-only in delete mode, and inert otherwise.
+  const overlay = pendingDelete ? "opacity-100" : deleteMode ? "opacity-0 group-hover:opacity-100" : "pointer-events-none opacity-0"
+  return (
+    <Link
+      href={`/outfits/${outfit._id}`}
+      className="group relative animate-fade-in-up flex flex-col rounded-xl border border-black/10 bg-white p-2.5 transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] dark:border-white/10 dark:bg-[#0e0e0e]"
+      style={{ animationDelay: `${index * 50}ms` }}
+    >
+      {/* The stage: dark in both themes, as the picture is drawn in light on
+          dark, and it's what the picture blends into (LOOK_BLEND). In the
+          dark it's the card's own colour, so the card is all one piece. */}
+      <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-[#0e0e0e]">
+        {outfit.lookImageUrl ? (
+          // Keyed on the picture, so a new one fades in over the last.
+          <img
+            key={outfit.lookImageUrl}
+            src={outfit.lookImageUrl}
+            alt=""
+            className={`animate-fade-in h-full w-full object-contain ${LOOK_BLEND}`}
+          />
+        ) : (
+          // Until it has its picture: the builder's drawing, faint, in the
+          // same place the figure will stand.
+          <div className="flex h-full items-center justify-center py-[5%] opacity-35 invert">
+            <OutfitModel lit={null} worn={() => false} label="" className="h-full" />
+          </div>
+        )}
+        {outfit.lookMaking && (
+          <span className="pointer-events-none absolute inset-x-0 bottom-3 animate-pulse text-center text-[9px] tracking-[0.25em] text-white/70">
+            GENERATING LOOK
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            onFavorite()
+          }}
+          aria-label={outfit.favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
+          aria-pressed={outfit.favorite === true}
+          className="absolute right-1.5 top-1.5 z-[1] flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition-colors hover:text-white"
+        >
+          <BookmarkIcon filled={outfit.favorite === true} />
+        </button>
+      </div>
+
+      <div className="px-1.5 pb-1.5 pt-4">
+        <p className="truncate text-[12px] uppercase tracking-[0.15em] sm:text-[13px]">{name}</p>
+        <p className="mt-1.5 text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">{subtitle}</p>
+      </div>
+
+      {/* Delete affordance. pointer-events-none rather than `disabled` when
+          delete mode is off: a disabled button swallows the click instead of
+          letting it through to the card's link. */}
+      <button
+        type="button"
+        tabIndex={deleteMode ? 0 : -1}
+        onClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          onDelete()
+        }}
+        aria-label={`Delete ${name}`}
+        className={`absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-white/80 transition-opacity duration-150 ease-out dark:bg-black/80 ${overlay}`}
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-12 w-12 text-neutral-700 dark:text-white">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-8 0v12a2 2 0 002 2h6a2 2 0 002-2V7H8z" />
+        </svg>
+      </button>
+    </Link>
+  )
+}
 
 // The outfits page with no outfits on it: a hanger, what's missing, and the
 // two ways forward. Adding pieces opens the closet's Add Item form (/?add=1).
@@ -89,6 +205,19 @@ export default function OutfitsPage() {
   const closetPieces = useDeviceQuery(api.items.getAllItems, outfits?.length === 0 ? {} : "skip")
   const deleteOutfit = useDeviceMutation(api.outfits.deleteOutfit)
   const makeMissingLooks = useDeviceMutation(api.outfits.makeMissingLooks)
+  const toggleFavorite = useDeviceMutation(api.outfits.toggleFavorite)
+  const today = useToday()
+
+  const [tab, setTab] = useState<Tab>("ALL")
+  // Header state, mirroring the closet page so the two tabs behave
+  // identically: same controls, same spots, same interactions.
+  const [deleteMode, setDeleteMode] = useState(false)
+  // Bumped on every trash click, independent of deleteMode itself. Used only
+  // as a remount key so the press animation restarts from frame 0 even on two
+  // rapid clicks in a row. Same technique as the closet page's trash button.
+  const [trashPressCount, setTrashPressCount] = useState(0)
+  const [outfitPendingDelete, setOutfitPendingDelete] = useState<Outfit | null>(null)
+  const [isDeletingOutfit, setIsDeletingOutfit] = useState(false)
 
   // Outfits saved before there were pictures, or while Cloudflare wasn't set
   // up, or whose picture is an older kind, get a new one in the background
@@ -102,88 +231,6 @@ export default function OutfitsPage() {
     askedForMissingLooks.current = true
     makeMissingLooks().catch((error) => console.error(error))
   }, [outfits, makeMissingLooks])
-
-  // Header state, mirroring the closet page so the two tabs behave
-  // identically — same controls, same spots, same interactions.
-  const [deleteMode, setDeleteMode] = useState(false)
-  // Bumped on every trash click, independent of deleteMode itself. Used only
-  // as a remount key so the press animation restarts from frame 0 even on two
-  // rapid clicks in a row; the red/black colour change is driven by
-  // deleteMode. Same technique as the closet page's trash button.
-  const [trashPressCount, setTrashPressCount] = useState(0)
-  const [sortMode, setSortMode] = useState<SortMode>("RECENTLY_ADDED")
-  const [showSortMenu, setShowSortMenu] = useState(false)
-  const sortContainerRef = useRef<HTMLDivElement>(null)
-  const [showKindMenu, setShowKindMenu] = useState(false)
-  const [activeKindFilter, setActiveKindFilter] = useState<string | null>(null)
-
-  const [outfitPendingDelete, setOutfitPendingDelete] = useState<
-    NonNullable<typeof outfits>[number] | null
-  >(null)
-  const [isDeletingOutfit, setIsDeletingOutfit] = useState(false)
-
-  // Collapses the SORT BY dropdown on an outside click — same behaviour as
-  // the closet page's. (The PIECE ANALYTICS bubble on the item page
-  // deliberately does NOT do this; a menu you open to make one choice should
-  // get out of the way, a panel you read alongside other things shouldn't.)
-  useEffect(() => {
-    if (!showSortMenu) return
-    function handleClickOutside(e: MouseEvent) {
-      if (sortContainerRef.current && !sortContainerRef.current.contains(e.target as Node)) {
-        setShowSortMenu(false)
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside)
-    return () => document.removeEventListener("mousedown", handleClickOutside)
-  }, [showSortMenu])
-
-  // Filter options come from the outfits themselves rather than from the
-  // fixed vocabulary the analyzer picks from (minimal, streetwear, workwear,
-  // …). Listing all twelve would mean most of them match nothing and filter
-  // to an empty grid; deriving them means every option in the row is one you
-  // can actually select and get results for. Outfits analysed before `kind`
-  // existed simply don't contribute an option.
-  const kindOptions = Array.from(
-    new Set((outfits ?? []).map((outfit) => outfit.kind).filter(Boolean) as string[])
-  ).sort()
-
-  // A filter can be left pointing at a kind that no longer exists — delete
-  // the last "workwear" outfit and the filter would silently show nothing
-  // with no way to tell why. Clearing it is better than rendering an empty
-  // grid under a filter the row can't even display any more.
-  useEffect(() => {
-    if (activeKindFilter && !kindOptions.includes(activeKindFilter)) {
-      setActiveKindFilter(null)
-    }
-  }, [activeKindFilter, kindOptions])
-
-  const visibleOutfits = (outfits ?? [])
-    .filter((outfit) => activeKindFilter === null || outfit.kind === activeKindFilter)
-    .sort((a, b) => {
-      switch (sortMode) {
-        case "OLDEST":
-          return a.createdAt - b.createdAt
-        case "HIGHEST_RATED":
-          // Unrated outfits sort last rather than as zero-rated, so a grid
-          // that's mostly unanalysed doesn't bury the rated ones underneath.
-          return (b.rating ?? -1) - (a.rating ?? -1)
-        case "NAME": {
-          const aName = (a.name ?? "").toLowerCase()
-          const bName = (b.name ?? "").toLowerCase()
-          return aName.localeCompare(bName)
-        }
-        case "RECENTLY_ADDED":
-        default:
-          return b.createdAt - a.createdAt
-      }
-    })
-
-  // Changing sort or filter reuses the same DOM nodes, so the tiles' entrance
-  // animation would never replay and the grid would silently rearrange.
-  // Prefixing each key with a value that changes with the view forces a
-  // remount, and a fresh node restarts a CSS animation from frame 0. Same
-  // mechanism as the closet grid.
-  const gridEpoch = `${activeKindFilter ?? ""}|${sortMode}`
 
   async function handleConfirmDelete() {
     if (!outfitPendingDelete) return
@@ -199,106 +246,89 @@ export default function OutfitsPage() {
     }
   }
 
+  const newestFirst = [...(outfits ?? [])].sort((a, b) => b.createdAt - a.createdAt)
+  const pieces = (outfit: Outfit) => (outfit.pieceCount === 1 ? "1 PIECE" : `${outfit.pieceCount} PIECES`)
+
+  // A grid of cards. Keyed with the tab too, so switching tabs plays the
+  // cards' entrance again rather than silently rearranging them.
+  const grid = (list: Outfit[], subtitle: (outfit: Outfit) => string = pieces, offset = 0) => (
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      {list.map((outfit, i) => (
+        <OutfitCard
+          key={`${tab}-${outfit._id}`}
+          outfit={outfit}
+          index={offset + i}
+          subtitle={subtitle(outfit)}
+          deleteMode={deleteMode}
+          pendingDelete={outfitPendingDelete?._id === outfit._id}
+          onDelete={() => setOutfitPendingDelete(outfit)}
+          onFavorite={() => toggleFavorite({ id: outfit._id }).catch((error) => console.error(error))}
+        />
+      ))}
+    </div>
+  )
+
+  function content() {
+    if (tab === "FAVORITES") {
+      const favorites = newestFirst.filter((outfit) => outfit.favorite)
+      return favorites.length > 0
+        ? grid(favorites)
+        : <EmptyTab title="NO FAVORITES YET" hint="Tap the bookmark on an outfit to keep it here." />
+    }
+    if (tab === "COLLECTIONS") {
+      // By the style the analysis gave each outfit (convex/analyzeOutfit.ts),
+      // the biggest first; those not analyzed yet go last.
+      const byKind = new Map<string, Outfit[]>()
+      for (const outfit of newestFirst) {
+        const kind = outfit.kind ?? ""
+        byKind.set(kind, [...(byKind.get(kind) ?? []), outfit])
+      }
+      const kinds = [...byKind.keys()].sort((a, b) =>
+        a === "" ? 1 : b === "" ? -1 : byKind.get(b)!.length - byKind.get(a)!.length || a.localeCompare(b)
+      )
+      let offset = 0
+      return (
+        <div className="flex flex-col gap-10">
+          {kinds.map((kind) => {
+            const list = byKind.get(kind)!
+            const section = (
+              <section key={kind || "none"} aria-label={kind || "Not analyzed yet"} className="flex flex-col gap-4">
+                <h2 className="flex items-baseline gap-3 text-xs uppercase tracking-[0.2em]">
+                  {kind || "Not analyzed yet"}
+                  <span className="text-black/40 dark:text-white/40">{list.length}</span>
+                </h2>
+                {grid(list, pieces, offset)}
+              </section>
+            )
+            offset += list.length
+            return section
+          })}
+        </div>
+      )
+    }
+    if (tab === "WORN") {
+      const worn = newestFirst
+        .filter((outfit) => outfit.lastWornAt !== undefined)
+        .sort((a, b) => b.lastWornAt! - a.lastWornAt!)
+      return worn.length > 0
+        ? grid(worn, (outfit) => `WORN ${wornWhen(outfit.lastWornAt!, today)}`)
+        : <EmptyTab title="NOTHING WORN YET" hint="Press WORE IT TODAY on an outfit's page, and it'll show up here." />
+    }
+    return grid(newestFirst)
+  }
+
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-white text-black dark:bg-neutral-950 dark:text-white">
-      {/* Header mirrors the closet page exactly: same py-3, same left group at
-          gap-7 holding menu + filter + SORT BY, same right group at gap-6, and
-          no bottom rule. Keeping the two tabs identical is the whole point —
-          the menu button shouldn't move when you switch between them. */}
-      {/* Pinned to the same literal as the closet, item and Sizing Help
-          headers rather than left to padding plus whatever the tallest child
-          happens to be. It had been py-3, which worked out at about 45px
-          against those pages' 72 — so the menu button already jumped when you
-          switched tabs, and dropping a 36px disc in here would have moved it
-          again. One number, shared, can't drift. */}
-      <header className="flex h-[72px] items-center justify-between px-8">
+      {/* Pinned to the same 72px as the closet, item and Sizing Help headers,
+          so the menu button doesn't move when you switch tabs. */}
+      <header className="flex h-[72px] shrink-0 items-center justify-between px-8">
         <div className="flex items-center gap-7">
           <MenuPanel />
-
-          {/* Filter — grouped with SORT BY because both change the VIEW of the
-              outfits, while trash and NEW OUTFIT change the outfits
-              themselves. Hidden entirely until at least one outfit carries a
-              kind, since a filter with nothing to filter by is just a dead
-              control. */}
-          {kindOptions.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setShowKindMenu((prev) => !prev)}
-              aria-label={showKindMenu ? "Hide kind filter" : "Filter by kind"}
-              aria-pressed={showKindMenu}
-              className={`inline-flex items-center justify-center transition-colors duration-200 ${
-                showKindMenu || activeKindFilter
-                  ? "text-black dark:text-white"
-                  : "text-black/60 hover:text-black dark:text-white/60 dark:hover:text-white"
-              }`}
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                className="h-5 w-5"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 5h16l-6 7.5V18l-4 2v-7.5L4 5z" />
-              </svg>
-            </button>
-          )}
-
-          <div ref={sortContainerRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setShowSortMenu((prev) => !prev)}
-              aria-haspopup="listbox"
-              aria-expanded={showSortMenu}
-              /* pb-1 for the same reason as the closet page's SORT BY: it
-                 aligns this text with controls that carry bottom padding of
-                 their own. Kept here so the two tabs' headers sit on the same
-                 baseline when you switch between them. */
-              className={`shrink-0 pb-1 text-xs tracking-widest transition-colors duration-200 ${
-                showSortMenu
-                  ? "text-black dark:text-white"
-                  : "text-black/60 hover:text-black dark:text-white/60 dark:hover:text-white"
-              }`}
-            >
-              SORT BY
-            </button>
-
-            <div
-              role="listbox"
-              className={`absolute left-0 top-full z-20 mt-2 w-44 origin-top-left border border-black/10 bg-white py-1 shadow-lg transition-all duration-150 ease-out dark:border-white/10 dark:bg-neutral-900 ${
-                showSortMenu ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"
-              }`}
-            >
-              {sortOptions.map((option) => (
-                <button
-                  key={option.key}
-                  type="button"
-                  role="option"
-                  aria-selected={option.key === sortMode}
-                  onClick={() => {
-                    setSortMode(option.key)
-                    setShowSortMenu(false)
-                  }}
-                  className={`block w-full px-3 py-2 text-left text-xs tracking-widest transition-colors duration-200 ${
-                    option.key === sortMode
-                      ? "text-black font-medium dark:text-white"
-                      : "text-black/50 hover:text-black dark:text-white/50 dark:hover:text-white"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <h1 className="text-xs tracking-[0.2em]">OUTFITS</h1>
         </div>
 
-        {/* Circular actions, matching the closet page exactly — same
-            component, same gap, same order, so the pair doesn't move or
-            change shape when you switch tabs. */}
+        {/* Circular actions, matching the closet page exactly. */}
         <div className="flex items-center gap-3">
-          {/* Toggles delete mode. Identical to the closet page's, including
-              the press animation — the only difference is what it deletes. */}
           <HeaderActionButton
             label={deleteMode ? "DONE" : "DELETE"}
             ariaLabel={deleteMode ? "Exit delete mode" : "Delete outfits"}
@@ -309,198 +339,60 @@ export default function OutfitsPage() {
               setTrashPressCount((count) => count + 1)
             }}
           >
-            {/* Keyed on trashPressCount to force a remount per click — a fresh
-                DOM node always restarts the animation from frame 0, which a
-                class toggle can't guarantee for two rapid clicks. The class is
-                withheld until the first real click so the icon's first mount
-                on page load is silent. */}
-            <span
-              key={trashPressCount}
-              className={trashPressCount > 0 ? "animate-trash-press flex h-5 w-5" : "flex h-5 w-5"}
-            >
+            {/* Keyed on trashPressCount to restart the press animation on
+                every click; withheld until the first, so loading is silent. */}
+            <span key={trashPressCount} className={trashPressCount > 0 ? "animate-trash-press flex h-5 w-5" : "flex h-5 w-5"}>
               <TrashIcon />
             </span>
           </HeaderActionButton>
-
           <HeaderActionButton label="NEW OUTFIT" href="/outfits/new">
             <PlusIcon />
           </HeaderActionButton>
         </div>
       </header>
 
-      {/* Kind filter row — same collapsible grid-template-rows animation as the
-          closet's TYPE row, so it slides rather than pops. Clicking the active
-          kind clears the filter instead of needing a separate ALL option. */}
-      <div
-        className={`grid overflow-hidden transition-[grid-template-rows] duration-300 ease-out ${
-          showKindMenu ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-        }`}
-      >
-        <div className="overflow-hidden">
-          <nav className="flex flex-wrap items-center gap-6 px-8 pt-1 pb-3">
-            {kindOptions.map((kind) => (
+      {outfits === undefined || (outfits.length === 0 && closetPieces === undefined) ? (
+        <p className="px-8 pt-4 text-sm text-black/40 dark:text-white/40">Loading...</p>
+      ) : outfits.length === 0 ? (
+        <div className="no-scrollbar flex-1 overflow-y-auto px-8 pb-14">
+          <EmptyOutfits closetEmpty={closetPieces?.length === 0} />
+        </div>
+      ) : (
+        <>
+          {/* The tabs: sideways only, like the closet's categories on a phone. */}
+          <nav
+            aria-label="Outfits"
+            className="no-scrollbar mx-8 flex shrink-0 justify-start gap-8 overflow-x-auto overflow-y-hidden border-b border-black/10 sm:justify-center sm:gap-16 dark:border-white/10"
+          >
+            {TABS.map(({ key, label }) => (
               <button
-                key={kind}
-                onClick={() => setActiveKindFilter((prev) => (prev === kind ? null : kind))}
-                className={`text-xs uppercase tracking-widest transition-colors duration-200 ${
-                  kind === activeKindFilter
-                    ? "text-black font-medium dark:text-white"
-                    : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                aria-pressed={tab === key}
+                className={`relative shrink-0 whitespace-nowrap pb-4 pt-3 text-[11px] tracking-[0.2em] transition-colors duration-200 ${
+                  tab === key
+                    ? "text-black dark:text-white"
+                    : "text-black/45 hover:text-black/75 dark:text-white/45 dark:hover:text-white/75"
                 }`}
               >
-                {kind}
+                {label}
+                <span
+                  className={`absolute inset-x-0 -bottom-px h-px origin-center bg-black transition-transform duration-300 dark:bg-white ${
+                    tab === key ? "scale-x-100" : "scale-x-0"
+                  }`}
+                />
               </button>
             ))}
           </nav>
-        </div>
-      </div>
 
-      <div className="no-scrollbar flex-1 overflow-y-auto px-8 pb-14">
-        {outfits === undefined || (outfits.length === 0 && closetPieces === undefined) ? (
-          <p className="pt-4 text-sm text-black/40 dark:text-white/40">Loading...</p>
-        ) : outfits.length === 0 ? (
-          <EmptyOutfits closetEmpty={closetPieces?.length === 0} />
-        ) : visibleOutfits.length === 0 ? (
-          // Distinct from "No outfits yet" — you have outfits, the filter just
-          // hides them all. Saying so, and offering the way out, beats an
-          // empty grid that looks like data loss.
-          <div className="animate-fade-in flex h-full flex-col items-center justify-center gap-3 text-center">
-            <p className="text-sm text-black/40 dark:text-white/40">
-              No {activeKindFilter} outfits.
-            </p>
-            <button
-              type="button"
-              onClick={() => setActiveKindFilter(null)}
-              className="text-xs tracking-widest text-black/60 hover:text-black dark:text-white/60 dark:hover:text-white"
-            >
-              CLEAR FILTER
-            </button>
+          <div className="no-scrollbar flex-1 overflow-y-auto px-8 pb-14 pt-8">
+            <div key={tab} className="animate-fade-in">
+              {content()}
+            </div>
           </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-4 pt-4 md:grid-cols-3">
-            {visibleOutfits.map((outfit, index) => {
-              const isPendingThisOutfit = outfitPendingDelete?._id === outfit._id
-              // Same three-state rule as the closet tiles: pinned visible
-              // while this outfit's confirm dialog is open (moving the mouse
-              // toward the dialog would otherwise drop :hover), hover-only in
-              // delete mode, and fully inert otherwise.
-              const overlayVisibilityClasses = isPendingThisOutfit
-                ? "opacity-100"
-                : deleteMode
-                  ? "opacity-0 group-hover:opacity-100"
-                  : "pointer-events-none opacity-0"
-
-              return (
-                <Link
-                  key={`${gridEpoch}-${outfit._id}`}
-                  href={`/outfits/${outfit._id}`}
-                  /* Every tile is the 3:4 of the outfit's picture, whether or
-                     not it has one yet, so the grid's rows stay even. */
-                  className="group relative animate-fade-in-up aspect-[3/4] w-full max-w-[400px] bg-neutral-100 p-1 transition-transform duration-150 hover:scale-[1.02] hover:shadow-md active:scale-[0.98] dark:bg-neutral-900"
-                  style={{ animationDelay: `${index * 60}ms` }}
-                >
-                  {outfit.lookImageUrl ? (
-                    // The outfit's picture: the builder's model wearing it
-                    // (convex/look.ts). Keyed on the picture, so a new one
-                    // fades in over the pieces or the last picture.
-                    <img
-                      key={outfit.lookImageUrl}
-                      src={outfit.lookImageUrl}
-                      alt=""
-                      className={`animate-fade-in h-full w-full object-contain ${LOOK_BLEND}`}
-                    />
-                  ) : (
-                    /* Until then, the pieces. 4fr / 1fr splits the tile into
-                       a 2x2 of garments and a narrow accessory strip down the
-                       right — accessories land at about 19% of the tile
-                       width, present without competing with the clothes. The
-                       column is always rendered, even with no accessories;
-                       the 2x2 already shows empty slots for outfits missing a
-                       jacket, so a reserved-but-empty strip is consistent
-                       with that. */
-                    <div className="grid h-full grid-cols-[4fr_1fr] gap-1">
-                      <div className="grid min-h-0 grid-cols-2 grid-rows-2 gap-1">
-                        {[
-                          outfit.shirtImageUrl,
-                          outfit.pantsImageUrl,
-                          outfit.shoesImageUrl,
-                          // One outerwear layer fits in the 2x2: the outer
-                          // one, or the hoodie when it's worn alone. A hoodie
-                          // under a jacket heads the strip beside it instead.
-                          outfit.jacketImageUrl ?? outfit.hoodieImageUrl,
-                        ]
-                          .filter(Boolean)
-                          .slice(0, 4)
-                          .map((url, i) => (
-                            <div key={i} className="min-h-0 overflow-hidden bg-white dark:bg-neutral-800">
-                              <img src={url as string} alt="" className="h-full w-full object-contain" />
-                            </div>
-                          ))}
-                      </div>
-
-                      {/* Accessories stack vertically and divide the column's
-                          height (flex-1 + min-h-0). Capped at 4 — beyond that
-                          each slice gets too short to read, and the cap
-                          matches the 2x2's own. */}
-                      <div className="flex min-h-0 flex-col gap-1">
-                        {[
-                          ...(outfit.jacketImageUrl && outfit.hoodieImageUrl ? [outfit.hoodieImageUrl] : []),
-                          ...(outfit.accessoryImageUrls ?? []),
-                        ]
-                          .slice(0, 4)
-                          .map((url, i) => (
-                            <div key={i} className="min-h-0 flex-1 overflow-hidden bg-white dark:bg-neutral-800">
-                              <img src={url} alt="" className="h-full w-full object-contain" />
-                            </div>
-                          ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Said while the picture's being made: on the pieces the
-                      first time, on the old picture when it's made again. */}
-                  {outfit.lookMaking && (
-                    <span className="pointer-events-none absolute inset-x-1 bottom-1 animate-pulse bg-white/85 py-1.5 text-center text-[9px] tracking-[0.2em] text-black/60 dark:bg-neutral-900/85 dark:text-white/60">
-                      GENERATING LOOK
-                    </span>
-                  )}
-
-                  {/* Delete affordance. pointer-events-none rather than
-                      `disabled` when delete mode is off — a disabled button
-                      swallows the click instead of letting it bubble to the
-                      surrounding Link, which would break navigation. */}
-                  <button
-                    type="button"
-                    tabIndex={deleteMode ? 0 : -1}
-                    onClick={(e) => {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      setOutfitPendingDelete(outfit)
-                    }}
-                    aria-label={`Delete ${outfit.name ?? "outfit"}`}
-                    className={`absolute inset-0 z-10 flex items-center justify-center bg-white/80 transition-opacity duration-150 ease-out dark:bg-black/80 ${overlayVisibilityClasses}`}
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      className="h-12 w-12 text-neutral-700 dark:text-white"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-8 0v12a2 2 0 002 2h6a2 2 0 002-2V7H8z"
-                      />
-                    </svg>
-                  </button>
-                </Link>
-              )
-            })}
-          </div>
-        )}
-      </div>
+        </>
+      )}
 
       {outfitPendingDelete && (
         <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">

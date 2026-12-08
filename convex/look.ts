@@ -5,16 +5,28 @@ import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { v } from "convex/values"
 import { decodeBase64, describeFailure, imageType, multipartBody, subjectOf, type CloudflareReply } from "./enhance"
-import { cutout, encodePng, isPng, layOut, lookStyleExample, outfitModelSketch, MAX_SIDE, type Cutout } from "./lookImages"
+import {
+  cutout,
+  encodePng,
+  isPng,
+  layOut,
+  lookStyleExample,
+  outfitModelSketch,
+  MAX_SIDE,
+  type Accessories,
+  type Cutout,
+} from "./lookImages"
 import { cloudflareKeys, LOOK_NOT_SET_UP } from "./outfits"
 
 // An outfit's picture: the outfit builder's model, in its exact stance,
-// wearing the outfit's own pieces, drawn the way the builder draws its model
-// in the dark (white lines with a soft glow, on black), with the clothes
-// shaded in greys. The outfits page shows it as the outfit's icon. Made when
-// an outfit is saved (outfits.createOutfit), again on request from the
-// outfit's page, and once for outfits saved before there were pictures or
-// whose picture is of an older kind (outfits.makeMissingLooks).
+// wearing the outfit's own pieces in their own colours, drawn the way the
+// builder draws its model in the dark (white lines with a soft glow, on
+// black). The model wears what the outfit has and nothing else: the drawing
+// it's posed on leaves off any hat, bag or chain the outfit doesn't have.
+// The outfits page shows it as the outfit's icon. Made when an outfit is
+// saved (outfits.createOutfit), again on request from the outfit's page, and
+// once for outfits saved before there were pictures or whose picture is of an
+// older kind (outfits.makeMissingLooks).
 //
 // It's Cloudflare's FLUX.2 [klein] 4B, the same model and account as ENHANCE
 // PHOTOS (convex/enhance.ts), which takes up to four pictures to work from,
@@ -22,7 +34,9 @@ import { cloudflareKeys, LOOK_NOT_SET_UP } from "./outfits"
 //
 //   1. the builder's drawing as it shows in the dark: the figure, its stance,
 //      and where it stands in the picture
-//   2. an example of the finished drawing (public/outfit-model/look-style.png)
+//   2. an example of the line and light it's drawn with, from the outfits
+//      mockup (public/outfit-model/look-style.png), cut off below the cap
+//      so the cap isn't copied too
 //   3. the clothes: shirt, hoodie, jacket and pants
 //   4. the footwear, with any hat, chain and bag
 //
@@ -89,6 +103,13 @@ function wornAs(piece: Piece, pieces: Piece[]): string {
   return ""
 }
 
+// Which of the drawing's accessories the outfit has: a hat, a bag (the
+// drawing's slung over the shoulder) and a chain.
+function accessoriesOf(pieces: Piece[]): Accessories {
+  const has = (subcategory: string) => pieces.some((piece) => piece.subcategory === subcategory)
+  return { hat: has("HATS"), bag: has("BAGS"), chain: has("JEWELRY") }
+}
+
 // The pieces in the pictures they're shown in, after the drawing and the
 // example: the clothes, inner layer to outer and then the pants; then the
 // footwear and any accessories.
@@ -127,8 +148,7 @@ export function lookPrompt(shown: { pieces: Piece[]; positions: string[] }[]): s
       return `the ${subjectOf(piece.category, piece.subcategory)} from image ${i + FIRST_PIECES}${how ? `, ${how}` : ""}`
     })
   )
-  const hasHat = all.some((piece) => piece.subcategory === "HATS")
-  const hasBag = all.some((piece) => piece.subcategory === "BAGS")
+  const { hat: hasHat, bag: hasBag } = accessoriesOf(all)
   return [
     "Image 1 is a line drawing of a standing figure, in glowing white lines on black.",
     "Image 2 is an example of the finished drawing style.",
@@ -139,14 +159,15 @@ export function lookPrompt(shown: { pieces: Piece[]; positions: string[] }[]): s
     "Redraw image 1 as a finished illustration in the style of image 2.",
     "Keep the figure from image 1 exactly as it is drawn: the same faceless figure, pose, leg and foot positions, arm and hand positions, head angle and proportions, at the same size and in the same place in the picture.",
     `Dress it in ${worn.join("; ")}.`,
-    "Take only the drawing style from image 2, not its figure, pose or clothes.",
+    // Image 2 is all greys, and so was every picture until this said
+    // otherwise: what's wanted from it is the line and the light.
+    "From image 2 take only the way it's drawn: thin, softly glowing white outlines and contour lines, a soft white rim light and gentle shading. Not its colours, figure, pose or clothes.",
     // Fidelity at length, as for ENHANCE PHOTOS: the picture is only any use
     // if every piece in it is still recognisably yours.
-    "Draw every piece with the shape, cut, fit, folds, details, graphics and logos it has in its photo, in the style of image 2:",
-    "monochrome, in charcoal and grey tones, lighter pieces in lighter greys, with thin, softly glowing white outlines and contour lines and a soft white rim light.",
-    `Replace the clothes drawn in image 1: the figure wears only the pieces listed${hasHat ? "" : ", its head is bare"}${hasBag ? "" : ", and it carries no bag"}.`,
+    "Draw every piece in its own colours, exactly as in its photo, with the shape, cut, fit, folds, details, graphics and logos it has there, so that each one is easy to recognise.",
+    `Replace the clothes drawn in image 1: the figure wears the pieces listed and nothing else${hasHat ? "" : ", its head is bare"}${hasBag ? "" : ", and it carries no bag, its raised hand holding nothing"}.`,
     "Pure black background with nothing else in the picture.",
-    "No colour, no face, no hair, no captions, labels or watermarks.",
+    "No face, no hair, no captions, labels or watermarks.",
   ].join(" ")
 }
 
@@ -217,7 +238,7 @@ async function makePicture(ctx: ActionCtx, id: Id<"outfits">): Promise<Id<"_stor
     const { image, positions } = layOut(pieces.map((piece) => ready.find((entry) => entry.piece === piece)!.cut))
     return { pieces, positions, png: encodePng(image), width: image.width, height: image.height }
   })
-  const pose = outfitModelSketch(POSE_WIDTH, POSE_HEIGHT)
+  const pose = outfitModelSketch(POSE_WIDTH, POSE_HEIGHT, accessoriesOf(ready.map(({ piece }) => piece)))
   for (const picture of [pose, ...shown]) {
     if (picture.width > MAX_SIDE || picture.height > MAX_SIDE) throw new Error("A picture for the model came out too big")
   }

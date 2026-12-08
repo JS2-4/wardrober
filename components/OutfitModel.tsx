@@ -8,14 +8,12 @@ import type { CSSProperties } from "react"
 // goes; the rest of the drawing stays one even grey. The face and hands are
 // always drawn, and never lit.
 
-// An outfit's picture is drawn in white on black, the way the builder draws
-// its model in the dark (convex/look.ts). Screened over a dark tile the black
-// drops away and the glow stays; in the light it's turned around into dark
-// lines on white, as the builder's light drawing is, and multiplied, so the
-// white drops away instead. A touch of contrast first takes the near-blacks
-// the model leaves to true black, so no box shows round the figure, and
-// grayscale keeps it to the builder's greys whatever the model does.
-export const LOOK_BLEND = "contrast-[1.15] grayscale invert mix-blend-multiply dark:invert-0 dark:mix-blend-screen"
+// An outfit's picture is drawn in light on black, the way the builder draws
+// its model in the dark (convex/look.ts), and in colour. It goes on a dark
+// stage in either theme, and is screened over it, so the black drops away
+// and only the figure and its glow are left. A touch of contrast first takes
+// the near-blacks the model leaves to true black, so no box shows round it.
+export const LOOK_BLEND = "contrast-[1.15] mix-blend-screen"
 
 export type ModelPart = "shirt" | "hoodie" | "jacket" | "pants" | "shoes" | "hat" | "chain" | "bag"
 

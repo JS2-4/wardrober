@@ -11,7 +11,7 @@
 
 import { Buffer } from "node:buffer"
 import { deflateSync, inflateSync } from "node:zlib"
-import { OUTFIT_LOOK_STYLE, OUTFIT_MODEL_LAYERS } from "./outfitModel"
+import { OUTFIT_LOOK_STYLE, OUTFIT_MODEL_BARE_HEAD, OUTFIT_MODEL_LAYERS } from "./outfitModel"
 
 /** 8 bits a channel, four channels a pixel, rows top to bottom. */
 export type Rgba = { width: number; height: number; data: Uint8Array }
@@ -451,17 +451,29 @@ export function layOut(pieces: Cutout[]): { image: Rgb; positions: string[] } {
   }
 }
 
+/** Which of the drawing's accessories to show: the ones the outfit has. */
+export type Accessories = { hat: boolean; bag: boolean; chain: boolean }
+
 /**
  * The outfit builder's line drawing (components/OutfitModel.tsx) as the
- * builder shows it in the dark: every layer stacked in order, drawn as white
+ * builder shows it in the dark: its layers stacked in order, drawn as white
  * lines with a soft glow on black (.dark .model-lit in app/globals.css). On a
  * canvas of `width` x `height`, as tall as `fill` of it, centred. The body
  * and pose an outfit's picture is made in, on a canvas the same shape as the
  * picture, so that the drawing is the picture's layout as well as its pose.
+ *
+ * Only the accessories in `accessories` are drawn: told to leave off a cap
+ * that was drawn, the image model drew it anyway. With no hat the head gets
+ * its own top, which the cap covers in the builder.
  */
-export function outfitModelSketch(width: number, height: number, fill = 0.9): Rgb {
+export function outfitModelSketch(
+  width: number,
+  height: number,
+  accessories: Accessories = { hat: true, bag: true, chain: true },
+  fill = 0.9
+): Rgb {
   if (width > MAX_SIDE || height > MAX_SIDE) throw new Error("The drawing's canvas has to be under 512px")
-  const drawing = stackedDrawing()
+  const drawing = stackedDrawing(accessories)
   const scale = Math.min((height * fill) / drawing.height, (width * fill) / drawing.width)
   const drawnWidth = Math.max(1, Math.round(drawing.width * scale))
   const drawnHeight = Math.max(1, Math.round(drawing.height * scale))
@@ -541,9 +553,14 @@ export function lookStyleExample(): Uint8Array {
   return new Uint8Array(Buffer.from(OUTFIT_LOOK_STYLE, "base64"))
 }
 
-// The drawing's layers, stacked bottom to top.
-function stackedDrawing(): Rgba {
-  const layers = OUTFIT_MODEL_LAYERS.map((layer) => decodePng(new Uint8Array(Buffer.from(layer.png, "base64"))))
+// The drawing's layers, stacked bottom to top: all but the accessories not
+// worn, and the top of the head when there's no hat.
+function stackedDrawing(accessories: Accessories): Rgba {
+  const shown = OUTFIT_MODEL_LAYERS.filter(
+    (layer) => !(layer.name === "hat" || layer.name === "bag" || layer.name === "chain") || accessories[layer.name]
+  ).map((layer) => layer.png)
+  if (!accessories.hat) shown.push(OUTFIT_MODEL_BARE_HEAD)
+  const layers = shown.map((png) => decodePng(new Uint8Array(Buffer.from(png, "base64"))))
   const { width, height } = layers[0]
   const stacked: Rgba = { width, height, data: new Uint8Array(width * height * 4) }
   for (const layer of layers) {

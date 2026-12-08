@@ -250,6 +250,14 @@ export default defineSchema({
     // Which kind of picture lookImageId is (LOOK_VERSION in convex/outfits.ts).
     // One of an older kind is made again (outfits.makeMissingLooks).
     lookVersion: v.optional(v.number()),
+    // Bookmarked: FAVORITES on the outfits page.
+    favorite: v.optional(v.boolean()),
+    // WORE IT TODAY (outfits.setWornToday): how many times, when it was last
+    // worn (RECENTLY WORN on the outfits page), and when before that, so that
+    // taking back today's wear puts it back.
+    timesWorn: v.optional(v.number()),
+    lastWornAt: v.optional(v.number()),
+    previousWornAt: v.optional(v.number()),
     createdAt: v.number(),
     owner: v.optional(v.string()),
   }).index("by_owner", ["owner"]),
