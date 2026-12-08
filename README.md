@@ -31,7 +31,7 @@ Built with Next.js, Convex and the Anthropic API.
   on cohesion, silhouette and style, each out of 10 with the reason,
   averaging to an overall score. It also gets a picture, used as its card on
   the outfits page: the builder's model, in the same stance, wearing the
-  outfit's own pieces in their own colours, and only the accessories the
+  outfit's own pieces in greys, and only the accessories the
   outfit has, drawn the way the builder draws it in the dark (white glowing
   lines on black). Outfits saved before pictures existed, or with an older
   kind of picture, get a new one the first time the outfits page opens.

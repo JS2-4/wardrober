@@ -19,10 +19,10 @@ import {
 import { cloudflareKeys, LOOK_NOT_SET_UP } from "./outfits"
 
 // An outfit's picture: the outfit builder's model, in its exact stance,
-// wearing the outfit's own pieces in their own colours, drawn the way the
-// builder draws its model in the dark (white lines with a soft glow, on
-// black). The model wears what the outfit has and nothing else: the drawing
-// it's posed on leaves off any hat, bag or chain the outfit doesn't have.
+// wearing the outfit's own pieces, in greys, drawn the way the builder draws
+// its model in the dark (white lines with a soft glow, on black). The model
+// wears what the outfit has and nothing else: the drawing it's posed on
+// leaves off any hat, bag or chain the outfit doesn't have.
 // The outfits page shows it as the outfit's icon. Made when an outfit is
 // saved (outfits.createOutfit), again on request from the outfit's page, and
 // once for outfits saved before there were pictures or whose picture is of an
@@ -163,16 +163,14 @@ export function lookPrompt(shown: { pieces: Piece[]; positions: string[] }[]): s
     // Fidelity at length, as for ENHANCE PHOTOS: the picture is only any use
     // if every piece in it is still recognisably yours.
     "Draw every piece with the shape, cut, fit, folds, details, graphics and logos it has in its photo, in the style of image 2:",
-    // Word for word how the grey pictures (LOOK_VERSION 2) described image 2,
-    // but for the greys themselves. Asked for colour in other words, the model
-    // drew a flat cartoon when told to take only image 2's line and light, and
-    // something like a photo when told it was realistic and finely shaded.
-    "in muted versions of each piece's own colours instead of image 2's greys, lighter pieces in lighter tones, with thin, softly glowing white outlines and contour lines and a soft white rim light.",
-    // Allowed colour, the photo-like pictures gave the figure skin.
-    "Only the pieces are in colour: the figure's head and hands stay in image 2's greys.",
+    // Image 2's own greys. Every way of asking for colour changed the drawing
+    // too (LOOK_VERSION in convex/outfits.ts): flat like a cartoon when told
+    // to take only image 2's line and light, like a photo when told it was
+    // realistic and finely shaded, and flat again in muted colour.
+    "monochrome, in charcoal and grey tones, lighter pieces in lighter greys, with thin, softly glowing white outlines and contour lines and a soft white rim light.",
     `Replace the clothes drawn in image 1: the figure wears the pieces listed and nothing else${hasHat ? "" : ", its head is bare"}${hasBag ? "" : ", and it carries no bag, its raised hand holding nothing"}.`,
     "Pure black background with nothing else in the picture.",
-    "No face, no hair, no captions, labels or watermarks.",
+    "No colour, no face, no hair, no captions, labels or watermarks.",
   ].join(" ")
 }
 
