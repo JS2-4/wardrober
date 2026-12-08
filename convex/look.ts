@@ -159,12 +159,15 @@ export function lookPrompt(shown: { pieces: Piece[]; positions: string[] }[]): s
     "Redraw image 1 as a finished illustration in the style of image 2.",
     "Keep the figure from image 1 exactly as it is drawn: the same faceless figure, pose, leg and foot positions, arm and hand positions, head angle and proportions, at the same size and in the same place in the picture.",
     `Dress it in ${worn.join("; ")}.`,
-    // Image 2 is all greys, and so was every picture until this said
-    // otherwise: what's wanted from it is the line and the light.
-    "From image 2 take only the way it's drawn: thin, softly glowing white outlines and contour lines, a soft white rim light and gentle shading. Not its colours, figure, pose or clothes.",
+    "Take only the drawing style from image 2, not its figure, pose or clothes.",
     // Fidelity at length, as for ENHANCE PHOTOS: the picture is only any use
-    // if every piece in it is still recognisably yours.
-    "Draw every piece in its own colours, exactly as in its photo, with the shape, cut, fit, folds, details, graphics and logos it has there, so that each one is easy to recognise.",
+    // if every piece in it is still recognisably yours. And image 2's style
+    // in full, its realistic shading and texture as well as its outline:
+    // asked for only the outline and the light, the model drew a cartoon.
+    "Draw every piece with the shape, cut, fit, folds, details, graphics and logos it has in its photo, in the style of image 2:",
+    "realistic and finely shaded, with the fabric's real texture, in dim light, with thin, softly glowing white outlines and contour lines and a soft white rim light.",
+    // The one way it isn't like image 2, which is all greys.
+    "But keep each piece in its own colours from its photo, not image 2's greys, so that it's easy to tell what's being worn.",
     `Replace the clothes drawn in image 1: the figure wears the pieces listed and nothing else${hasHat ? "" : ", its head is bare"}${hasBag ? "" : ", and it carries no bag, its raised hand holding nothing"}.`,
     "Pure black background with nothing else in the picture.",
     "No face, no hair, no captions, labels or watermarks.",
