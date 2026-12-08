@@ -41,6 +41,21 @@ async function startAnalysis(ctx: MutationCtx, id: Id<"outfits">) {
   await ctx.db.patch("outfits", id, { analysisJob: job, analysisError: undefined })
 }
 
+// The kind of picture an outfit gets now. 1: a mannequin on white. 2: the
+// outfit builder's model, drawn the way the builder draws it in the dark. An
+// outfit whose picture is of an older kind gets a new one (makeMissingLooks).
+export const LOOK_VERSION = 2
+
+// What the pages need to know about an outfit's picture: the picture,
+// whether a new one's being made, and whether it's of an older kind.
+async function lookStatus(ctx: QueryCtx, outfit: Doc<"outfits">) {
+  return {
+    lookImageUrl: outfit.lookImageId ? await ctx.storage.getUrl(outfit.lookImageId) : null,
+    lookMaking: await running(ctx, outfit.lookJob),
+    lookOutdated: outfit.lookImageId !== undefined && (outfit.lookVersion ?? 1) < LOOK_VERSION,
+  }
+}
+
 export const getAllOutfits = query({
   args: { device: v.string() },
   handler: async (ctx, args) => {
@@ -99,9 +114,8 @@ export const getAllOutfits = query({
           jacketImageUrl,
           accessoryImageUrls,
           // The outfit's picture, its icon on the outfits page, and whether
-          // one is being made now.
-          lookImageUrl: outfit.lookImageId ? await ctx.storage.getUrl(outfit.lookImageId) : null,
-          lookMaking: await running(ctx, outfit.lookJob),
+          // one is on its way.
+          ...(await lookStatus(ctx, outfit)),
         }
       })
     )
@@ -156,8 +170,7 @@ export const getOutfit = query({
     return {
       ...outfit,
       pieces: await piecesOf(ctx, owner, outfit),
-      lookImageUrl: outfit.lookImageId ? await ctx.storage.getUrl(outfit.lookImageId) : null,
-      lookMaking: await running(ctx, outfit.lookJob),
+      ...(await lookStatus(ctx, outfit)),
       analyzing: await running(ctx, outfit.analysisJob),
     }
   },
@@ -269,20 +282,46 @@ export const requestLook = mutation({
 const MISSING_LOOKS_AT_ONCE = 40
 const MISSING_LOOKS_APART_MS = 6000
 
-// Pictures for the outfits saved before there were any: each one that has
-// never had a picture asked for gets one, once. One that fails isn't tried
-// again by itself; its page offers TRY AGAIN. The outfits page calls this.
+// What an outfit's picture says when the Cloudflare keys aren't on the
+// deployment (convex/look.ts). It isn't the outfit's fault, so once the keys
+// are there, opening the outfits page asks again (makeMissingLooks).
+export const LOOK_NOT_SET_UP =
+  "Outfit pictures aren't set up yet. Run: npx convex env set CLOUDFLARE_ACCOUNT_ID <id> and npx convex env set CLOUDFLARE_API_TOKEN <token>"
+
+export function cloudflareKeys(): { accountId: string; token: string } | null {
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID
+  const token = process.env.CLOUDFLARE_API_TOKEN
+  return accountId && token ? { accountId, token } : null
+}
+
+// Pictures for the outfits that should have a new one by now: those saved
+// before there were any, which have never had one asked for; those whose
+// last try failed only because Cloudflare wasn't set up; and those whose
+// picture is of an older kind (LOOK_VERSION), which stays up until its new
+// one's made. Each is asked for once. One that fails for any other reason
+// isn't tried again by itself; its page offers TRY AGAIN. Nothing's asked
+// while Cloudflare still isn't set up, or for an outfit whose new picture is
+// already being made. The outfits page calls this.
 export const makeMissingLooks = mutation({
   args: { device: v.string() },
   returns: v.number(),
   handler: async (ctx, args) => {
     const owner = ownerOf(args.device)
+    if (!cloudflareKeys()) return 0
     const outfits = await ctx.db
       .query("outfits")
       .withIndex("by_owner", (q) => q.eq("owner", owner))
       .order("desc")
       .collect()
-    const missing = outfits.filter((outfit) => !outfit.lookImageId && !outfit.lookJob).slice(0, MISSING_LOOKS_AT_ONCE)
+    const missing = []
+    for (const outfit of outfits) {
+      if (missing.length === MISSING_LOOKS_AT_ONCE) break
+      if (await running(ctx, outfit.lookJob)) continue
+      const neverAsked = !outfit.lookImageId && !outfit.lookJob
+      const notSetUp = !outfit.lookImageId && outfit.lookError === LOOK_NOT_SET_UP
+      const outdated = outfit.lookImageId && (outfit.lookVersion ?? 1) < LOOK_VERSION && !outfit.lookError
+      if (neverAsked || notSetUp || outdated) missing.push(outfit)
+    }
     for (const [i, outfit] of missing.entries()) {
       await startLook(ctx, outfit._id, i * MISSING_LOOKS_APART_MS)
     }
@@ -321,7 +360,7 @@ export const saveLook = internalMutation({
       return null
     }
     if (outfit.lookImageId && outfit.lookImageId !== args.storageId) await ctx.storage.delete(outfit.lookImageId)
-    await ctx.db.patch("outfits", args.id, { lookImageId: args.storageId, lookError: undefined })
+    await ctx.db.patch("outfits", args.id, { lookImageId: args.storageId, lookVersion: LOOK_VERSION, lookError: undefined })
     return null
   },
 })

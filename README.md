@@ -30,9 +30,11 @@ Built with Next.js, Convex and the Anthropic API.
 - **Rated and pictured on save.** Saving an outfit has it rated straight away
   on cohesion, silhouette and style, each out of 10 with the reason,
   averaging to an overall score. It also gets a picture, used as its icon on
-  the outfits page: a faceless mannequin in the line drawing's pose, wearing
-  the outfit's own pieces, made from their photos. Outfits saved before
-  pictures existed get one the first time the outfits page opens.
+  the outfits page: the builder's model, in the same stance, wearing the
+  outfit's own pieces, drawn the way the builder draws it in the dark (white
+  glowing lines, the clothes shaded in greys) and with no background in
+  either theme. Outfits saved before pictures existed, or with an older kind
+  of picture, get a new one the first time the outfits page opens.
 
 ## Stack
 
@@ -58,13 +60,19 @@ unrelated fragrances came back with identical notes. The fix was an explicit
 decline path plus web-search grounding, so the model returns nothing rather
 than something plausible and wrong.
 
-**Outfit pictures are posed on the builder's drawing.** The server sends
-Cloudflare the line drawing for the pose, then the outfit's pieces, cropped
-from their photos and laid out on white in at most three more pictures
-(`convex/look.ts`, `convex/lookImages.ts`). Convex functions can't read the
-Next.js `public/` folder, so the drawing is copied into
-`convex/outfitModel.ts`; after changing it, run
-`node scripts/embed-outfit-model.mjs`.
+**Outfit pictures are drawn on the builder's model.** The server sends
+Cloudflare the builder's line drawing as it shows in the dark, an example of
+the finished style (`public/outfit-model/look-style.png`), and the outfit's
+pieces, cropped from their photos and laid out on white in two more pictures
+(`convex/look.ts`, `convex/lookImages.ts`). The drawing goes on a canvas the
+shape of the picture, and the model is asked to redraw it rather than to
+draw something like it, which is what keeps the stance. The picture comes
+back white on black, and the pages blend it into their background
+(`LOOK_BLEND` in `components/OutfitModel.tsx`): screened in the dark, turned
+around and multiplied in the light, like the builder's own drawing. Convex
+functions can't read the Next.js `public/` folder, so the drawing and the
+style example are copied into `convex/outfitModel.ts`; after changing
+either, run `node scripts/embed-outfit-model.mjs`.
 
 **Image processing runs off the main thread.** Background removal, edge
 cleanup and content-aware cropping happen in a Web Worker so the interface

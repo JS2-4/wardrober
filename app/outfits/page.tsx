@@ -6,6 +6,7 @@ import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import MenuPanel from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon, TrashIcon } from "@/components/HeaderActionButton"
+import { LOOK_BLEND } from "@/components/OutfitModel"
 
 // SORT BY options, in the order they appear in the dropdown. Deliberately
 // shorter than the closet's list — an outfit has far fewer sortable
@@ -89,13 +90,15 @@ export default function OutfitsPage() {
   const deleteOutfit = useDeviceMutation(api.outfits.deleteOutfit)
   const makeMissingLooks = useDeviceMutation(api.outfits.makeMissingLooks)
 
-  // Outfits saved before there were pictures get theirs, in the background,
-  // once (convex/outfits.ts makeMissingLooks). Asked once a visit: the server
-  // only ever asks once per outfit anyway.
+  // Outfits saved before there were pictures, or while Cloudflare wasn't set
+  // up, or whose picture is an older kind, get a new one in the background
+  // (convex/outfits.ts makeMissingLooks). Asked once a visit, if any outfit
+  // could do with one; the server decides which to make, and only ever asks
+  // once for each.
   const askedForMissingLooks = useRef(false)
   useEffect(() => {
     if (askedForMissingLooks.current || !outfits) return
-    if (!outfits.some((outfit) => !outfit.lookImageId && !outfit.lookJob)) return
+    if (!outfits.some((outfit) => (!outfit.lookImageId || outfit.lookOutdated) && !outfit.lookMaking)) return
     askedForMissingLooks.current = true
     makeMissingLooks().catch((error) => console.error(error))
   }, [outfits, makeMissingLooks])
@@ -397,14 +400,14 @@ export default function OutfitsPage() {
                   style={{ animationDelay: `${index * 60}ms` }}
                 >
                   {outfit.lookImageUrl ? (
-                    // The outfit's picture: a mannequin wearing it
+                    // The outfit's picture: the builder's model wearing it
                     // (convex/look.ts). Keyed on the picture, so a new one
                     // fades in over the pieces or the last picture.
                     <img
                       key={outfit.lookImageUrl}
                       src={outfit.lookImageUrl}
                       alt=""
-                      className="animate-fade-in h-full w-full bg-white object-cover"
+                      className={`animate-fade-in h-full w-full object-contain ${LOOK_BLEND}`}
                     />
                   ) : (
                     /* Until then, the pieces. 4fr / 1fr splits the tile into

@@ -5,34 +5,48 @@ import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { v } from "convex/values"
 import { decodeBase64, describeFailure, imageType, multipartBody, subjectOf, type CloudflareReply } from "./enhance"
-import { cutout, encodePng, isPng, layOut, outfitModelSketch, MAX_SIDE, type Cutout } from "./lookImages"
+import { cutout, encodePng, isPng, layOut, lookStyleExample, outfitModelSketch, MAX_SIDE, type Cutout } from "./lookImages"
+import { cloudflareKeys, LOOK_NOT_SET_UP } from "./outfits"
 
-// An outfit's picture: a faceless white mannequin in the pose of the outfit
-// builder's line drawing, wearing the outfit's own pieces, as a studio
-// product photo. The outfits page shows it as the outfit's icon. Made when
+// An outfit's picture: the outfit builder's model, in its exact stance,
+// wearing the outfit's own pieces, drawn the way the builder draws its model
+// in the dark (white lines with a soft glow, on black), with the clothes
+// shaded in greys. The outfits page shows it as the outfit's icon. Made when
 // an outfit is saved (outfits.createOutfit), again on request from the
-// outfit's page, and once for outfits saved before there were pictures
-// (outfits.makeMissingLooks).
+// outfit's page, and once for outfits saved before there were pictures or
+// whose picture is of an older kind (outfits.makeMissingLooks).
 //
 // It's Cloudflare's FLUX.2 [klein] 4B, the same model and account as ENHANCE
 // PHOTOS (convex/enhance.ts), which takes up to four pictures to work from,
 // each under 512px:
 //
-//   1. the drawing: the body and the pose
-//   2. the tops, inner to outer layer (shirt, hoodie, jacket)
-//   3. the pants
+//   1. the builder's drawing as it shows in the dark: the figure, its stance,
+//      and where it stands in the picture
+//   2. an example of the finished drawing (public/outfit-model/look-style.png)
+//   3. the clothes: shirt, hoodie, jacket and pants
 //   4. the footwear, with any hat, chain and bag
 //
-// so that the pieces most alike in shape share a picture and the pants,
-// the tallest, get one of their own. Every piece is cropped out of its
-// photo's transparent margin and put on white first (convex/lookImages.ts).
+// Every piece is cropped out of its photo's transparent margin and put on
+// white first (convex/lookImages.ts).
 //
-// At 768x1024 it's four 512px output tiles and four input tiles, about 125
-// of the 10,000 "neurons" Workers AI gives free each day, so some 80
+// The drawing goes on a canvas the same shape as the picture asked for, and
+// the model is told to redraw it rather than to draw something like it: an
+// edit keeps the layout of the picture it starts from, where a new picture
+// only borrows from it, and the stance drifted.
+//
+// The picture is white on black, and the pages blend it into theirs
+// (LOOK_BLEND in components/OutfitModel.tsx), so it has no background of its
+// own in either theme.
+//
+// At 512x1024 it's two 512px output tiles and four input tiles, about 75 of
+// the 10,000 "neurons" Workers AI gives free each day, so well over 100
 // pictures a day cost nothing (shared with ENHANCE PHOTOS).
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b"
-const WIDTH = 768
+const WIDTH = 512
 const HEIGHT = 1024
+// The drawing's canvas: the picture's shape, under 512px.
+const POSE_WIDTH = 255
+const POSE_HEIGHT = 510
 
 // What an outfit is made of, as outfits.forAI gives it.
 type Piece = {
@@ -42,7 +56,7 @@ type Piece = {
   frontImageId?: Id<"_storage">
 }
 
-// Where a piece goes on the mannequin, beyond what it is.
+// Where a piece goes on the figure, beyond what it is.
 function wornAs(piece: Piece, pieces: Piece[]): string {
   const noun = (slot: string) => {
     const found = pieces.find((other) => other.slot === slot)
@@ -75,22 +89,27 @@ function wornAs(piece: Piece, pieces: Piece[]): string {
   return ""
 }
 
-// The pieces in the pictures they're shown in, in the order the pictures go.
+// The pieces in the pictures they're shown in, after the drawing and the
+// example: the clothes, inner layer to outer and then the pants; then the
+// footwear and any accessories.
 function groups(pieces: Piece[]): Piece[][] {
-  const tops = ["SHIRT", "OUTERWEAR 1", "OUTERWEAR 2"]
-    .map((slot) => pieces.find((piece) => piece.slot === slot))
-    .filter((piece): piece is Piece => piece !== undefined)
-  const pants = pieces.filter((piece) => piece.slot === "PANTS")
+  const clothes = ["SHIRT", "OUTERWEAR 1", "OUTERWEAR 2", "PANTS"].flatMap((slot) =>
+    pieces.filter((piece) => piece.slot === slot)
+  )
   const feetAndExtras = [
     ...pieces.filter((piece) => piece.slot === "FOOTWEAR"),
     ...pieces.filter((piece) => piece.slot === "ACCESSORY"),
   ]
-  return [tops, pants, feetAndExtras].filter((group) => group.length > 0)
+  return [clothes, feetAndExtras].filter((group) => group.length > 0)
 }
 
+// The number the first picture of pieces goes by in the prompt: images 1 and
+// 2 are the drawing and the example.
+const FIRST_PIECES = 3
+
 /**
- * What the model is told. `shown` is each picture after the drawing, with the
- * pieces in it and where each one is ("on the left").
+ * What the model is told. `shown` is each picture of pieces, with the pieces
+ * in it and where each one is ("top left").
  */
 export function lookPrompt(shown: { pieces: Piece[]; positions: string[] }[]): string {
   const all = shown.flatMap((picture) => picture.pieces)
@@ -100,27 +119,34 @@ export function lookPrompt(shown: { pieces: Piece[]; positions: string[] }[]): s
       return `the ${subjectOf(piece.category, piece.subcategory)}${where ? ` (${where})` : ""}`
     })
     const list = things.length === 1 ? things[0] : `${things.slice(0, -1).join(", ")} and ${things.at(-1)}`
-    return `Image ${i + 2} shows ${list}.`
+    return `Image ${i + FIRST_PIECES} shows ${list}.`
   })
   const worn = shown.flatMap((picture, i) =>
     picture.pieces.map((piece) => {
       const how = wornAs(piece, all)
-      return `the ${subjectOf(piece.category, piece.subcategory)} from image ${i + 2}${how ? `, ${how}` : ""}`
+      return `the ${subjectOf(piece.category, piece.subcategory)} from image ${i + FIRST_PIECES}${how ? `, ${how}` : ""}`
     })
   )
   const hasHat = all.some((piece) => piece.subcategory === "HATS")
   const hasBag = all.some((piece) => piece.subcategory === "BAGS")
   return [
-    "Image 1 is a pencil sketch of a standing figure. It only shows the pose and the body's proportions.",
+    "Image 1 is a line drawing of a standing figure, in glowing white lines on black.",
+    "Image 2 is an example of the finished drawing style.",
     ...pictures,
-    "Make a full-length studio product photo of a faceless, matte white mannequin standing in exactly the pose of the figure in image 1, with the same proportions,",
-    `wearing ${worn.join("; ")}.`,
+    // An edit of the drawing, so the drawing is the layout: see the top of
+    // this file. Every part of the stance named, as the model kept the
+    // general idea and lost the rest when it was only asked for "the pose".
+    "Redraw image 1 as a finished illustration in the style of image 2.",
+    "Keep the figure from image 1 exactly as it is drawn: the same faceless figure, pose, leg and foot positions, arm and hand positions, head angle and proportions, at the same size and in the same place in the picture.",
+    `Dress it in ${worn.join("; ")}.`,
+    "Take only the drawing style from image 2, not its figure, pose or clothes.",
     // Fidelity at length, as for ENHANCE PHOTOS: the picture is only any use
     // if every piece in it is still recognisably yours.
-    "Every piece must look exactly as in its photo: the same colours, fabric and texture, prints, graphics, logos, text, stitching and details, worn naturally with realistic folds.",
-    `Ignore the clothes, cap and bag drawn in the sketch: the mannequin wears only the pieces listed${hasHat ? "" : ", its head is bare"}${hasBag ? "" : ", and it carries no bag"}.`,
-    "Show the whole mannequin from head to feet, centred, on a plain pure white background in soft, even studio lighting.",
-    "No face, no hair, no skin, no props, no other people, and no captions or watermarks.",
+    "Draw every piece with the shape, cut, fit, folds, details, graphics and logos it has in its photo, in the style of image 2:",
+    "monochrome, in charcoal and grey tones, lighter pieces in lighter greys, with thin, softly glowing white outlines and contour lines and a soft white rim light.",
+    `Replace the clothes drawn in image 1: the figure wears only the pieces listed${hasHat ? "" : ", its head is bare"}${hasBag ? "" : ", and it carries no bag"}.`,
+    "Pure black background with nothing else in the picture.",
+    "No colour, no face, no hair, no captions, labels or watermarks.",
   ].join(" ")
 }
 
@@ -164,13 +190,9 @@ async function askCloudflare(accountId: string, token: string, body: Uint8Array<
 }
 
 async function makePicture(ctx: ActionCtx, id: Id<"outfits">): Promise<Id<"_storage"> | null> {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID
-  const token = process.env.CLOUDFLARE_API_TOKEN
-  if (!accountId || !token) {
-    throw new Error(
-      "Outfit pictures aren't set up yet. Run: npx convex env set CLOUDFLARE_ACCOUNT_ID <id> and npx convex env set CLOUDFLARE_API_TOKEN <token>"
-    )
-  }
+  const keys = cloudflareKeys()
+  if (!keys) throw new Error(LOOK_NOT_SET_UP)
+  const { accountId, token } = keys
 
   const outfit = await ctx.runQuery(internal.outfits.forAI, { id })
   // Deleted since: nothing to do, and nothing to say.
@@ -195,17 +217,18 @@ async function makePicture(ctx: ActionCtx, id: Id<"outfits">): Promise<Id<"_stor
     const { image, positions } = layOut(pieces.map((piece) => ready.find((entry) => entry.piece === piece)!.cut))
     return { pieces, positions, png: encodePng(image), width: image.width, height: image.height }
   })
-  const sketch = outfitModelSketch()
-  for (const picture of [sketch, ...shown]) {
+  const pose = outfitModelSketch(POSE_WIDTH, POSE_HEIGHT)
+  for (const picture of [pose, ...shown]) {
     if (picture.width > MAX_SIDE || picture.height > MAX_SIDE) throw new Error("A picture for the model came out too big")
   }
 
   const { body, contentType } = multipartBody(
     { prompt: lookPrompt(shown), width: String(WIDTH), height: String(HEIGHT) },
     [
-      { name: "input_image_0", filename: "pose.png", type: "image/png", bytes: encodePng(sketch) },
+      { name: "input_image_0", filename: "pose.png", type: "image/png", bytes: encodePng(pose) },
+      { name: "input_image_1", filename: "style.png", type: "image/png", bytes: lookStyleExample() },
       ...shown.map((picture, i) => ({
-        name: `input_image_${i + 1}`,
+        name: `input_image_${i + FIRST_PIECES - 1}`,
         filename: `pieces-${i + 1}.png`,
         type: "image/png",
         bytes: picture.png,

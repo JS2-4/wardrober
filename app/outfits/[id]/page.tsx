@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { LOOK_BLEND } from "@/components/OutfitModel"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
 
@@ -122,16 +123,23 @@ export default function OutfitDetailPage() {
         {/* Images — scrolls independently, scrollbar hidden */}
         <div className="no-scrollbar overflow-y-auto md:w-1/2">
           <div className="flex min-h-full flex-col items-center gap-6 p-12">
-            {/* The outfit's picture, a mannequin wearing it (convex/look.ts),
+            {/* The outfit's picture, the builder's model wearing it (convex/look.ts),
                 above the pieces it's made from. */}
             <div className="animate-fade-in-up flex w-full max-w-xl flex-col items-center gap-3">
-              <div className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden bg-neutral-50 dark:bg-neutral-900">
+              {/* With a picture, the page's own colour: the picture blends
+                  into what's behind it (LOOK_BLEND), and the fade-in makes
+                  this its own layer, so the page's colour has to be here. */}
+              <div
+                className={`relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden ${
+                  outfit.lookImageUrl ? "bg-white dark:bg-neutral-950" : "bg-neutral-50 dark:bg-neutral-900"
+                }`}
+              >
                 {outfit.lookImageUrl ? (
                   <img
                     key={outfit.lookImageUrl}
                     src={outfit.lookImageUrl}
-                    alt={`A mannequin wearing ${title}`}
-                    className="animate-fade-in h-full w-full bg-white object-cover"
+                    alt={`The model wearing ${title}`}
+                    className={`animate-fade-in h-full w-full object-contain ${LOOK_BLEND}`}
                   />
                 ) : (
                   <span
@@ -141,7 +149,7 @@ export default function OutfitDetailPage() {
                   </span>
                 )}
                 {makingLook && outfit.lookImageUrl && (
-                  <span className="pointer-events-none absolute inset-x-0 bottom-0 animate-pulse bg-white/85 py-2 text-center text-[10px] tracking-[0.2em] text-black/60">
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 animate-pulse bg-white/85 py-2 text-center text-[10px] tracking-[0.2em] text-black/60 dark:bg-neutral-900/85 dark:text-white/60">
                     GENERATING A NEW LOOK...
                   </span>
                 )}

@@ -11,7 +11,7 @@
 
 import { Buffer } from "node:buffer"
 import { deflateSync, inflateSync } from "node:zlib"
-import { OUTFIT_MODEL_LAYERS } from "./outfitModel"
+import { OUTFIT_LOOK_STYLE, OUTFIT_MODEL_LAYERS } from "./outfitModel"
 
 /** 8 bits a channel, four channels a pixel, rows top to bottom. */
 export type Rgba = { width: number; height: number; data: Uint8Array }
@@ -452,11 +452,97 @@ export function layOut(pieces: Cutout[]): { image: Rgb; positions: string[] } {
 }
 
 /**
- * The outfit builder's line drawing (components/OutfitModel.tsx), every
- * layer stacked in order on white and shrunk to fit under 512px: the body
- * and pose an outfit's picture is made in.
+ * The outfit builder's line drawing (components/OutfitModel.tsx) as the
+ * builder shows it in the dark: every layer stacked in order, drawn as white
+ * lines with a soft glow on black (.dark .model-lit in app/globals.css). On a
+ * canvas of `width` x `height`, as tall as `fill` of it, centred. The body
+ * and pose an outfit's picture is made in, on a canvas the same shape as the
+ * picture, so that the drawing is the picture's layout as well as its pose.
  */
-export function outfitModelSketch(): Rgb {
+export function outfitModelSketch(width: number, height: number, fill = 0.9): Rgb {
+  if (width > MAX_SIDE || height > MAX_SIDE) throw new Error("The drawing's canvas has to be under 512px")
+  const drawing = stackedDrawing()
+  const scale = Math.min((height * fill) / drawing.height, (width * fill) / drawing.width)
+  const drawnWidth = Math.max(1, Math.round(drawing.width * scale))
+  const drawnHeight = Math.max(1, Math.round(drawing.height * scale))
+  const left = Math.floor((width - drawnWidth) / 2)
+  const top = Math.floor((height - drawnHeight) / 2)
+
+  // How much line covers each pixel of the canvas, 0 to 1: the drawing's
+  // alpha, shrunk (as black on white, then read back).
+  const lines = new Uint8Array(drawing.width * drawing.height * 4)
+  for (let i = 3; i < lines.length; i += 4) lines[i] = drawing.data[i]
+  const shrunk = shrinkOnWhite(
+    { width: drawing.width, height: drawing.height, data: lines },
+    { x: 0, y: 0, width: drawing.width, height: drawing.height },
+    drawnWidth,
+    drawnHeight
+  )
+  const ink = new Float32Array(width * height)
+  for (let y = 0; y < drawnHeight; y++) {
+    for (let x = 0; x < drawnWidth; x++) {
+      ink[(top + y) * width + left + x] = 1 - shrunk.data[(y * drawnWidth + x) * 3] / 255
+    }
+  }
+
+  // The builder's glow: a tight one and a wide one, as its two drop-shadows.
+  const tight = blur(ink, width, height, 1)
+  const wide = blur(ink, width, height, 5)
+  const canvas: Rgb = { width, height, data: new Uint8Array(width * height * 3) }
+  for (let i = 0; i < width * height; i++) {
+    const value = Math.round(255 * Math.min(1, ink[i] + 0.35 * tight[i] + 0.3 * wide[i]))
+    canvas.data[i * 3] = canvas.data[i * 3 + 1] = canvas.data[i * 3 + 2] = value
+  }
+  return canvas
+}
+
+// A soft blur of a one-channel picture: three box blurs of `radius`, which
+// come out close to a Gaussian.
+function blur(values: Float32Array, width: number, height: number, radius: number): Float32Array {
+  let current = values
+  for (let pass = 0; pass < 3; pass++) {
+    const across = new Float32Array(width * height)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let sum = 0
+        let count = 0
+        for (let k = -radius; k <= radius; k++) {
+          const xx = x + k
+          if (xx >= 0 && xx < width) {
+            sum += current[y * width + xx]
+            count++
+          }
+        }
+        across[y * width + x] = sum / count
+      }
+    }
+    const down = new Float32Array(width * height)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let sum = 0
+        let count = 0
+        for (let k = -radius; k <= radius; k++) {
+          const yy = y + k
+          if (yy >= 0 && yy < height) {
+            sum += across[yy * width + x]
+            count++
+          }
+        }
+        down[y * width + x] = sum / count
+      }
+    }
+    current = down
+  }
+  return current
+}
+
+/** How an outfit's picture is drawn: the example (convex/outfitModel.ts), as a PNG. */
+export function lookStyleExample(): Uint8Array {
+  return new Uint8Array(Buffer.from(OUTFIT_LOOK_STYLE, "base64"))
+}
+
+// The drawing's layers, stacked bottom to top.
+function stackedDrawing(): Rgba {
   const layers = OUTFIT_MODEL_LAYERS.map((layer) => decodePng(new Uint8Array(Buffer.from(layer.png, "base64"))))
   const { width, height } = layers[0]
   const stacked: Rgba = { width, height, data: new Uint8Array(width * height * 4) }
@@ -473,11 +559,5 @@ export function outfitModelSketch(): Rgb {
       stacked.data[i + 3] = Math.round(out * 255)
     }
   }
-  const scale = Math.min(MAX_SIDE / width, MAX_SIDE / height)
-  return shrinkOnWhite(
-    stacked,
-    { x: 0, y: 0, width, height },
-    Math.max(1, Math.floor(width * scale)),
-    Math.max(1, Math.floor(height * scale))
-  )
+  return stacked
 }
