@@ -161,13 +161,15 @@ export function lookPrompt(shown: { pieces: Piece[]; positions: string[] }[]): s
     `Dress it in ${worn.join("; ")}.`,
     "Take only the drawing style from image 2, not its figure, pose or clothes.",
     // Fidelity at length, as for ENHANCE PHOTOS: the picture is only any use
-    // if every piece in it is still recognisably yours. And image 2's style
-    // in full, its realistic shading and texture as well as its outline:
-    // asked for only the outline and the light, the model drew a cartoon.
+    // if every piece in it is still recognisably yours.
     "Draw every piece with the shape, cut, fit, folds, details, graphics and logos it has in its photo, in the style of image 2:",
-    "realistic and finely shaded, with the fabric's real texture, in dim light, with thin, softly glowing white outlines and contour lines and a soft white rim light.",
-    // The one way it isn't like image 2, which is all greys.
-    "But keep each piece in its own colours from its photo, not image 2's greys, so that it's easy to tell what's being worn.",
+    // Word for word how the grey pictures (LOOK_VERSION 2) described image 2,
+    // but for the greys themselves. Asked for colour in other words, the model
+    // drew a flat cartoon when told to take only image 2's line and light, and
+    // something like a photo when told it was realistic and finely shaded.
+    "in muted versions of each piece's own colours instead of image 2's greys, lighter pieces in lighter tones, with thin, softly glowing white outlines and contour lines and a soft white rim light.",
+    // Allowed colour, the photo-like pictures gave the figure skin.
+    "Only the pieces are in colour: the figure's head and hands stay in image 2's greys.",
     `Replace the clothes drawn in image 1: the figure wears the pieces listed and nothing else${hasHat ? "" : ", its head is bare"}${hasBag ? "" : ", and it carries no bag, its raised hand holding nothing"}.`,
     "Pure black background with nothing else in the picture.",
     "No face, no hair, no captions, labels or watermarks.",
