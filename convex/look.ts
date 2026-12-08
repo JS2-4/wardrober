@@ -34,9 +34,12 @@ import { cloudflareKeys, LOOK_NOT_SET_UP } from "./outfits"
 //
 //   1. the builder's drawing as it shows in the dark: the figure, its stance,
 //      and where it stands in the picture
-//   2. an example of the line and light it's drawn with, from the outfits
-//      mockup (public/outfit-model/look-style.png), cut off below the cap
-//      so the cap isn't copied too
+//   2. an example of the finished drawing: the outfits mockup's figure
+//      (public/outfit-model/look-style.png), whole and the size it is in
+//      the mockup, with its cap taken off so the cap isn't copied too. Cut
+//      off below the cap instead (headless, and enlarged to fill the
+//      frame), it stopped being followed, and the pictures came out flat
+//      whatever they were told
 //   3. the clothes: shirt, hoodie, jacket and pants
 //   4. the footwear, with any hat, chain and bag
 //

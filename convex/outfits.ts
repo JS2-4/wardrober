@@ -46,9 +46,12 @@ async function startAnalysis(ctx: MutationCtx, id: Id<"outfits">) {
 // greys. 3: in the pieces' own colours, with only the accessories the
 // outfit has, but drawn flat, like a cartoon. 4: as 3, but like a photo. 5:
 // as 2, in muted versions of the pieces' own colours, but drawn flat. 6: as
-// 2, with only the accessories the outfit has. An outfit whose picture is of
-// an older kind gets a new one (makeMissingLooks).
-export const LOOK_VERSION = 6
+// 2, with only the accessories the outfit has, but still flat. 3 to 6 had a
+// style example cut off at the neck, and a drawing with gaps where the bag
+// was. 7: as 6, on 2's whole style example with its cap taken off, and the
+// drawing mended. An outfit whose picture is of an older kind gets a new one
+// (makeMissingLooks).
+export const LOOK_VERSION = 7
 
 // What the pages need to know about an outfit's picture: the picture,
 // whether a new one's being made, and whether it's of an older kind.

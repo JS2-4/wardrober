@@ -66,17 +66,21 @@ than something plausible and wrong.
 
 **Outfit pictures are drawn on the builder's model.** The server sends
 Cloudflare the builder's line drawing as it shows in the dark, with only the
-hat, bag and chain the outfit has (and a head of its own without the cap),
-an example of the line and light to draw with
-(`public/outfit-model/look-style.png`), and the outfit's pieces, cropped from
+hat, bag and chain the outfit has (with a head of its own without the cap,
+and the lines the bag hid without the bag), an example of the finished
+drawing (`public/outfit-model/look-style.png`: the mockup's whole figure,
+with its cap taken off), and the outfit's pieces, cropped from
 their photos and laid out on white in two more pictures (`convex/look.ts`,
 `convex/lookImages.ts`). The drawing goes on a canvas the shape of the
 picture, and the model is asked to redraw it rather than to draw something
 like it, which is what keeps the stance. The picture comes back on black,
 and the pages put it on a dark stage and screen it, so the black drops away
-(`LOOK_BLEND` in `components/OutfitModel.tsx`). Convex functions can't read
-the Next.js `public/` folder, so the drawing, the bare head
-(`public/outfit-model/head.png`) and the style example are copied into
+(`LOOK_BLEND` in `components/OutfitModel.tsx`). The example has to stay a
+whole figure: cut off at the neck and enlarged, it stopped being followed,
+and the pictures came out flat whatever the prompt said. Convex functions
+can't read the Next.js `public/` folder, so the drawing, the bare head and
+the lines under the bag (`head.png` and `no-bag.png` in
+`public/outfit-model/`) and the style example are copied into
 `convex/outfitModel.ts`; after changing any of them, run
 `node scripts/embed-outfit-model.mjs`.
 

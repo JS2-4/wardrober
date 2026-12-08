@@ -11,7 +11,7 @@
 
 import { Buffer } from "node:buffer"
 import { deflateSync, inflateSync } from "node:zlib"
-import { OUTFIT_LOOK_STYLE, OUTFIT_MODEL_BARE_HEAD, OUTFIT_MODEL_LAYERS } from "./outfitModel"
+import { OUTFIT_LOOK_STYLE, OUTFIT_MODEL_BARE_HEAD, OUTFIT_MODEL_LAYERS, OUTFIT_MODEL_NO_BAG } from "./outfitModel"
 
 /** 8 bits a channel, four channels a pixel, rows top to bottom. */
 export type Rgba = { width: number; height: number; data: Uint8Array }
@@ -464,7 +464,10 @@ export type Accessories = { hat: boolean; bag: boolean; chain: boolean }
  *
  * Only the accessories in `accessories` are drawn: told to leave off a cap
  * that was drawn, the image model drew it anyway. With no hat the head gets
- * its own top, which the cap covers in the builder.
+ * its own top, which the cap covers in the builder (and loses a mark at the
+ * cap's edge that the face layer has); with no bag, the lines
+ * the bag covers (the shoulder, the hood's edge, the underside of the forearm
+ * and the side of the body), as with gaps there the model guessed at the arm.
  */
 export function outfitModelSketch(
   width: number,
@@ -554,12 +557,16 @@ export function lookStyleExample(): Uint8Array {
 }
 
 // The drawing's layers, stacked bottom to top: all but the accessories not
-// worn, and the top of the head when there's no hat.
+// worn, a whole bare head for the face when there's no hat, and the lines
+// under the bag when there's no bag. With every accessory it's the builder's
+// drawing exactly.
 function stackedDrawing(accessories: Accessories): Rgba {
-  const shown = OUTFIT_MODEL_LAYERS.filter(
-    (layer) => !(layer.name === "hat" || layer.name === "bag" || layer.name === "chain") || accessories[layer.name]
-  ).map((layer) => layer.png)
-  if (!accessories.hat) shown.push(OUTFIT_MODEL_BARE_HEAD)
+  const shown = OUTFIT_MODEL_LAYERS.flatMap((layer) => {
+    if (layer.name === "face") return [accessories.hat ? layer.png : OUTFIT_MODEL_BARE_HEAD]
+    if (layer.name === "hat" || layer.name === "bag" || layer.name === "chain") return accessories[layer.name] ? [layer.png] : []
+    return [layer.png]
+  })
+  if (!accessories.bag) shown.push(OUTFIT_MODEL_NO_BAG)
   const layers = shown.map((png) => decodePng(new Uint8Array(Buffer.from(png, "base64"))))
   const { width, height } = layers[0]
   const stacked: Rgba = { width, height, data: new Uint8Array(width * height * 4) }
