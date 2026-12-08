@@ -69,19 +69,22 @@ Cloudflare the builder's line drawing as it shows in the dark, with only the
 hat, bag and chain the outfit has (with a head of its own without the cap,
 and the lines the bag hid without the bag), an example of the finished
 drawing (`public/outfit-model/look-style.png`: the mockup's whole figure,
-with its cap taken off), and the outfit's pieces, cropped from
-their photos and laid out on white in two more pictures (`convex/look.ts`,
-`convex/lookImages.ts`). The drawing goes on a canvas the shape of the
-picture, and the model is asked to redraw it rather than to draw something
-like it, which is what keeps the stance. The picture comes back on black,
-and the pages put it on a dark stage and screen it, so the black drops away
-(`LOOK_BLEND` in `components/OutfitModel.tsx`). The example has to stay a
-whole figure: cut off at the neck and enlarged, it stopped being followed,
-and the pictures came out flat whatever the prompt said. Convex functions
-can't read the Next.js `public/` folder, so the drawing, the bare head and
-the lines under the bag (`head.png` and `no-bag.png` in
-`public/outfit-model/`) and the style example are copied into
-`convex/outfitModel.ts`; after changing any of them, run
+with its cap taken off), and the outfit's pieces, cropped from their photos
+and laid out on white in two more pictures (`convex/look.ts`,
+`convex/lookImages.ts`). The prompt names each piece's colours, fabric and
+cut from its analysis, and which of the drawing's hoodie and jacket the
+outfit hasn't got, since otherwise the model tends to draw the drawing's
+clothes, or the example's, in place of yours. The drawing goes on a canvas
+the shape of the picture, and the model is asked to redraw it rather than
+to draw something like it, which is what keeps the stance. The picture
+comes back on black, and the pages put it on a dark stage and screen it, so
+the black drops away (`LOOK_BLEND` in `components/OutfitModel.tsx`). The
+example has to stay a whole figure: cut off at the neck and enlarged, it
+stopped being followed, and the pictures came out flat whatever the prompt
+said. Convex functions can't read the Next.js `public/` folder, so the
+drawing, the bare head and the lines under the bag (`head.png` and
+`no-bag.png` in `public/outfit-model/`) and the style example are copied
+into `convex/outfitModel.ts`; after changing any of them, run
 `node scripts/embed-outfit-model.mjs`.
 
 **Image processing runs off the main thread.** Background removal, edge

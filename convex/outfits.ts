@@ -49,9 +49,10 @@ async function startAnalysis(ctx: MutationCtx, id: Id<"outfits">) {
 // 2, with only the accessories the outfit has, but still flat. 3 to 6 had a
 // style example cut off at the neck, and a drawing with gaps where the bag
 // was. 7: as 6, on 2's whole style example with its cap taken off, and the
-// drawing mended. An outfit whose picture is of an older kind gets a new one
-// (makeMissingLooks).
-export const LOOK_VERSION = 7
+// drawing mended. 8: as 7, told each piece's colours, fabric and cut, and
+// which of the drawing's hoodie and jacket the outfit hasn't got. An outfit
+// whose picture is of an older kind gets a new one (makeMissingLooks).
+export const LOOK_VERSION = 8
 
 // What the pages need to know about an outfit's picture: the picture,
 // whether a new one's being made, and whether it's of an older kind.
@@ -187,13 +188,24 @@ export const getOutfit = query({
 
 // An outfit's pieces for the AI that rates it and the one that makes its
 // picture, which run on their own (scheduled) and so have no device to ask
-// as. null once the outfit's been deleted.
+// as. null once the outfit's been deleted. With what analysis found of each
+// piece's colours (most prominent first), fabric and cut, which the picture
+// is told alongside the photo.
 export const forAI = internalQuery({
   args: { id: v.id("outfits") },
   handler: async (ctx, args) => {
     const outfit = await ctx.db.get(args.id)
     if (!outfit?.owner) return null
-    return { pieces: await piecesOf(ctx, outfit.owner, outfit) }
+    const pieces = await piecesOf(ctx, outfit.owner, outfit)
+    return {
+      pieces: await Promise.all(
+        pieces.map(async (piece) => {
+          const item = await ctx.db.get(piece._id)
+          const colors = item?.colors?.length ? item.colors : item?.primaryColor ? [item.primaryColor] : []
+          return { ...piece, colors: colors.map((color) => color.name), material: item?.material, silhouette: item?.silhouette }
+        })
+      ),
+    }
   },
 })
 

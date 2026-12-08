@@ -71,6 +71,42 @@ type Piece = {
   category: string
   subcategory?: string
   frontImageId?: Id<"_storage">
+  // What analysis found: colour names (most prominent first), the fabric
+  // ("nylon") and the cut ("boxy, cropped").
+  colors?: string[]
+  material?: string
+  silhouette?: string
+}
+
+// What a piece is, in a few words beyond its photo: "sleeveless, black
+// nylon, boxy, cropped". Each photo is small in its picture of pieces, and
+// the drawing is always in a sleeved jacket, the style example in another:
+// told only "the vest", the model could draw either of those instead. Two
+// colours and the first two words of the cut at most, as the prompt's near
+// as long as the model reads.
+function described(piece: Piece): string {
+  const fabric = [(piece.colors ?? []).slice(0, 2).join(" and "), piece.material].filter(Boolean).join(" ")
+  const cut = (piece.silhouette ?? "").split(",").slice(0, 2).join(",")
+  return [piece.subcategory === "VESTS" ? "sleeveless" : "", fabric, cut]
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean)
+    .join(", ")
+}
+
+// Which of the drawing's own layers the outfit hasn't got. The drawing is
+// always in a hoodie with a jacket over it, and like the cap, what's drawn
+// tends to be drawn again unless it's ruled out by name.
+function layersLeftOff(pieces: Piece[]): string {
+  const layers = pieces.filter((piece) => piece.slot === "OUTERWEAR 1" || piece.slot === "OUTERWEAR 2")
+  const hooded = layers.some((piece) => piece.subcategory === "HOODIES")
+  if (layers.length === 0) {
+    const shirt = pieces.find((piece) => piece.slot === "SHIRT")
+    return `, with no hoodie or jacket over the ${shirt ? subjectOf(shirt.category, shirt.subcategory) : "top"}`
+  }
+  if (layers.length === 1) {
+    return hooded ? ", with no jacket over the hoodie" : `, with no hoodie under the ${subjectOf(layers[0].category, layers[0].subcategory)}`
+  }
+  return hooded ? "" : ", with no hood"
 }
 
 // Where a piece goes on the figure, beyond what it is.
@@ -147,8 +183,9 @@ export function lookPrompt(shown: { pieces: Piece[]; positions: string[] }[]): s
   })
   const worn = shown.flatMap((picture, i) =>
     picture.pieces.map((piece) => {
+      const what = described(piece)
       const how = wornAs(piece, all)
-      return `the ${subjectOf(piece.category, piece.subcategory)} from image ${i + FIRST_PIECES}${how ? `, ${how}` : ""}`
+      return `the ${subjectOf(piece.category, piece.subcategory)}${what ? ` (${what})` : ""} from image ${i + FIRST_PIECES}${how ? `, ${how}` : ""}`
     })
   )
   const { hat: hasHat, bag: hasBag } = accessoriesOf(all)
@@ -166,12 +203,10 @@ export function lookPrompt(shown: { pieces: Piece[]; positions: string[] }[]): s
     // Fidelity at length, as for ENHANCE PHOTOS: the picture is only any use
     // if every piece in it is still recognisably yours.
     "Draw every piece with the shape, cut, fit, folds, details, graphics and logos it has in its photo, in the style of image 2:",
-    // Image 2's own greys. Every way of asking for colour changed the drawing
-    // too (LOOK_VERSION in convex/outfits.ts): flat like a cartoon when told
-    // to take only image 2's line and light, like a photo when told it was
-    // realistic and finely shaded, and flat again in muted colour.
+    // Image 2's own greys, word for word as the grey pictures (LOOK_VERSION 2
+    // in convex/outfits.ts) had them, which is the look that's wanted.
     "monochrome, in charcoal and grey tones, lighter pieces in lighter greys, with thin, softly glowing white outlines and contour lines and a soft white rim light.",
-    `Replace the clothes drawn in image 1: the figure wears the pieces listed and nothing else${hasHat ? "" : ", its head is bare"}${hasBag ? "" : ", and it carries no bag, its raised hand holding nothing"}.`,
+    `Replace the clothes drawn in image 1: the figure wears the pieces listed and nothing else${layersLeftOff(all)}${hasHat ? "" : ", its head is bare"}${hasBag ? "" : ", and it carries no bag, its raised hand holding nothing"}.`,
     "Pure black background with nothing else in the picture.",
     "No colour, no face, no hair, no captions, labels or watermarks.",
   ].join(" ")
