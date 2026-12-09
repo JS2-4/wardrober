@@ -30,8 +30,8 @@ async function running(ctx: QueryCtx, job: Id<"_scheduled_functions"> | undefine
 
 // Asks for the outfit's picture (convex/look.ts), in `delayMs`, and notes
 // the request so its page and the outfits page can say it's being made.
-async function startLook(ctx: MutationCtx, id: Id<"outfits">, delayMs = 0) {
-  const job = await ctx.scheduler.runAfter(delayMs, internal.look.makeLook, { id })
+async function startLook(ctx: MutationCtx, id: Id<"outfits">, delayMs = 0, reroll = false) {
+  const job = await ctx.scheduler.runAfter(delayMs, internal.look.makeLook, reroll ? { id, reroll } : { id })
   await ctx.db.patch("outfits", id, { lookJob: job, lookError: undefined })
 }
 
@@ -50,9 +50,13 @@ async function startAnalysis(ctx: MutationCtx, id: Id<"outfits">) {
 // style example cut off at the neck, and a drawing with gaps where the bag
 // was. 7: as 6, on 2's whole style example with its cap taken off, and the
 // drawing mended. 8: as 7, told each piece's colours, fabric and cut, and
-// which of the drawing's hoodie and jacket the outfit hasn't got. An outfit
-// whose picture is of an older kind gets a new one (makeMissingLooks).
-export const LOOK_VERSION = 8
+// which of the drawing's hoodie and jacket the outfit hasn't got. 9: on the
+// builder's drawing alone, without 2's example (whose different stance gave
+// one picture a third arm), all from one seed, so the model's the same from
+// outfit to outfit. 10: as 9, without the bag strap's edge in the drawing
+// when there's no bag, another way to a third arm. An outfit whose picture is
+// of an older kind gets a new one (makeMissingLooks).
+export const LOOK_VERSION = 10
 
 // What the pages need to know about an outfit's picture: the picture,
 // whether a new one's being made, and whether it's of an older kind.
@@ -338,7 +342,10 @@ export const requestLook = mutation({
   handler: async (ctx, args) => {
     const outfit = await ctx.db.get(args.id)
     if (!owns(outfit, ownerOf(args.device))) throw new ConvexError("Outfit not found")
-    if (!(await running(ctx, outfit.lookJob))) await startLook(ctx, args.id)
+    // Asked again for a picture that's already the latest kind: a different
+    // one, not the same one from the same seed (convex/look.ts).
+    const reroll = outfit.lookImageId !== undefined && (outfit.lookVersion ?? 1) >= LOOK_VERSION
+    if (!(await running(ctx, outfit.lookJob))) await startLook(ctx, args.id, 0, reroll)
     return null
   },
 })

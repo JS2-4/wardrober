@@ -1,10 +1,9 @@
 // Copies the outfit builder's line drawing (public/outfit-model/*.png) into
 // convex/outfitModel.ts, where the server can read it: it's the body and pose
 // an outfit's picture is made in (convex/look.ts). With it go head.png, the
-// whole head for when no hat's worn, no-bag.png, the lines the bag
-// covers for when no bag's worn, and look-style.png, the example of how that
-// picture is drawn. Convex functions can't read the Next.js public folder, so
-// these travel with them.
+// whole head for when no hat's worn, and no-bag.png and no-bag-erase.png, the
+// lines to add and take away for when no bag's worn. Convex functions can't
+// read the Next.js public folder, so these travel with them.
 //
 // Run it after changing any of them:
 //   node scripts/embed-outfit-model.mjs
@@ -42,9 +41,11 @@ await writeFile(
     "// the same size as the layers.",
     `export const OUTFIT_MODEL_NO_BAG: string = ${JSON.stringify(await base64("no-bag"))}`,
     "",
-    "// How an outfit's picture is drawn: an example, a PNG (base64), 255x510.",
-    `export const OUTFIT_LOOK_STYLE: string = ${JSON.stringify(await base64("look-style"))}`,
+    "// What to take out of the jacket layer when no bag's worn: the strap's edge, from",
+    "// the shoulder to the fist, which without the strap reads as a second arm. A PNG",
+    "// (base64), the same size as the layers: wherever it's opaque, the jacket isn't.",
+    `export const OUTFIT_MODEL_NO_BAG_ERASE: string = ${JSON.stringify(await base64("no-bag-erase"))}`,
     "",
   ].join("\n")
 )
-console.log(`Wrote convex/outfitModel.ts (${LAYERS.length} layers, the bare head, the lines under the bag and the style example)`)
+console.log(`Wrote convex/outfitModel.ts (${LAYERS.length} layers, the bare head and the changes for no bag)`)

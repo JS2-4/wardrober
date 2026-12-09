@@ -67,24 +67,26 @@ than something plausible and wrong.
 **Outfit pictures are drawn on the builder's model.** The server sends
 Cloudflare the builder's line drawing as it shows in the dark, with only the
 hat, bag and chain the outfit has (with a head of its own without the cap,
-and the lines the bag hid without the bag), an example of the finished
-drawing (`public/outfit-model/look-style.png`: the mockup's whole figure,
-with its cap taken off), and the outfit's pieces, cropped from their photos
-and laid out on white in two more pictures (`convex/look.ts`,
-`convex/lookImages.ts`). The prompt names each piece's colours, fabric and
-cut from its analysis, and which of the drawing's hoodie and jacket the
-outfit hasn't got, since otherwise the model tends to draw the drawing's
-clothes, or the example's, in place of yours. The drawing goes on a canvas
-the shape of the picture, and the model is asked to redraw it rather than
-to draw something like it, which is what keeps the stance. The picture
-comes back on black, and the pages put it on a dark stage and screen it, so
-the black drops away (`LOOK_BLEND` in `components/OutfitModel.tsx`). The
-example has to stay a whole figure: cut off at the neck and enlarged, it
-stopped being followed, and the pictures came out flat whatever the prompt
-said. Convex functions can't read the Next.js `public/` folder, so the
-drawing, the bare head and the lines under the bag (`head.png` and
-`no-bag.png` in `public/outfit-model/`) and the style example are copied
-into `convex/outfitModel.ts`; after changing any of them, run
+and without the bag, the lines the bag hid but not the strap's edge, which
+read as a second arm), and the outfit's pieces, cropped
+from their photos and laid out on white in up to three more pictures
+(`convex/look.ts`, `convex/lookImages.ts`). The drawing is the only figure
+the model is shown: an example of the finished look, from the outfits
+mockup, stood differently, and the model mixed the two stances, once into a
+figure with three arms. Every picture is made from the same seed, so the
+model comes out the same way from one outfit to the next; REGENERATE on a
+picture that's already the latest kind asks for a different one. The prompt
+names each piece's colours, fabric and cut from its analysis, and which of
+the drawing's hoodie and jacket the outfit hasn't got, since otherwise the
+model tends to draw the drawing's clothes in place of yours. The drawing
+goes on a canvas the shape of the picture, and the model is asked to redraw
+it rather than to draw something like it, which is what keeps the stance.
+The picture comes back on black, and the pages put it on a dark stage and
+screen it, so the black drops away (`LOOK_BLEND` in
+`components/OutfitModel.tsx`). Convex functions can't read the Next.js
+`public/` folder, so the drawing, the bare head and the changes for no bag
+(`head.png`, `no-bag.png` and `no-bag-erase.png` in `public/outfit-model/`)
+are copied into `convex/outfitModel.ts`; after changing any of them, run
 `node scripts/embed-outfit-model.mjs`.
 
 **Image processing runs off the main thread.** Background removal, edge

@@ -5,17 +5,7 @@ import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { v } from "convex/values"
 import { decodeBase64, describeFailure, imageType, multipartBody, subjectOf, type CloudflareReply } from "./enhance"
-import {
-  cutout,
-  encodePng,
-  isPng,
-  layOut,
-  lookStyleExample,
-  outfitModelSketch,
-  MAX_SIDE,
-  type Accessories,
-  type Cutout,
-} from "./lookImages"
+import { cutout, encodePng, isPng, layOut, outfitModelSketch, MAX_SIDE, type Accessories, type Cutout } from "./lookImages"
 import { cloudflareKeys, LOOK_NOT_SET_UP } from "./outfits"
 
 // An outfit's picture: the outfit builder's model, in its exact stance,
@@ -33,18 +23,21 @@ import { cloudflareKeys, LOOK_NOT_SET_UP } from "./outfits"
 // each under 512px:
 //
 //   1. the builder's drawing as it shows in the dark: the figure, its stance,
-//      and where it stands in the picture
-//   2. an example of the finished drawing: the outfits mockup's figure
-//      (public/outfit-model/look-style.png), whole and the size it is in
-//      the mockup, with its cap taken off so the cap isn't copied too. Cut
-//      off below the cap instead (headless, and enlarged to fill the
-//      frame), it stopped being followed, and the pictures came out flat
-//      whatever they were told
-//   3. the clothes: shirt, hoodie, jacket and pants
-//   4. the footwear, with any hat, chain and bag
+//      and where it stands in the picture. The only figure the model's
+//      shown, so that it's the same figure in every outfit's picture: there
+//      was a second, an example of the finished look from the outfits mockup,
+//      but it stood differently (both hands in its pockets), and the model
+//      mixed the two, once into a figure with three arms
+//   2. the top half: shirt, hoodie and jacket
+//   3. the pants and footwear
+//   4. any hat, chain and bag
 //
 // Every piece is cropped out of its photo's transparent margin and put on
 // white first (convex/lookImages.ts).
+//
+// Every outfit's picture is made from the same seed, so that the model
+// comes out the same way from one to the next, except a REGENERATE of a
+// picture that's already the latest kind: that's for a different one.
 //
 // The drawing goes on a canvas the same shape as the picture asked for, and
 // the model is told to redraw it rather than to draw something like it: an
@@ -64,6 +57,8 @@ const HEIGHT = 1024
 // The drawing's canvas: the picture's shape, under 512px.
 const POSE_WIDTH = 255
 const POSE_HEIGHT = 510
+// The seed every outfit's picture is made from (see above).
+export const LOOK_SEED = 20261208
 
 // What an outfit is made of, as outfits.forAI gives it.
 type Piece = {
@@ -149,23 +144,19 @@ function accessoriesOf(pieces: Piece[]): Accessories {
   return { hat: has("HATS"), bag: has("BAGS"), chain: has("JEWELRY") }
 }
 
-// The pieces in the pictures they're shown in, after the drawing and the
-// example: the clothes, inner layer to outer and then the pants; then the
-// footwear and any accessories.
+// The pieces in the pictures they're shown in, after the drawing: the top
+// half, inner layer to outer; the pants and footwear; any accessories. Three
+// pictures, so each piece is bigger in its picture than in two.
 function groups(pieces: Piece[]): Piece[][] {
-  const clothes = ["SHIRT", "OUTERWEAR 1", "OUTERWEAR 2", "PANTS"].flatMap((slot) =>
-    pieces.filter((piece) => piece.slot === slot)
+  const inSlots = (slots: string[]) => slots.flatMap((slot) => pieces.filter((piece) => piece.slot === slot))
+  return [inSlots(["SHIRT", "OUTERWEAR 1", "OUTERWEAR 2"]), inSlots(["PANTS", "FOOTWEAR"]), inSlots(["ACCESSORY"])].filter(
+    (group) => group.length > 0
   )
-  const feetAndExtras = [
-    ...pieces.filter((piece) => piece.slot === "FOOTWEAR"),
-    ...pieces.filter((piece) => piece.slot === "ACCESSORY"),
-  ]
-  return [clothes, feetAndExtras].filter((group) => group.length > 0)
 }
 
-// The number the first picture of pieces goes by in the prompt: images 1 and
-// 2 are the drawing and the example.
-const FIRST_PIECES = 3
+// The number the first picture of pieces goes by in the prompt: image 1 is
+// the drawing.
+const FIRST_PIECES = 2
 
 /**
  * What the model is told. `shown` is each picture of pieces, with the pieces
@@ -191,21 +182,23 @@ export function lookPrompt(shown: { pieces: Piece[]; positions: string[] }[]): s
   const { hat: hasHat, bag: hasBag } = accessoriesOf(all)
   return [
     "Image 1 is a line drawing of a standing figure, in glowing white lines on black.",
-    "Image 2 is an example of the finished drawing style.",
     ...pictures,
     // An edit of the drawing, so the drawing is the layout: see the top of
     // this file. Every part of the stance named, as the model kept the
     // general idea and lost the rest when it was only asked for "the pose".
-    "Redraw image 1 as a finished illustration in the style of image 2.",
+    "Redraw image 1 as a finished illustration.",
     "Keep the figure from image 1 exactly as it is drawn: the same faceless figure, pose, leg and foot positions, arm and hand positions, head angle and proportions, at the same size and in the same place in the picture.",
+    // Its limbs counted out, after a picture with a third arm: in the picture,
+    // the left hand is the raised one.
+    "It has two arms and two legs, no more: the hand on the left of the picture is raised to the chest, and the other is in the trouser pocket on the right of the picture.",
+    "Its head stays as image 1 draws it, black inside a glowing white outline.",
     `Dress it in ${worn.join("; ")}.`,
-    "Take only the drawing style from image 2, not its figure, pose or clothes.",
     // Fidelity at length, as for ENHANCE PHOTOS: the picture is only any use
     // if every piece in it is still recognisably yours.
-    "Draw every piece with the shape, cut, fit, folds, details, graphics and logos it has in its photo, in the style of image 2:",
-    // Image 2's own greys, word for word as the grey pictures (LOOK_VERSION 2
-    // in convex/outfits.ts) had them, which is the look that's wanted.
-    "monochrome, in charcoal and grey tones, lighter pieces in lighter greys, with thin, softly glowing white outlines and contour lines and a soft white rim light.",
+    "Draw every piece with the shape, cut, fit, folds, details, graphics and logos it has in its photo.",
+    // The grey pictures' words (LOOK_VERSION 2 in convex/outfits.ts), which
+    // had an example to show the shading as well; "softly shaded" stands in.
+    "Draw it all softly shaded and monochrome, in charcoal and grey tones, lighter pieces in lighter greys, with thin, softly glowing white outlines and contour lines and a soft white rim light.",
     `Replace the clothes drawn in image 1: the figure wears the pieces listed and nothing else${layersLeftOff(all)}${hasHat ? "" : ", its head is bare"}${hasBag ? "" : ", and it carries no bag, its raised hand holding nothing"}.`,
     "Pure black background with nothing else in the picture.",
     "No colour, no face, no hair, no captions, labels or watermarks.",
@@ -251,7 +244,7 @@ async function askCloudflare(accountId: string, token: string, body: Uint8Array<
   throw new Error(last)
 }
 
-async function makePicture(ctx: ActionCtx, id: Id<"outfits">): Promise<Id<"_storage"> | null> {
+async function makePicture(ctx: ActionCtx, id: Id<"outfits">, reroll: boolean): Promise<Id<"_storage"> | null> {
   const keys = cloudflareKeys()
   if (!keys) throw new Error(LOOK_NOT_SET_UP)
   const { accountId, token } = keys
@@ -284,11 +277,11 @@ async function makePicture(ctx: ActionCtx, id: Id<"outfits">): Promise<Id<"_stor
     if (picture.width > MAX_SIDE || picture.height > MAX_SIDE) throw new Error("A picture for the model came out too big")
   }
 
+  const seed = reroll ? Math.floor(Math.random() * 2 ** 31) : LOOK_SEED
   const { body, contentType } = multipartBody(
-    { prompt: lookPrompt(shown), width: String(WIDTH), height: String(HEIGHT) },
+    { prompt: lookPrompt(shown), width: String(WIDTH), height: String(HEIGHT), seed: String(seed) },
     [
       { name: "input_image_0", filename: "pose.png", type: "image/png", bytes: encodePng(pose) },
-      { name: "input_image_1", filename: "style.png", type: "image/png", bytes: lookStyleExample() },
       ...shown.map((picture, i) => ({
         name: `input_image_${i + FIRST_PIECES - 1}`,
         filename: `pieces-${i + 1}.png`,
@@ -302,12 +295,13 @@ async function makePicture(ctx: ActionCtx, id: Id<"outfits">): Promise<Id<"_stor
 }
 
 export const makeLook = internalAction({
-  args: { id: v.id("outfits") },
+  // reroll: a different picture of the same outfit, from a random seed.
+  args: { id: v.id("outfits"), reroll: v.optional(v.boolean()) },
   returns: v.null(),
   handler: async (ctx, args): Promise<null> => {
     let storageId: Id<"_storage"> | null
     try {
-      storageId = await makePicture(ctx, args.id)
+      storageId = await makePicture(ctx, args.id, args.reroll ?? false)
     } catch (error) {
       console.error(error)
       await ctx.runMutation(internal.outfits.lookFailed, {
