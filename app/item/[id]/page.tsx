@@ -556,7 +556,9 @@ function FragrancePanel({
 // CATEGORY/TYPE dropdowns.
 type Category = "SHIRTS" | "PANTS" | "SHOES" | "OUTERWEAR" | "ACCESSORIES"
 
-const categories: Category[] = ["SHIRTS", "PANTS", "SHOES", "OUTERWEAR", "ACCESSORIES"]
+// In the order every menu lists them: outer layer first, then down the body
+// to the feet, then what goes with it.
+const categories: Category[] = ["OUTERWEAR", "SHIRTS", "PANTS", "SHOES", "ACCESSORIES"]
 
 const subcategoryOptions: Record<Category, string[]> = {
   SHIRTS: ["T-SHIRTS", "LONG SLEEVE", "BUTTON UP", "OTHER"],

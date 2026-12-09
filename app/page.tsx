@@ -25,7 +25,9 @@ import { processPhoto, smallJpeg } from "./photoPipeline"
 
 type Category = "SHIRTS" | "PANTS" | "SHOES" | "OUTERWEAR" | "ACCESSORIES"
 
-const categories: Category[] = ["SHIRTS", "PANTS", "SHOES", "OUTERWEAR", "ACCESSORIES"]
+// In the order every menu lists them: outer layer first, then down the body
+// to the feet, then what goes with it.
+const categories: Category[] = ["OUTERWEAR", "SHIRTS", "PANTS", "SHOES", "ACCESSORIES"]
 
 const categoryPrefix: Record<Category, string> = {
   SHIRTS: "SH",
@@ -471,15 +473,15 @@ function HomePageContent() {
   }
 
   const [activeCategory, setActiveCategory] = useState<Category>(
-    categoryParam && categories.includes(categoryParam) ? categoryParam : "SHIRTS"
+    categoryParam && categories.includes(categoryParam) ? categoryParam : categories[0]
   )
   // Opened as /?add=1 (ADD PIECES on the empty outfits page), the Add Item
   // form starts open.
   const [showAddForm, setShowAddForm] = useState(() => searchParams.get("add") === "1")
   const [newItemName, setNewItemName] = useState("")
   // The Add Item form's category and type: the pill at the top of the modal.
-  const [newItemCategory, setNewItemCategory] = useState<Category>("SHIRTS")
-  const [newItemSubcategory, setNewItemSubcategory] = useState<string>(subcategoryOptions.SHIRTS[0])
+  const [newItemCategory, setNewItemCategory] = useState<Category>(categories[0])
+  const [newItemSubcategory, setNewItemSubcategory] = useState<string>(subcategoryOptions[categories[0]][0])
   // Remembers the last TYPE (subcategory) actually used in a submitted add
   // per category — e.g. once you've added a SHORTS item, opening the Add
   // Item form for PANTS again defaults TYPE to SHORTS instead of resetting
@@ -1220,10 +1222,10 @@ function HomePageContent() {
           differently here.
 
             Phone      [menu]      WARDROBE      [+]
-                       SHIRTS  PANTS  FOOTWEAR …      ← scrolls sideways
+                       OUTERWEAR  SHIRTS  PANTS …     ← scrolls sideways
                        ▽ FILTER                SORT BY ⌄
 
-            Desktop    [menu ▽ SORT BY]   SHIRTS PANTS …   [+]
+            Desktop    [menu ▽ SORT BY]   OUTERWEAR SHIRTS …   [+]
 
           MenuPanel renders once and sits in the first row of both layouts,
           because a second instance would mean a second slide-out panel and a

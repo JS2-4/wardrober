@@ -12,7 +12,9 @@ import { MenuPanel } from "@/components/MenuPanel"
 // and the category always rendered empty.
 type Category = "SHIRTS" | "PANTS" | "SHOES" | "OUTERWEAR" | "ACCESSORIES"
 
-const categories: Category[] = ["SHIRTS", "PANTS", "SHOES", "OUTERWEAR", "ACCESSORIES"]
+// In the order every menu lists them: outer layer first, then down the body
+// to the feet, then what goes with it.
+const categories: Category[] = ["OUTERWEAR", "SHIRTS", "PANTS", "SHOES", "ACCESSORIES"]
 
 // Code prefixes are unchanged on purpose: "JK" is baked into every existing
 // jacket's code (JK-01, JK-02…), and "SN" into every shoe's. Renaming a
@@ -40,11 +42,11 @@ function HomePageContent() {
   const categoryParam = searchParams.get("category") as Category | null
 
   const [activeCategory, setActiveCategory] = useState<Category>(
-    categoryParam && categories.includes(categoryParam) ? categoryParam : "SHIRTS"
+    categoryParam && categories.includes(categoryParam) ? categoryParam : categories[0]
   )
   const [showAddForm, setShowAddForm] = useState(false)
   const [newItemName, setNewItemName] = useState("")
-  const [newItemCategory, setNewItemCategory] = useState<Category>("SHIRTS")
+  const [newItemCategory, setNewItemCategory] = useState<Category>(categories[0])
   const [frontImageFile, setFrontImageFile] = useState<File | null>(null)
   const [backImageFile, setBackImageFile] = useState<File | null>(null)
   const [isUploading, setIsUploading] = useState(false)

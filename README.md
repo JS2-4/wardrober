@@ -24,9 +24,12 @@ Built with Next.js, Convex and the Anthropic API.
 - **Fragrances** get their own treatment: note pyramid, longevity, projection,
   and when to wear them, grounded with live web search.
 - **Build outfits** from the catalogue. Each part of an outfit has its own
-  slider (shirt, two outerwear layers, pants, footwear, hat, chain, bag), and
-  the part you're picking lights up on a line drawing of the model. An outfit
-  needs at least a shirt, pants and footwear.
+  slider (two outerwear layers, shirt, pants, footwear, hat, chain, bag), and
+  the part you're picking lights up on a line drawing of the model; click a
+  part of the drawing to go to its slider. Parts you've picked something for
+  show a shade lighter than the rest. An outfit needs at least a shirt, pants
+  and footwear. Everywhere, categories go outerwear, shirts, pants, footwear,
+  accessories.
 - **Rated and pictured on save.** Saving an outfit has it rated straight away
   on cohesion, silhouette and style, each out of 10 with the reason,
   averaging to an overall score. It also gets a picture, used as its card on

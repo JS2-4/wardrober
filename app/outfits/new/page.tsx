@@ -13,7 +13,10 @@ import { OutfitSlider, type SliderEntry } from "@/components/OutfitSlider"
 
 // BUILD OUTFIT. Every part of an outfit has its own slider, so there's no
 // category to pick first: pick a piece in any row and that row lights up,
-// along with the same part of the model drawing beside it.
+// along with the same part of the model drawing beside it. Clicking (or
+// tapping) a part of the drawing does the same the other way round: it lights
+// that part and brings up its row. Parts with a piece picked stay a shade
+// lighter than the rest.
 //
 // On a wide screen the rows are stacked on the left (they scroll) and the
 // model stands on the right. On a phone the model is on top and one row at a
@@ -40,16 +43,10 @@ type Row = {
 }
 
 // Outerwear is split in two layers: hoodies go under, everything else over.
-// HAT, CHAIN and BAG are the accessories with a place on the drawing.
+// HAT, CHAIN and BAG are the accessories with a place on the drawing. In the
+// order every menu lists categories: outerwear, shirts, pants, footwear,
+// accessories. The first row is the one lit to begin with.
 const ROWS: Row[] = [
-  {
-    key: "shirt",
-    caption: "SHIRT",
-    tab: "SHIRT",
-    noun: "shirt",
-    holds: (item) => item.category === "SHIRTS",
-    emptyNote: "NO SHIRTS YET",
-  },
   {
     key: "hoodie",
     caption: "OUTERWEAR 1",
@@ -65,6 +62,14 @@ const ROWS: Row[] = [
     noun: "jacket",
     holds: (item) => item.category === "OUTERWEAR" && item.subcategory !== "HOODIES",
     emptyNote: "NO JACKETS YET",
+  },
+  {
+    key: "shirt",
+    caption: "SHIRT",
+    tab: "SHIRT",
+    noun: "shirt",
+    holds: (item) => item.category === "SHIRTS",
+    emptyNote: "NO SHIRTS YET",
   },
   {
     key: "pants",
@@ -158,7 +163,8 @@ export default function NewOutfitPage() {
   const [picks, setPicks] = useState<Partial<Record<Slot, Id<"items"> | null>>>({})
   // The row being picked, lit on the model. null shows the whole outfit
   // (click the big piece of the lit row to get there); undefined until
-  // anything's clicked, for the row of the piece it was opened with, or SHIRT.
+  // anything's clicked, for the row of the piece it was opened with, or the
+  // first row.
   const [chosenLit, setLit] = useState<Slot | null | undefined>(undefined)
   const [isSaving, setIsSaving] = useState(false)
   const [note, setNote] = useState<string | null>(null)
@@ -177,7 +183,7 @@ export default function NewOutfitPage() {
   const withId = new URLSearchParams(search).get("with")
   const withItem = withId ? itemsById.get(withId as Id<"items">) : undefined
   const withRow = withItem ? ROWS.find((row) => row.holds(withItem))?.key : undefined
-  const lit = chosenLit !== undefined ? chosenLit : (withRow ?? "shirt")
+  const lit = chosenLit !== undefined ? chosenLit : (withRow ?? ROWS[0].key)
 
   // A pick whose piece has since been deleted counts as nothing.
   const picked = (slot: Slot): Item | null => {
@@ -298,7 +304,7 @@ export default function NewOutfitPage() {
     }
   }
 
-  // The phone shows one row at a time: the lit one, or the shirt.
+  // The phone shows one row at a time: the lit one, or the first.
   const sheet = litRow ?? rows[0]
   const rowLabel = (row: Row) => row.caption.charAt(0) + row.caption.slice(1).toLowerCase()
 
@@ -438,6 +444,7 @@ export default function NewOutfitPage() {
               lit={lit}
               worn={worn}
               label={modelLabel}
+              onPick={setLit}
               className="builder-draw-in shrink-0"
               style={{ height: px(710) }}
             />
@@ -454,6 +461,7 @@ export default function NewOutfitPage() {
               lit={lit}
               worn={worn}
               label={modelLabel}
+              onPick={setLit}
               className="builder-draw-in absolute inset-y-0 left-1/2 h-full -translate-x-1/2"
             />
           </div>
