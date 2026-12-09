@@ -18,9 +18,9 @@ import { cloudflareKeys, LOOK_NOT_SET_UP } from "./outfits"
 // once for outfits saved before there were pictures or whose picture is of an
 // older kind (outfits.makeMissingLooks).
 //
-// It's Cloudflare's FLUX.2 [klein] 4B, the same model and account as ENHANCE
-// PHOTOS (convex/enhance.ts), which takes up to four pictures to work from,
-// each under 512px:
+// It's Cloudflare's FLUX.2 [klein] 9B, the bigger sibling of the 4B that
+// ENHANCE PHOTOS uses (convex/enhance.ts), on the same account. It takes up
+// to four pictures to work from, each under 512px:
 //
 //   1. the builder's drawing as it shows in the dark: the figure, its stance,
 //      and where it stands in the picture. The only figure the model's
@@ -48,12 +48,17 @@ import { cloudflareKeys, LOOK_NOT_SET_UP } from "./outfits"
 // (LOOK_BLEND in components/OutfitModel.tsx), so it has no background of its
 // own in either theme.
 //
-// At 512x1024 it's two 512px output tiles and four input tiles, about 75 of
-// the 10,000 "neurons" Workers AI gives free each day, so well over 100
-// pictures a day cost nothing (shared with ENHANCE PHOTOS).
-const MODEL = "@cf/black-forest-labs/flux-2-klein-4b"
-const WIDTH = 512
-const HEIGHT = 1024
+// The 9B is priced by the megapixel, the first one (1024x1024) at about
+// 1,364 of the 10,000 "neurons" Workers AI gives free each day, whatever
+// the picture's size up to that, and the pictures it's given at about 182 a
+// megapixel. So the picture's as big as fits in the first megapixel at its
+// shape, 704x1408, and costs about 1,500 neurons: about six a day for
+// nothing, shared with ENHANCE PHOTOS. One that's turned away for the day
+// is asked for again after midnight UTC (outfits.makeMissingLooks). The 4B
+// was about 75 a picture, but drew a rougher figure.
+const MODEL = "@cf/black-forest-labs/flux-2-klein-9b"
+const WIDTH = 704
+const HEIGHT = 1408
 // The drawing's canvas: the picture's shape, under 512px.
 const POSE_WIDTH = 255
 const POSE_HEIGHT = 510

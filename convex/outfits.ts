@@ -10,6 +10,7 @@ import { ConvexError, v } from "convex/values"
 import { internal } from "./_generated/api"
 import { Doc, Id } from "./_generated/dataModel"
 import { ownerOf, owns } from "./device"
+import { ALLOWANCE_USED } from "./enhance"
 
 // A piece as one closet sees it: missing if it's been deleted, or if it's
 // another device's. An outfit only ever shows pieces from its own closet.
@@ -32,7 +33,7 @@ async function running(ctx: QueryCtx, job: Id<"_scheduled_functions"> | undefine
 // the request so its page and the outfits page can say it's being made.
 async function startLook(ctx: MutationCtx, id: Id<"outfits">, delayMs = 0, reroll = false) {
   const job = await ctx.scheduler.runAfter(delayMs, internal.look.makeLook, reroll ? { id, reroll } : { id })
-  await ctx.db.patch("outfits", id, { lookJob: job, lookError: undefined })
+  await ctx.db.patch("outfits", id, { lookJob: job, lookError: undefined, lookFailedAt: undefined })
 }
 
 // The same for its rating (convex/analyzeOutfit.ts).
@@ -54,9 +55,10 @@ async function startAnalysis(ctx: MutationCtx, id: Id<"outfits">) {
 // builder's drawing alone, without 2's example (whose different stance gave
 // one picture a third arm), all from one seed, so the model's the same from
 // outfit to outfit. 10: as 9, without the bag strap's edge in the drawing
-// when there's no bag, another way to a third arm. An outfit whose picture is
-// of an older kind gets a new one (makeMissingLooks).
-export const LOOK_VERSION = 10
+// when there's no bag, another way to a third arm. 11: as 10, by the bigger
+// FLUX.2 [klein] 9B instead of the 4B, at 704x1408. An outfit whose picture
+// is of an older kind gets a new one (makeMissingLooks).
+export const LOOK_VERSION = 11
 
 // What the pages need to know about an outfit's picture: the picture,
 // whether a new one's being made, and whether it's of an older kind.
@@ -352,9 +354,11 @@ export const requestLook = mutation({
 
 // How many pictures for older outfits one visit to the outfits page asks
 // for, and how far apart: about the free day's worth of the Cloudflare
-// allowance at most, and gently enough not to bunch up.
-const MISSING_LOOKS_AT_ONCE = 40
+// allowance at most (about 1,500 of its 10,000 neurons each: see
+// convex/look.ts), and gently enough not to bunch up.
+const MISSING_LOOKS_AT_ONCE = 6
 const MISSING_LOOKS_APART_MS = 6000
+const DAY_MS = 24 * 60 * 60 * 1000
 
 // What an outfit's picture says when the Cloudflare keys aren't on the
 // deployment (convex/look.ts). It isn't the outfit's fault, so once the keys
@@ -370,11 +374,13 @@ export function cloudflareKeys(): { accountId: string; token: string } | null {
 
 // Pictures for the outfits that should have a new one by now: those saved
 // before there were any, which have never had one asked for; those whose
-// last try failed only because Cloudflare wasn't set up; and those whose
-// picture is of an older kind (LOOK_VERSION), which stays up until its new
-// one's made. Each is asked for once. One that fails for any other reason
-// isn't tried again by itself; its page offers TRY AGAIN. Nothing's asked
-// while Cloudflare still isn't set up, or for an outfit whose new picture is
+// last try failed only because Cloudflare wasn't set up; those whose picture
+// is of an older kind (LOOK_VERSION), which stays up until its new one's
+// made; and those still needing one whose last try was turned away because
+// the day's free allowance was spent, once that's been renewed (at midnight
+// UTC). Each is asked for once. One that fails for any other reason isn't
+// tried again by itself; its page offers TRY AGAIN. Nothing's asked while
+// Cloudflare still isn't set up, or for an outfit whose new picture is
 // already being made. The outfits page calls this.
 export const makeMissingLooks = mutation({
   args: { device: v.string() },
@@ -387,6 +393,8 @@ export const makeMissingLooks = mutation({
       .withIndex("by_owner", (q) => q.eq("owner", owner))
       .order("desc")
       .collect()
+    // The free allowance is renewed at midnight UTC.
+    const today = Math.floor(Date.now() / DAY_MS) * DAY_MS
     const missing = []
     for (const outfit of outfits) {
       if (missing.length === MISSING_LOOKS_AT_ONCE) break
@@ -394,7 +402,9 @@ export const makeMissingLooks = mutation({
       const neverAsked = !outfit.lookImageId && !outfit.lookJob
       const notSetUp = !outfit.lookImageId && outfit.lookError === LOOK_NOT_SET_UP
       const outdated = outfit.lookImageId && (outfit.lookVersion ?? 1) < LOOK_VERSION && !outfit.lookError
-      if (neverAsked || notSetUp || outdated) missing.push(outfit)
+      const needsOne = !outfit.lookImageId || (outfit.lookVersion ?? 1) < LOOK_VERSION
+      const allowanceBack = needsOne && outfit.lookError === ALLOWANCE_USED && (outfit.lookFailedAt ?? 0) < today
+      if (neverAsked || notSetUp || outdated || allowanceBack) missing.push(outfit)
     }
     for (const [i, outfit] of missing.entries()) {
       await startLook(ctx, outfit._id, i * MISSING_LOOKS_APART_MS)
@@ -434,17 +444,25 @@ export const saveLook = internalMutation({
       return null
     }
     if (outfit.lookImageId && outfit.lookImageId !== args.storageId) await ctx.storage.delete(outfit.lookImageId)
-    await ctx.db.patch("outfits", args.id, { lookImageId: args.storageId, lookVersion: LOOK_VERSION, lookError: undefined })
+    await ctx.db.patch("outfits", args.id, {
+      lookImageId: args.storageId,
+      lookVersion: LOOK_VERSION,
+      lookError: undefined,
+      lookFailedAt: undefined,
+    })
     return null
   },
 })
 
-// Why an outfit's picture couldn't be made. Any picture it had stays.
+// Why an outfit's picture couldn't be made, and when. Any picture it had
+// stays.
 export const lookFailed = internalMutation({
   args: { id: v.id("outfits"), error: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    if (await ctx.db.get(args.id)) await ctx.db.patch("outfits", args.id, { lookError: args.error })
+    if (await ctx.db.get(args.id)) {
+      await ctx.db.patch("outfits", args.id, { lookError: args.error, lookFailedAt: Date.now() })
+    }
     return null
   },
 })

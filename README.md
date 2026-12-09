@@ -48,7 +48,7 @@ Built with Next.js, Convex and the Anthropic API.
 | Backend | Convex — schema, queries, mutations, actions, file storage |
 | AI | Anthropic API (Claude), with server-side web search for grounding |
 | Images | `@imgly/background-removal` in a Web Worker |
-| Photo clean-up, outfit pictures | Cloudflare Workers AI (FLUX.2 [klein]), optional |
+| Photo clean-up, outfit pictures | Cloudflare Workers AI (FLUX.2 [klein] 4B and 9B), optional |
 
 ## Notes on a few decisions
 
@@ -64,7 +64,11 @@ unrelated fragrances came back with identical notes. The fix was an explicit
 decline path plus web-search grounding, so the model returns nothing rather
 than something plausible and wrong.
 
-**Outfit pictures are drawn on the builder's model.** The server sends
+**Outfit pictures are drawn on the builder's model.** They're made by
+FLUX.2 [klein] 9B, which draws a cleaner figure than the 4B that ENHANCE
+PHOTOS uses but costs about 1,500 of the free daily 10,000 neurons a
+picture, so about six a day are free; any turned away for the day are asked
+for again after midnight UTC. The server sends
 Cloudflare the builder's line drawing as it shows in the dark, with only the
 hat, bag and chain the outfit has (with a head of its own without the cap,
 and without the bag, the lines the bag hid but not the strap's edge, which

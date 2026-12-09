@@ -247,6 +247,9 @@ export default defineSchema({
     lookImageId: v.optional(v.id("_storage")),
     lookJob: v.optional(v.id("_scheduled_functions")),
     lookError: v.optional(v.string()),
+    // When it failed: one turned away for the day's free allowance is asked
+    // for again once that's renewed, at midnight UTC.
+    lookFailedAt: v.optional(v.number()),
     // Which kind of picture lookImageId is (LOOK_VERSION in convex/outfits.ts).
     // One of an older kind is made again (outfits.makeMissingLooks).
     lookVersion: v.optional(v.number()),

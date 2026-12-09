@@ -179,6 +179,9 @@ export type CloudflareReply = {
   errors?: { code?: number; message?: string }[]
 }
 
+/** What a failure because the day's free allowance is spent says. */
+export const ALLOWANCE_USED = "Today's free Cloudflare allowance is used up — it resets at midnight UTC."
+
 // Turns Cloudflare's failures into something worth reading in the app. The
 // two that matter in practice are a token that's wrong and a day's free
 // allowance that's spent — the second isn't an error so much as a wait.
@@ -192,9 +195,7 @@ export function describeFailure(
   if (status === 401 || status === 403 || /authenticat|unauthori[sz]ed|invalid.*token/i.test(message)) {
     return `Cloudflare didn't accept the API token (HTTP ${status}). Check that CLOUDFLARE_API_TOKEN has Workers AI permission and CLOUDFLARE_ACCOUNT_ID is the account it was made in.`
   }
-  if (status === 429 || /neuron|allocation|quota|rate limit/i.test(message)) {
-    return "Today's free Cloudflare allowance is used up — it resets at midnight UTC."
-  }
+  if (status === 429 || /neuron|allocation|quota|rate limit/i.test(message)) return ALLOWANCE_USED
   const detail = message || text.slice(0, 200) || "no details"
   return `Cloudflare ${what} failed (HTTP ${status}): ${detail}`
 }
