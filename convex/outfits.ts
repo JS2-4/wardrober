@@ -56,9 +56,11 @@ async function startAnalysis(ctx: MutationCtx, id: Id<"outfits">) {
 // one picture a third arm), all from one seed, so the model's the same from
 // outfit to outfit. 10: as 9, without the bag strap's edge in the drawing
 // when there's no bag, another way to a third arm. 11: as 10, by the bigger
-// FLUX.2 [klein] 9B instead of the 4B, at 704x1408. An outfit whose picture
-// is of an older kind gets a new one (makeMissingLooks).
-export const LOOK_VERSION = 11
+// FLUX.2 [klein] 9B instead of the 4B, at 704x1408, but shaded in pencil
+// greys, like a cartoon. 12: as 11, as a line drawing in the builder's own
+// style, nothing shaded or filled in. An outfit whose picture is of an older
+// kind gets a new one (makeMissingLooks).
+export const LOOK_VERSION = 12
 
 // What the pages need to know about an outfit's picture: the picture,
 // whether a new one's being made, and whether it's of an older kind.

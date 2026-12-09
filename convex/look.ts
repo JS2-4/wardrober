@@ -9,8 +9,8 @@ import { cutout, encodePng, isPng, layOut, outfitModelSketch, MAX_SIDE, type Acc
 import { cloudflareKeys, LOOK_NOT_SET_UP } from "./outfits"
 
 // An outfit's picture: the outfit builder's model, in its exact stance,
-// wearing the outfit's own pieces, in greys, drawn the way the builder draws
-// its model in the dark (white lines with a soft glow, on black). The model
+// wearing the outfit's own pieces, as a line drawing like the builder's own
+// in the dark (thin white lines with a soft glow, on black). The model
 // wears what the outfit has and nothing else: the drawing it's posed on
 // leaves off any hat, bag or chain the outfit doesn't have.
 // The outfits page shows it as the outfit's icon. Made when an outfit is
@@ -78,16 +78,15 @@ type Piece = {
   silhouette?: string
 }
 
-// What a piece is, in a few words beyond its photo: "sleeveless, black
-// nylon, boxy, cropped". Each photo is small in its picture of pieces, and
-// the drawing is always in a sleeved jacket, the style example in another:
-// told only "the vest", the model could draw either of those instead. Two
-// colours and the first two words of the cut at most, as the prompt's near
-// as long as the model reads.
+// What a piece is, in a few words beyond its photo: "sleeveless, nylon,
+// boxy, cropped". Each photo is small in its picture of pieces, and the
+// drawing is always in a sleeved jacket: told only "the vest", the model
+// could draw that instead. Not its colours, as the picture's a line drawing
+// with nothing filled in; and the first two words of the cut at most, as the
+// prompt's near as long as the model reads.
 function described(piece: Piece): string {
-  const fabric = [(piece.colors ?? []).slice(0, 2).join(" and "), piece.material].filter(Boolean).join(" ")
   const cut = (piece.silhouette ?? "").split(",").slice(0, 2).join(",")
-  return [piece.subcategory === "VESTS" ? "sleeveless" : "", fabric, cut]
+  return [piece.subcategory === "VESTS" ? "sleeveless" : "", piece.material ?? "", cut]
     .map((part) => part.trim().toLowerCase())
     .filter(Boolean)
     .join(", ")
@@ -186,27 +185,28 @@ export function lookPrompt(shown: { pieces: Piece[]; positions: string[] }[]): s
   )
   const { hat: hasHat, bag: hasBag } = accessoriesOf(all)
   return [
-    "Image 1 is a line drawing of a standing figure, in glowing white lines on black.",
+    "Image 1 is a line drawing of a standing figure: thin, even white lines with a soft glow, on black, with nothing filled in.",
     ...pictures,
     // An edit of the drawing, so the drawing is the layout: see the top of
-    // this file. Every part of the stance named, as the model kept the
-    // general idea and lost the rest when it was only asked for "the pose".
-    "Redraw image 1 as a finished illustration.",
+    // this file. And drawn the way the drawing is, as what's wanted is the
+    // outfit builder's own model with the outfit on: told to finish it as
+    // an illustration, shaded in greys, the model drew it in pencil, which
+    // looked like a cartoon next to the builder's.
+    "Redraw image 1 as the same line drawing, in exactly the same style: clean outlines only, in thin, even, softly glowing white lines as fine as image 1's, on a pure black background.",
+    "No shading, no fills, no grey tones, no hatching and no texture: inside the lines everything stays black, as in image 1.",
+    // Every part of the stance named, as the model kept the general idea and
+    // lost the rest when it was only asked for "the pose".
     "Keep the figure from image 1 exactly as it is drawn: the same faceless figure, pose, leg and foot positions, arm and hand positions, head angle and proportions, at the same size and in the same place in the picture.",
     // Its limbs counted out, after a picture with a third arm: in the picture,
     // the left hand is the raised one.
     "It has two arms and two legs, no more: the hand on the left of the picture is raised to the chest, and the other is in the trouser pocket on the right of the picture.",
-    "Its head stays as image 1 draws it, black inside a glowing white outline.",
+    "Its head stays exactly as image 1 draws it: an empty outline, black inside, with no face, ears or hair.",
     `Dress it in ${worn.join("; ")}.`,
     // Fidelity at length, as for ENHANCE PHOTOS: the picture is only any use
     // if every piece in it is still recognisably yours.
-    "Draw every piece with the shape, cut, fit, folds, details, graphics and logos it has in its photo.",
-    // The grey pictures' words (LOOK_VERSION 2 in convex/outfits.ts), which
-    // had an example to show the shading as well; "softly shaded" stands in.
-    "Draw it all softly shaded and monochrome, in charcoal and grey tones, lighter pieces in lighter greys, with thin, softly glowing white outlines and contour lines and a soft white rim light.",
+    "Draw every piece as outlines in the same white lines, with the shape, cut, fit, length, seams, pockets, folds, stripes, graphics and logos it has in its photo, the way image 1 draws its clothes.",
     `Replace the clothes drawn in image 1: the figure wears the pieces listed and nothing else${layersLeftOff(all)}${hasHat ? "" : ", its head is bare"}${hasBag ? "" : ", and it carries no bag, its raised hand holding nothing"}.`,
-    "Pure black background with nothing else in the picture.",
-    "No colour, no face, no hair, no captions, labels or watermarks.",
+    "Nothing else in the picture: no colour, no captions, labels or watermarks.",
   ].join(" ")
 }
 
