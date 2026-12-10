@@ -17,7 +17,12 @@ Built with Next.js, Convex and the Anthropic API.
   else. ENHANCE PHOTOS turns the front photo, and the back one if there is
   one, into the product photo a store would show of that side: clothes laid
   flat and squared up, shoes side on, bags and hats upright. The original is
-  kept, to switch back to.
+  kept, to switch back to. A piece with a back photo can show its back first,
+  on its closet tile and its page (FIRST PHOTO in its edit menu).
+- **Sort and filter the closet** by type (subcategory), by name or search,
+  and sort it by when pieces were added, name, colour, type (grouped by
+  type, by colour within each, with a heading over each group unless TYPE
+  HEADINGS is off in SETTINGS) or favourites first.
 - **Analyse.** Claude tags colour, material, silhouette and brand, writes a
   line about the piece, and suggests complementary colours for the rest of an
   outfit. A piece's page shows them with the pieces in your closet that come
@@ -27,12 +32,14 @@ Built with Next.js, Convex and the Anthropic API.
 - **Fragrances** get their own treatment: note pyramid, longevity, projection,
   and when to wear them, grounded with live web search.
 - **Build outfits** from the catalogue. Each part of an outfit has its own
-  slider (two outerwear layers, shirt, pants, footwear, hat, chain, bag), and
-  the part you're picking lights up on a line drawing of the model; click a
-  part of the drawing to go to its slider. Parts you've picked something for
-  show a shade lighter than the rest. An outfit needs at least a shirt, pants
-  and footwear. Everywhere, categories go outerwear, shirts, pants, footwear,
-  accessories.
+  slider (two outerwear layers, shirt, pants, footwear, hat, accessories),
+  and the part you're picking lights up on a line drawing of the model; click
+  a part of the drawing to go to its slider. Parts you've picked something
+  for show a shade lighter than the rest. Every slider takes one piece but
+  ACCESSORIES, which takes as many as you like of everything but hats:
+  jewelry, bags, belts, sunglasses, fragrances. An outfit needs at least a
+  shirt, pants and footwear. Everywhere, categories go outerwear, shirts,
+  pants, footwear, accessories.
 - **Rated and pictured on save.** Saving an outfit has it rated straight away
   on cohesion, silhouette and style, each out of 10 with the reason,
   averaging to an overall score. It also gets a picture, used as its card on

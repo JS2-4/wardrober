@@ -1,9 +1,10 @@
 "use client"
 
-import { Suspense, useEffect, useRef, useState, ViewTransition } from "react"
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, ViewTransition } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { api } from "@/convex/_generated/api"
 import { MenuPanel } from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
@@ -199,14 +200,35 @@ function SwitchRow({
 }
 
 // SORT BY options for the grid, in the order they appear in the dropdown.
-type SortMode = "RECENTLY_ADDED" | "NAME" | "COLOR" | "MOST_WORN"
+type SortMode = "RECENTLY_ADDED" | "NAME" | "COLOR" | "TYPE" | "FAVORITES"
 
 const sortOptions: { key: SortMode; label: string }[] = [
   { key: "RECENTLY_ADDED", label: "RECENTLY ADDED" },
   { key: "NAME", label: "NAME" },
   { key: "COLOR", label: "COLOR" },
-  { key: "MOST_WORN", label: "MOST WORN" },
+  { key: "TYPE", label: "TYPE" },
+  { key: "FAVORITES", label: "FAVORITES" },
 ]
+
+// Where a piece's type comes in SORT BY → TYPE: the order the TYPE filter
+// lists them in. A type the list doesn't have comes after those, and a piece
+// with no type at all last.
+function typeRank(category: string, subcategory: string | undefined): number {
+  if (!subcategory) return Infinity
+  const at = subcategoryOptions[category as Category]?.indexOf(subcategory) ?? -1
+  return at === -1 ? 1000 : at
+}
+
+// What a group is headed in SORT BY → TYPE.
+function typeHeading(subcategory: string | undefined): string {
+  return subcategory ?? "NO TYPE"
+}
+
+// a - b for sorting, where both may be Infinity (no colour, no type) and
+// still count as equal.
+function byRank(a: number, b: number): number {
+  return a === b ? 0 : a - b
+}
 
 type ItemColor = { hex: string; name: string }
 
@@ -567,6 +589,8 @@ function HomePageContent() {
   // clipping the dropdown before it could fully show.
   const [sortMode, setSortMode] = useState<SortMode>("RECENTLY_ADDED")
   const [showSortMenu, setShowSortMenu] = useState(false)
+  // SETTINGS → TYPE HEADINGS: a heading over each type in SORT BY → TYPE.
+  const [typeHeadings] = useTypeHeadings()
 
   useEffect(() => {
     if (categoryParam && categories.includes(categoryParam)) {
@@ -647,6 +671,53 @@ function HomePageContent() {
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [showSearchInput, searchQuery])
 
+  // On a wide screen the TYPE row's options sit centred under the category
+  // tabs. The tabs aren't in the middle of the page: they're centred in the
+  // room the header's controls leave either side of them, which are different
+  // widths. So where they are is measured, and measured again whenever
+  // anything it depends on changes size (the window, the tabs, the controls
+  // either side, which the FONT setting changes, the options themselves).
+  // The options keep clear of the search box at the row's end (it grows to
+  // the left as it opens), and where there isn't room for that they're back
+  // in the row's flow, starting at the left and scrolling sideways, as on a
+  // phone, where they start at the left like the tabs above them.
+  const tabsRef = useRef<HTMLElement>(null)
+  const typeRowRef = useRef<HTMLElement>(null)
+  const typeListRef = useRef<HTMLDivElement>(null)
+  const [typeListCentre, setTypeListCentre] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const tabs = tabsRef.current
+    const row = typeRowRef.current
+    const list = typeListRef.current
+    const search = searchContainerRef.current
+    if (!tabs || !row || !list || !search) return
+    const wide = window.matchMedia("(min-width: 640px)")
+    const place = () => {
+      if (!wide.matches) return setTypeListCentre(null)
+      // In the row's own terms, which is what the options' `left` is in. The
+      // search box is where it sits at the row's end (ml-auto) with the
+      // options out of the flow, so that where they go doesn't depend on
+      // where they are.
+      const style = getComputedStyle(row)
+      const half = list.offsetWidth / 2
+      const first = parseFloat(style.paddingLeft) + half
+      // gap-6 before the search box.
+      const last = row.clientWidth - parseFloat(style.paddingRight) - search.offsetWidth - 24 - half
+      if (first > last) return setTypeListCentre(null)
+      const tabsBox = tabs.getBoundingClientRect()
+      const centre = tabsBox.left + tabsBox.width / 2 - row.getBoundingClientRect().left + row.scrollLeft
+      setTypeListCentre(Math.round(Math.max(first, Math.min(last, centre))))
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    for (const el of [row, list, search, ...Array.from(tabs.parentElement?.children ?? [])]) observer.observe(el)
+    wide.addEventListener("change", place)
+    return () => {
+      observer.disconnect()
+      wide.removeEventListener("change", place)
+    }
+  }, [])
+
   // Collapses the SORT BY dropdown when you click anywhere outside it.
   useEffect(() => {
     if (!showSortMenu) return
@@ -688,9 +759,11 @@ function HomePageContent() {
   // Filtered by category/subcategory/search, then sorted according to
   // whichever SORT BY option is active. RECENTLY ADDED is oldest-first
   // (the item you added longest ago comes first, most recent comes last);
-  // COLOR uses the rainbow-ish family order defined above; MOST WORN reads
-  // from the (currently always-zero, since nothing increments it yet)
-  // timesWorn stat.
+  // COLOR uses the rainbow-ish family order defined above; TYPE groups the
+  // pieces by type, in the TYPE filter's order, and by colour within each
+  // (with a heading over each group, unless TYPE HEADINGS is off in
+  // SETTINGS); FAVORITES puts the hearted pieces first. Ties go by when the
+  // piece was added, as in RECENTLY ADDED.
   const visibleItems = (items ?? [])
     .filter(
       (item) =>
@@ -714,9 +787,16 @@ function HomePageContent() {
           return aName.localeCompare(bName)
         }
         case "COLOR":
-          return colorSortRank(a) - colorSortRank(b)
-        case "MOST_WORN":
-          return (b.timesWorn ?? 0) - (a.timesWorn ?? 0)
+          return byRank(colorSortRank(a), colorSortRank(b)) || a.createdAt - b.createdAt
+        case "TYPE":
+          return (
+            byRank(typeRank(a.category, a.subcategory), typeRank(b.category, b.subcategory)) ||
+            (a.subcategory ?? "").localeCompare(b.subcategory ?? "") ||
+            byRank(colorSortRank(a), colorSortRank(b)) ||
+            a.createdAt - b.createdAt
+          )
+        case "FAVORITES":
+          return Number(!!b.favorite) - Number(!!a.favorite) || a.createdAt - b.createdAt
         case "RECENTLY_ADDED":
         default:
           return a.createdAt - b.createdAt
@@ -1261,7 +1341,10 @@ function HomePageContent() {
             nothing below moves) and the box doesn't scroll vertically at
             all. A vertical swipe on it does nothing, and a sideways one that
             runs off the end doesn't carry on into the page. */}
-        <nav className="no-scrollbar -mx-5 -mb-0.5 flex shrink-0 touch-pan-x gap-9 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pb-0.5 sm:mx-0 sm:mb-0 sm:touch-auto sm:gap-12 sm:overflow-visible sm:px-0 sm:pb-0">
+        <nav
+          ref={tabsRef}
+          className="no-scrollbar -mx-5 -mb-0.5 flex shrink-0 touch-pan-x gap-9 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pb-0.5 sm:mx-0 sm:mb-0 sm:touch-auto sm:gap-12 sm:overflow-visible sm:px-0 sm:pb-0"
+        >
           {categoryTabs}
         </nav>
 
@@ -1297,20 +1380,34 @@ function HomePageContent() {
               directly beneath the header's own bottom padding, so the space
               above it was already being paid for twice. The bottom keeps its
               full padding because nothing below is contributing any. */}
-          <nav className="no-scrollbar flex touch-pan-x items-center gap-6 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pt-1 pb-3 sm:px-8">
-            {subcategoryOptions[activeCategory].map((subcategory) => (
-              <button
-                key={subcategory}
-                onClick={() => toggleSubcategoryFilter(subcategory)}
-                className={`text-xs tracking-widest transition-colors duration-200 ${
-                  subcategory === activeSubcategoryFilter
-                    ? "text-black font-medium dark:text-white"
-                    : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
-                }`}
-              >
-                {subcategory}
-              </button>
-            ))}
+          <nav
+            ref={typeRowRef}
+            className="no-scrollbar relative flex touch-pan-x items-center gap-6 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pt-1 pb-3 sm:px-8"
+          >
+            {/* Centred under the category tabs on a wide screen (see
+                typeListCentre); top-1 and h-5 line it up with the search
+                icon, as pt-1 does the icon. */}
+            <div
+              ref={typeListRef}
+              className={`flex shrink-0 items-center gap-6 ${
+                typeListCentre === null ? "" : "absolute top-1 h-5 -translate-x-1/2"
+              }`}
+              style={typeListCentre === null ? undefined : { left: typeListCentre }}
+            >
+              {subcategoryOptions[activeCategory].map((subcategory) => (
+                <button
+                  key={subcategory}
+                  onClick={() => toggleSubcategoryFilter(subcategory)}
+                  className={`text-xs tracking-widest transition-colors duration-200 ${
+                    subcategory === activeSubcategoryFilter
+                      ? "text-black font-medium dark:text-white"
+                      : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
+                  }`}
+                >
+                  {subcategory}
+                </button>
+              ))}
+            </div>
 
             {/* Search-by-name — the input's right edge stays fixed
                 against the search icon, so growing its width visibly
@@ -1411,13 +1508,40 @@ function HomePageContent() {
             </span>
           </Link>
         ) : (
-          visibleItems.map((item, index) => {
-            const itemHref = item.frontImageUrl
-              ? `/item/${item._id}?img=${encodeURIComponent(item.frontImageUrl)}`
+          visibleItems.flatMap((item, index) => {
+            // The photo the tile shows: the back, when the piece has one and
+            // it's been put first in its edit menu (backFirst), else the
+            // front. It's the photo the piece's page opens on, and morphs
+            // into, so it's what the link passes along for the morph.
+            const backFirst = item.backFirst === true && !!item.backImageUrl
+            const photoUrl = backFirst ? item.backImageUrl : item.frontImageUrl
+            const itemHref = photoUrl
+              ? `/item/${item._id}?img=${encodeURIComponent(photoUrl)}`
               : `/item/${item._id}`
             const menuOpen = menuItemId === item._id
+            // SORT BY → TYPE: a heading where each type's group starts, across
+            // the whole grid, so each group starts a row of its own. Not
+            // while the TYPE filter shows one type anyway.
+            const headed =
+              sortMode === "TYPE" &&
+              typeHeadings &&
+              activeSubcategoryFilter === null &&
+              (index === 0 || visibleItems[index - 1].subcategory !== item.subcategory)
 
-            return (
+            const heading = headed && (
+              <h2
+                key={`${gridEpoch}-type-${item._id}`}
+                className={`animate-fade-in-up col-span-full flex items-center gap-3 text-[11px] tracking-[0.25em] text-black/45 dark:text-white/45 ${
+                  index === 0 ? "" : "mt-4"
+                }`}
+                style={{ animationDelay: `${index * 40}ms` }}
+              >
+                {typeHeading(item.subcategory)}
+                <span aria-hidden className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+              </h2>
+            )
+
+            const tile = (
               /* The card is a <div>, not a <Link>. The ••• and the heart are
                  real buttons and nesting an interactive control inside an <a>
                  is invalid markup that fights the anchor for the click — the
@@ -1488,7 +1612,7 @@ function HomePageContent() {
                 )}
 
                 <Link href={itemHref} className="block">
-                  {item.frontImageUrl ? (
+                  {photoUrl ? (
                     <ViewTransition name={`item-image-${item._id}`}>
                       <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
                         {/* Scaled by the same categoryImageScale used for
@@ -1502,18 +1626,20 @@ function HomePageContent() {
                             (scaleX(-1)) when needsFlip was set by the AI
                             analysis, so every shoe in the closet reads as
                             pointing right regardless of which way it faced
-                            in the original photo. */}
+                            in the original photo. needsFlip is read off the
+                            front photo, so a back shown first isn't flipped,
+                            as on the piece's page. */}
                         <div
                           className="relative h-full w-full"
                           style={{
                             transform: `scale(${getImageScale(item.category, item.subcategory)})${
-                              item.needsFlip ? " scaleX(-1)" : ""
+                              item.needsFlip && !backFirst ? " scaleX(-1)" : ""
                             }`,
                           }}
                         >
                           <img
-                            src={item.frontImageUrl}
-                            alt={item.name ?? item.code}
+                            src={photoUrl}
+                            alt={`${item.name ?? item.code}${backFirst ? " (back)" : ""}`}
                             className="h-full w-full object-contain"
                           />
                         </div>
@@ -1574,6 +1700,7 @@ function HomePageContent() {
                 </div>
               </div>
             )
+            return heading ? [heading, tile] : [tile]
           })
         )}
 

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { useTheme } from "@/contexts/ThemeContext"
 import { FONT_OPTIONS, useFont } from "@/contexts/FontContext"
+import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { formatRecoveryCode, parseRecoveryCode, switchDevice, useDevice } from "@/contexts/device"
 
 const smallButton =
@@ -134,6 +135,7 @@ function SettingsModal({
 }) {
   const { darkMode, toggleDarkMode } = useTheme()
   const { font, setFont } = useFont()
+  const [typeHeadings, setTypeHeadings] = useTypeHeadings()
 
   return (
     <div
@@ -223,6 +225,33 @@ function SettingsModal({
               )
             })}
           </div>
+        </div>
+
+        {/* For SORT BY → TYPE in the closet (contexts/typeHeadings.ts). */}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span id="type-headings-label" className="text-sm tracking-widest text-black/70 dark:text-white/70">
+              TYPE HEADINGS
+            </span>
+            <button
+              role="switch"
+              aria-checked={typeHeadings}
+              aria-labelledby="type-headings-label"
+              onClick={() => setTypeHeadings(!typeHeadings)}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${
+                typeHeadings ? "bg-black dark:bg-white" : "bg-neutral-300 dark:bg-neutral-700"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ${
+                  typeHeadings ? "translate-x-5" : "translate-x-0"
+                }`}
+              />
+            </button>
+          </div>
+          <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
+            A HEADING OVER EACH TYPE WHEN THE CLOSET IS SORTED BY TYPE.
+          </p>
         </div>
 
         <div className="border-t border-black/10 dark:border-white/10" />

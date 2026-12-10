@@ -13,6 +13,13 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 // group, so Tab lands on the picked piece and the arrow keys move the pick.
 //
 // The first entry is usually "nothing": empty space you can still pick.
+//
+// A row can take several pieces instead (`multi`, the accessories). Then the
+// frame is only where you are in the row, and every way of moving along it
+// moves the frame and nothing else. A piece goes in, and is ticked, when it's
+// clicked beside the frame, which brings it into the frame too; clicking the
+// piece in the frame puts it in or takes it out (it shows a + until it's in).
+// Clicking "nothing" takes them all out.
 
 export type SliderEntry = {
   key: string
@@ -95,13 +102,18 @@ export function OutfitSlider({
   emptyNote,
   tileClassName = "bg-neutral-100 dark:bg-neutral-900",
   className = "",
+  multi,
 }: {
   entries: SliderEntry[]
-  // Which entry is picked.
+  // Which entry is picked: the one in the frame.
   index: number
   onPick: (index: number) => void
   // Clicking the piece that's already picked.
   onPickedClick?: () => void
+  // Several pieces, rather than one (see the top of this file): which are
+  // in, and putting one in or taking it out. index and onPick are then just
+  // where the frame is.
+  multi?: { isChecked: (index: number) => boolean; onToggle: (index: number) => void }
   // The picked piece's width and height, in px.
   size: number
   // The row's name, for screen readers: "Shirt".
@@ -272,7 +284,7 @@ export function OutfitSlider({
 
       <div
         ref={stripRef}
-        role="radiogroup"
+        role={multi ? "group" : "radiogroup"}
         aria-label={label}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -283,20 +295,31 @@ export function OutfitSlider({
       >
         {entries.map((entry, i) => {
           const { x, scale } = place(i - position, size)
-          const picked = i === index
+          const framed = i === index
+          // In the outfit: the one in the frame, or, taking several, each
+          // one that's ticked.
+          const checked = multi ? multi.isChecked(i) : framed
           return (
             <button
               key={entry.key}
               type="button"
-              role="radio"
-              aria-checked={picked}
+              role={multi ? undefined : "radio"}
+              aria-checked={multi ? undefined : checked}
+              aria-pressed={multi ? checked : undefined}
               aria-label={entry.label}
               title={entry.empty ? undefined : entry.label}
-              tabIndex={picked ? 0 : -1}
+              tabIndex={framed ? 0 : -1}
               data-index={i}
+              data-checked={multi && checked ? "" : undefined}
               onClick={() => {
                 if (justDraggedRef.current) return
-                if (picked) onPickedClick?.()
+                if (multi) {
+                  if (framed) multi.onToggle(i)
+                  else {
+                    pick(i)
+                    if (!checked) multi.onToggle(i)
+                  }
+                } else if (framed) onPickedClick?.()
                 else pick(i)
               }}
               onKeyDown={handleKeyDown}
@@ -329,6 +352,33 @@ export function OutfitSlider({
                       {entry.code}
                     </span>
                   )}
+                </span>
+              )}
+              {/* Taking several: a tick on each piece that's in, and a + on
+                  the one in the frame while it isn't. */}
+              {multi && !entry.empty && (
+                <span
+                  aria-hidden
+                  className={`pointer-events-none absolute right-[7%] top-[7%] flex aspect-square w-[19%] items-center justify-center rounded-full border transition-[opacity,background-color,border-color,color] duration-200 ${
+                    checked
+                      ? "border-black bg-black text-white dark:border-white dark:bg-white dark:text-black"
+                      : "border-black/25 bg-white/90 text-black/55 dark:border-white/30 dark:bg-neutral-900/90 dark:text-white/65"
+                  } ${checked || framed ? "opacity-100" : "opacity-0"}`}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.25"
+                    className="h-[58%] w-[58%]"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d={checked ? "M5 12.5l4.5 4.5L19 7.5" : "M12 5.5v13M5.5 12h13"}
+                    />
+                  </svg>
                 </span>
               )}
             </button>

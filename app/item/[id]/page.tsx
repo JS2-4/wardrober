@@ -730,15 +730,18 @@ type ClosetPiece = FunctionReturnType<typeof api.items.getAllItems>[number]
 // name under it.
 function PieceTile({ piece, named = false }: { piece: ClosetPiece; named?: boolean }) {
   const label = piece.name ?? piece.code
+  // The photo its closet tile shows: the back, if it's been put first.
+  const backFirst = piece.backFirst === true && !!piece.backImageUrl
+  const photoUrl = backFirst ? piece.backImageUrl : piece.frontImageUrl
   return (
     <Link href={`/item/${piece._id}`} title={label} className="group flex min-w-0 flex-col gap-1.5 lg:gap-[8px]">
       <span className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-black/10 bg-neutral-50 p-2 transition-colors group-hover:border-black/30 lg:aspect-[5/4] lg:rounded-[8px] lg:p-[10px] dark:border-white/10 dark:bg-neutral-900 dark:group-hover:border-white/30">
-        {piece.frontImageUrl ? (
+        {photoUrl ? (
           <img
-            src={piece.frontImageUrl}
+            src={photoUrl}
             alt={label}
             className="h-full w-full object-contain"
-            style={piece.needsFlip ? { transform: "scaleX(-1)" } : undefined}
+            style={piece.needsFlip && !backFirst ? { transform: "scaleX(-1)" } : undefined}
           />
         ) : (
           <span className="text-[10px] tracking-widest text-black/30 dark:text-white/30">{piece.code}</span>
@@ -901,6 +904,10 @@ function ItemDetailPageContent() {
   // reliable, so this is the reliable fallback: flip it by hand and it's
   // fixed for good, no re-analyze roulette required.
   const [editNeedsFlip, setEditNeedsFlip] = useState(false)
+  // FIRST PHOTO: whether the back photo goes first, on the closet tile and
+  // on this page (backFirst in convex/schema.ts). Offered once there's a
+  // back photo, saved or just chosen.
+  const [editBackFirst, setEditBackFirst] = useState(false)
   // Fragrance notes, held as raw comma-separated text rather than string[]
   // so typing "bergamot, " mid-entry doesn't get eagerly split into an empty
   // second note and fight the cursor. Parsed on save (see parseNoteList).
@@ -916,11 +923,15 @@ function ItemDetailPageContent() {
   const [photoBusy, setPhotoBusy] = useState<Record<PhotoSide, boolean>>({ front: false, back: false })
   const [photoError, setPhotoError] = useState<Record<PhotoSide, string | null>>({ front: null, back: null })
 
-  // While the real item is still loading, fall back to the image URL passed
-  // in from the grid tile so the shared-element morph has something to
-  // match against right away. Once the Convex query resolves, item.frontImageUrl
+  // The back photo goes first when the piece has one and it's been put first
+  // (FIRST PHOTO in the edit menu), here and on its closet tile.
+  const backFirst = item?.backFirst === true && !!item.backImageUrl
+  // The photo that goes first. While the real item is still loading, fall
+  // back to the image URL passed in from the grid tile (the tile's photo,
+  // which is this one) so the shared-element morph has something to match
+  // against right away. Once the Convex query resolves, the item's own URL
   // takes over (it'll be the same image, just from the authoritative source).
-  const displayImageUrl = item?.frontImageUrl ?? previewImageUrl ?? undefined
+  const displayImageUrl = (backFirst ? item?.backImageUrl : item?.frontImageUrl) ?? previewImageUrl ?? undefined
 
   // Carries this item's essentials back to the grid page so it can render a
   // stand-in tile immediately (before its own item list has reloaded),
@@ -952,11 +963,13 @@ function ItemDetailPageContent() {
         : []
     : []
 
-  // The card's photos: the front (or the closet tile's, while this loads),
-  // then the back if there is one.
+  // The card's photos: the first (or the closet tile's, while this loads),
+  // then the other side if there is one. The front, then the back, unless
+  // the back's been put first.
   const photos: { side: PhotoSide; url: string }[] = []
-  if (displayImageUrl) photos.push({ side: "front", url: displayImageUrl })
-  if (item?.backImageUrl) photos.push({ side: "back", url: item.backImageUrl })
+  if (displayImageUrl) photos.push({ side: backFirst ? "back" : "front", url: displayImageUrl })
+  const secondImageUrl = backFirst ? item?.frontImageUrl : item?.backImageUrl
+  if (secondImageUrl) photos.push({ side: backFirst ? "front" : "back", url: secondImageUrl })
   const shownPhoto = Math.min(photoIndex, Math.max(0, photos.length - 1))
 
   function handlePhotoPointerDown(e: React.PointerEvent<HTMLDivElement>) {
@@ -1116,6 +1129,7 @@ function ItemDetailPageContent() {
     setEditBrand(item.brand ?? "")
     setEditSize(item.size ?? "")
     setEditNeedsFlip(item.needsFlip ?? false)
+    setEditBackFirst(item.backFirst === true && !!item.backImageUrl)
     setEditNotesTop((item.fragranceNotes?.top ?? []).join(", "))
     setEditNotesMiddle((item.fragranceNotes?.middle ?? []).join(", "))
     setEditNotesBase((item.fragranceNotes?.base ?? []).join(", "))
@@ -1263,6 +1277,8 @@ function ItemDetailPageContent() {
         brand: editBrand,
         size: editSize,
         needsFlip: editCategory === "SHOES" ? editNeedsFlip : undefined,
+        // The back can only go first when there is one.
+        backFirst: editBackFirst && (back !== undefined || item?.backImageUrl != null),
         // Only sent for fragrances, so editing a shirt never touches this.
         // All three fields empty sends null, which clears stored notes — that
         // way emptying the fields is a real "remove these" action rather than
@@ -1410,7 +1426,8 @@ function ItemDetailPageContent() {
               under the header without floating away from it. */}
           <div aria-hidden className="hidden lg:block lg:flex-1" />
           <div className="lg:grid lg:grid-cols-2 lg:gap-x-[60px]">
-            {/* The photos: front, and back when there is one, one at a time.
+            {/* The photos: front, and back when there is one (the other way
+                round if the back's been put first), one at a time.
                 The bars at the bottom switch between them, and so does a
                 swipe across the photo. A card on a wide screen; on a phone
                 the photo sits on the page itself. */}
@@ -1455,13 +1472,16 @@ function ItemDetailPageContent() {
                       />
                     </div>
                   )
-                  // The front photo is the one the closet tile morphs into.
-                  return photo.side === "front" ? (
-                    <ViewTransition key={photo.side} name={`item-image-${id}`}>
+                  // The first photo is the one the closet tile morphs into.
+                  // Keyed by place rather than side, so the closet tile's
+                  // photo it opens on stays put as the piece loads, whichever
+                  // side it turns out to be.
+                  return index === 0 ? (
+                    <ViewTransition key="first" name={`item-image-${id}`}>
                       {image}
                     </ViewTransition>
                   ) : (
-                    <div key={photo.side}>{image}</div>
+                    <div key="second">{image}</div>
                   )
                 })
               )}
@@ -2255,6 +2275,33 @@ function ItemDetailPageContent() {
                   </div>
                 ))}
               </div>
+
+              {/* Which photo goes first, on the closet tile and on this page:
+                  only once there's a back photo, saved or just chosen. */}
+              {(item?.backImageUrl || editBackImageFile) && (
+                <div className="flex items-center justify-between gap-3">
+                  <span id="first-photo-label">FIRST PHOTO</span>
+                  <div role="radiogroup" aria-labelledby="first-photo-label" className="flex gap-1.5">
+                    {([
+                      ["FRONT", false],
+                      ["BACK", true],
+                    ] as const).map(([label, back]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        role="radio"
+                        aria-checked={editBackFirst === back}
+                        onClick={() => setEditBackFirst(back)}
+                        className={`rounded-full border px-3 py-1 transition-colors duration-150 ${
+                          editBackFirst === back ? editPillOn : editPillOff
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Only when there's a new photo for it to apply to. */}
               {(editFrontImageFile || editBackImageFile) && (

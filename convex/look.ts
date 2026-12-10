@@ -262,7 +262,8 @@ async function makePicture(ctx: ActionCtx, id: Id<"outfits">, reroll: boolean): 
   // that can't be read, is left out rather than failing the whole picture.
   const ready: { piece: Piece; cut: Cutout }[] = []
   for (const piece of outfit.pieces) {
-    // A fragrance is in some older outfits, and isn't something you wear.
+    // A fragrance can be in an outfit (the builder's ACCESSORIES), but
+    // there's nothing of it to see on the figure.
     if (!piece.frontImageId || piece.subcategory === "FRAGRANCES") continue
     const blob = await ctx.storage.get(piece.frontImageId)
     if (!blob) continue

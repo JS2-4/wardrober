@@ -66,11 +66,9 @@ export default defineSchema({
         })
       )
     ),
-    // Shown as a "TIMES WORN" stat on the item detail page and used by the
-    // grid's SORT BY → MOST WORN option. Always initialized to 0 at
-    // createItem time; nothing increments it yet — that's a future feature
-    // (e.g. a "log a wear" button) this field is just laying the groundwork
-    // for.
+    // Shown as "Times worn" on the item detail page. Initialized to 0 at
+    // createItem time, and counted up (or back down) with WORE IT TODAY on
+    // any outfit the piece is in (setWornToday in convex/outfits.ts).
     timesWorn: v.optional(v.number()),
     // Heart toggle on the closet grid tile. Optional rather than defaulted so
     // every item that already exists stays valid without a migration — an
@@ -85,6 +83,11 @@ export default defineSchema({
     // right. Unset for every other category, and unset until the item has
     // been analyzed at least once.
     needsFlip: v.optional(v.boolean()),
+    // The back photo goes first: on the piece's closet tile, and first of its
+    // photos on its page. FIRST PHOTO in the edit menu, which offers it only
+    // when there's a back photo; unset is the front first. A piece with no
+    // back photo shows its front, whatever this says.
+    backFirst: v.optional(v.boolean()),
     // The AI's best-effort guess at the item's BRAND alone — "Nike",
     // "New Era", "Dior" — never a specific product/model. Only ever
     // requested for SHOES and the ACCESSORIES/HATS and

@@ -18,6 +18,11 @@ import { OutfitSlider, type SliderEntry } from "@/components/OutfitSlider"
 // that part and brings up its row. Parts with a piece picked stay a shade
 // lighter than the rest.
 //
+// Each row holds one piece, but for ACCESSORIES, which holds as many as you
+// like: everything in the closet's accessories but hats, which have a row of
+// their own (one hat to an outfit). See `multi` in components/OutfitSlider.tsx
+// for how picking several works.
+//
 // On a wide screen the rows are stacked on the left (they scroll) and the
 // model stands on the right. On a phone the model is on top and one row at a
 // time sits in a sheet below it, with tabs to switch rows.
@@ -26,10 +31,16 @@ import { OutfitSlider, type SliderEntry } from "@/components/OutfitSlider"
 // its row lit (BUILD OUTFIT WITH THIS PIECE on a piece's page).
 
 type Item = FunctionReturnType<typeof api.items.getAllItems>[number]
-type Slot = ModelPart
+type RowKey = "hoodie" | "jacket" | "shirt" | "pants" | "shoes" | "hat" | "accessories"
+// The rows that hold one piece each.
+type Slot = Exclude<RowKey, "accessories">
+const SLOTS: Slot[] = ["hoodie", "jacket", "shirt", "pants", "shoes", "hat"]
 
 type Row = {
-  key: Slot
+  key: RowKey
+  // The parts of the drawing it dresses: lit while it's being picked, and
+  // clicking one of them brings it up.
+  parts: ModelPart[]
   // Under the model while this row is lit.
   caption: string
   // On the phone's tabs.
@@ -40,15 +51,18 @@ type Row = {
   holds: (item: Item) => boolean
   // In the frame when the closet has nothing for this row.
   emptyNote: string
+  // Takes several pieces, not one.
+  multi?: true
 }
 
 // Outerwear is split in two layers: hoodies go under, everything else over.
-// HAT, CHAIN and BAG are the accessories with a place on the drawing. In the
-// order every menu lists categories: outerwear, shirts, pants, footwear,
+// Accessories are split too: the hat, and everything else. In the order
+// every menu lists categories: outerwear, shirts, pants, footwear,
 // accessories. The first row is the one lit to begin with.
 const ROWS: Row[] = [
   {
     key: "hoodie",
+    parts: ["hoodie"],
     caption: "OUTERWEAR 1",
     tab: "HOODIE",
     noun: "hoodie",
@@ -57,6 +71,7 @@ const ROWS: Row[] = [
   },
   {
     key: "jacket",
+    parts: ["jacket"],
     caption: "OUTERWEAR 2",
     tab: "JACKET",
     noun: "jacket",
@@ -65,6 +80,7 @@ const ROWS: Row[] = [
   },
   {
     key: "shirt",
+    parts: ["shirt"],
     caption: "SHIRT",
     tab: "SHIRT",
     noun: "shirt",
@@ -73,6 +89,7 @@ const ROWS: Row[] = [
   },
   {
     key: "pants",
+    parts: ["pants"],
     caption: "PANTS",
     tab: "PANTS",
     noun: "pants",
@@ -81,6 +98,7 @@ const ROWS: Row[] = [
   },
   {
     key: "shoes",
+    parts: ["shoes"],
     caption: "FOOTWEAR",
     tab: "FOOTWEAR",
     noun: "footwear",
@@ -89,6 +107,7 @@ const ROWS: Row[] = [
   },
   {
     key: "hat",
+    parts: ["hat"],
     caption: "HAT",
     tab: "HAT",
     noun: "hat",
@@ -96,22 +115,21 @@ const ROWS: Row[] = [
     emptyNote: "NO HATS YET",
   },
   {
-    key: "chain",
-    caption: "CHAIN",
-    tab: "CHAIN",
-    noun: "chain",
-    holds: (item) => item.category === "ACCESSORIES" && item.subcategory === "JEWELRY",
-    emptyNote: "NO JEWELRY YET",
-  },
-  {
-    key: "bag",
-    caption: "BAG",
-    tab: "BAG",
-    noun: "bag",
-    holds: (item) => item.category === "ACCESSORIES" && item.subcategory === "BAGS",
-    emptyNote: "NO BAGS YET",
+    key: "accessories",
+    // The drawing's chain and bag. The rest (belts, sunglasses, fragrances)
+    // have no place on it.
+    parts: ["chain", "bag"],
+    caption: "ACCESSORIES",
+    tab: "ACCESSORIES",
+    noun: "accessories",
+    holds: (item) => item.category === "ACCESSORIES" && item.subcategory !== "HATS",
+    emptyNote: "NO ACCESSORIES YET",
+    multi: true,
   },
 ]
+
+// The row a part of the drawing belongs to.
+const rowOfPart = (part: ModelPart): RowKey => ROWS.find((row) => row.parts.includes(part))!.key
 
 // What an outfit can't be saved without, and how the reminder names each.
 const NEEDED: { slot: Slot; words: string }[] = [
@@ -161,11 +179,17 @@ export default function NewOutfitPage() {
   // Picks made here. A row missing from it hasn't been touched, and starts
   // on nothing, or on the piece this page was opened with.
   const [picks, setPicks] = useState<Partial<Record<Slot, Id<"items"> | null>>>({})
+  // The accessories picked, in the order they were. undefined until the row
+  // is touched, like a row missing from picks.
+  const [accessoryPicks, setAccessoryPicks] = useState<Id<"items">[] | undefined>(undefined)
+  // Where the ACCESSORIES row is: the entry in its frame. undefined until it
+  // moves, for the piece this page was opened with, or "nothing".
+  const [accessoryFrame, setAccessoryFrame] = useState<number | undefined>(undefined)
   // The row being picked, lit on the model. null shows the whole outfit
   // (click the big piece of the lit row to get there); undefined until
   // anything's clicked, for the row of the piece it was opened with, or the
   // first row.
-  const [chosenLit, setLit] = useState<Slot | null | undefined>(undefined)
+  const [chosenLit, setLit] = useState<RowKey | null | undefined>(undefined)
   const [isSaving, setIsSaving] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -190,6 +214,10 @@ export default function NewOutfitPage() {
     const id = slot in picks ? picks[slot] : slot === withRow ? withItem?._id : null
     return id ? (itemsById.get(id) ?? null) : null
   }
+  // The accessories, in the order they were picked, without any deleted since.
+  const accessories = (accessoryPicks ?? (withRow === "accessories" && withItem ? [withItem._id] : [])).flatMap(
+    (id) => itemsById.get(id) ?? []
+  )
 
   useEffect(() => () => {
     if (noteTimer.current) clearTimeout(noteTimer.current)
@@ -225,7 +253,6 @@ export default function NewOutfitPage() {
 
   const rows = ROWS.map((row) => {
     const choices = (items ?? []).filter(row.holds)
-    const piece = picked(row.key)
     const entries: SliderEntry[] = [
       {
         key: "none",
@@ -240,37 +267,79 @@ export default function NewOutfitPage() {
         code: item.code,
       })),
     ]
+    const swatchOf = (item: Item) => item.colors?.[0]?.hex ?? item.primaryColor?.hex ?? null
+    if (row.multi) {
+      const inOutfit = new Set<string>(accessories.map((item) => item._id))
+      const opened = withRow === row.key && withItem ? 1 + choices.findIndex((item) => item._id === withItem._id) : 0
+      const only = accessories.length === 1 ? accessories[0] : null
+      return {
+        row,
+        entries,
+        // Pieces deleted from the end of the row leave it on the last one.
+        index: Math.min(accessoryFrame ?? opened, choices.length),
+        pieceName: accessories.length === 0 ? "Nothing picked" : only ? (only.name ?? only.code) : `${accessories.length} pieces`,
+        swatch: only ? swatchOf(only) : null,
+        pick: (index: number) => setAccessoryFrame(index),
+        multi: {
+          isChecked: (index: number) => {
+            const id = choices[index - 1]?._id
+            return id === undefined ? inOutfit.size === 0 : inOutfit.has(id)
+          },
+          // "nothing" takes them all out.
+          onToggle: (index: number) => {
+            const id = choices[index - 1]?._id
+            const ids = accessories.map((item) => item._id)
+            setAccessoryPicks(
+              id === undefined ? [] : inOutfit.has(id) ? ids.filter((other) => other !== id) : [...ids, id]
+            )
+            setLit(row.key)
+          },
+        },
+      }
+    }
+    const piece = picked(row.key as Slot)
     return {
       row,
       entries,
       index: piece ? 1 + choices.findIndex((item) => item._id === piece._id) : 0,
       pieceName: piece ? (piece.name ?? piece.code) : "Nothing picked",
-      swatch: piece ? (piece.colors?.[0]?.hex ?? piece.primaryColor?.hex ?? null) : null,
+      swatch: piece ? swatchOf(piece) : null,
       pick: (index: number) =>
         setPicks((current) => ({ ...current, [row.key]: index === 0 ? null : (choices[index - 1]?._id ?? null) })),
+      multi: undefined,
     }
   })
 
-  function choose(key: Slot, pick: (index: number) => void, index: number) {
+  function choose(key: RowKey, pick: (index: number) => void, index: number) {
     pick(index)
     setLit(key)
   }
 
   // The big piece of a row: lights the row up, or, if it's lit already,
   // shows the whole outfit.
-  function toggleLit(key: Slot) {
+  function toggleLit(key: RowKey) {
     setLit(lit === key ? null : key)
   }
 
   const litRow = rows.find((entry) => entry.row.key === lit) ?? null
-  const wornCount = ROWS.filter((row) => picked(row.key)).length
+  const wornCount = SLOTS.filter((slot) => picked(slot)).length + accessories.length
   const caption = litRow
     ? { label: litRow.row.caption, name: litRow.pieceName, swatch: litRow.swatch }
     : { label: "WHOLE OUTFIT", name: wornCount === 1 ? "1 piece" : `${wornCount} pieces`, swatch: null }
   const modelLabel = litRow
     ? `The model, with the ${litRow.row.caption.toLowerCase()} lit up`
     : "The model, with the whole outfit"
-  const worn = (part: ModelPart) => picked(part) !== null
+  // The model lights the lit row's parts, and a part clicked on it brings up
+  // its row.
+  const litParts = litRow ? litRow.row.parts : null
+  const pickPart = (part: ModelPart) => setLit(rowOfPart(part))
+  // The drawing's chain is any jewelry picked, and its bag any bag.
+  const worn = (part: ModelPart) =>
+    part === "chain"
+      ? accessories.some((item) => item.subcategory === "JEWELRY")
+      : part === "bag"
+        ? accessories.some((item) => item.subcategory === "BAGS")
+        : picked(part) !== null
 
   const missing = NEEDED.filter(({ slot }) => !picked(slot))
   const canSave = missing.length === 0
@@ -291,9 +360,9 @@ export default function NewOutfitPage() {
         shoesId: picked("shoes")?._id,
         hoodieId: picked("hoodie")?._id,
         jacketId: picked("jacket")?._id,
-        accessoryIds: (["hat", "chain", "bag"] as const)
-          .map((slot) => picked(slot)?._id)
-          .filter((id): id is Id<"items"> => id !== undefined),
+        accessoryIds: [picked("hat")?._id, ...accessories.map((item) => item._id)].filter(
+          (id): id is Id<"items"> => id !== undefined
+        ),
       })
       router.push("/outfits")
     } catch (error) {
@@ -407,7 +476,7 @@ export default function NewOutfitPage() {
             className="no-scrollbar flex min-h-0 shrink-0 flex-col overflow-y-auto pb-12 [mask-image:linear-gradient(to_bottom,black_calc(100%_-_48px),transparent)]"
             style={{ width: px(780), maxWidth: "62%", gap: px(10), paddingRight: px(6) }}
           >
-            {rows.map(({ row, entries, index, pick }, order) => {
+            {rows.map(({ row, entries, index, pick, multi }, order) => {
               const on = lit === row.key
               return (
                 <div
@@ -425,6 +494,7 @@ export default function NewOutfitPage() {
                     index={index}
                     onPick={(next) => choose(row.key, pick, next)}
                     onPickedClick={() => toggleLit(row.key)}
+                    multi={multi}
                     size={px(120)}
                     label={rowLabel(row)}
                     lit={on}
@@ -441,10 +511,10 @@ export default function NewOutfitPage() {
             style={{ paddingLeft: px(32), gap: px(20) }}
           >
             <OutfitModel
-              lit={lit}
+              lit={litParts}
               worn={worn}
               label={modelLabel}
-              onPick={setLit}
+              onPick={pickPart}
               className="builder-draw-in shrink-0"
               style={{ height: px(710) }}
             />
@@ -458,10 +528,10 @@ export default function NewOutfitPage() {
         <div className="flex min-h-0 flex-1 flex-col items-center gap-3 px-4 pb-3 pt-4">
           <div className="relative min-h-0 w-full flex-1">
             <OutfitModel
-              lit={lit}
+              lit={litParts}
               worn={worn}
               label={modelLabel}
-              onPick={setLit}
+              onPick={pickPart}
               className="builder-draw-in absolute inset-y-0 left-1/2 h-full -translate-x-1/2"
             />
           </div>
@@ -498,6 +568,7 @@ export default function NewOutfitPage() {
             entries={sheet.entries}
             index={sheet.index}
             onPick={(next) => choose(sheet.row.key, sheet.pick, next)}
+            multi={sheet.multi}
             size={96}
             label={rowLabel(sheet.row)}
             emptyNote={items === undefined ? undefined : sheet.row.emptyNote}

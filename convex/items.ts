@@ -47,6 +47,10 @@ export const getAllItems = query({
         frontImageUrl: item.frontImageId
           ? await ctx.storage.getUrl(item.frontImageId)
           : null,
+        // For the closet tile of a piece whose back goes first (backFirst).
+        backImageUrl: item.backImageId
+          ? await ctx.storage.getUrl(item.backImageId)
+          : null,
       }))
     )
   },
@@ -132,10 +136,8 @@ export const createItem = mutation({
       materialHint: args.materialHint,
       silhouetteHint: args.silhouetteHint,
       itemValue: args.itemValue,
-      // Starts every item at 0 — nothing increments this yet (see the
-      // schema comment), but the grid's SORT BY → MOST WORN option and the
-      // item detail page's TIMES WORN stat both read it, so it needs a
-      // real starting value rather than staying unset.
+      // Starts every item at 0, for the item detail page's Times worn,
+      // which WORE IT TODAY on an outfit counts up (see the schema comment).
       timesWorn: 0,
       createdAt: Date.now(),
     })
@@ -182,6 +184,10 @@ export const updateItem = mutation({
     // here leaves whatever's already stored untouched rather than wiping
     // it to false.
     needsFlip: v.optional(v.boolean()),
+    // FIRST PHOTO from the edit menu: whether the back photo goes first
+    // (backFirst in convex/schema.ts). Left out, by an older page, it stays
+    // as it is.
+    backFirst: v.optional(v.boolean()),
     // BRAND and SIZE from the edit menu. The page always sends them, as ""
     // to clear one; left out altogether (an older page) they stay as they
     // are. Analysis still replaces the brand on the pieces it looks for one
@@ -263,6 +269,7 @@ export const updateItem = mutation({
       silhouetteHint: args.silhouetteHint,
       itemValue: args.itemValue,
       ...(args.needsFlip !== undefined ? { needsFlip: args.needsFlip } : {}),
+      ...(args.backFirst !== undefined ? { backFirst: args.backFirst || undefined } : {}),
       ...(args.brand !== undefined ? { brand: args.brand.trim() || undefined } : {}),
       ...(args.size !== undefined ? { size: args.size.trim() || undefined } : {}),
       ...(args.fragranceNotes !== undefined

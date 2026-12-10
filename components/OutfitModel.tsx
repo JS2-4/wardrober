@@ -47,8 +47,9 @@ export function OutfitModel({
   style,
   onPick,
 }: {
-  // The part being picked, or null for the whole outfit.
-  lit: ModelPart | null
+  // The parts being picked (the accessories are two: the chain and the bag),
+  // or null for the whole outfit.
+  lit: readonly ModelPart[] | null
   worn: (part: ModelPart) => boolean
   label: string
   // Set the height (or position it); the width follows the drawing.
@@ -67,7 +68,7 @@ export function OutfitModel({
           // with something picked (model-picked in app/globals.css). And one
           // plain grey for the rest.
           const picked = layer.part !== null && worn(layer.part)
-          const on = layer.part !== null && (lit === null ? picked : lit === layer.part)
+          const on = layer.part !== null && (lit === null ? picked : lit.includes(layer.part))
           return (
             <img
               key={layer.file}
