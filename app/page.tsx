@@ -4,6 +4,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState, ViewTransition 
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { storedSetting } from "@/contexts/storedSetting"
 import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { api } from "@/convex/_generated/api"
 import { MenuPanel } from "@/components/MenuPanel"
@@ -200,26 +201,33 @@ function SwitchRow({
 }
 
 // SORT BY options for the grid, in the order they appear in the dropdown.
-type SortMode = "RECENTLY_ADDED" | "NAME" | "COLOR" | "TYPE" | "FAVORITES"
+type SortMode = "RECENTLY_ADDED" | "NAME" | "COLOR" | "FAVORITES"
 
 const sortOptions: { key: SortMode; label: string }[] = [
   { key: "RECENTLY_ADDED", label: "RECENTLY ADDED" },
   { key: "NAME", label: "NAME" },
   { key: "COLOR", label: "COLOR" },
-  { key: "TYPE", label: "TYPE" },
   { key: "FAVORITES", label: "FAVORITES" },
 ]
 
-// Where a piece's type comes in SORT BY → TYPE: the order the TYPE filter
-// lists them in. A type the list doesn't have comes after those, and a piece
-// with no type at all last.
+// SORT BY, kept in this browser: the closet comes back sorted the way it
+// was left, from a piece's page or anywhere else, until it's sorted another
+// way (or a piece is added, which goes back to RECENTLY ADDED). A value this
+// list doesn't have, like the TYPE sort there used to be, is RECENTLY ADDED.
+const useSortMode = storedSetting<SortMode>("closetSort", "RECENTLY_ADDED", (stored) =>
+  sortOptions.find((option) => option.key === stored)?.key ?? "RECENTLY_ADDED"
+)
+
+// Where a type's group comes in the closet, grouped by type (TYPE HEADINGS):
+// the order the TYPE filter lists them in. A type the list doesn't have
+// comes after those, and a piece with no type at all last.
 function typeRank(category: string, subcategory: string | undefined): number {
   if (!subcategory) return Infinity
   const at = subcategoryOptions[category as Category]?.indexOf(subcategory) ?? -1
   return at === -1 ? 1000 : at
 }
 
-// What a group is headed in SORT BY → TYPE.
+// What a type's group is headed.
 function typeHeading(subcategory: string | undefined): string {
   return subcategory ?? "NO TYPE"
 }
@@ -586,12 +594,12 @@ function HomePageContent() {
   // SORT BY button + dropdown. Lives in the header next to the menu button
   // (see the JSX below) rather than inside the collapsible subcategory row —
   // that row uses overflow-hidden for its open/close animation, which was
-  // clipping the dropdown before it could fully show.
-  // TYPE to begin with: the closet grouped by type, each under its heading
-  // (unless SETTINGS → TYPE HEADINGS is off).
-  const [sortMode, setSortMode] = useState<SortMode>("TYPE")
+  // clipping the dropdown before it could fully show. RECENTLY ADDED until
+  // it's sorted another way, which this browser remembers (useSortMode).
+  const [sortMode, setSortMode] = useSortMode()
   const [showSortMenu, setShowSortMenu] = useState(false)
-  // SETTINGS → TYPE HEADINGS: a heading over each type in SORT BY → TYPE.
+  // SETTINGS → TYPE HEADINGS: the grid grouped by type, a heading over each,
+  // however it's sorted.
   const [typeHeadings] = useTypeHeadings()
 
   useEffect(() => {
@@ -761,11 +769,10 @@ function HomePageContent() {
   // Filtered by category/subcategory/search, then sorted according to
   // whichever SORT BY option is active. RECENTLY ADDED is oldest-first
   // (the item you added longest ago comes first, most recent comes last);
-  // COLOR uses the rainbow-ish family order defined above; TYPE, the one
-  // the page opens on, groups the pieces by type, in the TYPE filter's
-  // order, and by colour within each (with a heading over each group, unless
-  // TYPE HEADINGS is off in SETTINGS); FAVORITES puts the hearted pieces
-  // first. Ties go by when the piece was added, as in RECENTLY ADDED.
+  // COLOR uses the rainbow-ish family order defined above; FAVORITES puts
+  // the hearted pieces first. Ties go by when the piece was added, as in
+  // RECENTLY ADDED. (Grouped by type, below, they're in this order within
+  // each type.)
   const visibleItems = (items ?? [])
     .filter(
       (item) =>
@@ -790,13 +797,6 @@ function HomePageContent() {
         }
         case "COLOR":
           return byRank(colorSortRank(a), colorSortRank(b)) || a.createdAt - b.createdAt
-        case "TYPE":
-          return (
-            byRank(typeRank(a.category, a.subcategory), typeRank(b.category, b.subcategory)) ||
-            (a.subcategory ?? "").localeCompare(b.subcategory ?? "") ||
-            byRank(colorSortRank(a), colorSortRank(b)) ||
-            a.createdAt - b.createdAt
-          )
         case "FAVORITES":
           return Number(!!b.favorite) - Number(!!a.favorite) || a.createdAt - b.createdAt
         case "RECENTLY_ADDED":
@@ -804,8 +804,41 @@ function HomePageContent() {
           return a.createdAt - b.createdAt
       }
     })
+  // Pieces still being added, in this tab and, filtered by type, of that
+  // type. A search doesn't hide them: most don't have their name yet.
   const visiblePendingUploads = pendingUploads.filter(
-    (pending) => pending.category === activeCategory
+    (pending) =>
+      pending.category === activeCategory &&
+      (activeSubcategoryFilter === null || pending.subcategory === activeSubcategoryFilter)
+  )
+
+  // The grid, in order. With TYPE HEADINGS on (SETTINGS), each type's
+  // pieces are together under a heading, the types in the TYPE filter's
+  // order and the pieces sorted within each. A piece still being added has
+  // its loading tile in its type's place, at the end of it: where it lands
+  // in RECENTLY ADDED, which adding a piece switches to. Without headings,
+  // it's all one list, the loading tiles last. While the closet loads there
+  // are no groups to place anything in.
+  const grouped = typeHeadings && items !== undefined
+  type GridEntry =
+    | { subcategory: string | undefined; item: (typeof visibleItems)[number] }
+    | { subcategory: string | undefined; pending: (typeof visiblePendingUploads)[number] }
+  const gridEntries: GridEntry[] = [
+    ...visibleItems.map((item) => ({ subcategory: item.subcategory, item })),
+    ...visiblePendingUploads.map((pending) => ({ subcategory: pending.subcategory, pending })),
+  ]
+  // A stable sort: each type keeps its pieces in their order, loading tiles
+  // last.
+  if (grouped) {
+    gridEntries.sort(
+      (a, b) =>
+        byRank(typeRank(activeCategory, a.subcategory), typeRank(activeCategory, b.subcategory)) ||
+        (a.subcategory ?? "").localeCompare(b.subcategory ?? "")
+    )
+  }
+  // Each piece's place in the grid's entrance stagger, in grid order.
+  const staggerOf = new Map(
+    gridEntries.flatMap((entry) => ("item" in entry ? [entry.item._id] : [])).map((id, place) => [id, place])
   )
 
   // ---- grid entrance replay ------------------------------------------------
@@ -834,7 +867,8 @@ function HomePageContent() {
     return () => clearTimeout(timer)
   }, [trimmedSearchQuery])
 
-  const gridEpoch = `${activeCategory}|${activeSubcategoryFilter ?? ""}|${sortMode}|${debouncedSearchQuery}`
+  // TYPE HEADINGS too: switching it regroups the grid, or ungroups it.
+  const gridEpoch = `${activeCategory}|${activeSubcategoryFilter ?? ""}|${sortMode}|${typeHeadings}|${debouncedSearchQuery}`
 
   // While the real item list is still loading (e.g. right after navigating
   // back from an item page), show just the one item we came from — enough
@@ -1043,6 +1077,13 @@ function HomePageContent() {
 
     closeAddForm()
     setActiveCategory(categoryForUpload)
+    // Back to RECENTLY ADDED, where the new piece goes at the end of its
+    // type; and off a TYPE filter that would hide it (one from another tab
+    // would hide everything).
+    setSortMode("RECENTLY_ADDED")
+    if (activeCategory !== categoryForUpload || (activeSubcategoryFilter ?? subcategoryForUpload) !== subcategoryForUpload) {
+      setActiveSubcategoryFilter(null)
+    }
     setGridRefreshKey((key) => key + 1)
     // The skeleton tile is only added here, after the modal has actually
     // closed — so it appears as part of the freshly-refreshed grid instead
@@ -1488,7 +1529,7 @@ function HomePageContent() {
              the cap, so the layout it had is the layout it keeps. */
           className="mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-4 px-5 pt-4 pb-14 sm:grid-cols-3 sm:gap-[22px] sm:px-8 sm:pt-6 md:grid-cols-5"
         >
-        {showReturnPlaceholder && returnHint ? (
+        {showReturnPlaceholder && returnHint && (
           <Link
             key={returnHint.id}
             href={`/item/${returnHint.id}${returnHint.img ? `?img=${encodeURIComponent(returnHint.img)}` : ""}`}
@@ -1509,204 +1550,32 @@ function HomePageContent() {
               {returnHint.name ?? returnHint.code}
             </span>
           </Link>
-        ) : (
-          visibleItems.flatMap((item, index) => {
-            // The photo the tile shows: the back, when the piece has one and
-            // it's been put first in its edit menu (backFirst), else the
-            // front. It's the photo the piece's page opens on, and morphs
-            // into, so it's what the link passes along for the morph.
-            const backFirst = item.backFirst === true && !!item.backImageUrl
-            const photoUrl = backFirst ? item.backImageUrl : item.frontImageUrl
-            const itemHref = photoUrl
-              ? `/item/${item._id}?img=${encodeURIComponent(photoUrl)}`
-              : `/item/${item._id}`
-            const menuOpen = menuItemId === item._id
-            // SORT BY → TYPE: a heading where each type's group starts, across
-            // the whole grid, so each group starts a row of its own. Filtered
-            // or not: what the TYPE filter or a search leaves stays under its
-            // heading.
-            const headed =
-              sortMode === "TYPE" &&
-              typeHeadings &&
-              (index === 0 || visibleItems[index - 1].subcategory !== item.subcategory)
-
-            const heading = headed && (
+        )}
+        {gridEntries.flatMap((entry, position) => {
+          // A heading where each type's group starts (grouped: TYPE HEADINGS
+          // on), across the whole grid, so each group starts a row of its
+          // own. Filtered or not: what the TYPE filter or a search leaves
+          // stays under its heading. It comes in with the first tile under
+          // it (delayMs), or is just there over a loading tile that already
+          // has (null).
+          const headed = grouped && (position === 0 || gridEntries[position - 1].subcategory !== entry.subcategory)
+          const heading = (delayMs: number | null) =>
+            headed && (
               <h2
-                key={`${gridEpoch}-type-${item._id}`}
-                className={`animate-fade-in-up col-span-full flex items-center gap-3 text-[11px] tracking-[0.25em] text-black/45 dark:text-white/45 ${
-                  index === 0 ? "" : "mt-4"
-                }`}
-                style={{ animationDelay: `${index * 40}ms` }}
+                key={`${gridEpoch}-type-${entry.subcategory ?? ""}`}
+                className={`col-span-full flex items-center gap-3 text-[11px] tracking-[0.25em] text-black/45 dark:text-white/45 ${
+                  delayMs === null ? "" : "animate-fade-in-up"
+                } ${position === 0 ? "" : "mt-4"}`}
+                style={delayMs === null ? undefined : { animationDelay: `${delayMs}ms` }}
               >
-                {typeHeading(item.subcategory)}
+                {typeHeading(entry.subcategory)}
                 <span aria-hidden className="h-px flex-1 bg-black/10 dark:bg-white/10" />
               </h2>
             )
 
-            const tile = (
-              /* The card is a <div>, not a <Link>. The ••• and the heart are
-                 real buttons and nesting an interactive control inside an <a>
-                 is invalid markup that fights the anchor for the click — the
-                 previous version had to preventDefault its way out of exactly
-                 that. Navigation now lives on two inner Links (the image and
-                 the name), so the buttons are siblings and need no escaping. */
-              <div
-                /* gridEpoch prefix is what makes the entrance replay when the
-                   view changes — see the comment where it's defined. The item
-                   id stays in the key so tiles remain individually stable for
-                   everything else React does with them. */
-                key={`${gridEpoch}-${item._id}`}
-                className="group animate-fade-in-up relative flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 transition-transform duration-150 hover:scale-[1.02] dark:border-white/10 dark:bg-white/[0.02]"
-                style={{ animationDelay: `${index * 40}ms` }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setMenuItemId(menuOpen ? null : item._id)}
-                  aria-label={`Options for ${item.name ?? item.code}`}
-                  aria-expanded={menuOpen}
-                  className="absolute right-3 top-3 z-30 flex h-7 w-7 items-center justify-center rounded-full text-black/40 transition-colors duration-150 hover:bg-black/5 hover:text-black dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-white"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill="currentColor"
-                    className="h-4 w-4"
-                  >
-                    <circle cx="5" cy="12" r="1.6" />
-                    <circle cx="12" cy="12" r="1.6" />
-                    <circle cx="19" cy="12" r="1.6" />
-                  </svg>
-                </button>
-
-                {menuOpen && (
-                  <>
-                    {/* Full-screen catcher rather than a document-level
-                        mousedown listener: it closes the menu on any outside
-                        click including one that lands on another tile's •••,
-                        and it unmounts with the menu, so there's no listener
-                        to leak. */}
-                    <button
-                      type="button"
-                      aria-label="Close menu"
-                      onClick={() => setMenuItemId(null)}
-                      className="fixed inset-0 z-30 cursor-default"
-                    />
-                    <div className="absolute right-3 top-11 z-40 w-32 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
-                      <Link
-                        href={itemHref}
-                        onClick={() => setMenuItemId(null)}
-                        className="block px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
-                      >
-                        EDIT
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMenuItemId(null)
-                          setItemPendingDelete(item)
-                        }}
-                        className="block w-full px-3 py-2 text-left text-xs tracking-widest text-red-500 hover:bg-red-500/10"
-                      >
-                        DELETE
-                      </button>
-                    </div>
-                  </>
-                )}
-
-                <Link href={itemHref} className="block">
-                  {photoUrl ? (
-                    <ViewTransition name={`item-image-${item._id}`}>
-                      <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
-                        {/* Scaled by the same categoryImageScale used for
-                            this category's loading skeleton, so the real
-                            photo never visually "pops" bigger/smaller than
-                            the skeleton it replaces once it finishes
-                            loading. Only the image itself scales — the
-                            delete-affordance button below stays at full
-                            tile size so its click target doesn't shrink.
-                            Footwear additionally gets a horizontal flip
-                            (scaleX(-1)) when needsFlip was set by the AI
-                            analysis, so every shoe in the closet reads as
-                            pointing right regardless of which way it faced
-                            in the original photo. needsFlip is read off the
-                            front photo, so a back shown first isn't flipped,
-                            as on the piece's page. */}
-                        <div
-                          className="relative h-full w-full"
-                          style={{
-                            transform: `scale(${getImageScale(item.category, item.subcategory)})${
-                              item.needsFlip && !backFirst ? " scaleX(-1)" : ""
-                            }`,
-                          }}
-                        >
-                          <img
-                            src={photoUrl}
-                            alt={`${item.name ?? item.code}${backFirst ? " (back)" : ""}`}
-                            className="h-full w-full object-contain"
-                          />
-                        </div>
-                      </div>
-                    </ViewTransition>
-                  ) : (
-                    <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
-                      <span className="text-xs text-black/20 dark:text-white/20">
-                        {categoryDisplayName(item.category)}
-                      </span>
-                    </div>
-                  )}
-                </Link>
-
-                <div className="mt-3 flex items-center justify-between gap-2">
-                  <Link
-                    href={itemHref}
-                    /* Wraps to two lines on a phone, truncates from one
-                       column up. Two tiles across a 390px screen leaves about
-                       19 characters, which cuts "WHITE RELAXED TEE" mid-word;
-                       at three columns and wider there is room for most names
-                       on one line and the ellipsis is the tidier failure. */
-                    className="min-w-0 text-xs tracking-widest uppercase line-clamp-2 sm:truncate"
-                  >
-                    {item.name ?? item.code}
-                  </Link>
-
-                  {/* Fill vs stroke is the entire state readout, so the icon
-                      swaps `fill` rather than just dimming — a hollow heart at
-                      low opacity and a hollow heart at high opacity are too
-                      close to tell apart at 16px. */}
-                  <button
-                    type="button"
-                    onClick={() => void toggleFavorite({ id: item._id })}
-                    aria-label={item.favorite ? "Remove from favorites" : "Add to favorites"}
-                    aria-pressed={!!item.favorite}
-                    className={`shrink-0 transition-colors duration-150 ${
-                      item.favorite
-                        ? "text-black dark:text-white"
-                        : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
-                    }`}
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill={item.favorite ? "currentColor" : "none"}
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      className="h-4 w-4"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M12 20s-7-4.5-7-9.5A4 4 0 0112 8a4 4 0 017 2.5C19 15.5 12 20 12 20z"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            )
-            return heading ? [heading, tile] : [tile]
-          })
-        )}
-
-        {/* Skeleton tiles for items still being processed (background
+          if ("pending" in entry) {
+            const pending = entry.pending
+            /* Skeleton tiles for items still being processed (background
             removal / upload / Convex save) — swapped out for the real tile
             automatically once the upload finishes and the query updates.
             No fill background (matches the background-removed real photos);
@@ -1731,63 +1600,239 @@ function HomePageContent() {
             regardless of whether this page is even mounted at that moment)
             the tile skips the fade-in/delay entirely on every future
             render, including renders caused by this whole grid remounting
-            when you switch category tabs or navigate away and back. */}
-        {visiblePendingUploads.map((pending) => {
-          // Skeleton-specific lookup, NOT getImageScale — for most
-          // categories it returns the identical number, but PANTS is pinned
-          // to its pre-bump size so only the real photos scaled up (see
-          // skeletonImageScaleOverride).
-          const scale = getSkeletonImageScale(pending.category, pending.subcategory)
-          return (
-            <div
-              key={pending.localId}
-              className={`relative flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.02] ${
-                pending.revealed ? "" : "animate-fade-in-up"
-              }`}
-              style={pending.revealed ? undefined : { animationDelay: `${pending.revealDelayMs}ms` }}
-            >
-              {/* The border shimmer moved off the image box and onto nothing —
-                  the card's own frame is the border now, and animating it here
-                  would sweep the whole tile rather than the picture. The
-                  silhouette shimmer inside still carries the loading state. */}
-              <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
-                <div className="relative h-full w-full" style={{ transform: `scale(${scale})` }}>
-                  <div
-                    className="absolute inset-0 bg-neutral-200 dark:bg-neutral-700"
-                    style={maskStyle(pending.category, pending.subcategory)}
-                  />
-                  <div
-                    className="animate-shimmer absolute inset-0"
-                    style={{
-                      ...maskStyle(pending.category, pending.subcategory),
-                      animationDelay: pending.revealed ? "0ms" : `${pending.revealDelayMs}ms`,
-                    }}
-                  />
+            when you switch category tabs or navigate away and back. */
+            // Skeleton-specific lookup, NOT getImageScale — for most
+            // categories it returns the identical number, but PANTS is pinned
+            // to its pre-bump size so only the real photos scaled up (see
+            // skeletonImageScaleOverride).
+            const scale = getSkeletonImageScale(pending.category, pending.subcategory)
+            const tile = (
+              <div
+                key={pending.localId}
+                className={`relative flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.02] ${
+                  pending.revealed ? "" : "animate-fade-in-up"
+                }`}
+                style={pending.revealed ? undefined : { animationDelay: `${pending.revealDelayMs}ms` }}
+              >
+                {/* The border shimmer moved off the image box and onto nothing —
+                    the card's own frame is the border now, and animating it here
+                    would sweep the whole tile rather than the picture. The
+                    silhouette shimmer inside still carries the loading state. */}
+                <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
+                  <div className="relative h-full w-full" style={{ transform: `scale(${scale})` }}>
+                    <div
+                      className="absolute inset-0 bg-neutral-200 dark:bg-neutral-700"
+                      style={maskStyle(pending.category, pending.subcategory)}
+                    />
+                    <div
+                      className="animate-shimmer absolute inset-0"
+                      style={{
+                        ...maskStyle(pending.category, pending.subcategory),
+                        animationDelay: pending.revealed ? "0ms" : `${pending.revealDelayMs}ms`,
+                      }}
+                    />
+                  </div>
                 </div>
+                {pending.name ? (
+                  <span className="mt-3 truncate text-xs tracking-widest uppercase text-black/40 dark:text-white/40">
+                    {pending.name}
+                  </span>
+                ) : (
+                  // No name was typed in, so the AI-suggested one (see
+                  // needsName in convex/analyze.ts) is what will eventually
+                  // land here — well after this tile is gone, since analysis
+                  // keeps running in the background after the real item
+                  // already exists. Showing the code (e.g. "SH-03") as a
+                  // stand-in used to mean it briefly looked like the item's
+                  // actual name before silently being replaced later. A
+                  // shimmering placeholder reads as "still deciding" instead
+                  // — same shimmerSweep animation/timing as the icon and
+                  // border above, via the same revealDelayMs-based
+                  // animationDelay, so all three move in one rhythm.
+                  <div
+                    className="animate-shimmer mt-3 h-3 w-24 rounded-sm bg-neutral-200 dark:bg-neutral-700"
+                    style={{ animationDelay: pending.revealed ? "0ms" : `${pending.revealDelayMs}ms` }}
+                  />
+                )}
               </div>
-              {pending.name ? (
-                <span className="mt-3 truncate text-xs tracking-widest uppercase text-black/40 dark:text-white/40">
-                  {pending.name}
-                </span>
-              ) : (
-                // No name was typed in, so the AI-suggested one (see
-                // needsName in convex/analyze.ts) is what will eventually
-                // land here — well after this tile is gone, since analysis
-                // keeps running in the background after the real item
-                // already exists. Showing the code (e.g. "SH-03") as a
-                // stand-in used to mean it briefly looked like the item's
-                // actual name before silently being replaced later. A
-                // shimmering placeholder reads as "still deciding" instead
-                // — same shimmerSweep animation/timing as the icon and
-                // border above, via the same revealDelayMs-based
-                // animationDelay, so all three move in one rhythm.
-                <div
-                  className="animate-shimmer mt-3 h-3 w-24 rounded-sm bg-neutral-200 dark:bg-neutral-700"
-                  style={{ animationDelay: pending.revealed ? "0ms" : `${pending.revealDelayMs}ms` }}
-                />
+            )
+            const top = heading(pending.revealed ? null : pending.revealDelayMs)
+            return top ? [top, tile] : [tile]
+          }
+
+          const item = entry.item
+          const index = staggerOf.get(item._id) ?? 0
+          // The photo the tile shows: the back, when the piece has one and
+          // it's been put first in its edit menu (backFirst), else the
+          // front. It's the photo the piece's page opens on, and morphs
+          // into, so it's what the link passes along for the morph.
+          const backFirst = item.backFirst === true && !!item.backImageUrl
+          const photoUrl = backFirst ? item.backImageUrl : item.frontImageUrl
+          const itemHref = photoUrl
+            ? `/item/${item._id}?img=${encodeURIComponent(photoUrl)}`
+            : `/item/${item._id}`
+          const menuOpen = menuItemId === item._id
+          const tile = (
+            /* The card is a <div>, not a <Link>. The ••• and the heart are
+               real buttons and nesting an interactive control inside an <a>
+               is invalid markup that fights the anchor for the click — the
+               previous version had to preventDefault its way out of exactly
+               that. Navigation now lives on two inner Links (the image and
+               the name), so the buttons are siblings and need no escaping. */
+            <div
+              /* gridEpoch prefix is what makes the entrance replay when the
+                 view changes — see the comment where it's defined. The item
+                 id stays in the key so tiles remain individually stable for
+                 everything else React does with them. */
+              key={`${gridEpoch}-${item._id}`}
+              className="group animate-fade-in-up relative flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 transition-transform duration-150 hover:scale-[1.02] dark:border-white/10 dark:bg-white/[0.02]"
+              style={{ animationDelay: `${index * 40}ms` }}
+            >
+              <button
+                type="button"
+                onClick={() => setMenuItemId(menuOpen ? null : item._id)}
+                aria-label={`Options for ${item.name ?? item.code}`}
+                aria-expanded={menuOpen}
+                className="absolute right-3 top-3 z-30 flex h-7 w-7 items-center justify-center rounded-full text-black/40 transition-colors duration-150 hover:bg-black/5 hover:text-black dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-white"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="h-4 w-4"
+                >
+                  <circle cx="5" cy="12" r="1.6" />
+                  <circle cx="12" cy="12" r="1.6" />
+                  <circle cx="19" cy="12" r="1.6" />
+                </svg>
+              </button>
+
+              {menuOpen && (
+                <>
+                  {/* Full-screen catcher rather than a document-level
+                      mousedown listener: it closes the menu on any outside
+                      click including one that lands on another tile's •••,
+                      and it unmounts with the menu, so there's no listener
+                      to leak. */}
+                  <button
+                    type="button"
+                    aria-label="Close menu"
+                    onClick={() => setMenuItemId(null)}
+                    className="fixed inset-0 z-30 cursor-default"
+                  />
+                  <div className="absolute right-3 top-11 z-40 w-32 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
+                    <Link
+                      href={itemHref}
+                      onClick={() => setMenuItemId(null)}
+                      className="block px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
+                    >
+                      EDIT
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuItemId(null)
+                        setItemPendingDelete(item)
+                      }}
+                      className="block w-full px-3 py-2 text-left text-xs tracking-widest text-red-500 hover:bg-red-500/10"
+                    >
+                      DELETE
+                    </button>
+                  </div>
+                </>
               )}
+
+              <Link href={itemHref} className="block">
+                {photoUrl ? (
+                  <ViewTransition name={`item-image-${item._id}`}>
+                    <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
+                      {/* Scaled by the same categoryImageScale used for
+                          this category's loading skeleton, so the real
+                          photo never visually "pops" bigger/smaller than
+                          the skeleton it replaces once it finishes
+                          loading. Only the image itself scales — the
+                          delete-affordance button below stays at full
+                          tile size so its click target doesn't shrink.
+                          Footwear additionally gets a horizontal flip
+                          (scaleX(-1)) when needsFlip was set by the AI
+                          analysis, so every shoe in the closet reads as
+                          pointing right regardless of which way it faced
+                          in the original photo. needsFlip is read off the
+                          front photo, so a back shown first isn't flipped,
+                          as on the piece's page. */}
+                      <div
+                        className="relative h-full w-full"
+                        style={{
+                          transform: `scale(${getImageScale(item.category, item.subcategory)})${
+                            item.needsFlip && !backFirst ? " scaleX(-1)" : ""
+                          }`,
+                        }}
+                      >
+                        <img
+                          src={photoUrl}
+                          alt={`${item.name ?? item.code}${backFirst ? " (back)" : ""}`}
+                          className="h-full w-full object-contain"
+                        />
+                      </div>
+                    </div>
+                  </ViewTransition>
+                ) : (
+                  <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
+                    <span className="text-xs text-black/20 dark:text-white/20">
+                      {categoryDisplayName(item.category)}
+                    </span>
+                  </div>
+                )}
+              </Link>
+
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <Link
+                  href={itemHref}
+                  /* Wraps to two lines on a phone, truncates from one
+                     column up. Two tiles across a 390px screen leaves about
+                     19 characters, which cuts "WHITE RELAXED TEE" mid-word;
+                     at three columns and wider there is room for most names
+                     on one line and the ellipsis is the tidier failure. */
+                  className="min-w-0 text-xs tracking-widest uppercase line-clamp-2 sm:truncate"
+                >
+                  {item.name ?? item.code}
+                </Link>
+
+                {/* Fill vs stroke is the entire state readout, so the icon
+                    swaps `fill` rather than just dimming — a hollow heart at
+                    low opacity and a hollow heart at high opacity are too
+                    close to tell apart at 16px. */}
+                <button
+                  type="button"
+                  onClick={() => void toggleFavorite({ id: item._id })}
+                  aria-label={item.favorite ? "Remove from favorites" : "Add to favorites"}
+                  aria-pressed={!!item.favorite}
+                  className={`shrink-0 transition-colors duration-150 ${
+                    item.favorite
+                      ? "text-black dark:text-white"
+                      : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
+                  }`}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 24 24"
+                    fill={item.favorite ? "currentColor" : "none"}
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    className="h-4 w-4"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M12 20s-7-4.5-7-9.5A4 4 0 0112 8a4 4 0 017 2.5C19 15.5 12 20 12 20z"
+                    />
+                  </svg>
+                </button>
+              </div>
             </div>
           )
+          const top = heading(index * 40)
+          return top ? [top, tile] : [tile]
         })}
 
         {/* Add-item tile — always the last "piece" in the grid for the

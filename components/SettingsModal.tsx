@@ -248,7 +248,7 @@ function SettingsModal({
           </div>
         </div>
 
-        {/* For SORT BY → TYPE in the closet (contexts/typeHeadings.ts). */}
+        {/* The closet grouped by type (contexts/typeHeadings.ts). */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span id="type-headings-label" className="text-sm tracking-widest text-black/70 dark:text-white/70">
@@ -257,7 +257,7 @@ function SettingsModal({
             <SettingSwitch checked={typeHeadings} onChange={setTypeHeadings} labelledBy="type-headings-label" />
           </div>
           <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
-            A HEADING OVER EACH TYPE WHEN THE CLOSET IS SORTED BY TYPE.
+            GROUPS THE CLOSET BY TYPE, UNDER A HEADING EACH, HOWEVER IT&apos;S SORTED.
           </p>
         </div>
 

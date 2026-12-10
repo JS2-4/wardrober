@@ -1,0 +1,58 @@
+"use client"
+
+import { useSyncExternalStore } from "react"
+
+// A setting kept in this browser, like DARK MODE and FONT, but read where
+// it's used rather than through a provider in app/layout.tsx: whatever
+// subscribes to it (useSetting) sees a change from anywhere else at once,
+// this tab or another. Made once per setting, at module level:
+//
+//   const useThing = storedSetting("thing", "DEFAULT", (raw) => ...)
+//   const [thing, setThing] = useThing()
+//
+// `parse` turns what's stored (null if nothing is) into a value, and is the
+// guard against a value left by an older version of the app.
+export function storedSetting<T extends string | boolean>(
+  key: string,
+  fallback: T,
+  parse: (stored: string | null) => T
+): () => [T, (value: T) => void] {
+  const changed = `wardrober:${key}`
+  // What was set this visit, for a browser that won't keep it (private
+  // browsing): the setting still holds until the page is closed.
+  let unsaved: T | null = null
+
+  function read(): T {
+    if (unsaved !== null) return unsaved
+    try {
+      return parse(localStorage.getItem(key))
+    } catch {
+      return fallback
+    }
+  }
+
+  function subscribe(onChange: () => void): () => void {
+    window.addEventListener(changed, onChange)
+    // Changed in another tab.
+    window.addEventListener("storage", onChange)
+    return () => {
+      window.removeEventListener(changed, onChange)
+      window.removeEventListener("storage", onChange)
+    }
+  }
+
+  function set(value: T) {
+    try {
+      localStorage.setItem(key, String(value))
+      unsaved = null
+    } catch {
+      unsaved = value
+    }
+    window.dispatchEvent(new Event(changed))
+  }
+
+  // The server has no storage, and renders the fallback.
+  return function useSetting(): [T, (value: T) => void] {
+    return [useSyncExternalStore(subscribe, read, () => fallback), set]
+  }
+}

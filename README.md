@@ -19,11 +19,12 @@ Built with Next.js, Convex and the Anthropic API.
   flat and squared up, shoes side on, bags and hats upright. The original is
   kept, to switch back to. A piece with a back photo can show its back first,
   on its closet tile and its page (FIRST PHOTO in its edit menu).
-- **Sort and filter the closet.** It opens sorted by type: grouped by type
-  (subcategory), by colour within each, with a heading over each group,
-  filtered or not, unless TYPE HEADINGS is off in SETTINGS. It can also be
-  sorted by when pieces were added, name, colour, or favourites first, and
-  filtered by type or searched by name.
+- **Sort and filter the closet.** Pieces are grouped by type (subcategory),
+  under a heading each, however they're sorted or filtered, unless TYPE
+  HEADINGS is off in SETTINGS. Sort by when they were added (the default),
+  name, colour, or favourites first; the closet keeps the sort until it's
+  changed, and goes back to RECENTLY ADDED when a piece is added, its
+  loading tile in its type's place. Filter by type, or search by name.
 - **Analyse.** Claude tags colour, material, silhouette and brand, writes a
   line about the piece, and suggests complementary colours for the rest of an
   outfit. A piece's page shows them with the pieces in your closet that come
