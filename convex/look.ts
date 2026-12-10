@@ -18,9 +18,9 @@ import { cloudflareKeys, LOOK_NOT_SET_UP } from "./outfits"
 // once for outfits saved before there were pictures or whose picture is of an
 // older kind (outfits.makeMissingLooks).
 //
-// It's Cloudflare's FLUX.2 [klein] 9B, the bigger sibling of the 4B that
-// ENHANCE PHOTOS uses (convex/enhance.ts), on the same account. It takes up
-// to four pictures to work from, each under 512px:
+// It's Cloudflare's FLUX.2 [klein] 9B, the same model and account as ENHANCE
+// PHOTOS (convex/enhance.ts). It takes up to four pictures to work from,
+// each under 512px:
 //
 //   1. the builder's drawing as it shows in the dark: the figure, its stance,
 //      and where it stands in the picture. The only figure the model's

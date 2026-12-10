@@ -327,18 +327,6 @@ export type Backdrop = "WHITE" | "GREY"
 /** Cloudflare's FLUX.2 [klein] takes reference images smaller than 512x512. */
 export const AI_INPUT_MAX_SIDE = 504
 
-/**
- * The size the AI step is asked to draw: the input's shape, 1024px on the
- * long side, each side a multiple of 16 inside the model's 256–1920 range.
- * 1024 keeps an edit inside four 512px output tiles — the unit Cloudflare
- * prices by — which is what makes roughly 90 a day fit the free allowance.
- */
-export function aiOutputSize(width: number, height: number): { width: number; height: number } {
-  const round16 = (value: number) => Math.min(1920, Math.max(256, Math.round(value / 16) * 16))
-  if (width >= height) return { width: 1024, height: round16((1024 * height) / width) }
-  return { width: round16((1024 * width) / height), height: 1024 }
-}
-
 /** Scales (width, height) down so the long side is at most `maxSide`; never enlarges. */
 export function fitWithin(
   width: number,

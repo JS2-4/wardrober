@@ -14,7 +14,10 @@ Built with Next.js, Convex and the Anthropic API.
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. AI checks the photo
   against them, and asks "did you mean ...?" when it looks like something
-  else.
+  else. ENHANCE PHOTOS turns the front photo, and the back one if there is
+  one, into the product photo a store would show of that side: clothes laid
+  flat and squared up, shoes side on, bags and hats upright. The original is
+  kept, to switch back to.
 - **Analyse.** Claude tags colour, material, silhouette and brand, writes a
   line about the piece, and suggests complementary colours for the rest of an
   outfit. A piece's page shows them with the pieces in your closet that come
@@ -51,7 +54,7 @@ Built with Next.js, Convex and the Anthropic API.
 | Backend | Convex — schema, queries, mutations, actions, file storage |
 | AI | Anthropic API (Claude), with server-side web search for grounding |
 | Images | `@imgly/background-removal` in a Web Worker |
-| Photo clean-up, outfit pictures | Cloudflare Workers AI (FLUX.2 [klein] 4B and 9B), optional |
+| Photo clean-up, outfit pictures | Cloudflare Workers AI (FLUX.2 [klein] 9B), optional |
 
 ## Notes on a few decisions
 
@@ -72,9 +75,10 @@ model is asked to redraw the builder's line drawing as the same kind of line
 drawing, outlines only. Asked for a finished, shaded illustration instead, it
 drew in pencil greys, which looked like a cartoon next to the builder.
 They're made by FLUX.2 [klein] 9B, which draws a cleaner figure than the 4B
-that ENHANCE PHOTOS uses but costs about 1,500 of the free daily 10,000
-neurons a picture, so about six a day are free; any turned away for the day
-are asked for again after midnight UTC. The server sends Cloudflare the
+but costs about 1,500 of the free daily 10,000 neurons a picture; with
+ENHANCE PHOTOS on the same model and allowance, about six pictures and
+photos a day are free between them. Pictures turned away for the day are
+asked for again after midnight UTC. The server sends Cloudflare the
 builder's line drawing as it shows in the dark, with only the
 hat, bag and chain the outfit has (with a head of its own without the cap,
 and without the bag, the lines the bag hid but not the strap's edge, which

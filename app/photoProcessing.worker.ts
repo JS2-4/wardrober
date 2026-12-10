@@ -35,7 +35,6 @@ import { removeBackground } from "@imgly/background-removal"
 import {
   AI_INPUT_MAX_SIDE,
   type Backdrop,
-  aiOutputSize,
   applyWhiteBalance,
   estimateWhiteBalance,
   fitWithin,
@@ -240,12 +239,7 @@ async function measure(blob: Blob): Promise<{ coverage: number; aspect: number }
 // clothing there is, on the commonest product background there is. So light
 // pieces go on mid-grey and everything else on white. The final picture is a
 // cut-out either way, so the backdrop never shows.
-async function makeAiInput(cutout: Blob): Promise<{
-  blob: Blob
-  backdrop: Backdrop
-  outWidth: number
-  outHeight: number
-}> {
+async function makeAiInput(cutout: Blob): Promise<{ blob: Blob; backdrop: Backdrop }> {
   const pixels = await readPixels(cutout)
   let total = 0
   let count = 0
@@ -271,8 +265,7 @@ async function makeAiInput(cutout: Blob): Promise<{
   // JPEG: Convex byte arguments have to stay under 1MB, and at this size a
   // high-quality JPEG is a tenth of that with nothing visible lost.
   const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.95 })
-  const out = aiOutputSize(width, height)
-  return { blob, backdrop, outWidth: out.width, outHeight: out.height }
+  return { blob, backdrop }
 }
 
 type Request =

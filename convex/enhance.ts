@@ -8,11 +8,20 @@ import { ownerOf } from "./device"
 // cut-out before it and the one after it — runs in the browser; see
 // app/photoPipeline.ts.
 //
-// FLUX.2 [klein] 4B edits an input image from a text instruction, and it's
-// covered by Workers AI's free daily allocation: 10,000 "neurons" a day, of
-// which one edit at 1024px takes about 110 (one sub-512px input tile plus four
-// 512px output tiles), so roughly 90 photos a day cost nothing. The model's
-// steps are fixed at 4; the only levers are the prompt and the size.
+// FLUX.2 [klein] 9B edits an input image from a text instruction: here, into
+// the flat-lay product photo a store would show of that side of the piece
+// (buildPrompt). It's the bigger sibling of the 4B, which this used before and
+// which kept the photo's own pose; turning a crumpled or angled photo into a
+// straight-on product shot is a harder edit, and the 9B does it better.
+//
+// It's covered by Workers AI's free daily allocation, 10,000 "neurons" a
+// day, shared with the outfit pictures (convex/look.ts). The 9B is priced by
+// the megapixel: the first (whatever the picture's size up to it) about 1,364
+// neurons, and the photo it's given about 182 a megapixel, so a photo is
+// about 1,410, and roughly six or seven a day cost nothing. Past that, the
+// clean-up fails until midnight UTC and the piece keeps its plain cut-out;
+// ENHANCE PHOTOS on its page can try again. The model's steps are fixed at
+// 4; the only levers are the prompt and the size.
 //
 // Runs on the default Convex runtime — fetch, Blob and atob are all there, so
 // it doesn't need "use node".
@@ -20,7 +29,7 @@ import { ownerOf } from "./device"
 // Setup, once:
 //   npx convex env set CLOUDFLARE_ACCOUNT_ID <account id>
 //   npx convex env set CLOUDFLARE_API_TOKEN <token with Workers AI permission>
-const MODEL = "@cf/black-forest-labs/flux-2-klein-4b"
+const MODEL = "@cf/black-forest-labs/flux-2-klein-9b"
 
 // The browser fetches the model's picture straight from storage, runs it
 // through background removal, and uploads the finished cut-out on its own.
@@ -70,20 +79,78 @@ export function subjectOf(category: string, subcategory: string | undefined): st
   return (subcategory && SUBJECTS[subcategory]) || CATEGORY_SUBJECTS[category] || "item"
 }
 
+/** Which side of the piece a photo is of: its front, or its back. */
+export type PhotoSide = "FRONT" | "BACK"
+
+// Nouns for a pair, or for something that's a pair in English: "them".
+const PLURAL_SUBJECTS = new Set(["trousers", "shorts", "sneakers", "boots", "sandals", "slides", "sunglasses", "footwear"])
+
+// How a store would show the piece on its product page, from the side the
+// photo is of. Clothes are a flat lay, smoothed and squared up and seen from
+// straight above (chosen over an invisible mannequin, as the closest to the
+// fabric as photographed). Shoes are a side view, the toe the same way as in
+// the photo: the closet's flip for shoes (needsFlip) is read off the original
+// photo, and has to still be right for this one. The rest stand as they would
+// on a shop's page.
+function presentation(category: string, subcategory: string | undefined, side: PhotoSide): string {
+  const subject = subjectOf(category, subcategory)
+  const it = PLURAL_SUBJECTS.has(subject) ? "them" : "it"
+  const view = side === "BACK" ? "back" : "front"
+  const flatLay = `Lay ${it} out flat, seen from straight above, ${view} side up${side === "BACK" ? `, showing the back of the ${subject}` : ""}`
+  if (category === "SHIRTS" || category === "OUTERWEAR") {
+    const sleeves =
+      subcategory === "VESTS"
+        ? "the armholes neat"
+        : subcategory === "T-SHIRTS"
+          ? "the short sleeves laid flat and straight out"
+          : "the sleeves laid flat and straight down its sides"
+    const hood = subcategory === "HOODIES" ? `, the hood laid flat ${side === "BACK" ? "over the top of the back" : "above the shoulders"}` : ""
+    return `${flatLay}: symmetrical, smoothed out and squared up, ${sleeves}${hood}, centred and filling most of the frame.`
+  }
+  if (category === "PANTS") {
+    return `${flatLay}: both legs straight and side by side, the waistband level at the top, symmetrical and smoothed out, centred and filling most of the frame.`
+  }
+  if (category === "SHOES") {
+    return side === "BACK"
+      ? `Show ${it} the way a shoe store shows the back: seen from straight behind, the heel towards the camera, standing level on the sole, centred. Show exactly as many shoes as the photo does.`
+      : `Show ${it} the way a shoe store does: a clean side view of the outer side, the toe pointing the same way as in the photo, standing level on the sole, centred. Show exactly as many shoes as the photo does.`
+  }
+  switch (subcategory) {
+    case "HATS":
+      return `Show it the way a hat shop does: upright, seen straight from the ${view}, centred.`
+    case "BAGS":
+      return `Show it standing upright, seen straight from the ${view}, its strap or handles arranged neatly, centred.`
+    case "JEWELRY":
+      return "Lay it out flat, seen from straight above, arranged neatly and symmetrically, centred."
+    case "BELTS":
+      return "Lay it out flat, seen from straight above, neatly coiled with the buckle in view, centred."
+    case "SUNGLASSES":
+      return `Show them upright, seen straight from the ${view}, with the arms open, centred.`
+    case "FRAGRANCES":
+      return `Show it standing upright, seen straight from the ${view}${side === "BACK" ? "" : ", the label facing the camera"}, centred.`
+  }
+  return `Show ${it} seen straight from the ${view}, arranged neatly, centred.`
+}
+
+/**
+ * What the model is told: to turn the photo of one side of a piece into the
+ * product photo a store would show of that side.
+ */
 export function buildPrompt(
   category: string,
   subcategory: string | undefined,
-  backdrop: "WHITE" | "GREY"
+  backdrop: "WHITE" | "GREY",
+  side: PhotoSide = "FRONT"
 ): string {
   const subject = subjectOf(category, subcategory)
   return [
-    `Turn this photo into a professional e-commerce product photo of the same ${subject}.`,
+    `Turn this photo into the product photo an online store would show of the same ${subject} on its product page.`,
+    presentation(category, subcategory, side),
     // Fidelity first and at length: the closet reads its colour names and
     // its outfit suggestions off this picture, and the photo is only useful
-    // if it's still recognisably YOUR piece.
-    `Keep every detail of the ${subject} exactly as in the photo: the same colours, fabric and texture,`,
-    "prints, graphics, logos, text, labels, stitching, buttons, zips and proportions,",
-    "in the same pose and from the same angle.",
+    // if it's still recognisably YOUR piece. It's only laid out differently.
+    `Keep every detail of the ${subject} exactly as in the photo, only arranged differently: the same colours, fabric and texture,`,
+    "prints, graphics, logos, text, labels, stitching, buttons, zips, pockets and proportions. Add nothing it doesn't have.",
     "Smooth out wrinkles and creases, remove lint, dust and stray threads,",
     "and light it with soft, even studio lighting.",
     // The backdrop the browser put the piece on, chosen for contrast with it
@@ -91,19 +158,16 @@ export function buildPrompt(
     backdrop === "GREY"
       ? "Keep the plain flat mid-grey background exactly as it is."
       : "Keep the plain pure white background exactly as it is.",
-    "Nothing else in frame: no shadow, no hanger, no mannequin, no person, no props.",
-    category === "SHOES" ? "Show exactly as many shoes as the photo does." : "",
-  ]
-    .filter(Boolean)
-    .join(" ")
+    "Nothing else in frame: no shadow, no hanger, no mannequin, no person, no hands, no props, no text.",
+  ].join(" ")
 }
 
-// Output size as the model accepts it: multiples of 16 inside 256–1920, and
-// held to 1024 on the long side here whatever the caller asks — four 512px
-// output tiles is what keeps an edit inside the free allowance's budget.
-function outputSide(value: number): number {
-  const rounded = Math.round(value / 16) * 16
-  return Math.min(1024, Math.max(256, Number.isFinite(rounded) ? rounded : 1024))
+// The product photo's canvas, the same for every photo of a kind of piece
+// rather than the photo's own shape, as the piece is laid out anew: square,
+// or wider for shoes, seen side on. The 9B is priced by the megapixel, the
+// first one flat, so each is as big as fits within one.
+function canvasFor(category: string): { width: number; height: number } {
+  return category === "SHOES" ? { width: 1152, height: 864 } : { width: 992, height: 992 }
 }
 
 // Width and height of a PNG or JPEG, read from its header. Lets an oversized
@@ -213,11 +277,15 @@ export const enhancePhoto = action({
     // The cut-out on its backdrop, under 512px on both sides, as JPEG or PNG.
     // Convex byte values must stay under 1MB, which a 504px JPEG does easily.
     image: v.bytes(),
-    width: v.number(),
-    height: v.number(),
+    // The size the photo used to be redrawn at. The product photo's canvas
+    // is its own now (canvasFor); still taken, from pages open from before.
+    width: v.optional(v.number()),
+    height: v.optional(v.number()),
     backdrop: v.union(v.literal("WHITE"), v.literal("GREY")),
     category: v.string(),
     subcategory: v.optional(v.string()),
+    // Which side of the piece the photo is of; the front if it isn't said.
+    side: v.optional(v.union(v.literal("FRONT"), v.literal("BACK"))),
   },
   returns: v.object({ url: v.string() }),
   handler: async (ctx, args): Promise<{ url: string }> => {
@@ -237,11 +305,12 @@ export const enhancePhoto = action({
       throw new Error(`The photo sent for clean-up is ${size.width}×${size.height}; the model needs it under 512px on both sides`)
     }
 
+    const canvas = canvasFor(args.category)
     const { body, contentType } = multipartBody(
       {
-        prompt: buildPrompt(args.category, args.subcategory, args.backdrop),
-        width: String(outputSide(args.width)),
-        height: String(outputSide(args.height)),
+        prompt: buildPrompt(args.category, args.subcategory, args.backdrop, args.side ?? "FRONT"),
+        width: String(canvas.width),
+        height: String(canvas.height),
       },
       [{ name: "input_image_0", filename: "piece", type: imageType(input), bytes: input }]
     )

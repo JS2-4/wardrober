@@ -1178,6 +1178,7 @@ function ItemDetailPageContent() {
       const enhancedImageId = await enhanceSavedPhoto(source, {
         category: editCategory,
         subcategory: editSubcategory,
+        side: side === "front" ? "FRONT" : "BACK",
         enhancePhoto,
         generateUploadUrl,
       })
@@ -1239,8 +1240,8 @@ function ItemDetailPageContent() {
         enhancePhoto,
         generateUploadUrl,
       }
-      const front = editFrontImageFile ? await processPhoto(editFrontImageFile, photoOptions) : undefined
-      const back = editBackImageFile ? await processPhoto(editBackImageFile, photoOptions) : undefined
+      const front = editFrontImageFile ? await processPhoto(editFrontImageFile, { ...photoOptions, side: "FRONT" }) : undefined
+      const back = editBackImageFile ? await processPhoto(editBackImageFile, { ...photoOptions, side: "BACK" }) : undefined
 
       await updateItem({
         id,

@@ -8,15 +8,17 @@
 //      clean-up (app/photoMath.ts), resize, edge hardening and framing. All on
 //      the device; nothing leaves it.
 //   2. Optionally, the AI clean-up (convex/enhance.ts): a small copy of the
-//      cut-out goes to Cloudflare's FLUX.2 [klein], which redraws it as a
-//      product photo, and the result comes back through the worker to be cut
-//      out and framed like any other photo.
+//      cut-out goes to Cloudflare's FLUX.2 [klein] 9B, which redraws it as
+//      the product photo a store would show of that side of the piece (laid
+//      flat, front or back up), and the result comes back through the worker
+//      to be cut out and framed like any other photo.
 //
 // The plain cut-out from step 1 is always kept. The AI step is allowed to fail
 // — not set up, the day's free allowance used up, a picture that won't cut out
 // — and when it does, the piece simply keeps its plain cut-out.
 
 import type { Id } from "@/convex/_generated/dataModel"
+import type { PhotoSide } from "@/convex/enhance"
 import type { Backdrop } from "./photoMath"
 
 // Where the background-removal model's files are served from. Self-hosted in
@@ -24,7 +26,7 @@ import type { Backdrop } from "./photoMath"
 export const BG_REMOVAL_PUBLIC_PATH = "/bg-removal/"
 
 type Shape = { coverage: number; aspect: number }
-type AiInput = { blob: Blob; backdrop: Backdrop; outWidth: number; outHeight: number }
+type AiInput = { blob: Blob; backdrop: Backdrop }
 type WorkerReply = { blob?: Blob; shape?: Shape; aiInput?: AiInput; error?: string }
 
 // Spins up a fresh worker per call (rather than one shared worker) so
@@ -86,16 +88,18 @@ export type GenerateUploadUrl = () => Promise<string>
 
 export type EnhancePhoto = (args: {
   image: ArrayBuffer
-  width: number
-  height: number
   backdrop: Backdrop
   category: string
   subcategory?: string
+  side: PhotoSide
 }) => Promise<{ url: string }>
 
 type CleanUpOptions = {
   category: string
   subcategory?: string
+  // Which side of the piece the photo is of: the clean-up makes the product
+  // photo of that side.
+  side: PhotoSide
   enhancePhoto: EnhancePhoto
   generateUploadUrl: GenerateUploadUrl
 }
@@ -115,17 +119,18 @@ export async function uploadImage(
   return storageId
 }
 
-// A cleaned-up picture is only kept if it cut out like the original did: the
-// same share of its frame, the same shape, within a margin. Every cut-out is
-// framed identically (cropToContent in the worker), so the two should agree.
-// The model redraws the piece, so a little drift is expected — sleeves sit a
-// touch differently. A lot of drift means the background removal couldn't
-// find the piece on the model's backdrop, or the model changed what the piece
-// is, and in both cases the original is better than half a shirt.
-export function sameShape(original: Shape, cleaned: Shape): boolean {
+// A cleaned-up picture is only kept if it still cut out like a piece. It's
+// laid out anew, as a store's product photo (convex/enhance.ts): a folded
+// pair of trousers comes back full length, a crumpled hoodie squared up. So
+// its share of its frame and its shape aren't expected to match the photo's,
+// only to be in the same range. Every cut-out is framed identically
+// (cropToContent in the worker), so the two compare, and a cut-out that lost
+// most of the piece, or kept the model's backdrop with it, is a long way out
+// on one or the other: then the original is better than half a shirt.
+export function plausibleCutout(original: Shape, cleaned: Shape): boolean {
   const coverage = cleaned.coverage / original.coverage
   const aspect = cleaned.aspect / original.aspect
-  return coverage >= 0.65 && coverage <= 1.5 && aspect >= 0.8 && aspect <= 1.25
+  return coverage >= 0.4 && coverage <= 2.5 && aspect >= 0.33 && aspect <= 3
 }
 
 async function cleanUp(
@@ -135,11 +140,10 @@ async function cleanUp(
 ): Promise<Id<"_storage">> {
   const { url } = await options.enhancePhoto({
     image: await aiInput.blob.arrayBuffer(),
-    width: aiInput.outWidth,
-    height: aiInput.outHeight,
     backdrop: aiInput.backdrop,
     category: options.category,
     subcategory: options.subcategory,
+    side: options.side,
   })
   const response = await fetch(url)
   if (!response.ok) throw new Error(`Couldn't download the cleaned-up photo (HTTP ${response.status})`)
@@ -149,7 +153,7 @@ async function cleanUp(
     publicPath: bgRemovalPath(),
   })
   if (!finished.blob || !finished.shape) throw new Error("The cleaned-up photo couldn't be processed")
-  if (!sameShape(original, finished.shape)) {
+  if (!plausibleCutout(original, finished.shape)) {
     throw new Error("The cleaned-up photo didn't cut out cleanly, so the original was kept")
   }
   return await uploadImage(options.generateUploadUrl, finished.blob)

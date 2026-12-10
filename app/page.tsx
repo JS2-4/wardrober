@@ -1010,8 +1010,8 @@ function HomePageContent() {
         enhancePhoto,
         generateUploadUrl,
       }
-      const front = frontFile ? await processPhoto(frontFile, photoOptions) : undefined
-      const back = backFile ? await processPhoto(backFile, photoOptions) : undefined
+      const front = frontFile ? await processPhoto(frontFile, { ...photoOptions, side: "FRONT" }) : undefined
+      const back = backFile ? await processPhoto(backFile, { ...photoOptions, side: "BACK" }) : undefined
 
       const newItemId = await createItem({
         category: categoryForUpload,
