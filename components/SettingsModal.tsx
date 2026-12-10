@@ -126,6 +126,40 @@ function RecoveryCodeSection() {
   )
 }
 
+// An on/off switch, coloured as the app's others are (SwitchRow in
+// app/page.tsx, EditSwitch on the piece page): on, black with a white knob
+// in light mode and white with a dark one in dark mode, so the knob always
+// stands out from the track. A size up from those, beside this modal's
+// larger labels.
+function SettingSwitch({
+  checked,
+  onChange,
+  labelledBy,
+}: {
+  checked: boolean
+  onChange: (next: boolean) => void
+  labelledBy: string
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-labelledby={labelledBy}
+      onClick={() => onChange(!checked)}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${
+        checked ? "bg-black dark:bg-white" : "bg-black/15 dark:bg-white/15"
+      }`}
+    >
+      <span
+        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 dark:bg-neutral-900 ${
+          checked ? "translate-x-5" : "translate-x-0"
+        }`}
+      />
+    </button>
+  )
+}
+
 function SettingsModal({
   isOpen,
   onClose,
@@ -165,23 +199,10 @@ function SettingsModal({
         </div>
 
         <div className="flex items-center justify-between">
-          <span className="text-sm tracking-widest text-black/70 dark:text-white/70">
+          <span id="dark-mode-label" className="text-sm tracking-widest text-black/70 dark:text-white/70">
             DARK MODE
           </span>
-          <button
-            role="switch"
-            aria-checked={darkMode}
-            onClick={toggleDarkMode}
-            className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${
-              darkMode ? "bg-black dark:bg-white" : "bg-neutral-300 dark:bg-neutral-700"
-            }`}
-          >
-            <span
-              className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ${
-                darkMode ? "translate-x-5" : "translate-x-0"
-              }`}
-            />
-          </button>
+          <SettingSwitch checked={darkMode} onChange={() => toggleDarkMode()} labelledBy="dark-mode-label" />
         </div>
 
         {/* Stacked rather than label-left/control-right like DARK MODE above.
@@ -233,21 +254,7 @@ function SettingsModal({
             <span id="type-headings-label" className="text-sm tracking-widest text-black/70 dark:text-white/70">
               TYPE HEADINGS
             </span>
-            <button
-              role="switch"
-              aria-checked={typeHeadings}
-              aria-labelledby="type-headings-label"
-              onClick={() => setTypeHeadings(!typeHeadings)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${
-                typeHeadings ? "bg-black dark:bg-white" : "bg-neutral-300 dark:bg-neutral-700"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 ${
-                  typeHeadings ? "translate-x-5" : "translate-x-0"
-                }`}
-              />
-            </button>
+            <SettingSwitch checked={typeHeadings} onChange={setTypeHeadings} labelledBy="type-headings-label" />
           </div>
           <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
             A HEADING OVER EACH TYPE WHEN THE CLOSET IS SORTED BY TYPE.

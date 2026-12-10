@@ -587,7 +587,9 @@ function HomePageContent() {
   // (see the JSX below) rather than inside the collapsible subcategory row —
   // that row uses overflow-hidden for its open/close animation, which was
   // clipping the dropdown before it could fully show.
-  const [sortMode, setSortMode] = useState<SortMode>("RECENTLY_ADDED")
+  // TYPE to begin with: the closet grouped by type, each under its heading
+  // (unless SETTINGS → TYPE HEADINGS is off).
+  const [sortMode, setSortMode] = useState<SortMode>("TYPE")
   const [showSortMenu, setShowSortMenu] = useState(false)
   // SETTINGS → TYPE HEADINGS: a heading over each type in SORT BY → TYPE.
   const [typeHeadings] = useTypeHeadings()
@@ -759,11 +761,11 @@ function HomePageContent() {
   // Filtered by category/subcategory/search, then sorted according to
   // whichever SORT BY option is active. RECENTLY ADDED is oldest-first
   // (the item you added longest ago comes first, most recent comes last);
-  // COLOR uses the rainbow-ish family order defined above; TYPE groups the
-  // pieces by type, in the TYPE filter's order, and by colour within each
-  // (with a heading over each group, unless TYPE HEADINGS is off in
-  // SETTINGS); FAVORITES puts the hearted pieces first. Ties go by when the
-  // piece was added, as in RECENTLY ADDED.
+  // COLOR uses the rainbow-ish family order defined above; TYPE, the one
+  // the page opens on, groups the pieces by type, in the TYPE filter's
+  // order, and by colour within each (with a heading over each group, unless
+  // TYPE HEADINGS is off in SETTINGS); FAVORITES puts the hearted pieces
+  // first. Ties go by when the piece was added, as in RECENTLY ADDED.
   const visibleItems = (items ?? [])
     .filter(
       (item) =>
@@ -1520,12 +1522,12 @@ function HomePageContent() {
               : `/item/${item._id}`
             const menuOpen = menuItemId === item._id
             // SORT BY → TYPE: a heading where each type's group starts, across
-            // the whole grid, so each group starts a row of its own. Not
-            // while the TYPE filter shows one type anyway.
+            // the whole grid, so each group starts a row of its own. Filtered
+            // or not: what the TYPE filter or a search leaves stays under its
+            // heading.
             const headed =
               sortMode === "TYPE" &&
               typeHeadings &&
-              activeSubcategoryFilter === null &&
               (index === 0 || visibleItems[index - 1].subcategory !== item.subcategory)
 
             const heading = headed && (
