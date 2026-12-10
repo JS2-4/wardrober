@@ -1,0 +1,93 @@
+import { storedSetting } from "@/contexts/storedSetting"
+import { type Category, subcategoryOptions } from "./closetCatalog"
+
+// The closet's SORT BY, and the grouping by type that goes with every sort
+// (SETTINGS → TYPE HEADINGS).
+
+// SORT BY options for the grid, in the order they appear in the dropdown.
+export type SortMode = "RECENTLY_ADDED" | "NAME" | "COLOR" | "FAVORITES"
+
+export const sortOptions: { key: SortMode; label: string }[] = [
+  { key: "RECENTLY_ADDED", label: "RECENTLY ADDED" },
+  { key: "NAME", label: "NAME" },
+  { key: "COLOR", label: "COLOR" },
+  { key: "FAVORITES", label: "FAVORITES" },
+]
+
+// SORT BY, kept in this browser: the closet comes back sorted the way it
+// was left, from a piece's page or anywhere else, until it's sorted another
+// way (or a piece is added, which goes back to RECENTLY ADDED). A value this
+// list doesn't have, like the TYPE sort there used to be, is RECENTLY ADDED.
+export const useSortMode = storedSetting<SortMode>("closetSort", "RECENTLY_ADDED", (stored) =>
+  sortOptions.find((option) => option.key === stored)?.key ?? "RECENTLY_ADDED"
+)
+
+// Where a type's group comes in the closet, grouped by type (TYPE HEADINGS):
+// the order the TYPE filter lists them in. A type the list doesn't have
+// comes after those, and a piece with no type at all last.
+export function typeRank(category: string, subcategory: string | undefined): number {
+  if (!subcategory) return Infinity
+  const at = subcategoryOptions[category as Category]?.indexOf(subcategory) ?? -1
+  return at === -1 ? 1000 : at
+}
+
+// What a type's group is headed.
+export function typeHeading(subcategory: string | undefined): string {
+  return subcategory ?? "NO TYPE"
+}
+
+// a - b for sorting, where both may be Infinity (no colour, no type) and
+// still count as equal.
+export function byRank(a: number, b: number): number {
+  return a === b ? 0 : a - b
+}
+
+export type ItemColor = { hex: string; name: string }
+
+// Rainbow-ish family order for the COLOR sort mode: white, then warm-to-cool
+// neutrals/hues, ending in gray/black — matching the order requested for
+// the closet view as closely as possible using only the colors actually
+// registered in the app's palette. Each hue's LIGHT/DARK TONE (PRIMARY)
+// nudges an item earlier/later within its own family (see colorSortRank
+// below). A few registered colors are themselves a fixed light/dark
+// variant of another hue rather than a shade of it — TAN reads as a light
+// brown, MAROON/NAVY/OLIVE as dark reds/blues/greens — so they get their
+// own fixed slot instead of going through the shade offset. GOLD/SILVER
+// (ACCESSORIES-only) weren't part of the requested order, so they're
+// appended at the very end.
+export const COLOR_FAMILY_RANK: Record<string, number> = {
+  WHITE: 0,
+  CREAM: 10,
+  BEIGE: 20,
+  TAN: 27,
+  BROWN: 30,
+  RED: 40,
+  MAROON: 46,
+  ORANGE: 50,
+  YELLOW: 60,
+  GREEN: 70,
+  OLIVE: 76,
+  BLUE: 80,
+  NAVY: 86,
+  PURPLE: 90,
+  PINK: 100,
+  GRAY: 110,
+  BLACK: 120,
+  GOLD: 130,
+  SILVER: 140,
+}
+
+// Items with no resolvable color sort to the very end (Infinity) rather
+// than the front, so un-analyzed items don't crowd out WHITE.
+export function colorSortRank(item: {
+  colors?: ItemColor[]
+  primaryColor?: ItemColor
+  colorShade?: string
+}): number {
+  const colors = item.colors && item.colors.length > 0 ? item.colors : item.primaryColor ? [item.primaryColor] : []
+  if (colors.length === 0) return Infinity
+  const base = COLOR_FAMILY_RANK[colors[0].name]
+  if (base === undefined) return Infinity
+  const shadeOffset = item.colorShade === "LIGHT" ? -3 : item.colorShade === "DARK" ? 3 : 0
+  return base + shadeOffset
+}

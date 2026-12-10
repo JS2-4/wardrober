@@ -5,6 +5,15 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  {
+    rules: {
+      // Every picture here is a photo from Convex storage, or a blob: URL
+      // previewing one before it's uploaded. next/image's resizing would
+      // only add a round trip through the Next server for the first, and
+      // can't take the second at all.
+      "@next/next/no-img-element": "off",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -12,6 +21,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Written by `npx convex dev`.
+    "convex/_generated/**",
   ]),
 ]);
 

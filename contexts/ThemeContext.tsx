@@ -1,6 +1,7 @@
 "use client"
 
-import { createContext, useContext, useEffect, useState } from "react"
+import { createContext, useContext, useEffect } from "react"
+import { storedSetting, useHydrated } from "./storedSetting"
 
 type ThemeContextValue = {
   darkMode: boolean
@@ -9,28 +10,23 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
 
+// DARK MODE in SETTINGS, kept in this browser (contexts/storedSetting.ts).
+const useStoredDarkMode = storedSetting<boolean>("darkMode", false, (stored) => stored === "true")
+
 function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [darkMode, setDarkMode] = useState(false)
+  const [darkMode, setDarkMode] = useStoredDarkMode()
+  const hydrated = useHydrated()
 
+  // The script in app/layout.tsx puts the stored theme on the page before
+  // first paint; from then on the page follows the setting, from this tab or
+  // another. Not while hydrating, when React only has the server's default:
+  // writing that would undo the script for a moment.
   useEffect(() => {
-    const stored = localStorage.getItem("darkMode")
-    setDarkMode(stored === "true")
-  }, [])
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", darkMode)
-  }, [darkMode])
-
-  function toggleDarkMode() {
-    setDarkMode((prev) => {
-      const next = !prev
-      localStorage.setItem("darkMode", String(next))
-      return next
-    })
-  }
+    if (hydrated) document.documentElement.classList.toggle("dark", darkMode)
+  }, [darkMode, hydrated])
 
   return (
-    <ThemeContext.Provider value={{ darkMode, toggleDarkMode }}>
+    <ThemeContext.Provider value={{ darkMode, toggleDarkMode: () => setDarkMode(!darkMode) }}>
       {children}
     </ThemeContext.Provider>
   )

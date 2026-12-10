@@ -1,0 +1,278 @@
+import { ViewTransition } from "react"
+import Link from "next/link"
+import type { FunctionReturnType } from "convex/server"
+import { api } from "@/convex/_generated/api"
+import type { PendingUpload } from "./PendingUploadsContext"
+import { categoryDisplayName, getImageScale, getSkeletonImageScale, maskStyle } from "./closetCatalog"
+
+// The closet grid's two kinds of tile: a piece, with its photo, name,
+// heart and ••• menu, and the loading tile that holds a new piece's place
+// while its photo is still being cut out and saved.
+
+export type ClosetItem = FunctionReturnType<typeof api.items.getAllItems>[number]
+
+/* The card is a <div>, not a <Link>. The ••• and the heart are real
+   buttons and nesting an interactive control inside an <a> is invalid
+   markup that fights the anchor for the click — the previous version had
+   to preventDefault its way out of exactly that. Navigation now lives on
+   two inner Links (the image and the name), so the buttons are siblings
+   and need no escaping. */
+export function ClosetTile({
+  item,
+  delayMs,
+  menuOpen,
+  onMenu,
+  onDelete,
+  onFavorite,
+}: {
+  item: ClosetItem
+  // When its entrance starts, so a grid's tiles arrive one after another.
+  delayMs: number
+  menuOpen: boolean
+  onMenu: (open: boolean) => void
+  onDelete: () => void
+  onFavorite: () => void
+}) {
+  // The photo the tile shows: the back, when the piece has one and it's
+  // been put first in its edit menu (backFirst), else the front. It's the
+  // photo the piece's page opens on, and morphs into, so it's what the
+  // link passes along for the morph.
+  const backFirst = item.backFirst === true && !!item.backImageUrl
+  const photoUrl = backFirst ? item.backImageUrl : item.frontImageUrl
+  const itemHref = photoUrl ? `/item/${item._id}?img=${encodeURIComponent(photoUrl)}` : `/item/${item._id}`
+
+  return (
+    <>
+      <div
+        /* z-35 while its menu is open: above the click catcher beside it
+           (see the end), so the menu stays clickable, and under the dialogs
+           (z-40 and up). */
+        className={`group animate-fade-in-up relative flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 transition-transform duration-150 hover:scale-[1.02] dark:border-white/10 dark:bg-white/[0.02] ${
+          menuOpen ? "z-35" : ""
+        }`}
+        style={{ animationDelay: `${delayMs}ms` }}
+      >
+        <button
+          type="button"
+          onClick={() => onMenu(!menuOpen)}
+          aria-label={`Options for ${item.name ?? item.code}`}
+          aria-expanded={menuOpen}
+          className="absolute right-3 top-3 z-30 flex h-7 w-7 items-center justify-center rounded-full text-black/40 transition-colors duration-150 hover:bg-black/5 hover:text-black dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-white"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+            <circle cx="5" cy="12" r="1.6" />
+            <circle cx="12" cy="12" r="1.6" />
+            <circle cx="19" cy="12" r="1.6" />
+          </svg>
+        </button>
+
+        {menuOpen && (
+          <>
+            {/* The catcher's part over this tile, which is raised above the
+                other one: a click on the tile's photo, name or heart closes
+                the menu too, rather than acting. */}
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-hidden
+              onClick={() => onMenu(false)}
+              className="fixed inset-0 z-30 cursor-default"
+            />
+            <div className="absolute right-3 top-11 z-40 w-32 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
+              <Link
+                href={itemHref}
+                onClick={() => onMenu(false)}
+                className="block px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
+              >
+                EDIT
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  onMenu(false)
+                  onDelete()
+                }}
+                className="block w-full px-3 py-2 text-left text-xs tracking-widest text-red-500 hover:bg-red-500/10"
+              >
+                DELETE
+              </button>
+            </div>
+          </>
+        )}
+
+        <Link href={itemHref} className="block">
+          {photoUrl ? (
+            <ViewTransition name={`item-image-${item._id}`}>
+              <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
+                {/* Scaled by the same categoryImageScale used for this
+                    category's loading skeleton, so the real photo never
+                    visually "pops" bigger/smaller than the skeleton it
+                    replaces once it finishes loading. Only the image itself
+                    scales — the delete-affordance button below stays at full
+                    tile size so its click target doesn't shrink. Footwear
+                    additionally gets a horizontal flip (scaleX(-1)) when
+                    needsFlip was set by the AI analysis, so every shoe in the
+                    closet reads as pointing right regardless of which way it
+                    faced in the original photo. needsFlip is read off the
+                    front photo, so a back shown first isn't flipped, as on
+                    the piece's page. */}
+                <div
+                  className="relative h-full w-full"
+                  style={{
+                    transform: `scale(${getImageScale(item.category, item.subcategory)})${
+                      item.needsFlip && !backFirst ? " scaleX(-1)" : ""
+                    }`,
+                  }}
+                >
+                  <img
+                    src={photoUrl}
+                    alt={`${item.name ?? item.code}${backFirst ? " (back)" : ""}`}
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+              </div>
+            </ViewTransition>
+          ) : (
+            <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
+              <span className="text-xs text-black/20 dark:text-white/20">{categoryDisplayName(item.category)}</span>
+            </div>
+          )}
+        </Link>
+
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <Link
+            href={itemHref}
+            /* Wraps to two lines on a phone, truncates from one column up.
+               Two tiles across a 390px screen leaves about 19 characters,
+               which cuts "WHITE RELAXED TEE" mid-word; at three columns and
+               wider there is room for most names on one line and the
+               ellipsis is the tidier failure. */
+            className="min-w-0 text-xs tracking-widest uppercase line-clamp-2 sm:truncate"
+          >
+            {item.name ?? item.code}
+          </Link>
+
+          {/* Fill vs stroke is the entire state readout, so the icon swaps
+              `fill` rather than just dimming — a hollow heart at low opacity
+              and a hollow heart at high opacity are too close to tell apart
+              at 16px. */}
+          <button
+            type="button"
+            onClick={onFavorite}
+            aria-label={item.favorite ? "Remove from favorites" : "Add to favorites"}
+            aria-pressed={!!item.favorite}
+            className={`shrink-0 transition-colors duration-150 ${
+              item.favorite
+                ? "text-black dark:text-white"
+                : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
+            }`}
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill={item.favorite ? "currentColor" : "none"}
+              stroke="currentColor"
+              strokeWidth="1.5"
+              className="h-4 w-4"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M12 20s-7-4.5-7-9.5A4 4 0 0112 8a4 4 0 017 2.5C19 15.5 12 20 12 20z"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+      {menuOpen && (
+        /* Full-screen catcher rather than a document-level mousedown
+           listener: it closes the menu on any outside click including one
+           that lands on another tile's •••, and it unmounts with the menu, so
+           there's no listener to leak. It sits beside the tile, not inside
+           it: the tile keeps the transform its entrance animation ends on,
+           and a transformed element is what a fixed child's inset-0 is
+           measured from, so inside the tile it only covers the tile (the
+           part the one inside does). Out of flow, it takes no place in the
+           grid. */
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={() => onMenu(false)}
+          className="fixed inset-0 z-30 cursor-default"
+        />
+      )}
+    </>
+  )
+}
+
+/* Skeleton tiles for items still being processed (background removal /
+   upload / Convex save) — swapped out for the real tile automatically once
+   the upload finishes and the query updates. No fill background (matches
+   the background-removed real photos); the shimmer sweep is masked to the
+   actual garment silhouette traced from a reference photo, filling the
+   tile the same way a real photo does via object-contain. The shimmer's
+   own animation-delay matches the tile's entrance delay, so it starts
+   right when the tile becomes visible instead of already being mid-cycle
+   from animating (invisibly) during the fade-in wait. The border shimmer
+   that used to run on the image wrapper (animate-shimmer-border, still in
+   globals.css) is gone: the border now belongs to the card frame that
+   wraps the whole tile, caption included, so sweeping it would animate the
+   entire tile outline rather than the picture's. The silhouette shimmer
+   inside carries the loading state on its own.
+
+   Each pending upload's entrance delay (pending.revealDelayMs) is computed
+   once, at creation time, in handleAddItem — not recomputed here from
+   array position — specifically so it only ever plays once. Once
+   pending.revealed flips true (a real setTimeout fires markRevealed after
+   revealDelayMs elapses, regardless of whether this page is even mounted
+   at that moment) the tile skips the fade-in/delay entirely on every
+   future render, including renders caused by this whole grid remounting
+   when you switch category tabs or navigate away and back. */
+export function LoadingTile({ pending }: { pending: PendingUpload }) {
+  // Skeleton-specific lookup, NOT getImageScale — for most categories it
+  // returns the identical number, but PANTS is pinned to its pre-bump size
+  // so only the real photos scaled up (see skeletonImageScaleOverride).
+  const scale = getSkeletonImageScale(pending.category, pending.subcategory)
+  const shimmerDelay = pending.revealed ? "0ms" : `${pending.revealDelayMs}ms`
+  return (
+    <div
+      className={`relative flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.02] ${
+        pending.revealed ? "" : "animate-fade-in-up"
+      }`}
+      style={pending.revealed ? undefined : { animationDelay: `${pending.revealDelayMs}ms` }}
+    >
+      <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
+        <div className="relative h-full w-full" style={{ transform: `scale(${scale})` }}>
+          <div
+            className="absolute inset-0 bg-neutral-200 dark:bg-neutral-700"
+            style={maskStyle(pending.category, pending.subcategory)}
+          />
+          <div
+            className="animate-shimmer absolute inset-0"
+            style={{ ...maskStyle(pending.category, pending.subcategory), animationDelay: shimmerDelay }}
+          />
+        </div>
+      </div>
+      {pending.name ? (
+        <span className="mt-3 truncate text-xs tracking-widest uppercase text-black/40 dark:text-white/40">
+          {pending.name}
+        </span>
+      ) : (
+        // No name was typed in, so the AI-suggested one (see needsName in
+        // convex/analyze.ts) is what will eventually land here — well after
+        // this tile is gone, since analysis keeps running in the background
+        // after the real item already exists. Showing the code (e.g.
+        // "SH-03") as a stand-in used to mean it briefly looked like the
+        // item's actual name before silently being replaced later. A
+        // shimmering placeholder reads as "still deciding" instead — same
+        // shimmerSweep animation and timing as the silhouette above, via
+        // the same revealDelayMs-based animationDelay, so they move in one
+        // rhythm.
+        <div
+          className="animate-shimmer mt-3 h-3 w-24 rounded-sm bg-neutral-200 dark:bg-neutral-700"
+          style={{ animationDelay: shimmerDelay }}
+        />
+      )}
+    </div>
+  )
+}

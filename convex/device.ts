@@ -16,6 +16,20 @@ import type { QueryCtx } from "./_generated/server"
 // into another can't be mistaken.
 const KEY_FORMAT = /^[0-9A-HJKMNP-TV-Z]{25}$/
 
+/**
+ * The key a recovery code stands for (SETTINGS → RECOVERY CODE), read the way
+ * SETTINGS reads a typed one (parseRecoveryCode in contexts/device.ts):
+ * dashes and case don't matter, O is 0, I and L are 1. Null if it isn't one.
+ */
+export function keyFromCode(code: string): string | null {
+  const key = code
+    .toUpperCase()
+    .replace(/[^0-9A-Z]/g, "")
+    .replace(/O/g, "0")
+    .replace(/[IL]/g, "1")
+  return KEY_FORMAT.test(key) ? key : null
+}
+
 /** The owner to read and write as. Throws for anything that isn't a key. */
 export function ownerOf(device: string): string {
   if (!KEY_FORMAT.test(device)) {

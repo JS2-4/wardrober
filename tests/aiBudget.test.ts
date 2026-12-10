@@ -1,0 +1,155 @@
+// @vitest-environment node
+// The day's AI for visitors (convex/aiBudget.ts): a few uses for each device,
+// a few more for all of them together, none of it counted for the owner's
+// devices, and what's said when it's used up.
+import { convexTest } from "convex-test"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
+import schema from "../convex/schema"
+import { api, internal } from "../convex/_generated/api"
+import { AI_DAILY, DEMO_LIMIT_REACHED, DEVICE_LIMIT_REACHED } from "../convex/aiBudget"
+import { encodePng } from "../convex/lookImages"
+
+const modules = import.meta.glob("../convex/**/*.*s")
+type T = ReturnType<typeof convexTest>
+
+// Visitors: not in AI_OWNER_CODES (setup.ts).
+const visitors = ["V", "W", "X", "Y", "Z", "E", "F", "G", "H"].map((letter) => letter.repeat(25))
+const [V, W] = visitors
+const OWNER = "A".repeat(25)
+
+const spend = (t: T, owner: string, kind: "claude" | "image") => t.mutation(internal.aiBudget.spend, { owner, kind })
+const rows = (t: T) => t.run((ctx) => ctx.db.query("aiUse").collect())
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date("2026-12-10T15:00:00Z"))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  delete process.env.CLOUDFLARE_ACCOUNT_ID
+  delete process.env.CLOUDFLARE_API_TOKEN
+  delete process.env.ANTHROPIC_API_KEY
+})
+
+describe("a day's AI", () => {
+  test("a visitor's device gets its uses of each kind, then is told it's had them", async () => {
+    const t = convexTest(schema, modules)
+    for (let i = 0; i < AI_DAILY.claude.device; i++) await spend(t, V, "claude")
+    await expect(spend(t, V, "claude")).rejects.toThrow(DEVICE_LIMIT_REACHED)
+    // Pictures are counted apart from Claude's uses.
+    for (let i = 0; i < AI_DAILY.image.device; i++) await spend(t, V, "image")
+    await expect(spend(t, V, "image")).rejects.toThrow(DEVICE_LIMIT_REACHED)
+    // Another device has its own.
+    await spend(t, W, "claude")
+  })
+
+  test("all visitors together get a few more, and then nobody gets any", async () => {
+    const t = convexTest(schema, modules)
+    const perDevice = AI_DAILY.claude.device
+    let spent = 0
+    for (const visitor of visitors) {
+      for (let i = 0; i < perDevice && spent < AI_DAILY.claude.visitors; i++, spent++) await spend(t, visitor, "claude")
+    }
+    expect(spent).toBe(AI_DAILY.claude.visitors)
+    const fresh = "J".repeat(25)
+    await expect(spend(t, fresh, "claude")).rejects.toThrow(DEMO_LIMIT_REACHED)
+    // A refused use isn't counted.
+    expect((await rows(t)).find((row) => row.owner === fresh)).toBeUndefined()
+
+    for (let i = 0; i < AI_DAILY.image.visitors; i++) await spend(t, visitors[i], "image")
+    await expect(spend(t, fresh, "image")).rejects.toThrow(DEMO_LIMIT_REACHED)
+  })
+
+  test("the owner's devices aren't counted, by their codes however they're written", async () => {
+    const t = convexTest(schema, modules)
+    for (let i = 0; i < AI_DAILY.claude.visitors + 5; i++) await spend(t, OWNER, "claude")
+    expect(await rows(t)).toEqual([])
+
+    const saved = process.env.AI_OWNER_CODES
+    process.env.AI_OWNER_CODES = "  mmmmm-mmmmm-mmmmm-mmmmm-mmmmm ,"
+    try {
+      for (let i = 0; i < AI_DAILY.image.device + 2; i++) await spend(t, "M".repeat(25), "image")
+      // Without it in the list, A is a visitor like anyone else.
+      for (let i = 0; i < AI_DAILY.image.device; i++) await spend(t, OWNER, "image")
+      await expect(spend(t, OWNER, "image")).rejects.toThrow(DEVICE_LIMIT_REACHED)
+    } finally {
+      process.env.AI_OWNER_CODES = saved
+    }
+  })
+
+  test("at midnight UTC it starts again, and the last day's counts go", async () => {
+    const t = convexTest(schema, modules)
+    for (let i = 0; i < AI_DAILY.image.device; i++) await spend(t, V, "image")
+    await expect(spend(t, V, "image")).rejects.toThrow(DEVICE_LIMIT_REACHED)
+    vi.setSystemTime(new Date("2026-12-11T00:00:01Z"))
+    await spend(t, V, "image")
+    expect((await rows(t)).map((row) => row.day)).toEqual(["2026-12-11", "2026-12-11"])
+  })
+})
+
+describe("what a visitor sees once it's used up", () => {
+  const tinyPng = () => {
+    const png = encodePng({ width: 8, height: 8, data: new Uint8Array(8 * 8 * 3).fill(255) })
+    return png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer
+  }
+  function services() {
+    const asked: string[] = []
+    process.env.CLOUDFLARE_ACCOUNT_ID = "account"
+    process.env.CLOUDFLARE_API_TOKEN = "token"
+    process.env.ANTHROPIC_API_KEY = "key"
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      asked.push(String(input instanceof Request ? input.url : input))
+      throw new Error("Nothing should be asked once the day's AI is used up")
+    })
+    return asked
+  }
+
+  test("ENHANCE PHOTOS is refused, saying why, without asking Cloudflare", async () => {
+    const asked = services()
+    const t = convexTest(schema, modules)
+    for (let i = 0; i < AI_DAILY.image.device; i++) await spend(t, V, "image")
+    await expect(
+      t.action(api.enhance.enhancePhoto, { device: V, image: tinyPng(), backdrop: "WHITE", category: "SHIRTS", side: "FRONT" })
+    ).rejects.toThrow(DEVICE_LIMIT_REACHED)
+    expect(asked).toEqual([])
+  })
+
+  test("the Add Item form's category check just has no answer", async () => {
+    const asked = services()
+    const t = convexTest(schema, modules)
+    for (let i = 0; i < AI_DAILY.claude.device; i++) await spend(t, V, "claude")
+    expect(await t.action(api.analyze.checkCategory, { device: V, image: tinyPng(), contentType: "image/png" })).toBeNull()
+    expect(asked).toEqual([])
+  })
+
+  test("an outfit picture it stopped is asked for again the next day", async () => {
+    services()
+    const t = convexTest(schema, modules)
+    const yesterday = new Date("2026-12-09T20:00:00Z").getTime()
+    const today = new Date("2026-12-10T09:00:00Z").getTime()
+    await t.run(async (ctx) => {
+      // Each has a picture of an older kind, whose new one was stopped.
+      const old = await ctx.storage.store(new Blob([new Uint8Array(8)], { type: "image/png" }))
+      for (const [error, failedAt] of [
+        [DEVICE_LIMIT_REACHED, yesterday],
+        [DEMO_LIMIT_REACHED, yesterday],
+        [DEVICE_LIMIT_REACHED, today],
+        ["Something else went wrong", yesterday],
+      ] as const) {
+        await ctx.db.insert("outfits", {
+          owner: V,
+          accessoryIds: [],
+          createdAt: 1,
+          lookImageId: old,
+          lookVersion: 1,
+          lookError: error,
+          lookFailedAt: failedAt,
+        })
+      }
+    })
+    // The two stopped before today; not the one stopped today, or the one
+    // that failed for another reason.
+    expect(await t.mutation(api.outfits.makeMissingLooks, { device: V })).toBe(2)
+  })
+})

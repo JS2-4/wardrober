@@ -2,6 +2,7 @@ import { action, internalMutation } from "./_generated/server"
 import { internal } from "./_generated/api"
 import { v } from "convex/values"
 import { ownerOf } from "./device"
+import { spendAi } from "./aiBudget"
 
 // The AI half of ENHANCE PHOTOS: turns a cut-out of a piece into a clean
 // product photo with Cloudflare Workers AI. The rest of the pipeline — the
@@ -289,7 +290,7 @@ export const enhancePhoto = action({
   },
   returns: v.object({ url: v.string() }),
   handler: async (ctx, args): Promise<{ url: string }> => {
-    ownerOf(args.device)
+    const owner = ownerOf(args.device)
     const accountId = process.env.CLOUDFLARE_ACCOUNT_ID
     const token = process.env.CLOUDFLARE_API_TOKEN
     if (!accountId || !token) {
@@ -304,6 +305,10 @@ export const enhancePhoto = action({
     if (size.width > MAX_INPUT_SIDE || size.height > MAX_INPUT_SIDE) {
       throw new Error(`The photo sent for clean-up is ${size.width}×${size.height}; the model needs it under 512px on both sides`)
     }
+
+    // One of this device's pictures for the day (convex/aiBudget.ts). Over
+    // it, the piece keeps its plain cut-out, as for any failed clean-up.
+    await spendAi(ctx, owner, "image")
 
     const canvas = canvasFor(args.category)
     const { body, contentType } = multipartBody(

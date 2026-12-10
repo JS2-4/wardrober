@@ -56,3 +56,14 @@ export function storedSetting<T extends string | boolean>(
     return [useSyncExternalStore(subscribe, read, () => fallback), set]
   }
 }
+
+const subscribeToNothing = () => () => {}
+
+/**
+ * False while React hydrates what the server rendered, true from then on. A
+ * stored setting reads as its fallback while hydrating (the server can't see
+ * storage), so anything that writes a setting onto the page waits for this.
+ */
+export function useHydrated(): boolean {
+  return useSyncExternalStore(subscribeToNothing, () => true, () => false)
+}

@@ -1,0 +1,158 @@
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server"
+import type { Id } from "./_generated/dataModel"
+import { ConvexError, v } from "convex/values"
+import { keyFromCode, LIMITS, ownerOf } from "./device"
+import { isSampleFile } from "./files"
+import { jobFields, MissingLink, shapeOf, swapIds } from "./backup"
+
+// LOAD SAMPLE CLOSET. A new visitor's closet is empty, which shows them
+// nothing of the app, so an empty closet can take a copy of a sample one:
+// pieces and outfits the owner published from theirs, ready to sort, open,
+// build outfits with, or delete.
+//
+// The owner publishes it from the terminal, with the recovery code of the
+// closet to copy (SETTINGS → RECOVERY CODE), and again whenever it should
+// change:
+//
+//   npx convex run sample:publish '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'
+//
+// A copy has its own documents but shares the files, photos and outfit
+// pictures alike, rather than duplicating them for everyone who looks.
+// They're listed in sampleFiles, which convex/files.ts never deletes, so
+// nothing a closet does to its copy, or the owner to the original, takes a
+// file out from under the rest.
+
+// The sample's own documents belong to this. It isn't a key, so no device
+// can be it, read it or change it.
+const SAMPLE = "sample"
+
+// What's in a sample: the pieces, then the outfits made of them.
+const TABLES = ["items", "outfits"] as const
+type SampleTable = (typeof TABLES)[number]
+
+// Not copied: a sample starts unworn, and without the errors the owner's
+// closet had (an outfit without a picture just has it made again).
+const LEFT_OUT: Record<SampleTable, Set<string>> = {
+  items: new Set(["timesWorn"]),
+  outfits: new Set(["lastWornAt", "previousWornAt", "timesWorn", "lookError", "lookFailedAt", "analysisError"]),
+}
+
+/**
+ * Copies one closet's pieces and outfits into another, an outfit's pieces
+ * pointing at their copies. Files aren't copied: the copies point at the
+ * same ones, each passed to `onFile`. An outfit that points at a piece that
+ * no longer exists leaves it out, as a backup does.
+ */
+async function copyCloset(
+  ctx: MutationCtx,
+  from: string,
+  to: string,
+  onFile: (file: Id<"_storage">) => Promise<void>
+): Promise<Record<SampleTable, number>> {
+  const newIds = new Map<string, Map<string, string>>()
+  const counts: Record<SampleTable, number> = { items: 0, outfits: 0 }
+  for (const table of TABLES) {
+    const shape = shapeOf(table)
+    const jobs = jobFields(table)
+    const ids = new Map<string, string>()
+    newIds.set(table, ids)
+    // Oldest first, as they were made.
+    const docs = await ctx.db
+      .query(table)
+      .withIndex("by_owner", (q) => q.eq("owner", from))
+      .collect()
+    for (const doc of docs) {
+      const fields: Record<string, unknown> = {}
+      for (const [field, value] of Object.entries(doc)) {
+        if (field.startsWith("_") || field === "owner" || jobs.has(field) || LEFT_OUT[table].has(field)) continue
+        fields[field] = value
+      }
+      const files: Id<"_storage">[] = []
+      let copy: unknown
+      try {
+        copy = swapIds(
+          fields,
+          shape,
+          (target, id) => {
+            if (target !== "_storage") return newIds.get(target)?.get(id)
+            files.push(id as Id<"_storage">)
+            return id
+          },
+          false,
+          { count: 0 }
+        )
+      } catch (error) {
+        if (error instanceof MissingLink) continue
+        throw error
+      }
+      ids.set(doc._id, await ctx.db.insert(table, { ...(copy as object), owner: to } as never))
+      for (const file of files) await onFile(file)
+      counts[table]++
+    }
+  }
+  return counts
+}
+
+const counts = v.object({ pieces: v.number(), outfits: v.number() })
+
+/**
+ * Makes the closet of the device whose recovery code is given the sample, in
+ * place of the last one. The last one's files stay: closets that loaded it
+ * may still show them.
+ */
+export const publish = internalMutation({
+  args: { code: v.string() },
+  returns: counts,
+  handler: async (ctx, args) => {
+    const from = keyFromCode(args.code)
+    if (!from) throw new ConvexError("That isn't a recovery code. Copy it from SETTINGS → RECOVERY CODE.")
+    for (const table of TABLES) {
+      const old = await ctx.db
+        .query(table)
+        .withIndex("by_owner", (q) => q.eq("owner", SAMPLE))
+        .collect()
+      for (const doc of old) await ctx.db.delete(table, doc._id)
+    }
+    const copied = await copyCloset(ctx, from, SAMPLE, async (file) => {
+      if (!(await isSampleFile(ctx, file))) await ctx.db.insert("sampleFiles", { file })
+    })
+    if (copied.items === 0) throw new ConvexError("That closet has no pieces to publish")
+    return { pieces: copied.items, outfits: copied.outfits }
+  },
+})
+
+/** How big the sample is, for the offer to load it; null when there isn't one. */
+export const sampleInfo = query({
+  args: { device: v.string() },
+  returns: v.union(v.null(), counts),
+  handler: async (ctx, args) => {
+    ownerOf(args.device)
+    const pieces = await ctx.db
+      .query("items")
+      .withIndex("by_owner", (q) => q.eq("owner", SAMPLE))
+      .take(LIMITS.items)
+    if (pieces.length === 0) return null
+    const outfits = await ctx.db
+      .query("outfits")
+      .withIndex("by_owner", (q) => q.eq("owner", SAMPLE))
+      .take(1000)
+    return { pieces: pieces.length, outfits: outfits.length }
+  },
+})
+
+/** LOAD SAMPLE CLOSET: a copy of the sample, into a closet with no pieces. */
+export const loadSample = mutation({
+  args: { device: v.string() },
+  returns: counts,
+  handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
+    const own = await ctx.db
+      .query("items")
+      .withIndex("by_owner", (q) => q.eq("owner", owner))
+      .first()
+    if (own) throw new ConvexError("The sample closet only goes into an empty closet")
+    const copied = await copyCloset(ctx, SAMPLE, owner, async () => {})
+    if (copied.items === 0) throw new ConvexError("There's no sample closet to load yet")
+    return { pieces: copied.items, outfits: copied.outfits }
+  },
+})

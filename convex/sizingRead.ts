@@ -18,6 +18,7 @@ import { ConvexError, v } from "convex/values"
 import type { GenericActionCtx } from "convex/server"
 import { internal } from "./_generated/api"
 import type { DataModel, Id } from "./_generated/dataModel"
+import { messageOf, spendAi } from "./aiBudget"
 import {
   CANONICAL_MEASUREMENTS,
   DRIVER,
@@ -138,14 +139,14 @@ export const readChart = action({
     const chart = await ctx.runQuery(internal.sizing.loadChart, { id: args.id })
     if (!chart || chart.owner !== args.device) throw new ConvexError("Chart not found")
     try {
-      return await readChartInner(ctx, args.id)
+      return await readChartInner(ctx, args.id, args.device)
     } catch (error) {
       // Anything thrown — a missing key, a rejected image, a runtime API that
       // isn't there — gets written to the row so the card can show it. An
       // action that throws tells the user nothing at all: the card just sits
       // there looking unread, which is exactly how the Buffer problem
       // described at the top of this file stayed invisible.
-      const message = error instanceof Error ? error.message : String(error)
+      const message = messageOf(error)
       await ctx.runMutation(internal.sizing.saveChartRead, {
         id: args.id,
         readError: `Couldn't read this chart: ${message}`,
@@ -157,7 +158,8 @@ export const readChart = action({
 
 async function readChartInner(
   ctx: GenericActionCtx<DataModel>,
-  id: Id<"sizeCharts">
+  id: Id<"sizeCharts">,
+  owner: string
 ): Promise<{ ok: boolean; error?: string }> {
   const chart = await ctx.runQuery(internal.sizing.loadChart, { id })
   if (!chart) throw new Error("Chart not found")
@@ -168,6 +170,8 @@ async function readChartInner(
       "ANTHROPIC_API_KEY is not set. Run `npx convex env set ANTHROPIC_API_KEY sk-ant-...` in this project."
     )
   }
+  // One of the chart's device's AI uses for the day (convex/aiBudget.ts).
+  await spendAi(ctx, owner, "claude")
 
   const blob = await ctx.storage.get(chart.imageId)
   if (!blob) throw new Error("Chart image is missing from storage")

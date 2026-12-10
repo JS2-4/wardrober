@@ -415,4 +415,21 @@ export default defineSchema({
     owner: v.string(),
     unlockedAt: v.number(),
   }).index("by_owner", ["owner"]),
+
+  // How much AI each device has used today, and all visitors together
+  // (owner VISITORS): convex/aiBudget.ts. A day is a UTC date, "2026-12-10".
+  // Not part of a backup.
+  aiUse: defineTable({
+    day: v.string(),
+    owner: v.string(),
+    kind: v.union(v.literal("claude"), v.literal("image")),
+    count: v.number(),
+  }).index("by_day_owner_kind", ["day", "owner", "kind"]),
+
+  // Every file the sample closet uses (convex/sample.ts). A closet that
+  // loaded the sample shares them, so they're never deleted with a piece,
+  // a photo or an outfit's picture. Not part of a backup.
+  sampleFiles: defineTable({
+    file: v.id("_storage"),
+  }).index("by_file", ["file"]),
 })

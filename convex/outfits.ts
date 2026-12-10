@@ -11,6 +11,8 @@ import { internal } from "./_generated/api"
 import { Doc, Id } from "./_generated/dataModel"
 import { ownerOf, owns } from "./device"
 import { ALLOWANCE_USED } from "./enhance"
+import { isDailyLimit } from "./aiBudget"
+import { deleteFiles } from "./files"
 
 // A piece as one closet sees it: missing if it's been deleted, or if it's
 // another device's. An outfit only ever shows pieces from its own closet.
@@ -206,6 +208,8 @@ export const forAI = internalQuery({
     if (!outfit?.owner) return null
     const pieces = await piecesOf(ctx, outfit.owner, outfit)
     return {
+      // Whose AI it's spent from (convex/aiBudget.ts).
+      owner: outfit.owner,
       pieces: await Promise.all(
         pieces.map(async (piece) => {
           const item = await ctx.db.get(piece._id)
@@ -405,7 +409,10 @@ export const makeMissingLooks = mutation({
       const notSetUp = !outfit.lookImageId && outfit.lookError === LOOK_NOT_SET_UP
       const outdated = outfit.lookImageId && (outfit.lookVersion ?? 1) < LOOK_VERSION && !outfit.lookError
       const needsOne = !outfit.lookImageId || (outfit.lookVersion ?? 1) < LOOK_VERSION
-      const allowanceBack = needsOne && outfit.lookError === ALLOWANCE_USED && (outfit.lookFailedAt ?? 0) < today
+      // Cloudflare's free allowance, or the day's AI for this device or the
+      // demo (convex/aiBudget.ts): all renewed at midnight UTC.
+      const usedUp = outfit.lookError === ALLOWANCE_USED || isDailyLimit(outfit.lookError)
+      const allowanceBack = needsOne && usedUp && (outfit.lookFailedAt ?? 0) < today
       if (neverAsked || notSetUp || outdated || allowanceBack) missing.push(outfit)
     }
     for (const [i, outfit] of missing.entries()) {
@@ -428,7 +435,7 @@ export const deleteOutfit = mutation({
         await ctx.scheduler.cancel(job)
       }
     }
-    if (outfit.lookImageId) await ctx.storage.delete(outfit.lookImageId)
+    await deleteFiles(ctx, [outfit.lookImageId])
     await ctx.db.delete(args.id)
   },
 })
@@ -445,7 +452,7 @@ export const saveLook = internalMutation({
       await ctx.storage.delete(args.storageId)
       return null
     }
-    if (outfit.lookImageId && outfit.lookImageId !== args.storageId) await ctx.storage.delete(outfit.lookImageId)
+    if (outfit.lookImageId && outfit.lookImageId !== args.storageId) await deleteFiles(ctx, [outfit.lookImageId])
     await ctx.db.patch("outfits", args.id, {
       lookImageId: args.storageId,
       lookVersion: LOOK_VERSION,

@@ -4,6 +4,7 @@ import { paginationOptsValidator } from "convex/server"
 import { ConvexError, v } from "convex/values"
 import schema from "./schema"
 import { LIMITS, ownerOf } from "./device"
+import { isSampleFile } from "./files"
 
 // BACKUP in the ☰ menu, modelled on the finance app's: EXPORT saves the whole
 // closet into one file on your device, IMPORT puts a backup's contents back
@@ -22,8 +23,10 @@ import { LIMITS, ownerOf } from "./device"
 
 // When the last backup was made, and which devices unlocked AI when that
 // took a passcode (no longer read): about the device rather than its
-// closet, so not part of a backup, and left as they are by a restore.
-const NOT_BACKED_UP = new Set(["backupStatus", "unlockedDevices"])
+// closet, so not part of a backup, and left as they are by a restore. Nor
+// are the day's AI use (convex/aiBudget.ts) or the sample closet's files
+// (convex/sample.ts), which belong to no closet.
+const NOT_BACKED_UP = new Set(["backupStatus", "unlockedDevices", "aiUse", "sampleFiles"])
 
 // One device's documents in a table. Every backed-up table has a by_owner
 // index (schema.ts); the cast is only so one query can serve all of them.
@@ -44,7 +47,7 @@ function forBackup<D extends { owner?: string }>(table: string, doc: D): Omit<D,
 
 // The parts of a Convex validator this file reads: enough to find every
 // document id inside a document, however deeply it's nested.
-type Shape = {
+export type Shape = {
   kind: string
   isOptional: "optional" | "required"
   tableName?: string
@@ -55,7 +58,7 @@ type Shape = {
   members?: Shape[]
 }
 
-function shapeOf(table: string): Shape {
+export function shapeOf(table: string): Shape {
   return (schema.tables as unknown as Record<string, { validator: Shape }>)[table].validator
 }
 
@@ -64,7 +67,7 @@ function shapeOf(table: string): Shape {
 // deployment's queue of work, not the closet, so they aren't backed up, and
 // a restored closet starts without them. Anywhere deeper than a document's
 // own fields, a job id is a link backupTables refuses like any other.
-function jobFields(table: string): Set<string> {
+export function jobFields(table: string): Set<string> {
   return new Set(
     Object.entries(shapeOf(table).fields ?? {})
       .filter(([, field]) => field.kind === "id" && field.tableName === "_scheduled_functions")
@@ -156,7 +159,7 @@ function backedUpTable(name: string): TableNames {
 
 const DROP = Symbol("drop")
 
-class MissingLink extends Error {}
+export class MissingLink extends Error {}
 
 /**
  * Rebuilds `value` with every document id in it passed through `swap`. When
@@ -164,7 +167,7 @@ class MissingLink extends Error {}
  * schema allows (an optional field, an array entry), and the whole document
  * is abandoned with MissingLink where it doesn't.
  */
-function swapIds(
+export function swapIds(
   value: unknown,
   shape: Shape,
   swap: (table: string, id: string) => string | undefined,
@@ -477,9 +480,11 @@ export const restoreBackup = mutation({
       restored.push({ table: name, count: ids.size })
     }
 
-    // The old photos, and any upload nothing ended up pointing at.
+    // The old photos, and any upload nothing ended up pointing at. Not the
+    // sample closet's (convex/sample.ts), which a closet that loaded it
+    // shares with every other.
     for (const id of new Set([...oldFiles, ...uploads.values()])) {
-      if (usedFiles.has(id)) continue
+      if (usedFiles.has(id) || (await isSampleFile(ctx, id as Id<"_storage">))) continue
       if (await ctx.db.system.get("_storage", id as Id<"_storage">)) {
         await ctx.storage.delete(id as Id<"_storage">)
       }
@@ -506,7 +511,7 @@ export const discardUploads = mutation({
     }
     let deleted = 0
     for (const id of new Set(args.storageIds)) {
-      if (inUse.has(id)) continue
+      if (inUse.has(id) || (await isSampleFile(ctx, id))) continue
       if (await ctx.db.system.get("_storage", id)) {
         await ctx.storage.delete(id)
         deleted++

@@ -1,9 +1,10 @@
 import { internalMutation, query, type MutationCtx } from "./_generated/server"
 import { ConvexError, v } from "convex/values"
-import { ownerOf } from "./device"
+import { keyFromCode, ownerOf } from "./device"
 
 // The AI features (piece analysis, outfit scores, size-chart reading, photo
-// clean-up) are on for every device, and run on the owner's Anthropic and
+// clean-up) are on for every device, a few uses a day for each but the
+// owner's (convex/aiBudget.ts), and run on the owner's Anthropic and
 // Cloudflare accounts. There used to be a passcode for them; what's left of
 // that here is the way to bring back the closet from before each device had
 // its own.
@@ -33,16 +34,8 @@ export const claimOldCloset = internalMutation({
   args: { code: v.string() },
   returns: v.object({ moved: v.number() }),
   handler: async (ctx, args) => {
-    // Read the way SETTINGS reads a typed code (parseRecoveryCode in
-    // contexts/device.ts): dashes and case don't matter, O is 0, I and L are 1.
-    const key = args.code
-      .toUpperCase()
-      .replace(/[^0-9A-Z]/g, "")
-      .replace(/O/g, "0")
-      .replace(/[IL]/g, "1")
-    if (!/^[0-9A-HJKMNP-TV-Z]{25}$/.test(key)) {
-      throw new ConvexError("That isn't a recovery code. Copy it from SETTINGS → RECOVERY CODE.")
-    }
+    const key = keyFromCode(args.code)
+    if (!key) throw new ConvexError("That isn't a recovery code. Copy it from SETTINGS → RECOVERY CODE.")
     return { moved: await claimUnowned(ctx, ownerOf(key)) }
   },
 })

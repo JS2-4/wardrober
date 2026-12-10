@@ -1,10 +1,11 @@
 "use client"
 
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
+import type { Id } from "@/convex/_generated/dataModel"
 import { MenuPanel } from "@/components/MenuPanel"
 
 // Stored item.category values. OUTERWEAR, not JACKETS — convex/migrations.ts
@@ -51,11 +52,13 @@ function HomePageContent() {
   const [backImageFile, setBackImageFile] = useState<File | null>(null)
   const [isUploading, setIsUploading] = useState(false)
 
-  useEffect(() => {
-    if (categoryParam && categories.includes(categoryParam)) {
-      setActiveCategory(categoryParam)
-    }
-  }, [categoryParam])
+  // Opened with ?category=…, that tab. Adjusted while rendering, when the
+  // address changes, rather than in an effect after it.
+  const [seenCategoryParam, setSeenCategoryParam] = useState(categoryParam)
+  if (categoryParam !== seenCategoryParam) {
+    setSeenCategoryParam(categoryParam)
+    if (categoryParam && categories.includes(categoryParam)) setActiveCategory(categoryParam)
+  }
 
   const items = useDeviceQuery(api.items.getAllItems)
   const createItem = useDeviceMutation(api.items.createItem)
@@ -66,14 +69,14 @@ function HomePageContent() {
     (item) => item.category === activeCategory
   )
 
-  async function uploadPhoto(file: File): Promise<any> {
+  async function uploadPhoto(file: File): Promise<Id<"_storage">> {
     const uploadUrl = await generateUploadUrl()
     const result = await fetch(uploadUrl, {
       method: "POST",
       headers: { "Content-Type": file.type },
       body: file,
     })
-    const { storageId } = await result.json()
+    const { storageId } = (await result.json()) as { storageId: Id<"_storage"> }
     return storageId
   }
 

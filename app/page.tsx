@@ -3,289 +3,28 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, useState, ViewTransition } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
+import { ConvexError } from "convex/values"
 import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
-import { storedSetting } from "@/contexts/storedSetting"
 import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { api } from "@/convex/_generated/api"
 import { MenuPanel } from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
-import {
-  CameraIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  CloseIcon,
-  PencilIcon,
-  TagIcon,
-} from "@/components/icons"
+import { CameraIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, PencilIcon, TagIcon } from "@/components/icons"
 import { usePendingUploads } from "./PendingUploadsContext"
 import { processPhoto, smallJpeg } from "./photoPipeline"
+import { useObjectUrl } from "./useObjectUrl"
+import { type Category, categories, categoryPrefix, categoryDisplayName, subcategoryOptions, getSubcategoryTemplateImage, getImageScale } from "./closetCatalog"
+import { ClosetTile, LoadingTile } from "./closetTiles"
+import { sortOptions, useSortMode, typeRank, typeHeading, byRank, colorSortRank } from "./closetSort"
+import { choiceIconBox, detailField, ChoiceRow, SwitchRow } from "./addItemParts"
 
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up behind ENHANCE PHOTOS — lives in
 // app/photoPipeline.ts, shared with the item page's edit menu.
 
-type Category = "SHIRTS" | "PANTS" | "SHOES" | "OUTERWEAR" | "ACCESSORIES"
-
-// In the order every menu lists them: outer layer first, then down the body
-// to the feet, then what goes with it.
-const categories: Category[] = ["OUTERWEAR", "SHIRTS", "PANTS", "SHOES", "ACCESSORIES"]
-
-const categoryPrefix: Record<Category, string> = {
-  SHIRTS: "SH",
-  PANTS: "PT",
-  SHOES: "SN",
-  OUTERWEAR: "JK",
-  ACCESSORIES: "AC",
-}
-
-// Display-only rename — SHOES stays the internal value (schema, database
-// records, and the "SN" code prefix are all untouched), only the on-screen
-// label reads "FOOTWEAR". Keeps this a pure UI change: no backend edits, no
-// migration needed for items already saved under SHOES.
-const categoryDisplayNames: Partial<Record<Category, string>> = {
-  SHOES: "FOOTWEAR",
-}
-
-// Takes a plain string, not Category, because the value that reaches it is
-// item.category straight out of Convex — a column that can hold anything, and
-// is typed `string` accordingly. The `??` below is already the answer for a
-// value this doesn't recognise (show it as-is), so the cast belongs here next
-// to that fallback rather than at each call site, where `as Category` would be
-// asserting something about the database that isn't true.
-function categoryDisplayName(category: string): string {
-  return categoryDisplayNames[category as Category] ?? category
-}
-
-// Subcategory ("TYPE") options, keyed by the internal category value —
-// SHOES here means what displays as FOOTWEAR.
-const subcategoryOptions: Record<Category, string[]> = {
-  SHIRTS: ["T-SHIRTS", "LONG SLEEVE", "BUTTON UP", "OTHER"],
-  PANTS: ["LONG PANTS", "SHORTS", "OTHER"],
-  SHOES: ["SNEAKERS", "BOOTS", "SANDALS", "SLIDES", "OTHER"],
-  OUTERWEAR: ["HOODIES", "JACKETS", "VESTS", "COATS"],
-  ACCESSORIES: ["BELTS", "SUNGLASSES", "HATS", "JEWELRY", "BAGS", "FRAGRANCES", "OTHER"],
-}
-
-// Template photo per (category, subcategory) — same map as in
-// app/item/[id]/page.tsx (duplicated here since there's no shared utils
-// module yet). Used below as the thumbnail beside each TYPE in the Add Item
-// form's picker, and for the shape of a piece's loading tile (see
-// categoryIconMaskUrl). Static files under public/subcategory-templates/,
-// not imports, so a photo can be swapped just by replacing the file at the
-// same path. Subcategories with no entry here (T-SHIRTS, LONG PANTS, every
-// OTHER, JACKETS) take their category's shape instead.
-const subcategoryTemplateImages: Partial<Record<Category, Partial<Record<string, string>>>> = {
-  SHIRTS: {
-    "LONG SLEEVE": "/subcategory-templates/shirts-long-sleeve.png",
-    "BUTTON UP": "/subcategory-templates/shirts-button-up.png",
-  },
-  PANTS: { SHORTS: "/subcategory-templates/pants-shorts.png" },
-  SHOES: {
-    SNEAKERS: "/subcategory-templates/shoes-sneakers.png",
-    BOOTS: "/subcategory-templates/shoes-boots.png",
-    SANDALS: "/subcategory-templates/shoes-sandals.png",
-    SLIDES: "/subcategory-templates/shoes-slides.png",
-  },
-  OUTERWEAR: {
-    HOODIES: "/subcategory-templates/outerwear-hoodies.png",
-    VESTS: "/subcategory-templates/outerwear-vests.png",
-    COATS: "/subcategory-templates/outerwear-coats.png",
-  },
-  ACCESSORIES: {
-    BELTS: "/subcategory-templates/accessories-belts.png",
-    SUNGLASSES: "/subcategory-templates/accessories-sunglasses.png",
-    HATS: "/subcategory-templates/accessories-hats.png",
-    JEWELRY: "/subcategory-templates/accessories-jewelry.png",
-    BAGS: "/subcategory-templates/accessories-bags.png",
-    FRAGRANCES: "/subcategory-templates/accessories-fragrances.png",
-  },
-}
-
-function getSubcategoryTemplateImage(category: Category, subcategory: string): string | null {
-  return subcategoryTemplateImages[category]?.[subcategory] ?? null
-}
-
-// ---- pieces of the Add Item modal -----------------------------------------
-// Styled after the finance app's ADD TRANSACTION dialog (its ChoiceButton
-// rows and form fields), so the two apps' add dialogs look alike.
-
-const choiceIconBox =
-  "flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-black/10 text-black/70 dark:border-white/10 dark:text-white/70"
-
-const detailField =
-  "w-full min-w-0 rounded-lg border border-black/10 bg-white px-3 py-2 text-sm tracking-normal text-black dark:border-white/10 dark:bg-neutral-900 dark:text-white"
-
-/**
- * One option: an icon (or the photo chosen) in a box, a title with a line
- * under it, and a chevron. With `onRemove`, a small × takes the chevron's
- * place, beside the row rather than inside it, since a button can't hold one.
- */
-function ChoiceRow({
-  icon,
-  title,
-  sub,
-  onClick,
-  onRemove,
-  removeLabel,
-}: {
-  icon: React.ReactNode
-  title: string
-  sub: string
-  onClick: () => void
-  onRemove?: () => void
-  removeLabel?: string
-}) {
-  return (
-    <div className="group flex items-center rounded-xl border border-black/10 transition-colors duration-150 hover:border-black/30 hover:bg-black/[0.02] dark:border-white/10 dark:hover:border-white/30 dark:hover:bg-white/[0.03]">
-      <button
-        type="button"
-        onClick={onClick}
-        className="flex min-w-0 flex-1 items-center gap-4 rounded-xl p-4 text-left"
-      >
-        <span className={choiceIconBox}>{icon}</span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs tracking-widest">{title}</span>
-          <span className="mt-1 block text-[10px] tracking-widest text-black/40 dark:text-white/40">
-            {sub}
-          </span>
-        </span>
-        {!onRemove && (
-          <ChevronRightIcon className="h-4 w-4 shrink-0 text-black/30 transition-transform duration-150 group-hover:translate-x-0.5 dark:text-white/30" />
-        )}
-      </button>
-      {onRemove && (
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label={removeLabel}
-          className="mr-3 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-black/40 transition-colors hover:bg-black/5 hover:text-black dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-white"
-        >
-          <CloseIcon className="h-3.5 w-3.5" />
-        </button>
-      )}
-    </div>
-  )
-}
-
-/** A label with the app's pill switch, as on the item page. */
-function SwitchRow({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string
-  checked: boolean
-  onChange: (next: boolean) => void
-}) {
-  return (
-    <label className="flex items-center justify-between gap-3">
-      {label}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors duration-200 ${
-          checked ? "bg-black dark:bg-white" : "bg-black/15 dark:bg-white/15"
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 dark:bg-neutral-900 ${
-            checked ? "translate-x-4" : "translate-x-0"
-          }`}
-        />
-      </button>
-    </label>
-  )
-}
-
-// SORT BY options for the grid, in the order they appear in the dropdown.
-type SortMode = "RECENTLY_ADDED" | "NAME" | "COLOR" | "FAVORITES"
-
-const sortOptions: { key: SortMode; label: string }[] = [
-  { key: "RECENTLY_ADDED", label: "RECENTLY ADDED" },
-  { key: "NAME", label: "NAME" },
-  { key: "COLOR", label: "COLOR" },
-  { key: "FAVORITES", label: "FAVORITES" },
-]
-
-// SORT BY, kept in this browser: the closet comes back sorted the way it
-// was left, from a piece's page or anywhere else, until it's sorted another
-// way (or a piece is added, which goes back to RECENTLY ADDED). A value this
-// list doesn't have, like the TYPE sort there used to be, is RECENTLY ADDED.
-const useSortMode = storedSetting<SortMode>("closetSort", "RECENTLY_ADDED", (stored) =>
-  sortOptions.find((option) => option.key === stored)?.key ?? "RECENTLY_ADDED"
-)
-
-// Where a type's group comes in the closet, grouped by type (TYPE HEADINGS):
-// the order the TYPE filter lists them in. A type the list doesn't have
-// comes after those, and a piece with no type at all last.
-function typeRank(category: string, subcategory: string | undefined): number {
-  if (!subcategory) return Infinity
-  const at = subcategoryOptions[category as Category]?.indexOf(subcategory) ?? -1
-  return at === -1 ? 1000 : at
-}
-
-// What a type's group is headed.
-function typeHeading(subcategory: string | undefined): string {
-  return subcategory ?? "NO TYPE"
-}
-
-// a - b for sorting, where both may be Infinity (no colour, no type) and
-// still count as equal.
-function byRank(a: number, b: number): number {
-  return a === b ? 0 : a - b
-}
-
-type ItemColor = { hex: string; name: string }
-
-// Rainbow-ish family order for the COLOR sort mode: white, then warm-to-cool
-// neutrals/hues, ending in gray/black — matching the order requested for
-// the closet view as closely as possible using only the colors actually
-// registered in the app's palette. Each hue's LIGHT/DARK TONE (PRIMARY)
-// nudges an item earlier/later within its own family (see colorSortRank
-// below). A few registered colors are themselves a fixed light/dark
-// variant of another hue rather than a shade of it — TAN reads as a light
-// brown, MAROON/NAVY/OLIVE as dark reds/blues/greens — so they get their
-// own fixed slot instead of going through the shade offset. GOLD/SILVER
-// (ACCESSORIES-only) weren't part of the requested order, so they're
-// appended at the very end.
-const COLOR_FAMILY_RANK: Record<string, number> = {
-  WHITE: 0,
-  CREAM: 10,
-  BEIGE: 20,
-  TAN: 27,
-  BROWN: 30,
-  RED: 40,
-  MAROON: 46,
-  ORANGE: 50,
-  YELLOW: 60,
-  GREEN: 70,
-  OLIVE: 76,
-  BLUE: 80,
-  NAVY: 86,
-  PURPLE: 90,
-  PINK: 100,
-  GRAY: 110,
-  BLACK: 120,
-  GOLD: 130,
-  SILVER: 140,
-}
-
-// Items with no resolvable color sort to the very end (Infinity) rather
-// than the front, so un-analyzed items don't crowd out WHITE.
-function colorSortRank(item: {
-  colors?: ItemColor[]
-  primaryColor?: ItemColor
-  colorShade?: string
-}): number {
-  const colors = item.colors && item.colors.length > 0 ? item.colors : item.primaryColor ? [item.primaryColor] : []
-  if (colors.length === 0) return Infinity
-  const base = COLOR_FAMILY_RANK[colors[0].name]
-  if (base === undefined) return Infinity
-  const shadeOffset = item.colorShade === "LIGHT" ? -3 : item.colorShade === "DARK" ? 3 : 0
-  return base + shadeOffset
+// "1 PIECE", "12 PIECES".
+function countOf(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "S"}`
 }
 
 type ReturnHint = {
@@ -294,195 +33,6 @@ type ReturnHint = {
   name: string | null
   category: Category
   img: string | null
-}
-
-// Background-removed silhouettes traced from real reference photos (saved
-// under public/category-icons/) — used as the loading skeleton's shape via
-// CSS mask, so the placeholder actually looks like the garment instead of a
-// generic icon. This is the CATEGORY-level fallback: categoryIconMaskUrl
-// below checks the more specific subcategoryTemplateImages map first (e.g.
-// SHIRTS + BUTTON UP gets the actual button-up silhouette, not just a
-// generic shirt), and only falls back to these when that specific
-// (category, subcategory) pair has no template yet. Categories without
-// even a category-level reference photo fall back further, to a small
-// hand-drawn shape below (currently just ACCESSORIES).
-const categoryIconSrc: Partial<Record<Category, string>> = {
-  SHIRTS: "/category-icons/shirts.png",
-  PANTS: "/category-icons/pants.png",
-  SHOES: "/category-icons/shoes.png",
-  OUTERWEAR: "/category-icons/outerwear.png",
-}
-
-// Fallback line-art path data, only used for categories that don't have a
-// photo-derived silhouette in categoryIconSrc yet.
-const fallbackIconPaths: Partial<Record<Category, string[]>> = {
-  ACCESSORIES: [
-    "M15,44 C15,34 23,26 34,26 C42,26 48,30 50,36 C52,30 58,26 66,26 C77,26 85,34 85,44 C85,56 76,63 64,63 C55,63 48,58 46,49 C44,58 37,63 28,63 C16,63 15,56 15,44 Z M4,38 L15,42 L15,46 L4,50 Z M96,38 L85,42 L85,46 L96,50 Z",
-  ],
-}
-
-// Per-category size correction for the REAL uploaded photo (the grid
-// tile's img wrapper further down). By default the loading skeleton's
-// silhouette reads the very same number, so a photo can't visually "pop"
-// bigger or smaller than the skeleton it replaces — but that sharing is no
-// longer unconditional: skeletonImageScaleOverride below can pin the
-// skeleton to a different value per category, and PANTS now does exactly
-// that. Anything NOT listed there still shares these numbers with its
-// skeleton, so this stays the single knob for most categories.
-//
-// mask-size: contain (and, for real photos, object-contain) already fits
-// each silhouette/photo to the tile along its own constraining axis at
-// scale 1, so this scale number roughly doubles as "% of the tile's
-// usable area" — but only roughly: every source image (template PNG or
-// real photo) has its own amount of built-in empty margin around the
-// actual garment, so the same scale value doesn't read as the same
-// visual fullness across different shapes. These values are tuned to
-// approximately hit this target guide (given as a % of the tile's usable
-// area for the real garment photo):
-//   Shirts 80%, Long pants 80-90%, Shorts 75-85%, Footwear 70-80%,
-//   Accessories 60-75%
-// — picking from within a range where one was given. Still first-pass
-// visual estimates, not an exact conversion from the percentages above —
-// tell me if any of these still look too big/small and I'll adjust the
-// number.
-//
-// Third pass: every number went up by about 12% because the photos still read
-// as too small in their squares — OUTERWEAR, which had no entry and so
-// showed at 1, included. A photo's garment fills 80.6% of the picture
-// (cropToContent in app/photoProcessing.worker.ts pads 12% all round), so a
-// scale up to about 1.24 only crops away empty margin. The skeletons stay at
-// the old numbers (see skeletonImageScaleOverride below).
-const categoryImageScale: Partial<Record<Category, number>> = {
-  SHIRTS: 0.9,
-  // Was 0.9, called the ceiling in the second pass; raised with the rest.
-  PANTS: 1,
-  SHOES: 0.84,
-  OUTERWEAR: 1.1,
-  ACCESSORIES: 0.76,
-}
-
-// Overrides categoryImageScale for specific (category, subcategory) pairs
-// that need their own correction instead of sharing the category-wide
-// number. Currently just PANTS + SHORTS: SHORTS' silhouette/photo fills
-// its own bounding box noticeably more than LONG PANTS' does (a wide,
-// short garment vs. a narrow, tall one), so at the same scale shorts read
-// as much bigger — the category-wide PANTS value above is tuned for LONG
-// PANTS (which has no override here, so it falls through to that value),
-// and shorts gets its own smaller number via getImageScale below.
-//
-// Raised 0.65 -> 0.73 in the same second pass that took PANTS to 0.9. Two
-// reasons: it keeps the shorts-to-long-pants ratio essentially unchanged
-// (0.65/0.8 = 0.81, 0.73/0.9 = 0.81), so the deliberate "shorts render
-// smaller" correction described above still holds; and 0.65 was actually
-// below the 75-85% target the guide above gives for shorts, so it was the
-// one value here sitting outside its own documented range.
-const categoryImageScaleBySubcategory: Partial<Record<Category, Partial<Record<string, number>>>> = {
-  // 0.73 before the third pass; the same ratio to long pants.
-  PANTS: { SHORTS: 0.81 },
-}
-
-// Looks up the (category, subcategory) pair's scale, falling back to the
-// category-wide default, then to 1 (uncorrected) if the category has no
-// entry either. This is the REAL PHOTO scale — the skeleton goes through
-// getSkeletonImageScale below, which usually defers right back to this.
-// `category: string` for the same reason as categoryDisplayName above: the
-// caller in the tile grid passes item.category from the database. The existing
-// `?? 1` is the right behaviour for an unrecognised category, so nothing about
-// this changes except that it now typechecks — which matters because `next
-// build` typechecks, so these two call sites were a production build failure.
-function getImageScale(category: string, subcategory?: string): number {
-  const key = category as Category
-  const override = subcategory ? categoryImageScaleBySubcategory[key]?.[subcategory] : undefined
-  return override ?? categoryImageScale[key] ?? 1
-}
-
-// Skeleton-only scale overrides — the deliberate exception to the
-// "skeleton and photo always share one number" rule described above.
-//
-// PANTS' photo scale was raised (0.8 -> 0.9, and SHORTS 0.65 -> 0.73)
-// because the actual garment photos were reading too small in the tile.
-// The silhouette templates those skeletons are masked from don't have the
-// same problem — they're drawn with much less built-in empty margin than a
-// real photo has, so at 0.9 the skeleton looked oversized rather than
-// merely bigger. These entries hold the skeleton at the pre-bump values so
-// only the real images grew.
-//
-// Consequence worth knowing: for PANTS the skeleton and the photo now
-// render at different sizes on purpose, so a pants tile DOES visibly step
-// up in size the moment its photo finishes uploading. That's accepted here
-// rather than a bug to fix. Every category absent from these two maps still
-// shares one number with its skeleton and still can't pop.
-//
-// The third pass (see categoryImageScale) pinned every category's skeleton
-// at the number it had before, for the same reason: the photos have more
-// empty margin than the templates, so the bigger photos now land closer to
-// their skeletons' size, not further from it.
-const skeletonImageScaleOverride: Partial<Record<Category, number>> = {
-  SHIRTS: 0.8,
-  PANTS: 0.8,
-  SHOES: 0.75,
-  OUTERWEAR: 1,
-  ACCESSORIES: 0.68,
-}
-
-const skeletonImageScaleOverrideBySubcategory: Partial<
-  Record<Category, Partial<Record<string, number>>>
-> = {
-  PANTS: { SHORTS: 0.65 },
-}
-
-// Same specificity ladder as getImageScale — exact (category, subcategory)
-// first, then category-wide — except each rung looks in the skeleton
-// override maps. Only if BOTH miss does it fall through to the photo scale,
-// which is what keeps every un-overridden category sharing one number.
-function getSkeletonImageScale(category: Category, subcategory?: string): number {
-  const subOverride = subcategory
-    ? skeletonImageScaleOverrideBySubcategory[category]?.[subcategory]
-    : undefined
-  if (subOverride !== undefined) return subOverride
-
-  const categoryOverride = skeletonImageScaleOverride[category]
-  if (categoryOverride !== undefined) return categoryOverride
-
-  return getImageScale(category, subcategory)
-}
-
-// Falls through three levels of specificity: the exact (category,
-// subcategory) template photo (now solid-black silhouettes, same visual
-// treatment as categoryIconSrc below) if one exists, then the
-// category-level silhouette, then the hand-drawn fallback shape. Passing no
-// subcategory (or one with no template yet, like T-SHIRTS/LONG PANTS/
-// JACKETS) just skips straight to the category-level check.
-function categoryIconMaskUrl(category: Category, subcategory?: string): string {
-  const templateSrc = subcategory ? getSubcategoryTemplateImage(category, subcategory) : null
-  if (templateSrc) {
-    return `url("${templateSrc}")`
-  }
-  const src = categoryIconSrc[category]
-  if (src) {
-    return `url("${src}")`
-  }
-  const paths = fallbackIconPaths[category] ?? []
-  const pathsMarkup = paths.map((d) => `<path d='${d}'/>`).join("")
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>${pathsMarkup}</svg>`
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
-}
-
-// Shared mask styling for both the solid base shape and the shimmer overlay
-// in the skeleton tile — kept as one helper so the two layers can never
-// drift out of sync with each other.
-function maskStyle(category: Category, subcategory?: string): React.CSSProperties {
-  const url = categoryIconMaskUrl(category, subcategory)
-  return {
-    WebkitMaskImage: url,
-    maskImage: url,
-    WebkitMaskRepeat: "no-repeat",
-    maskRepeat: "no-repeat",
-    WebkitMaskSize: "contain",
-    maskSize: "contain",
-    WebkitMaskPosition: "center",
-    maskPosition: "center",
-  }
 }
 
 function HomePageContent() {
@@ -526,8 +76,9 @@ function HomePageContent() {
   const [materialHint, setMaterialHint] = useState("")
   const [silhouetteHint, setSilhouetteHint] = useState("")
   const [itemValue, setItemValue] = useState("")
-  const [frontPreviewUrl, setFrontPreviewUrl] = useState<string | null>(null)
-  const [backPreviewUrl, setBackPreviewUrl] = useState<string | null>(null)
+  // Previews of the photos picked, before they're uploaded.
+  const frontPreviewUrl = useObjectUrl(frontImageFile)
+  const backPreviewUrl = useObjectUrl(backImageFile)
   // The Add Item modal's category/type picker (the pill in its header) and
   // its ADDITIONAL DETAILS section, each folded away until asked for.
   const [addPickerOpen, setAddPickerOpen] = useState(false)
@@ -602,33 +153,14 @@ function HomePageContent() {
   // however it's sorted.
   const [typeHeadings] = useTypeHeadings()
 
-  useEffect(() => {
-    if (categoryParam && categories.includes(categoryParam)) {
-      setActiveCategory(categoryParam)
-    }
-  }, [categoryParam])
-
-  // Build a live preview URL whenever the front photo file changes, and
-  // clean up the old one so we don't leak object URLs.
-  useEffect(() => {
-    if (!frontImageFile) {
-      setFrontPreviewUrl(null)
-      return
-    }
-    const url = URL.createObjectURL(frontImageFile)
-    setFrontPreviewUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [frontImageFile])
-
-  useEffect(() => {
-    if (!backImageFile) {
-      setBackPreviewUrl(null)
-      return
-    }
-    const url = URL.createObjectURL(backImageFile)
-    setBackPreviewUrl(url)
-    return () => URL.revokeObjectURL(url)
-  }, [backImageFile])
+  // Coming back to the closet from a piece's page (?category=…) opens that
+  // piece's tab. Adjusted while rendering, when the address changes, rather
+  // than in an effect after it.
+  const [seenCategoryParam, setSeenCategoryParam] = useState(categoryParam)
+  if (categoryParam !== seenCategoryParam) {
+    setSeenCategoryParam(categoryParam)
+    if (categoryParam && categories.includes(categoryParam)) setActiveCategory(categoryParam)
+  }
 
   // A form opened by /?add=1 takes the 1 off the address, so a reload
   // doesn't open it again.
@@ -752,6 +284,32 @@ function HomePageContent() {
   const enhancePhoto = useDeviceAction(api.enhance.enhancePhoto)
   const toggleFavorite = useDeviceMutation(api.items.toggleFavorite)
   const deleteItem = useDeviceMutation(api.items.deleteItem)
+
+  // A closet with nothing in it, not even a piece on its way in, offers the
+  // sample closet (convex/sample.ts), when there is one: what a visitor
+  // sees first, with something in it to look at.
+  const closetEmpty = items !== undefined && items.length === 0 && pendingUploads.length === 0
+  const sample = useDeviceQuery(api.sample.sampleInfo, closetEmpty ? {} : "skip")
+  const loadSample = useDeviceMutation(api.sample.loadSample)
+  const [loadingSample, setLoadingSample] = useState(false)
+  const [sampleError, setSampleError] = useState<string | null>(null)
+
+  async function loadSampleCloset() {
+    setLoadingSample(true)
+    setSampleError(null)
+    try {
+      await loadSample()
+    } catch (error) {
+      if (!(error instanceof ConvexError)) console.error(error)
+      setSampleError(
+        error instanceof ConvexError && typeof error.data === "string"
+          ? error.data.toUpperCase()
+          : "COULDN'T LOAD THE SAMPLE. TRY AGAIN"
+      )
+    } finally {
+      setLoadingSample(false)
+    }
+  }
 
   // Item pending delete-confirmation from the grid's delete button. Holds
   // the whole item (not just an id) so the confirmation dialog can show its
@@ -1504,6 +1062,40 @@ function HomePageContent() {
           area scroll when the grid is taller than that, and no-scrollbar
           keeps that scrolling invisible instead of drawing a track. */}
       <div className="no-scrollbar flex-1 overflow-y-auto">
+        {closetEmpty && (
+          <div className="animate-fade-in-up mx-auto flex max-w-md flex-col items-center gap-5 px-6 pt-20 pb-14 text-center sm:pt-28">
+            <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">YOUR CLOSET IS EMPTY</p>
+            <p className="text-[11px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
+              {sample
+                ? `ADD A PIECE BY PHOTOGRAPHING IT, OR LOOK AROUND WITH A SAMPLE CLOSET FIRST: ${countOf(sample.pieces, "PIECE")} AND ${countOf(sample.outfits, "OUTFIT")}, YOURS TO SORT, BUILD WITH AND DELETE.`
+                : "ADD A PIECE BY PHOTOGRAPHING IT."}
+            </p>
+            <div className="flex flex-wrap justify-center gap-3">
+              {sample && (
+                <button
+                  type="button"
+                  onClick={loadSampleCloset}
+                  disabled={loadingSample}
+                  className="rounded-full bg-black px-5 py-2.5 text-[11px] tracking-[0.2em] text-white transition-opacity disabled:opacity-40 dark:bg-white dark:text-black"
+                >
+                  {loadingSample ? "LOADING…" : "LOAD SAMPLE CLOSET"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={openAddForm}
+                className="rounded-full border border-black/20 px-5 py-2.5 text-[11px] tracking-[0.2em] transition-colors hover:border-black/40 dark:border-white/20 dark:hover:border-white/40"
+              >
+                ADD A PIECE
+              </button>
+            </div>
+            {sampleError && (
+              <p role="alert" className="text-[10px] tracking-widest text-red-500">
+                {sampleError}
+              </p>
+            )}
+          </div>
+        )}
         {/* Item grid — keyed by activeCategory + gridRefreshKey so switching
             tabs, or completing an add-item submission, both remount the grid
             and replay the entrance animation on the tiles */}
@@ -1527,7 +1119,9 @@ function HomePageContent() {
              1600px the same five columns land around 290px each, and below
              that nothing changes at all: a 1440 or 1512 laptop never reaches
              the cap, so the layout it had is the layout it keeps. */
-          className="mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-4 px-5 pt-4 pb-14 sm:grid-cols-3 sm:gap-[22px] sm:px-8 sm:pt-6 md:grid-cols-5"
+          className={`mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-4 px-5 pt-4 pb-14 sm:grid-cols-3 sm:gap-[22px] sm:px-8 sm:pt-6 md:grid-cols-5 ${
+            closetEmpty ? "hidden" : ""
+          }`}
         >
         {showReturnPlaceholder && returnHint && (
           <Link
@@ -1575,261 +1169,28 @@ function HomePageContent() {
 
           if ("pending" in entry) {
             const pending = entry.pending
-            /* Skeleton tiles for items still being processed (background
-            removal / upload / Convex save) — swapped out for the real tile
-            automatically once the upload finishes and the query updates.
-            No fill background (matches the background-removed real photos);
-            the shimmer sweep is masked to the actual garment silhouette
-            traced from a reference photo, filling the tile the same way a
-            real photo does via object-contain. The shimmer's own
-            animation-delay matches the tile's entrance delay, so it starts
-            right when the tile becomes visible instead of already being
-            mid-cycle from animating (invisibly) during the fade-in wait.
-            The border shimmer that used to run on the image wrapper
-            (animate-shimmer-border, still in globals.css) is gone: the
-            border now belongs to the card frame that wraps the whole tile,
-            caption included, so sweeping it would animate the entire tile
-            outline rather than the picture's. The silhouette shimmer inside
-            carries the loading state on its own.
-
-            Each pending upload's entrance delay (pending.revealDelayMs) is
-            computed once, at creation time, in handleAddItem — not
-            recomputed here from array position — specifically so it only
-            ever plays once. Once pending.revealed flips true (a real
-            setTimeout fires markRevealed after revealDelayMs elapses,
-            regardless of whether this page is even mounted at that moment)
-            the tile skips the fade-in/delay entirely on every future
-            render, including renders caused by this whole grid remounting
-            when you switch category tabs or navigate away and back. */
-            // Skeleton-specific lookup, NOT getImageScale — for most
-            // categories it returns the identical number, but PANTS is pinned
-            // to its pre-bump size so only the real photos scaled up (see
-            // skeletonImageScaleOverride).
-            const scale = getSkeletonImageScale(pending.category, pending.subcategory)
-            const tile = (
-              <div
-                key={pending.localId}
-                className={`relative flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.02] ${
-                  pending.revealed ? "" : "animate-fade-in-up"
-                }`}
-                style={pending.revealed ? undefined : { animationDelay: `${pending.revealDelayMs}ms` }}
-              >
-                {/* The border shimmer moved off the image box and onto nothing —
-                    the card's own frame is the border now, and animating it here
-                    would sweep the whole tile rather than the picture. The
-                    silhouette shimmer inside still carries the loading state. */}
-                <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
-                  <div className="relative h-full w-full" style={{ transform: `scale(${scale})` }}>
-                    <div
-                      className="absolute inset-0 bg-neutral-200 dark:bg-neutral-700"
-                      style={maskStyle(pending.category, pending.subcategory)}
-                    />
-                    <div
-                      className="animate-shimmer absolute inset-0"
-                      style={{
-                        ...maskStyle(pending.category, pending.subcategory),
-                        animationDelay: pending.revealed ? "0ms" : `${pending.revealDelayMs}ms`,
-                      }}
-                    />
-                  </div>
-                </div>
-                {pending.name ? (
-                  <span className="mt-3 truncate text-xs tracking-widest uppercase text-black/40 dark:text-white/40">
-                    {pending.name}
-                  </span>
-                ) : (
-                  // No name was typed in, so the AI-suggested one (see
-                  // needsName in convex/analyze.ts) is what will eventually
-                  // land here — well after this tile is gone, since analysis
-                  // keeps running in the background after the real item
-                  // already exists. Showing the code (e.g. "SH-03") as a
-                  // stand-in used to mean it briefly looked like the item's
-                  // actual name before silently being replaced later. A
-                  // shimmering placeholder reads as "still deciding" instead
-                  // — same shimmerSweep animation/timing as the icon and
-                  // border above, via the same revealDelayMs-based
-                  // animationDelay, so all three move in one rhythm.
-                  <div
-                    className="animate-shimmer mt-3 h-3 w-24 rounded-sm bg-neutral-200 dark:bg-neutral-700"
-                    style={{ animationDelay: pending.revealed ? "0ms" : `${pending.revealDelayMs}ms` }}
-                  />
-                )}
-              </div>
-            )
+            // How its one-time entrance works: see LoadingTile.
+            const tile = <LoadingTile key={pending.localId} pending={pending} />
             const top = heading(pending.revealed ? null : pending.revealDelayMs)
             return top ? [top, tile] : [tile]
           }
 
           const item = entry.item
           const index = staggerOf.get(item._id) ?? 0
-          // The photo the tile shows: the back, when the piece has one and
-          // it's been put first in its edit menu (backFirst), else the
-          // front. It's the photo the piece's page opens on, and morphs
-          // into, so it's what the link passes along for the morph.
-          const backFirst = item.backFirst === true && !!item.backImageUrl
-          const photoUrl = backFirst ? item.backImageUrl : item.frontImageUrl
-          const itemHref = photoUrl
-            ? `/item/${item._id}?img=${encodeURIComponent(photoUrl)}`
-            : `/item/${item._id}`
-          const menuOpen = menuItemId === item._id
           const tile = (
-            /* The card is a <div>, not a <Link>. The ••• and the heart are
-               real buttons and nesting an interactive control inside an <a>
-               is invalid markup that fights the anchor for the click — the
-               previous version had to preventDefault its way out of exactly
-               that. Navigation now lives on two inner Links (the image and
-               the name), so the buttons are siblings and need no escaping. */
-            <div
+            <ClosetTile
               /* gridEpoch prefix is what makes the entrance replay when the
                  view changes — see the comment where it's defined. The item
                  id stays in the key so tiles remain individually stable for
                  everything else React does with them. */
               key={`${gridEpoch}-${item._id}`}
-              className="group animate-fade-in-up relative flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 transition-transform duration-150 hover:scale-[1.02] dark:border-white/10 dark:bg-white/[0.02]"
-              style={{ animationDelay: `${index * 40}ms` }}
-            >
-              <button
-                type="button"
-                onClick={() => setMenuItemId(menuOpen ? null : item._id)}
-                aria-label={`Options for ${item.name ?? item.code}`}
-                aria-expanded={menuOpen}
-                className="absolute right-3 top-3 z-30 flex h-7 w-7 items-center justify-center rounded-full text-black/40 transition-colors duration-150 hover:bg-black/5 hover:text-black dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-white"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  className="h-4 w-4"
-                >
-                  <circle cx="5" cy="12" r="1.6" />
-                  <circle cx="12" cy="12" r="1.6" />
-                  <circle cx="19" cy="12" r="1.6" />
-                </svg>
-              </button>
-
-              {menuOpen && (
-                <>
-                  {/* Full-screen catcher rather than a document-level
-                      mousedown listener: it closes the menu on any outside
-                      click including one that lands on another tile's •••,
-                      and it unmounts with the menu, so there's no listener
-                      to leak. */}
-                  <button
-                    type="button"
-                    aria-label="Close menu"
-                    onClick={() => setMenuItemId(null)}
-                    className="fixed inset-0 z-30 cursor-default"
-                  />
-                  <div className="absolute right-3 top-11 z-40 w-32 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
-                    <Link
-                      href={itemHref}
-                      onClick={() => setMenuItemId(null)}
-                      className="block px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
-                    >
-                      EDIT
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMenuItemId(null)
-                        setItemPendingDelete(item)
-                      }}
-                      className="block w-full px-3 py-2 text-left text-xs tracking-widest text-red-500 hover:bg-red-500/10"
-                    >
-                      DELETE
-                    </button>
-                  </div>
-                </>
-              )}
-
-              <Link href={itemHref} className="block">
-                {photoUrl ? (
-                  <ViewTransition name={`item-image-${item._id}`}>
-                    <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
-                      {/* Scaled by the same categoryImageScale used for
-                          this category's loading skeleton, so the real
-                          photo never visually "pops" bigger/smaller than
-                          the skeleton it replaces once it finishes
-                          loading. Only the image itself scales — the
-                          delete-affordance button below stays at full
-                          tile size so its click target doesn't shrink.
-                          Footwear additionally gets a horizontal flip
-                          (scaleX(-1)) when needsFlip was set by the AI
-                          analysis, so every shoe in the closet reads as
-                          pointing right regardless of which way it faced
-                          in the original photo. needsFlip is read off the
-                          front photo, so a back shown first isn't flipped,
-                          as on the piece's page. */}
-                      <div
-                        className="relative h-full w-full"
-                        style={{
-                          transform: `scale(${getImageScale(item.category, item.subcategory)})${
-                            item.needsFlip && !backFirst ? " scaleX(-1)" : ""
-                          }`,
-                        }}
-                      >
-                        <img
-                          src={photoUrl}
-                          alt={`${item.name ?? item.code}${backFirst ? " (back)" : ""}`}
-                          className="h-full w-full object-contain"
-                        />
-                      </div>
-                    </div>
-                  </ViewTransition>
-                ) : (
-                  <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
-                    <span className="text-xs text-black/20 dark:text-white/20">
-                      {categoryDisplayName(item.category)}
-                    </span>
-                  </div>
-                )}
-              </Link>
-
-              <div className="mt-3 flex items-center justify-between gap-2">
-                <Link
-                  href={itemHref}
-                  /* Wraps to two lines on a phone, truncates from one
-                     column up. Two tiles across a 390px screen leaves about
-                     19 characters, which cuts "WHITE RELAXED TEE" mid-word;
-                     at three columns and wider there is room for most names
-                     on one line and the ellipsis is the tidier failure. */
-                  className="min-w-0 text-xs tracking-widest uppercase line-clamp-2 sm:truncate"
-                >
-                  {item.name ?? item.code}
-                </Link>
-
-                {/* Fill vs stroke is the entire state readout, so the icon
-                    swaps `fill` rather than just dimming — a hollow heart at
-                    low opacity and a hollow heart at high opacity are too
-                    close to tell apart at 16px. */}
-                <button
-                  type="button"
-                  onClick={() => void toggleFavorite({ id: item._id })}
-                  aria-label={item.favorite ? "Remove from favorites" : "Add to favorites"}
-                  aria-pressed={!!item.favorite}
-                  className={`shrink-0 transition-colors duration-150 ${
-                    item.favorite
-                      ? "text-black dark:text-white"
-                      : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
-                  }`}
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    viewBox="0 0 24 24"
-                    fill={item.favorite ? "currentColor" : "none"}
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    className="h-4 w-4"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M12 20s-7-4.5-7-9.5A4 4 0 0112 8a4 4 0 017 2.5C19 15.5 12 20 12 20z"
-                    />
-                  </svg>
-                </button>
-              </div>
-            </div>
+              item={item}
+              delayMs={index * 40}
+              menuOpen={menuItemId === item._id}
+              onMenu={(open) => setMenuItemId(open ? item._id : null)}
+              onDelete={() => setItemPendingDelete(item)}
+              onFavorite={() => void toggleFavorite({ id: item._id })}
+            />
           )
           const top = heading(index * 40)
           return top ? [top, tile] : [tile]

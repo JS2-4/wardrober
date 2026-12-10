@@ -1,5 +1,7 @@
 # Wardrober
 
+[![CI](https://github.com/JS2-4/outfit-picker/actions/workflows/ci.yml/badge.svg)](https://github.com/JS2-4/outfit-picker/actions/workflows/ci.yml)
+
 A digital closet. Photograph each item of clothing you own, and the app removes
 the background, catalogues the piece, and helps you assemble and rate outfits
 from it.
@@ -11,6 +13,9 @@ Built with Next.js, Convex and the Anthropic API.
 
 ## What it does
 
+- **Try it with a sample closet.** A new visitor's closet is empty, so it
+  offers LOAD SAMPLE CLOSET: a copy of a real closet's pieces and outfits to
+  sort, open, build outfits with or delete, before photographing anything.
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. AI checks the photo
   against them, and asks "did you mean ...?" when it looks like something
@@ -150,11 +155,22 @@ else's.
   cleared gets its closet back, and how two devices can share one. Keep it
   private, since it's the key to the closet.
 - **AI.** Analysis, outfit scores and pictures, size-chart reading and photo
-  clean-up are on for everyone, and run on your Anthropic and Cloudflare accounts, so anyone
-  with the link can use them on your bill. A monthly spend limit in the
-  Anthropic console caps what that can cost. Each device can keep up to 300
-  pieces and 30 size charts, so nobody passing through can fill your free
-  Convex storage.
+  clean-up are on for everyone, and run on your Anthropic and Cloudflare
+  accounts, so they're rationed by the day (`convex/aiBudget.ts`): each
+  visitor's device gets 10 Claude uses and 2 pictures, and all visitors
+  together 60 and 3, renewed at midnight UTC. Your own devices aren't
+  counted once their recovery codes are set, comma-separated:
+  `npx convex env set AI_OWNER_CODES "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"`. A
+  monthly spend limit in the Anthropic console is a good backstop. Each
+  device can keep up to 300 pieces and 30 size charts, so nobody passing
+  through can fill your free Convex storage.
+- **The sample closet** (`convex/sample.ts`) is a copy of one closet, which
+  an empty closet can load. Publish yours, and again whenever it should
+  change, with its recovery code:
+  `npx convex run sample:publish '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'`.
+  Copies share its photos rather than duplicating them, and those photos are
+  never deleted with anything (`convex/files.ts`). The pieces and their
+  photos become public.
 - **The closet from before.** Documents from before each device had its own
   closet have no owner and are hidden from everyone. To bring them into your
   closet, copy its recovery code from SETTINGS and run
@@ -192,9 +208,24 @@ giving it a production deployment of its own. Changes under `convex/` go live
 when `npx convex dev` pushes them, not when Vercel builds, so push both when a
 change touches both.
 
-The site can be public: each visitor gets a closet of their own, and the AI
-features run for all of them on your accounts (see "Closets, devices and
-AI").
+The site can be public: each visitor gets a closet of their own, with the
+sample closet to load, and the AI features run for all of them on your
+accounts, within a daily allowance (see "Closets, devices and AI").
+
+## Tests
+
+```bash
+npm test
+```
+
+The Convex functions are tested against
+[convex-test](https://docs.convex.dev/testing/convex-test)'s in-memory
+backend (`tests/`), with Anthropic and Cloudflare answered by fakes:
+separate closets per device, backup and restore, the outfit builder's
+rules, outfit ratings and pictures (down to the images sent), the photo
+clean-up's prompts, the daily AI allowance, the sample closet, and the
+PNG and ZIP code they rely on. GitHub Actions runs them on every push, with
+the type checks and lint (`.github/workflows/ci.yml`).
 
 ## Status
 

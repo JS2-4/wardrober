@@ -1,18 +1,8 @@
-import { query, mutation, internalMutation, type MutationCtx } from "./_generated/server"
+import { query, mutation, internalMutation } from "./_generated/server"
 import type { Id } from "./_generated/dataModel"
 import { v } from "convex/values"
 import { checkRoom, ownerOf, owns } from "./device"
-
-// Deletes stored files, skipping repeats and anything already gone. A photo
-// side can hold the same id in two fields (the one on show is also its
-// original or its cleaned-up version), and deleting a file twice — or one
-// that's missing — throws, which would take the whole mutation down with it.
-async function deleteFiles(ctx: MutationCtx, ids: (Id<"_storage"> | undefined)[]) {
-  const unique = [...new Set(ids.filter((id): id is Id<"_storage"> => id !== undefined))]
-  for (const id of unique) {
-    if (await ctx.db.system.get("_storage", id)) await ctx.storage.delete(id)
-  }
-}
+import { deleteFiles } from "./files"
 
 // Which version of a cleaned-up photo is on show, or null when the side has
 // never been cleaned up (so there's nothing to switch between).

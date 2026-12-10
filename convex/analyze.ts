@@ -4,6 +4,7 @@ import { action } from "./_generated/server"
 import { ConvexError, v } from "convex/values"
 import { api, internal } from "./_generated/api"
 import { ownerOf } from "./device"
+import { spendAi } from "./aiBudget"
 
 const MODEL = "claude-haiku-4-5-20251001"
 
@@ -585,6 +586,25 @@ const PAIR_TIERS: string[] = ["EXCELLENT", "STRONG", "GOOD"]
 // Capped at MAX_COMPLEMENT_COUNT; the caller enforces the lower bound,
 // since too FEW resolved entries is a retry-worthy problem while too many
 // is just trimming.
+// Claude's JSON reply before it's checked: any shape at all, from a model.
+// Every field read from it goes through a check of its own (resolve…,
+// String(), Array.isArray, typeof) before it's used, which is the only
+// reason it's typed this loosely, rather than as the shape it's asked for.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Unchecked = any
+
+/**
+ * The text of a Messages API reply: every text block, in order. Not just the
+ * first block: thinking, tool use and tool results can come before or
+ * between them.
+ */
+function replyText(content: unknown): string[] {
+  if (!Array.isArray(content)) return []
+  return content
+    .filter((block): block is { type: "text"; text: string } => block?.type === "text" && typeof block.text === "string")
+    .map((block) => block.text)
+}
+
 function resolvePairColors(raw: unknown): { name: string; hex: string; tier: string }[] {
   if (!Array.isArray(raw)) return []
 
@@ -595,7 +615,7 @@ function resolvePairColors(raw: unknown): { name: string; hex: string; tier: str
     // Tolerates both { name, tier } objects and a bare string, so a model
     // that forgets the wrapper still contributes a usable suggestion.
     const isObject = entry !== null && typeof entry === "object"
-    const rawName = isObject ? (entry as any).name : entry
+    const rawName = isObject ? (entry as { name?: unknown }).name : entry
     if (typeof rawName !== "string") continue
 
     const color = resolveItemColor(rawName, ITEM_COLOR_PALETTE)
@@ -605,7 +625,7 @@ function resolvePairColors(raw: unknown): { name: string; hex: string; tier: str
     if (seenFamilies.has(family)) continue
     seenFamilies.add(family)
 
-    const rawTier = isObject ? (entry as any).tier : undefined
+    const rawTier = isObject ? (entry as { tier?: unknown }).tier : undefined
     const normalizedTier = String(rawTier ?? "").trim().toUpperCase()
     const tier = PAIR_TIERS.includes(normalizedTier) ? normalizedTier : "GOOD"
 
@@ -758,13 +778,7 @@ async function researchFragrance(
     // Same all-text-blocks collection as the analysis call: this response
     // carries tool-use and tool-result blocks between the prose, and the
     // findings themselves can be split across several text blocks.
-    const findings = Array.isArray(data.content)
-      ? data.content
-          .filter((block: any) => block?.type === "text" && typeof block.text === "string")
-          .map((block: any) => block.text)
-          .join("\n")
-          .trim()
-      : ""
+    const findings = replyText(data.content).join("\n").trim()
 
     return findings
   } catch (err) {
@@ -885,7 +899,7 @@ function resolveSeasonPicks(
 // first-class, non-retryable outcome. `notesDeclined` is reported back so the
 // caller can tell "the model passed" apart from "the model returned garbage",
 // and only retry the second.
-function resolveFragranceProfile(candidate: any): {
+function resolveFragranceProfile(candidate: Unchecked): {
   fragranceNotes: { top: string[]; middle: string[]; base: string[] } | null
   notesDeclined: boolean
   longevity: string
@@ -1116,12 +1130,20 @@ async function sortPiece(
 export const checkCategory = action({
   args: { device: v.string(), image: v.bytes(), contentType: v.string() },
   returns: v.union(v.null(), v.object({ category: v.string(), subcategory: v.string() })),
-  handler: async (_ctx, args): Promise<{ category: string; subcategory: string } | null> => {
-    ownerOf(args.device)
+  handler: async (ctx, args): Promise<{ category: string; subcategory: string } | null> => {
+    const owner = ownerOf(args.device)
     const apiKey = process.env.ANTHROPIC_API_KEY
     if (!apiKey) return null
     // The small copy is tens of kilobytes; this is only a ceiling.
     if (args.image.byteLength > 2_000_000) throw new ConvexError("That photo is too big to check")
+    // Only a check: with the day's AI used up (convex/aiBudget.ts), there's
+    // just no answer.
+    try {
+      await spendAi(ctx, owner, "claude")
+    } catch (error) {
+      if (error instanceof ConvexError) return null
+      throw error
+    }
     const contentType = ["image/jpeg", "image/png", "image/webp"].includes(args.contentType)
       ? args.contentType
       : "image/jpeg"
@@ -1144,6 +1166,8 @@ export const analyzeItem = action({
         "ANTHROPIC_API_KEY is not set. Run: npx convex env set ANTHROPIC_API_KEY sk-ant-..."
       )
     }
+    // One of this device's AI uses for the day (convex/aiBudget.ts).
+    await spendAi(ctx, ownerOf(args.device), "claude")
 
     // The plain cut-out when the photo on show is an AI clean-up (see
     // convex/enhance.ts). The clean-up redraws the piece under studio light,
@@ -1336,7 +1360,7 @@ For the fragrance fields, follow the fragrance instructions above. Write "fragra
     // returned item-color actually matches the fixed palette, that
     // colorShade is exactly "LIGHT" or "DARK", and (footwear only) that
     // facingDirection is exactly "LEFT" or "RIGHT".
-    let parsed: any = null
+    let parsed: Unchecked = null
     let resolvedItemColors: { name: string; hex: string }[] = []
     let resolvedPairColors: { name: string; hex: string; tier: string }[] = []
     let resolvedFragranceProfile: ReturnType<typeof resolveFragranceProfile> = null
@@ -1412,12 +1436,7 @@ For the fragrance fields, follow the fragrance instructions above. Write "fragra
       // "omitted", so they aren't even readable — they just occupy the
       // leading slots.) Collecting every text block is correct for both
       // shapes, so this handles Haiku and Sonnet alike.
-      const textBlocks: any[] = Array.isArray(claudeData.content)
-        ? claudeData.content.filter(
-            (block: any) => block?.type === "text" && typeof block.text === "string"
-          )
-        : []
-      const rawText = textBlocks.map((block: any) => block.text).join("")
+      const rawText = replyText(claudeData.content).join("")
 
       // An empty result is a real outcome worth retrying rather than crashing
       // on — most often the token budget got spent before any text was
@@ -1433,10 +1452,10 @@ For the fragrance fields, follow the fragrance instructions above. Write "fragra
 
       const cleanedText = rawText.replace(/```json\n?|```/g, "").trim()
 
-      let candidate: any
+      let candidate: Unchecked
       try {
         candidate = JSON.parse(cleanedText)
-      } catch (err) {
+      } catch {
         // Distinguishes truncation from genuine malformation, because the
         // two need opposite fixes: one a shorter answer, the other a
         // better-formed one.

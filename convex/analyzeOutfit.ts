@@ -4,6 +4,7 @@ import { internalAction, type ActionCtx } from "./_generated/server"
 import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
+import { messageOf, spendAi } from "./aiBudget"
 
 // Rating an outfit is a matter of taste across several photos at once, which
 // is where a bigger model earns its keep, and outfits are rated far less often
@@ -209,10 +210,7 @@ export const analyzeOutfit = internalAction({
       await rate(ctx, args.id)
     } catch (error) {
       console.error(error)
-      await ctx.runMutation(internal.outfits.analysisFailed, {
-        id: args.id,
-        error: error instanceof Error ? error.message : String(error),
-      })
+      await ctx.runMutation(internal.outfits.analysisFailed, { id: args.id, error: messageOf(error) })
     }
     return null
   },
@@ -232,6 +230,8 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
       "ANTHROPIC_API_KEY is not set. Run: npx convex env set ANTHROPIC_API_KEY sk-ant-..."
     )
   }
+  // One of the outfit's device's AI uses for the day (convex/aiBudget.ts).
+  await spendAi(ctx, outfit.owner, "claude")
 
   // Two outerwear pieces are worn one over the other, so say which is which.
   const layered =

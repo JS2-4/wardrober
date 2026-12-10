@@ -1,6 +1,7 @@
 "use client"
 
-import { createContext, useContext, useEffect, useState } from "react"
+import { createContext, useContext, useEffect } from "react"
+import { storedSetting, useHydrated } from "./storedSetting"
 
 /**
  * Which typeface the app renders in. Deliberately built the same shape as
@@ -58,39 +59,22 @@ function isFontChoice(value: string | null): value is FontChoice {
   return FONT_OPTIONS.some((option) => option.value === value)
 }
 
+// The face, kept in this browser (contexts/storedSetting.ts). A value from an
+// older build whose option has since gone reads as SYSTEM.
+const useStoredFont = storedSetting<FontChoice>("font", "SYSTEM", (stored) => (isFontChoice(stored) ? stored : "SYSTEM"))
+
 function FontProvider({ children }: { children: React.ReactNode }) {
-  // Starts on SYSTEM to match what the server rendered. The real stored value
-  // is read in the effect below, after hydration — reading localStorage during
-  // render would produce different markup on the server and the client. The
-  // blocking script in app/layout.tsx is what stops that costing a visible
-  // flash of the wrong face: it sets data-font before first paint, so this
-  // effect is only ever catching React's state up to what the DOM already
-  // shows.
-  const [font, setFontState] = useState<FontChoice>("SYSTEM")
+  const [font, setFont] = useStoredFont()
+  const hydrated = useHydrated()
 
+  // The blocking script in app/layout.tsx sets data-font before first paint,
+  // so the very first frame is already in the right face; from then on the
+  // attribute follows the setting. Not while hydrating, when React has the
+  // server's SYSTEM rather than what's stored: writing that would flash the
+  // default face.
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("font")
-      if (isFontChoice(stored)) setFontState(stored)
-    } catch {
-      // Private browsing and blocked-storage modes throw on access rather
-      // than returning null. The default face is a fine outcome there.
-    }
-  }, [])
-
-  useEffect(() => {
-    document.documentElement.setAttribute("data-font", font)
-  }, [font])
-
-  function setFont(next: FontChoice) {
-    try {
-      localStorage.setItem("font", next)
-    } catch {
-      // Same as above — the choice still applies for this session, it just
-      // won't survive a reload.
-    }
-    setFontState(next)
-  }
+    if (hydrated) document.documentElement.setAttribute("data-font", font)
+  }, [font, hydrated])
 
   return <FontContext.Provider value={{ font, setFont }}>{children}</FontContext.Provider>
 }

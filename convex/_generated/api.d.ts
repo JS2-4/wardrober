@@ -9,11 +9,13 @@
  */
 
 import type * as ai from "../ai.js";
+import type * as aiBudget from "../aiBudget.js";
 import type * as analyze from "../analyze.js";
 import type * as analyzeOutfit from "../analyzeOutfit.js";
 import type * as backup from "../backup.js";
 import type * as device from "../device.js";
 import type * as enhance from "../enhance.js";
+import type * as files from "../files.js";
 import type * as fitMath from "../fitMath.js";
 import type * as items from "../items.js";
 import type * as look from "../look.js";
@@ -21,6 +23,7 @@ import type * as lookImages from "../lookImages.js";
 import type * as migrations from "../migrations.js";
 import type * as outfitModel from "../outfitModel.js";
 import type * as outfits from "../outfits.js";
+import type * as sample from "../sample.js";
 import type * as sizing from "../sizing.js";
 import type * as sizingRead from "../sizingRead.js";
 
@@ -32,11 +35,13 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   ai: typeof ai;
+  aiBudget: typeof aiBudget;
   analyze: typeof analyze;
   analyzeOutfit: typeof analyzeOutfit;
   backup: typeof backup;
   device: typeof device;
   enhance: typeof enhance;
+  files: typeof files;
   fitMath: typeof fitMath;
   items: typeof items;
   look: typeof look;
@@ -44,6 +49,7 @@ declare const fullApi: ApiFromModules<{
   migrations: typeof migrations;
   outfitModel: typeof outfitModel;
   outfits: typeof outfits;
+  sample: typeof sample;
   sizing: typeof sizing;
   sizingRead: typeof sizingRead;
 }>;

@@ -7,6 +7,7 @@ import { v } from "convex/values"
 import { decodeBase64, describeFailure, imageType, multipartBody, subjectOf, type CloudflareReply } from "./enhance"
 import { cutout, encodePng, isPng, layOut, outfitModelSketch, MAX_SIDE, type Accessories, type Cutout } from "./lookImages"
 import { cloudflareKeys, LOOK_NOT_SET_UP } from "./outfits"
+import { messageOf, spendAi } from "./aiBudget"
 
 // An outfit's picture: the outfit builder's model, in its exact stance,
 // wearing the outfit's own pieces, as a line drawing like the builder's own
@@ -283,6 +284,10 @@ async function makePicture(ctx: ActionCtx, id: Id<"outfits">, reroll: boolean): 
     if (picture.width > MAX_SIDE || picture.height > MAX_SIDE) throw new Error("A picture for the model came out too big")
   }
 
+  // One of the outfit's device's pictures for the day (convex/aiBudget.ts),
+  // spent only once there's a picture to ask for.
+  await spendAi(ctx, outfit.owner, "image")
+
   const seed = reroll ? Math.floor(Math.random() * 2 ** 31) : LOOK_SEED
   const { body, contentType } = multipartBody(
     { prompt: lookPrompt(shown), width: String(WIDTH), height: String(HEIGHT), seed: String(seed) },
@@ -310,10 +315,7 @@ export const makeLook = internalAction({
       storageId = await makePicture(ctx, args.id, args.reroll ?? false)
     } catch (error) {
       console.error(error)
-      await ctx.runMutation(internal.outfits.lookFailed, {
-        id: args.id,
-        error: error instanceof Error ? error.message : String(error),
-      })
+      await ctx.runMutation(internal.outfits.lookFailed, { id: args.id, error: messageOf(error) })
       return null
     }
     if (storageId) await ctx.runMutation(internal.outfits.saveLook, { id: args.id, storageId })
