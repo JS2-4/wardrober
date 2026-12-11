@@ -694,11 +694,18 @@ function resolveWhenCategory(raw: unknown, options: string[], maxPicks: number):
 // couple of angles (performance, seasonality), not enough to wander.
 const FRAGRANCE_RESEARCH_MAX_SEARCHES = 5
 
-const FRAGRANCE_RESEARCH_PROMPT = `Identify the fragrance in this photo, then research it on the web and report what you find. Do not answer from memory — search, and report what the sources actually say.
+const FRAGRANCE_RESEARCH_INTRO = `Identify the fragrance in this photo, then research it on the web and report what you find. Do not answer from memory — search, and report what the sources actually say.
 
-First identify it from the bottle: brand, specific name, and concentration (EDT vs EDP vs Parfum matters enormously for performance, so pin it down if the bottle shows it). If the bottle genuinely doesn't identify a specific fragrance, say exactly that and stop — do not research a guess.
+First identify it from the bottle: brand, specific name, and concentration (EDT vs EDP vs Parfum matters enormously for performance, so pin it down if the bottle shows it). If the bottle genuinely doesn't identify a specific fragrance, say exactly that and stop — do not research a guess.`
 
-Then search for, and report:
+// When the piece has a name — typed in, or confirmed at IS THIS ...? in the
+// Add Item form (identifyFragrance below) — that name is the identification,
+// and the photo only helps pin down the concentration.
+const namedFragranceIntro = (name: string) => `The owner says the fragrance in this photo is "${name}". Research THAT fragrance on the web and report what you find. Do not answer from memory — search, and report what the sources actually say.
+
+Use the photo only to pin down the concentration (EDT vs EDP vs Parfum matters enormously for performance) when the name doesn't say it. If "${name}" is only a description rather than a specific fragrance (e.g. "black bottle"), identify it from the bottle instead; if the bottle doesn't identify a specific fragrance either, say exactly that and stop — do not research a guess.`
+
+const FRAGRANCE_RESEARCH_PROMPT = `Then search for, and report:
 1. The published note pyramid — top, middle/heart, base.
 2. Longevity — how many hours it lasts on skin, as reported by wearers.
 3. Sillage / projection — how strongly it radiates, and how long it keeps projecting before sitting close to the skin. Keep these separate if the sources do.
@@ -736,8 +743,10 @@ Write the findings as compact plain notes with a source for each. No JSON, no pr
 async function researchFragrance(
   apiKey: string,
   base64Image: string,
-  contentType: string
+  contentType: string,
+  ownerName: string | null
 ): Promise<string> {
+  const intro = ownerName ? namedFragranceIntro(ownerName) : FRAGRANCE_RESEARCH_INTRO
   try {
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -761,7 +770,7 @@ async function researchFragrance(
             role: "user",
             content: [
               { type: "image", source: { type: "base64", media_type: contentType, data: base64Image } },
-              { type: "text", text: FRAGRANCE_RESEARCH_PROMPT },
+              { type: "text", text: `${intro}\n\n${FRAGRANCE_RESEARCH_PROMPT}` },
             ],
           },
         ],
@@ -1151,6 +1160,68 @@ export const checkCategory = action({
   },
 })
 
+// IS THIS ...? in the Add Item form: a fragrance added without a name gets
+// named from its bottle, but only once the owner says yes, so the notes and
+// performance are always researched for the right bottle. Brand plus the
+// specific name, or null when the bottle doesn't say enough: two fragrances
+// from one house smell nothing alike (see FRAGRANCE_GUIDANCE).
+async function nameFragrance(apiKey: string, base64Image: string, contentType: string): Promise<string | null> {
+  const prompt = `This photo shows a fragrance bottle. Name the specific fragrance: the brand plus the fragrance's own name, and the concentration when the bottle shows it, e.g. "Dior Sauvage Elixir", "Yves Saint Laurent Y Eau de Parfum", "Creed Aventus". First write in "evidence" the actual text or design detail you can see that identifies it. If you can't name a specific fragrance from what's visible, "fragrance" must be null: a brand on its own is not enough, and neither is a guess from the bottle's general look.
+
+Respond with ONLY valid JSON, no other text, in exactly this shape: {"evidence": "...", "fragrance": "Brand Name"}`
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({
+      model: FRAGRANCE_MODEL,
+      max_tokens: 300,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "image", source: { type: "base64", media_type: contentType, data: base64Image } },
+            { type: "text", text: prompt },
+          ],
+        },
+      ],
+    }),
+  })
+  if (!response.ok) throw new Error(`Claude API error: ${await response.text()}`)
+  const data = await response.json()
+  let answer: { fragrance?: unknown } | null = null
+  try {
+    answer = JSON.parse(replyText(data.content).join("").replace(/```json\n?|```/g, "").trim())
+  } catch {
+    return null
+  }
+  const name = typeof answer?.fragrance === "string" ? answer.fragrance.trim() : ""
+  return name && name.length <= 80 ? name : null
+}
+
+export const identifyFragrance = action({
+  args: { device: v.string(), image: v.bytes(), contentType: v.string() },
+  returns: v.union(v.null(), v.object({ name: v.string() })),
+  handler: async (ctx, args): Promise<{ name: string } | null> => {
+    const owner = ownerOf(args.device)
+    const apiKey = process.env.ANTHROPIC_API_KEY
+    if (!apiKey) return null
+    if (args.image.byteLength > 2_000_000) throw new ConvexError("That photo is too big to check")
+    // Only a suggestion: with the day's AI used up there's just no answer,
+    // and the form asks for the name instead.
+    try {
+      await spendAi(ctx, owner, "claude")
+    } catch (error) {
+      if (error instanceof ConvexError) return null
+      throw error
+    }
+    const contentType = ["image/jpeg", "image/png", "image/webp"].includes(args.contentType)
+      ? args.contentType
+      : "image/jpeg"
+    const name = await nameFragrance(apiKey, Buffer.from(args.image).toString("base64"), contentType)
+    return name ? { name } : null
+  },
+})
+
 export const analyzeItem = action({
   args: { device: v.string(), id: v.id("items") },
   handler: async (ctx, args) => {
@@ -1264,8 +1335,15 @@ export const analyzeItem = action({
     // the prompt below simply omits the findings block and analysis falls back
     // to the model's own knowledge.
     const fragranceResearch = wantsFragranceProfile
-      ? await researchFragrance(apiKey, base64Image, contentType)
+      ? await researchFragrance(apiKey, base64Image, contentType, needsName ? null : item.name!.trim())
       : ""
+
+    // The owner's name for the fragrance is the identification, unless it's
+    // only a description (an older piece named before IS THIS ...? existed).
+    const ownerNamedGuidance =
+      wantsFragranceProfile && !needsName
+        ? `\nTHE OWNER HAS NAMED THIS FRAGRANCE "${item.name!.trim()}". Unless that is only a description rather than a specific fragrance, put it in "fragranceId" and describe THAT fragrance, even where you would have read the bottle differently.\n`
+        : ""
 
     const fragranceResearchGuidance = fragranceResearch
       ? `
@@ -1296,7 +1374,7 @@ ${wantsFragranceProfile ? "" : `\n${DESCRIPTION_GUIDANCE}\n`}
 ${isFootwear ? `\n${FOOTWEAR_ORIENTATION_GUIDANCE}\n` : ""}
 ${needsName ? `\n${NAME_GUIDANCE}\n` : ""}
 ${wantsBrand ? `\n${BRAND_GUIDANCE}\n` : ""}
-${wantsFragranceProfile ? `\n${FRAGRANCE_GUIDANCE}\n${fragranceResearchGuidance}` : ""}
+${wantsFragranceProfile ? `\n${FRAGRANCE_GUIDANCE}\n${ownerNamedGuidance}${fragranceResearchGuidance}` : ""}
 ${userContextGuidance}
 
 Respond with ONLY valid JSON, no other text, in exactly this shape:
@@ -1674,7 +1752,13 @@ For the fragrance fields, follow the fragrance instructions above. Write "fragra
       // overwrites one someone actually typed. saveAnalysis only patches
       // `name` when it's actually provided (see convex/items.ts), same
       // optional-and-only-patched convention as needsFlip below.
-      name: needsName ? String(parsed.name).trim() : undefined,
+      // A fragrance without one is named for the fragrance identified, not
+      // a description of its bottle.
+      name: needsName
+        ? wantsFragranceProfile && typeof parsed.fragranceId === "string" && parsed.fragranceId.trim()
+          ? parsed.fragranceId.trim().slice(0, 80)
+          : String(parsed.name).trim()
+        : undefined,
       // Only sent for in-scope categories (see wantsBrand above) — every
       // other item leaves brand untouched. When in scope, this is ALWAYS
       // sent (even as ""), unlike name, so a re-analysis that can't

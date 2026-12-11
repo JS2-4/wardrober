@@ -97,6 +97,16 @@ function HomePageContent() {
   // CHECKING…), or while its question was open; answering it then saves.
   const [checkingBeforeSave, setCheckingBeforeSave] = useState(false)
   const [saveAfterAnswer, setSaveAfterAnswer] = useState(false)
+  // IS THIS ...? for a fragrance saved without a name (see continueSave):
+  // what AI read off the bottle (null when it couldn't tell), and whether the
+  // dialog is asking for the name to be typed instead.
+  const [fragranceQuestion, setFragranceQuestion] = useState<{
+    guess: string | null
+    typing: boolean
+    typed: string
+    category: Category
+    subcategory: string
+  } | null>(null)
   // Hidden file inputs behind the modal's photo rows.
   const frontPhotoInput = useRef<HTMLInputElement>(null)
   const backPhotoInput = useRef<HTMLInputElement>(null)
@@ -281,6 +291,7 @@ function HomePageContent() {
   const generateUploadUrl = useDeviceMutation(api.items.generateUploadUrl)
   const analyzeItem = useDeviceAction(api.analyze.analyzeItem)
   const checkCategory = useDeviceAction(api.analyze.checkCategory)
+  const identifyFragrance = useDeviceAction(api.analyze.identifyFragrance)
   const enhancePhoto = useDeviceAction(api.enhance.enhancePhoto)
   const toggleFavorite = useDeviceMutation(api.items.toggleFavorite)
   const deleteItem = useDeviceMutation(api.items.deleteItem)
@@ -461,6 +472,7 @@ function HomePageContent() {
     setAddPickerOpen(false)
     setAddDetailsOpen(false)
     setSaveAfterAnswer(false)
+    setFragranceQuestion(null)
   }
 
   // TYPE options are category-specific, so a type from the old category
@@ -537,7 +549,7 @@ function HomePageContent() {
     setCategoryCheck((current) => current && { ...current, answered: true })
     if (saveAfterAnswer) {
       setSaveAfterAnswer(false)
-      void saveItem(category, subcategory)
+      void continueSave(category, subcategory)
     }
   }
 
@@ -583,15 +595,50 @@ function HomePageContent() {
       setSaveAfterAnswer(true)
       return
     }
-    await saveItem(newItemCategory, newItemSubcategory)
+    await continueSave(newItemCategory, newItemSubcategory)
+  }
+
+  // ---- the fragrance name ---------------------------------------------------
+  // A fragrance's notes and performance are looked up by name, so one saved
+  // without a name is named first: AI reads the bottle (identifyFragrance in
+  // convex/analyze.ts) and the form asks IS THIS ...? Yes saves it under that
+  // name; no asks for the name to be typed, and the piece is analyzed as
+  // that. A fragrance given a name in the form skips all this.
+  async function continueSave(category: Category, subcategory: string) {
+    const isFragrance = category === "ACCESSORIES" && subcategory === "FRAGRANCES"
+    if (!isFragrance || newItemName.trim() !== "" || !frontImageFile) {
+      await saveItem(category, subcategory)
+      return
+    }
+    setCheckingBeforeSave(true)
+    let guess: string | null = null
+    try {
+      const small = await smallJpeg(frontImageFile)
+      const found = await identifyFragrance({ image: await small.arrayBuffer(), contentType: small.type })
+      guess = found?.name ?? null
+    } catch (err) {
+      // Only a suggestion: without it, the name is asked for.
+      console.warn("Fragrance check failed:", err)
+    }
+    setCheckingBeforeSave(false)
+    setFragranceQuestion({ guess, typing: guess === null, typed: "", category, subcategory })
+  }
+
+  // Saves with the name given; null saves it without one (SKIP), and the
+  // analysis then names it from the bottle if it can.
+  function answerFragranceQuestion(name: string | null) {
+    const question = fragranceQuestion
+    if (!question) return
+    setFragranceQuestion(null)
+    void saveItem(question.category, question.subcategory, name)
   }
 
   // Files the piece under the category and type given, which are the pill's
   // unless the DID YOU MEAN question has just changed them.
-  async function saveItem(categoryForUpload: Category, subcategoryForUpload: string) {
+  async function saveItem(categoryForUpload: Category, subcategoryForUpload: string, nameGiven?: string | null) {
     setIsSubmitting(true)
 
-    const nameForUpload = newItemName || null
+    const nameForUpload = (nameGiven ?? newItemName).trim() || null
     const frontFile = frontImageFile
     const backFile = backImageFile
     const materialForUpload = materialHint || undefined
@@ -1603,6 +1650,106 @@ function HomePageContent() {
                 NO, KEEP {suggestionWords.keep}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* IS THIS ...?, over the Add Item modal, for a fragrance saved without
+          a name (see continueSave). YES saves it under the name read off the
+          bottle; NO, or a bottle AI couldn't name, asks for the name instead,
+          and SKIP saves it without one. ESC goes back to the form, unsaved. */}
+      {showAddForm && fragranceQuestion && (
+        <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="fragrance-question-title"
+            aria-describedby="fragrance-question-detail"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault()
+                setFragranceQuestion(null)
+              }
+            }}
+            className="flex w-[360px] max-w-full flex-col gap-5 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
+          >
+            {!fragranceQuestion.typing && fragranceQuestion.guess ? (
+              <>
+                <div className="flex flex-col gap-2">
+                  <h3 id="fragrance-question-title" className="text-xs tracking-widest uppercase">
+                    IS THIS {fragranceQuestion.guess}?
+                  </h3>
+                  <p
+                    id="fragrance-question-detail"
+                    className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
+                  >
+                    READ FROM THE BOTTLE. YES NAMES IT THAT AND LOOKS UP ITS NOTES AND PERFORMANCE.
+                  </p>
+                </div>
+                <div className="flex gap-3">
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={() => answerFragranceQuestion(fragranceQuestion.guess)}
+                    className="flex-1 rounded-lg bg-black py-2 text-xs tracking-widest text-white dark:bg-neutral-200 dark:text-black"
+                  >
+                    YES
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFragranceQuestion({ ...fragranceQuestion, typing: true })}
+                    className="flex-1 rounded-lg border border-black/10 py-2 text-xs tracking-widest dark:border-white/10"
+                  >
+                    NO
+                  </button>
+                </div>
+              </>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (fragranceQuestion.typed.trim()) answerFragranceQuestion(fragranceQuestion.typed.trim())
+                }}
+                className="flex flex-col gap-5"
+              >
+                <div className="flex flex-col gap-2">
+                  <h3 id="fragrance-question-title" className="text-xs tracking-widest">
+                    WHICH FRAGRANCE IS IT?
+                  </h3>
+                  <p
+                    id="fragrance-question-detail"
+                    className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
+                  >
+                    {fragranceQuestion.guess ? "" : "IT COULDN'T BE TOLD FROM THE BOTTLE. "}TYPE ITS BRAND AND NAME,
+                    AND ITS NOTES AND PERFORMANCE ARE LOOKED UP FOR THAT.
+                  </p>
+                </div>
+                <input
+                  autoFocus
+                  aria-label="Fragrance name"
+                  value={fragranceQuestion.typed}
+                  onChange={(e) => setFragranceQuestion({ ...fragranceQuestion, typed: e.target.value })}
+                  placeholder="Dior Sauvage Elixir"
+                  className={detailField}
+                />
+                <div className="flex gap-3">
+                  <button
+                    type="submit"
+                    disabled={!fragranceQuestion.typed.trim()}
+                    className="flex-1 rounded-lg bg-black py-2 text-xs tracking-widest text-white disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
+                  >
+                    SAVE
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => answerFragranceQuestion(null)}
+                    className="flex-1 rounded-lg border border-black/10 py-2 text-xs tracking-widest dark:border-white/10"
+                  >
+                    SKIP
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
