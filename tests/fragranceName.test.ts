@@ -43,7 +43,7 @@ const reading = (id: string | null) => ({
 })
 
 let requests: { prompt: string; webSearch: boolean }[] = []
-let bottle: unknown = { evidence: "SAUVAGE ELIXIR on the label", fragrance: "Dior Sauvage Elixir" }
+let bottle: unknown = { evidence: "CREED AVENTUS on the label", fragrance: "Creed Aventus", versions: [], thisVersion: null }
 let analysis = reading("Dior Sauvage Elixir")
 
 const reply = (text: string) =>
@@ -68,7 +68,7 @@ async function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<
 beforeEach(() => {
   process.env.ANTHROPIC_API_KEY = "test-key"
   requests = []
-  bottle = { evidence: "SAUVAGE ELIXIR on the label", fragrance: "Dior Sauvage Elixir" }
+  bottle = { evidence: "CREED AVENTUS on the label", fragrance: "Creed Aventus", versions: [], thisVersion: null }
   analysis = reading("Dior Sauvage Elixir")
   vi.stubGlobal("fetch", fakeFetch)
 })
@@ -93,21 +93,47 @@ async function fragrance(t: ReturnType<typeof convexTest>, name?: string) {
 }
 
 describe("IS THIS ...?", () => {
+  const identify = (t: ReturnType<typeof convexTest>) =>
+    t.action(api.analyze.identifyFragrance, { device: A, image: PHOTO, contentType: "image/jpeg" })
+
   test("names the fragrance from its bottle: brand and name, with evidence", async () => {
     const t = convexTest(schema, modules)
-    expect(await t.action(api.analyze.identifyFragrance, { device: A, image: PHOTO, contentType: "image/jpeg" })).toEqual({
-      name: "Dior Sauvage Elixir",
-    })
+    expect(await identify(t)).toEqual({ name: "Creed Aventus", versions: [], likely: null })
     expect(requests[0].prompt).toContain("the brand plus the fragrance's own name")
     expect(requests[0].prompt).toContain("a brand on its own is not enough")
+  })
+
+  test("lists the versions that share the bottle, as full names, and the one the label shows", async () => {
+    const t = convexTest(schema, modules)
+    bottle = { fragrance: "Dior Sauvage", versions: ["Eau de Toilette", "Eau de Parfum", "Parfum", "Elixir", "Elixir"], thisVersion: "Elixir" }
+    expect(await identify(t)).toEqual({
+      name: "Dior Sauvage",
+      versions: ["Dior Sauvage Eau de Toilette", "Dior Sauvage Eau de Parfum", "Dior Sauvage Parfum", "Dior Sauvage Elixir"],
+      likely: "Dior Sauvage Elixir",
+    })
+    expect(requests[0].prompt).toContain("ONLY if you can actually read it on the label")
+  })
+
+  test("doesn't pick a version the label doesn't show, or one that isn't listed", async () => {
+    const t = convexTest(schema, modules)
+    bottle = { fragrance: "Dior Sauvage", versions: ["Eau de Toilette", "Elixir"], thisVersion: null }
+    expect((await identify(t))?.likely).toBeNull()
+    bottle = { fragrance: "Dior Sauvage", versions: ["Eau de Toilette", "Elixir"], thisVersion: "Parfum" }
+    expect((await identify(t))?.likely).toBeNull()
+  })
+
+  test("a fragrance with one version is just named", async () => {
+    const t = convexTest(schema, modules)
+    bottle = { fragrance: "Creed Aventus", versions: ["Eau de Parfum"], thisVersion: "Eau de Parfum" }
+    expect(await identify(t)).toEqual({ name: "Creed Aventus Eau de Parfum", versions: [], likely: null })
   })
 
   test("says nothing when the bottle doesn't name one", async () => {
     const t = convexTest(schema, modules)
     bottle = { evidence: "no readable text", fragrance: null }
-    expect(await t.action(api.analyze.identifyFragrance, { device: A, image: PHOTO, contentType: "image/jpeg" })).toBeNull()
+    expect(await identify(t)).toBeNull()
     bottle = "not JSON"
-    expect(await t.action(api.analyze.identifyFragrance, { device: A, image: PHOTO, contentType: "image/jpeg" })).toBeNull()
+    expect(await identify(t)).toBeNull()
   })
 })
 

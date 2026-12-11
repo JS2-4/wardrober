@@ -1165,16 +1165,28 @@ export const checkCategory = action({
 // performance are always researched for the right bottle. Brand plus the
 // specific name, or null when the bottle doesn't say enough: two fragrances
 // from one house smell nothing alike (see FRAGRANCE_GUIDANCE).
-async function nameFragrance(apiKey: string, base64Image: string, contentType: string): Promise<string | null> {
-  const prompt = `This photo shows a fragrance bottle. Name the specific fragrance: the brand plus the fragrance's own name, and the concentration when the bottle shows it, e.g. "Dior Sauvage Elixir", "Yves Saint Laurent Y Eau de Parfum", "Creed Aventus". First write in "evidence" the actual text or design detail you can see that identifies it. If you can't name a specific fragrance from what's visible, "fragrance" must be null: a brand on its own is not enough, and neither is a guess from the bottle's general look.
+//
+// The usual mistake is the version, not the fragrance: an EDT, EDP, Parfum
+// and Elixir often share one bottle and differ only in small print, yet smell
+// and last differently. So it also lists the versions sold in a bottle like
+// this one, and which of them the label shows (null when it doesn't), and the
+// form asks which one it is rather than taking a confident guess.
+export type FragranceGuess = { name: string; versions: string[]; likely: string | null }
 
-Respond with ONLY valid JSON, no other text, in exactly this shape: {"evidence": "...", "fragrance": "Brand Name"}`
+const MAX_VERSIONS = 6
+
+async function nameFragrance(apiKey: string, base64Image: string, contentType: string): Promise<FragranceGuess | null> {
+  const prompt = `This photo shows a fragrance bottle. Name the specific fragrance: the brand plus the fragrance's own name, without the concentration, e.g. "Dior Sauvage", "Yves Saint Laurent Y", "Creed Aventus". First write in "evidence" the actual text or design detail you can see that identifies it. If you can't name a specific fragrance from what's visible, "fragrance" must be null: a brand on its own is not enough, and neither is a guess from the bottle's general look.
+
+Then list in "versions" the versions of that fragrance sold in a bottle that looks like this one — its concentrations and flankers, e.g. ["Eau de Toilette", "Eau de Parfum", "Parfum", "Elixir"] — at most ${MAX_VERSIONS}, as just the part after the fragrance's name. Use [] when it only comes in one version. In "thisVersion", give the one this bottle is ONLY if you can actually read it on the label in the photo; otherwise null. Don't guess the version from the bottle's color or shape when the versions look alike.
+
+Respond with ONLY valid JSON, no other text, in exactly this shape: {"evidence": "...", "fragrance": "Brand Name", "versions": ["..."], "thisVersion": null}`
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
       model: FRAGRANCE_MODEL,
-      max_tokens: 300,
+      max_tokens: 400,
       messages: [
         {
           role: "user",
@@ -1188,20 +1200,37 @@ Respond with ONLY valid JSON, no other text, in exactly this shape: {"evidence":
   })
   if (!response.ok) throw new Error(`Claude API error: ${await response.text()}`)
   const data = await response.json()
-  let answer: { fragrance?: unknown } | null = null
+  let answer: { fragrance?: unknown; versions?: unknown; thisVersion?: unknown } | null = null
   try {
     answer = JSON.parse(replyText(data.content).join("").replace(/```json\n?|```/g, "").trim())
   } catch {
     return null
   }
   const name = typeof answer?.fragrance === "string" ? answer.fragrance.trim() : ""
-  return name && name.length <= 80 ? name : null
+  if (!name || name.length > 60) return null
+  // Each version as a full name, so whichever is picked is the name saved.
+  const full = (version: string) =>
+    version.toLowerCase().startsWith(name.toLowerCase()) ? version : `${name} ${version}`
+  const versions: string[] = []
+  for (const raw of Array.isArray(answer?.versions) ? answer.versions : []) {
+    if (typeof raw !== "string" || !raw.trim() || raw.trim().length > 40) continue
+    const version = full(raw.trim())
+    if (!versions.some((v) => v.toLowerCase() === version.toLowerCase())) versions.push(version)
+    if (versions.length >= MAX_VERSIONS) break
+  }
+  // One version is no choice to make.
+  if (versions.length < 2) return { name: versions[0] ?? name, versions: [], likely: null }
+  const read = typeof answer?.thisVersion === "string" ? full(answer.thisVersion.trim()).toLowerCase() : ""
+  return { name, versions, likely: versions.find((v) => v.toLowerCase() === read) ?? null }
 }
 
 export const identifyFragrance = action({
   args: { device: v.string(), image: v.bytes(), contentType: v.string() },
-  returns: v.union(v.null(), v.object({ name: v.string() })),
-  handler: async (ctx, args): Promise<{ name: string } | null> => {
+  returns: v.union(
+    v.null(),
+    v.object({ name: v.string(), versions: v.array(v.string()), likely: v.union(v.null(), v.string()) })
+  ),
+  handler: async (ctx, args): Promise<FragranceGuess | null> => {
     const owner = ownerOf(args.device)
     const apiKey = process.env.ANTHROPIC_API_KEY
     if (!apiKey) return null
@@ -1217,8 +1246,7 @@ export const identifyFragrance = action({
     const contentType = ["image/jpeg", "image/png", "image/webp"].includes(args.contentType)
       ? args.contentType
       : "image/jpeg"
-    const name = await nameFragrance(apiKey, Buffer.from(args.image).toString("base64"), contentType)
-    return name ? { name } : null
+    return await nameFragrance(apiKey, Buffer.from(args.image).toString("base64"), contentType)
   },
 })
 

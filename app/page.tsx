@@ -98,10 +98,12 @@ function HomePageContent() {
   const [checkingBeforeSave, setCheckingBeforeSave] = useState(false)
   const [saveAfterAnswer, setSaveAfterAnswer] = useState(false)
   // IS THIS ...? for a fragrance saved without a name (see continueSave):
-  // what AI read off the bottle (null when it couldn't tell), and whether the
-  // dialog is asking for the name to be typed instead.
+  // what AI read off the bottle (null when it couldn't tell), the version
+  // picked from those that share its bottle, and whether the dialog is
+  // asking for the name to be typed instead.
   const [fragranceQuestion, setFragranceQuestion] = useState<{
-    guess: string | null
+    guess: { name: string; versions: string[]; likely: string | null } | null
+    chosen: string | null
     typing: boolean
     typed: string
     category: Category
@@ -611,17 +613,16 @@ function HomePageContent() {
       return
     }
     setCheckingBeforeSave(true)
-    let guess: string | null = null
+    let guess: { name: string; versions: string[]; likely: string | null } | null = null
     try {
       const small = await smallJpeg(frontImageFile)
-      const found = await identifyFragrance({ image: await small.arrayBuffer(), contentType: small.type })
-      guess = found?.name ?? null
+      guess = await identifyFragrance({ image: await small.arrayBuffer(), contentType: small.type })
     } catch (err) {
       // Only a suggestion: without it, the name is asked for.
       console.warn("Fragrance check failed:", err)
     }
     setCheckingBeforeSave(false)
-    setFragranceQuestion({ guess, typing: guess === null, typed: "", category, subcategory })
+    setFragranceQuestion({ guess, chosen: guess?.likely ?? null, typing: guess === null, typed: "", category, subcategory })
   }
 
   // Saves with the name given; null saves it without one (SKIP), and the
@@ -1677,21 +1678,61 @@ function HomePageContent() {
               <>
                 <div className="flex flex-col gap-2">
                   <h3 id="fragrance-question-title" className="text-xs tracking-widest uppercase">
-                    IS THIS {fragranceQuestion.guess}?
+                    IS THIS {fragranceQuestion.guess.name}?
                   </h3>
                   <p
                     id="fragrance-question-detail"
                     className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
                   >
-                    READ FROM THE BOTTLE. YES NAMES IT THAT AND LOOKS UP ITS NOTES AND PERFORMANCE.
+                    {fragranceQuestion.guess.versions.length === 0
+                      ? "READ FROM THE BOTTLE. YES NAMES IT THAT AND LOOKS UP ITS NOTES AND PERFORMANCE."
+                      : fragranceQuestion.guess.likely
+                        ? "THE LABEL SEEMS TO SAY WHICH ONE. CHECK IT: THESE SHARE A BOTTLE BUT SMELL AND LAST DIFFERENTLY."
+                        : "WHICH ONE? THESE SHARE A BOTTLE BUT SMELL AND LAST DIFFERENTLY."}
                   </p>
                 </div>
+                {/* The versions that share the bottle, by what follows the
+                    fragrance's name ("ELIXIR"); the one the label showed, if
+                    any, starts picked. */}
+                {fragranceQuestion.guess.versions.length > 0 && (
+                  <div role="group" aria-label="Version" className="flex flex-wrap gap-2">
+                    {fragranceQuestion.guess.versions.map((version, index) => {
+                      const picked = fragranceQuestion.chosen === version
+                      const label = version.slice(fragranceQuestion.guess!.name.length).trim() || version
+                      return (
+                        <button
+                          key={version}
+                          type="button"
+                          aria-pressed={picked}
+                          // With none picked YES can't take focus, so the
+                          // first version does, which keeps ESC working.
+                          autoFocus={index === 0 && !fragranceQuestion.chosen}
+                          onClick={() => setFragranceQuestion({ ...fragranceQuestion, chosen: version })}
+                          className={`rounded-full border px-3 py-1.5 text-[10px] tracking-widest uppercase transition-colors duration-150 ${
+                            picked
+                              ? "border-black bg-black text-white dark:border-neutral-200 dark:bg-neutral-200 dark:text-black"
+                              : "border-black/15 text-black/60 hover:border-black/40 hover:text-black dark:border-white/15 dark:text-white/60 dark:hover:border-white/40 dark:hover:text-white"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
                 <div className="flex gap-3">
                   <button
                     type="button"
-                    autoFocus
-                    onClick={() => answerFragranceQuestion(fragranceQuestion.guess)}
-                    className="flex-1 rounded-lg bg-black py-2 text-xs tracking-widest text-white dark:bg-neutral-200 dark:text-black"
+                    autoFocus={fragranceQuestion.guess.versions.length === 0 || !!fragranceQuestion.chosen}
+                    disabled={fragranceQuestion.guess.versions.length > 0 && !fragranceQuestion.chosen}
+                    onClick={() =>
+                      answerFragranceQuestion(
+                        fragranceQuestion.guess!.versions.length > 0
+                          ? fragranceQuestion.chosen
+                          : fragranceQuestion.guess!.name
+                      )
+                    }
+                    className="flex-1 rounded-lg bg-black py-2 text-xs tracking-widest text-white disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
                   >
                     YES
                   </button>
