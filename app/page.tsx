@@ -11,7 +11,7 @@ import { MenuPanel } from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { CameraIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, PencilIcon, TagIcon } from "@/components/icons"
 import { usePendingUploads } from "./PendingUploadsContext"
-import { processPhoto, smallJpeg } from "./photoPipeline"
+import { ENHANCE_ENABLED, processPhoto, smallJpeg } from "./photoPipeline"
 import { useObjectUrl } from "./useObjectUrl"
 import { type Category, categories, categoryPrefix, categoryDisplayName, subcategoryOptions, getSubcategoryTemplateImage, getImageScale } from "./closetCatalog"
 import { ClosetTile, LoadingTile } from "./closetTiles"
@@ -597,7 +597,7 @@ function HomePageContent() {
     const materialForUpload = materialHint || undefined
     const silhouetteForUpload = silhouetteHint || undefined
     const itemValueForUpload = itemValue || undefined
-    const enhanceForUpload = enhancePhotos
+    const enhanceForUpload = ENHANCE_ENABLED && enhancePhotos
 
     // Remembers this TYPE as the one to default to next time the Add Item
     // form opens for this same category — see lastSubcategoryByCategory
@@ -1516,7 +1516,9 @@ function HomePageContent() {
                       {/* The AI clean-up of the photos into product shots (see
                           app/photoPipeline.ts). When it can't run, the piece
                           keeps its plain cut-out. */}
-                      <SwitchRow label="ENHANCE PHOTOS" checked={enhancePhotos} onChange={setEnhancePhotos} />
+                      {ENHANCE_ENABLED && (
+                        <SwitchRow label="ENHANCE PHOTOS" checked={enhancePhotos} onChange={setEnhancePhotos} />
+                      )}
                       {/* Whether the "+" tile shows in the grid next to the
                           pieces. The header's ADD ITEM button opens this
                           modal either way. */}

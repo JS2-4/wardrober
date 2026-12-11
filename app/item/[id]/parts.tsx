@@ -25,12 +25,14 @@ export function PhotoVersionControls({
   version: "ORIGINAL" | "ENHANCED" | null
   busy: boolean
   error: string | null
-  onEnhance: () => void
+  // Left out while the AI clean-up is off: no ENHANCE PHOTO or REDO.
+  onEnhance?: () => void
   onShow: (version: "ORIGINAL" | "ENHANCED") => void
 }) {
   return (
     <div className="flex flex-col gap-1.5 text-[10px] tracking-widest">
       {version === null ? (
+        onEnhance && (
         <button
           type="button"
           onClick={onEnhance}
@@ -39,6 +41,7 @@ export function PhotoVersionControls({
         >
           {busy ? "ENHANCING…" : "ENHANCE PHOTO"}
         </button>
+        )
       ) : (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <div
@@ -65,6 +68,7 @@ export function PhotoVersionControls({
               </button>
             ))}
           </div>
+          {onEnhance && (
           <button
             type="button"
             onClick={onEnhance}
@@ -73,6 +77,7 @@ export function PhotoVersionControls({
           >
             {busy ? "ENHANCING…" : "REDO"}
           </button>
+          )}
         </div>
       )}
       {error && (

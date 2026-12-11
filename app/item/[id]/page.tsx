@@ -6,7 +6,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
-import { enhanceSavedPhoto, processPhoto } from "../../photoPipeline"
+import { ENHANCE_ENABLED, enhanceSavedPhoto, processPhoto } from "../../photoPipeline"
 import { useObjectUrl } from "../../useObjectUrl"
 import { categoryDisplayName, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, formatDate, colorWords, titleCase, pairWords } from "./pieceInfo"
 import { isFragrance, WHEN_TO_APPLY_CATEGORIES, FragrancePanel } from "./fragrance"
@@ -443,7 +443,7 @@ function ItemDetailPageContent() {
     setIsSavingEdit(true)
     try {
       const photoOptions = {
-        enhance: editEnhance,
+        enhance: ENHANCE_ENABLED && editEnhance,
         category: editCategory,
         subcategory: editSubcategory,
         enhancePhoto,
@@ -1458,12 +1458,12 @@ function ItemDetailPageContent() {
                         className="sr-only"
                       />
                     </label>
-                    {!photo.chosen && photo.saved && (
+                    {!photo.chosen && photo.saved && (ENHANCE_ENABLED || photo.version !== null) && (
                       <PhotoVersionControls
                         version={photo.version}
                         busy={photoBusy[photo.side]}
                         error={photoError[photo.side]}
-                        onEnhance={() => handleEnhanceSaved(photo.side)}
+                        onEnhance={ENHANCE_ENABLED ? () => handleEnhanceSaved(photo.side) : undefined}
                         onShow={(version) => handleShowVersion(photo.side, version)}
                       />
                     )}
@@ -1499,7 +1499,7 @@ function ItemDetailPageContent() {
               )}
 
               {/* Only when there's a new photo for it to apply to. */}
-              {(editFrontImageFile || editBackImageFile) && (
+              {ENHANCE_ENABLED && (editFrontImageFile || editBackImageFile) && (
                 <EditSwitch label="ENHANCE NEW PHOTOS" checked={editEnhance} onChange={setEditEnhance} />
               )}
 
