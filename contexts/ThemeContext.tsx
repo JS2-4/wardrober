@@ -10,8 +10,10 @@ type ThemeContextValue = {
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined)
 
-// DARK MODE in SETTINGS, kept in this browser (contexts/storedSetting.ts).
-const useStoredDarkMode = storedSetting<boolean>("darkMode", false, (stored) => stored === "true")
+// Dark unless LIGHT MODE is switched on in SETTINGS, kept in this browser
+// (contexts/storedSetting.ts). Stored as "darkMode", as it always was: only a
+// browser that chose light ("false") stays light.
+const useStoredDarkMode = storedSetting<boolean>("darkMode", true, (stored) => stored !== "false")
 
 function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [darkMode, setDarkMode] = useStoredDarkMode()
