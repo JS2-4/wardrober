@@ -1,0 +1,31 @@
+# Type checks, lint and the tests, on every push and pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # next-env.d.ts isn't committed (Next writes it); this writes it too.
+      - name: Next.js types
+        run: npx next typegen
+      - name: Type-check the app
+        run: npx tsc --noEmit
+      - name: Type-check the Convex functions
+        run: npx tsc --noEmit -p convex
+      - name: Type-check the tests
+        run: npx tsc --noEmit -p tests
+      - name: Lint
+        run: npm run lint
+      - name: Test
+        run: npm test
