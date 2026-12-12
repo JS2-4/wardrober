@@ -1,5 +1,6 @@
 import { query, mutation, internalMutation } from "./_generated/server"
-import type { Id } from "./_generated/dataModel"
+import type { Doc, Id } from "./_generated/dataModel"
+import { internal } from "./_generated/api"
 import { v } from "convex/values"
 import { checkRoom, ownerOf, owns } from "./device"
 import { deleteFiles } from "./files"
@@ -44,6 +45,49 @@ export const getAllItems = query({
           : null,
       }))
     )
+  },
+})
+
+// The photo on a piece's closet tile: the back when it's been put first,
+// else the front (backFirst in convex/schema.ts).
+function tilePhoto(item: Doc<"items">): Id<"_storage"> | undefined {
+  return item.backFirst && item.backImageId ? item.backImageId : item.frontImageId
+}
+
+// For the COLOR sort: has every piece whose tile photo hasn't been measured
+// yet (a new piece, a new photo, the back put first) measured, on the server
+// (convex/tone.ts). The closet asks whenever it has such pieces; it's no AI,
+// just the photo's pixels. Returns how many were asked for.
+export const measureTones = mutation({
+  args: { device: v.string() },
+  returns: v.number(),
+  handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
+    const items = await ctx.db
+      .query("items")
+      .withIndex("by_owner", (q) => q.eq("owner", owner))
+      .collect()
+    let asked = 0
+    for (const item of items) {
+      const photo = tilePhoto(item)
+      if (!photo || item.toneOf === photo) continue
+      await ctx.scheduler.runAfter(0, internal.tone.measureTone, { id: item._id, photo })
+      asked++
+    }
+    return asked
+  },
+})
+
+// A photo's tone, from convex/tone.ts. Kept only while that photo is still
+// the one on the tile; one changed in the meantime is measured afresh.
+export const saveTone = internalMutation({
+  args: { id: v.id("items"), photo: v.id("_storage"), tone: v.optional(v.number()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const item = await ctx.db.get(args.id)
+    if (!item || tilePhoto(item) !== args.photo) return null
+    await ctx.db.patch(args.id, { tone: args.tone, toneOf: args.photo })
+    return null
   },
 })
 

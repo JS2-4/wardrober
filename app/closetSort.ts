@@ -42,6 +42,15 @@ export function byRank(a: number, b: number): number {
   return a === b ? 0 : a - b
 }
 
+// The COLOR sort: lightest first, by how light each piece's photo actually
+// reads (`tone`, measured from its pixels in convex/tone.ts), so each type
+// runs white to black. A piece not measured yet, a moment after it's added,
+// comes after the measured ones.
+export function lighterFirst(a: { tone?: number }, b: { tone?: number }): number {
+  if (a.tone === undefined || b.tone === undefined) return Number(a.tone === undefined) - Number(b.tone === undefined)
+  return b.tone - a.tone
+}
+
 export type ItemColor = { hex: string; name: string }
 
 // Rainbow-ish family order for the COLOR sort mode: white, then warm-to-cool

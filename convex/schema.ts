@@ -191,6 +191,15 @@ export default defineSchema({
     // REMOVE EXAMPLE PIECES takes them all (convex/examples.ts).
     example: v.optional(v.boolean()),
 
+    // How light the photo on the piece's closet tile reads, 0 black to 100
+    // white (lightness in convex/lookImages.ts), for the closet's COLOR sort,
+    // lightest first; and the id of the photo that was, so a new one is
+    // measured again (convex/tone.ts). A plain string rather than a file
+    // link: it only names the photo, so backups and the sample don't treat
+    // it as one more file to carry.
+    tone: v.optional(v.number()),
+    toneOf: v.optional(v.string()),
+
     // The browser this piece belongs to: its private key (convex/device.ts).
     // Every function reads and writes only the caller's own documents, so
     // each device has a closet of its own. Optional because the closet from

@@ -15,7 +15,7 @@ import { ENHANCE_ENABLED, processPhoto, smallJpeg } from "./photoPipeline"
 import { useObjectUrl } from "./useObjectUrl"
 import { type Category, categories, categoryPrefix, categoryDisplayName, subcategoryOptions, getSubcategoryTemplateImage, getImageScale } from "./closetCatalog"
 import { ClosetTile, LoadingTile } from "./closetTiles"
-import { sortOptions, useSortMode, typeRank, typeHeading, byRank, colorSortRank } from "./closetSort"
+import { sortOptions, useSortMode, typeRank, typeHeading, byRank, colorSortRank, lighterFirst } from "./closetSort"
 import { choiceIconBox, detailField, ChoiceRow, SwitchRow } from "./addItemParts"
 import { Tips } from "@/components/Tips"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
@@ -336,6 +336,21 @@ function HomePageContent() {
       .finally(() => setExamplesGiven(true))
   }, [hydrated, examplesGiven, items, closetEmpty, sample, loadSample, setExamplesGiven])
 
+  // The COLOR sort goes by each tile photo's lightness, measured on the
+  // server (convex/tone.ts). Whenever pieces have a photo that hasn't been
+  // measured (just added, a new photo, the back put first), it's asked for,
+  // once a photo per visit.
+  const measureTones = useDeviceMutation(api.items.measureTones)
+  const tonesAsked = useRef(new Set<string>())
+  useEffect(() => {
+    const unmeasured = (items ?? [])
+      .map((item) => item.backFirst && item.backImageId ? item.backImageId : item.frontImageId)
+      .filter((photo, i) => photo && photo !== items![i].toneOf && !tonesAsked.current.has(photo))
+    if (unmeasured.length === 0) return
+    for (const photo of unmeasured) tonesAsked.current.add(photo!)
+    measureTones().catch((error) => console.warn("Couldn't ask for photo tones:", error))
+  }, [items, measureTones])
+
   async function loadSampleCloset() {
     setLoadingSample(true)
     setSampleError(null)
@@ -396,7 +411,9 @@ function HomePageContent() {
           return aName.localeCompare(bName)
         }
         case "COLOR":
-          return byRank(colorSortRank(a), colorSortRank(b)) || a.createdAt - b.createdAt
+          // By the photo, lightest first; the colour names AI gave only
+          // order pieces whose photos aren't measured yet.
+          return lighterFirst(a, b) || byRank(colorSortRank(a), colorSortRank(b)) || a.createdAt - b.createdAt
         case "FAVORITES":
           return Number(!!b.favorite) - Number(!!a.favorite) || a.createdAt - b.createdAt
         case "RECENTLY_ADDED":

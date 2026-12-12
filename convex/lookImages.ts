@@ -197,6 +197,41 @@ function chunk(type: string, body: Uint8Array): Uint8Array {
 }
 
 /** An RGB picture as an 8-bit PNG. */
+// ---------------------------------------------------------------------------
+// How light a piece is
+
+// sRGB to perceived lightness (CIELAB L*, 0 black to 100 white), by table:
+// one per channel value, so a photo costs a lookup a pixel.
+const LINEAR = Array.from({ length: 256 }, (_, v) => {
+  const c = v / 255
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+})
+
+/**
+ * How light the piece in a cut-out reads, 0 (black) to 100 (white): the
+ * average perceived lightness (CIELAB L*) of the piece itself, its solid
+ * pixels, so the see-through background around it doesn't count. Null when
+ * there's no piece in it. For the closet's COLOR sort, lightest first.
+ */
+export function lightness(image: Rgba): number | null {
+  const { width, height, data } = image
+  // Every pixel of a small photo, every other row and column of a big one:
+  // an average doesn't need them all.
+  const step = width * height > 400_000 ? 2 : 1
+  let total = 0
+  let count = 0
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step) {
+      const i = (y * width + x) * 4
+      if (data[i + 3] < 200) continue
+      const luminance = 0.2126 * LINEAR[data[i]] + 0.7152 * LINEAR[data[i + 1]] + 0.0722 * LINEAR[data[i + 2]]
+      total += luminance > 216 / 24389 ? 116 * Math.cbrt(luminance) - 16 : (24389 / 27) * luminance
+      count++
+    }
+  }
+  return count === 0 ? null : Math.round((total / count) * 10) / 10
+}
+
 export function encodePng(image: Rgb): Uint8Array {
   const { width, height, data } = image
   const stride = width * 3

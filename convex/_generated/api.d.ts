@@ -27,6 +27,7 @@ import type * as outfits from "../outfits.js";
 import type * as sample from "../sample.js";
 import type * as sizing from "../sizing.js";
 import type * as sizingRead from "../sizingRead.js";
+import type * as tone from "../tone.js";
 
 import type {
   ApiFromModules,
@@ -54,6 +55,7 @@ declare const fullApi: ApiFromModules<{
   sample: typeof sample;
   sizing: typeof sizing;
   sizingRead: typeof sizingRead;
+  tone: typeof tone;
 }>;
 
 /**
