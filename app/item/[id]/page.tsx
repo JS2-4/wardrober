@@ -12,6 +12,7 @@ import { categoryDisplayName, type Category, categories, subcategoryOptions, col
 import { isFragrance, WHEN_TO_APPLY_CATEGORIES, FragrancePanel } from "./fragrance"
 import { type PhotoSide, PhotoVersionControls, editField, editPillOn, editPillOff, EditSwitch, PieceTile, DetailRow, detailsHeading, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
 import { DETAILS_TABS, subscribeToHash, currentHash, showDetails, hideDetails } from "./detailsNav"
+import { Tips } from "@/components/Tips"
 
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up — lives in app/photoPipeline.ts, shared with
@@ -1633,6 +1634,8 @@ function ItemDetailPageContent() {
           </div>
         </div>
       )}
+      {/* This page's small tutorial (components/Tips.tsx). */}
+      <Tips page="piece" />
     </main>
   )
 }

@@ -103,6 +103,16 @@ describe("IS THIS ...?", () => {
     expect(requests[0].prompt).toContain("a brand on its own is not enough")
   })
 
+  test("asks for the name the way the community writes it, short", async () => {
+    const t = convexTest(schema, modules)
+    await identify(t)
+    expect(requests[0].prompt).toContain('"YSL Y EDP", not "Yves Saint Laurent Y Eau de Parfum"')
+    expect(requests[0].prompt).toContain('["EDT", "EDP", "Parfum", "Elixir"]')
+    const id = await fragrance(t)
+    await t.action(api.analyze.analyzeItem, { device: A, id })
+    expect(requests.find((r) => r.prompt.startsWith("You are analyzing"))!.prompt).toContain('"YSL Y EDP", not')
+  })
+
   test("lists the versions that share the bottle, as full names, and the one the label shows", async () => {
     const t = convexTest(schema, modules)
     bottle = { fragrance: "Dior Sauvage", versions: ["Eau de Toilette", "Eau de Parfum", "Parfum", "Elixir", "Elixir"], thisVersion: "Elixir" }

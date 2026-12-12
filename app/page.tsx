@@ -17,6 +17,12 @@ import { type Category, categories, categoryPrefix, categoryDisplayName, subcate
 import { ClosetTile, LoadingTile } from "./closetTiles"
 import { sortOptions, useSortMode, typeRank, typeHeading, byRank, colorSortRank } from "./closetSort"
 import { choiceIconBox, detailField, ChoiceRow, SwitchRow } from "./addItemParts"
+import { Tips } from "@/components/Tips"
+import { storedSetting, useHydrated } from "@/contexts/storedSetting"
+
+// Whether this browser has been given the example pieces yet (see the
+// effect in HomePageContent), so it only happens once, on a new device.
+const useExamplesGiven = storedSetting<boolean>("examplesGiven", false, (stored) => stored === "true")
 
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up behind ENHANCE PHOTOS — lives in
@@ -306,6 +312,29 @@ function HomePageContent() {
   const loadSample = useDeviceMutation(api.sample.loadSample)
   const [loadingSample, setLoadingSample] = useState(false)
   const [sampleError, setSampleError] = useState<string | null>(null)
+
+  // A new device starts with the example pieces (convex/examples.ts) rather
+  // than an empty closet: the first time this browser finds its closet empty
+  // and a sample to copy, it loads it, once. A closet that already has pieces
+  // (one opened by its recovery code) is left as it is, and so is one emptied
+  // later, which offers LOAD SAMPLE CLOSET instead. Until it's loaded the
+  // empty closet's panel stays hidden, so it doesn't flash up first.
+  const hydrated = useHydrated()
+  const [examplesGiven, setExamplesGiven] = useExamplesGiven()
+  const givingExamples = useRef(false)
+  const examplesPending = hydrated && !examplesGiven && closetEmpty && sample !== null
+  useEffect(() => {
+    if (!hydrated || examplesGiven || items === undefined || givingExamples.current) return
+    if (items.length > 0) {
+      setExamplesGiven(true)
+      return
+    }
+    if (!closetEmpty || !sample) return
+    givingExamples.current = true
+    void loadSample()
+      .catch((error) => console.warn("Couldn't load the example pieces:", error))
+      .finally(() => setExamplesGiven(true))
+  }, [hydrated, examplesGiven, items, closetEmpty, sample, loadSample, setExamplesGiven])
 
   async function loadSampleCloset() {
     setLoadingSample(true)
@@ -1110,7 +1139,7 @@ function HomePageContent() {
           area scroll when the grid is taller than that, and no-scrollbar
           keeps that scrolling invisible instead of drawing a track. */}
       <div className="no-scrollbar flex-1 overflow-y-auto">
-        {closetEmpty && (
+        {closetEmpty && !examplesPending && (
           <div className="animate-fade-in-up mx-auto flex max-w-md flex-col items-center gap-5 px-6 pt-20 pb-14 text-center sm:pt-28">
             <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">YOUR CLOSET IS EMPTY</p>
             <p className="text-[11px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
@@ -1419,6 +1448,8 @@ function HomePageContent() {
               if (file) {
                 setFrontImageFile(file)
                 startCategoryCheck(file)
+                // With a photo in, the details are what's left to fill in.
+                setAddDetailsOpen(true)
               }
             }}
           />
@@ -1430,7 +1461,10 @@ function HomePageContent() {
             onChange={(e) => {
               const file = e.target.files?.[0]
               e.target.value = ""
-              if (file) setBackImageFile(file)
+              if (file) {
+                setBackImageFile(file)
+                setAddDetailsOpen(true)
+              }
             }}
           />
 
@@ -1830,6 +1864,8 @@ function HomePageContent() {
           </div>
         </div>
       )}
+      {/* This page's small tutorial (components/Tips.tsx). */}
+      <Tips page="closet" />
     </main>
   )
 }

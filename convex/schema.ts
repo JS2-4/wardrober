@@ -185,6 +185,12 @@ export default defineSchema({
     // carrying it matches the schema.
     autoSort: v.optional(v.union(v.literal("CATEGORY"), v.literal("TYPE"))),
 
+    // One of the example pieces a new device starts with (a copy of the
+    // sample closet, convex/sample.ts). Adding a piece of your own takes the
+    // examples of its category away, along with the outfits made with them;
+    // REMOVE EXAMPLE PIECES takes them all (convex/examples.ts).
+    example: v.optional(v.boolean()),
+
     // The browser this piece belongs to: its private key (convex/device.ts).
     // Every function reads and writes only the caller's own documents, so
     // each device has a closet of its own. Optional because the closet from

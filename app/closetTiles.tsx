@@ -52,6 +52,13 @@ export function ClosetTile({
         }`}
         style={{ animationDelay: `${delayMs}ms` }}
       >
+        {/* One of the example pieces a new device starts with
+            (convex/examples.ts), which go once you add your own. */}
+        {item.example && (
+          <span className="pointer-events-none absolute top-3.5 left-3.5 z-20 rounded-full border border-black/15 bg-white/80 px-2 py-0.5 text-[9px] tracking-widest text-black/50 dark:border-white/15 dark:bg-neutral-900/80 dark:text-white/50">
+            EXAMPLE
+          </span>
+        )}
         <button
           type="button"
           onClick={() => onMenu(!menuOpen)}

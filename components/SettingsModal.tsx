@@ -2,9 +2,10 @@
 
 import { useState } from "react"
 import { useTheme } from "@/contexts/ThemeContext"
-import { FONT_OPTIONS, useFont } from "@/contexts/FontContext"
 import { useTypeHeadings } from "@/contexts/typeHeadings"
-import { formatRecoveryCode, parseRecoveryCode, switchDevice, useDevice } from "@/contexts/device"
+import { formatRecoveryCode, parseRecoveryCode, switchDevice, useDevice, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { api } from "@/convex/_generated/api"
+import { useTipsSeen, useTutorials } from "./Tips"
 
 const smallButton =
   "self-start text-[10px] tracking-widest text-black/60 underline-offset-4 transition-colors duration-200 hover:text-black hover:underline disabled:opacity-40 dark:text-white/60 dark:hover:text-white"
@@ -126,6 +127,52 @@ function RecoveryCodeSection() {
   )
 }
 
+// The example pieces a new device starts with (convex/examples.ts), while
+// there are any: the same REMOVE EXAMPLE PIECES as the closet's tips card,
+// for after the tips are put away.
+function ExamplePiecesSection({ isOpen }: { isOpen: boolean }) {
+  const count = useDeviceQuery(api.examples.exampleCount, isOpen ? {} : "skip")
+  const removeExamples = useDeviceMutation(api.examples.removeExamplePieces)
+  const [confirming, setConfirming] = useState(false)
+  const [removing, setRemoving] = useState(false)
+  if (!count) return null
+
+  async function remove() {
+    setRemoving(true)
+    try {
+      await removeExamples()
+    } finally {
+      setRemoving(false)
+      setConfirming(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm tracking-widest text-black/70 dark:text-white/70">EXAMPLE PIECES</span>
+      <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
+        {confirming
+          ? `REMOVE ALL ${count}, AND THE OUTFITS MADE WITH THEM?`
+          : `${count} LEFT. EACH KIND GOES WHEN YOU ADD YOUR OWN.`}
+      </p>
+      {confirming ? (
+        <div className="flex gap-4">
+          <button type="button" onClick={remove} disabled={removing} className="text-[10px] tracking-widest text-red-500 disabled:opacity-50">
+            {removing ? "REMOVING…" : "REMOVE"}
+          </button>
+          <button type="button" onClick={() => setConfirming(false)} className={smallButton}>
+            KEEP THEM
+          </button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setConfirming(true)} className={smallButton}>
+          REMOVE EXAMPLE PIECES
+        </button>
+      )}
+    </div>
+  )
+}
+
 // An on/off switch, coloured as the app's others are (SwitchRow in
 // app/page.tsx, EditSwitch on the piece page): on, black with a white knob
 // in light mode and white with a dark one in dark mode, so the knob always
@@ -168,8 +215,9 @@ function SettingsModal({
   onClose: () => void
 }) {
   const { darkMode, toggleDarkMode } = useTheme()
-  const { font, setFont } = useFont()
   const [typeHeadings, setTypeHeadings] = useTypeHeadings()
+  const [tutorials, setTutorials] = useTutorials()
+  const [, setTipsSeen] = useTipsSeen()
 
   return (
     <div
@@ -205,49 +253,6 @@ function SettingsModal({
           <SettingSwitch checked={darkMode} onChange={() => toggleDarkMode()} labelledBy="dark-mode-label" />
         </div>
 
-        {/* Stacked rather than label-left/control-right like DARK MODE above.
-            Measured at the modal's 360px: four options leave the pill 234px
-            wide against 294px of usable width, which fits — but only by
-            wrapping onto a second line inside its own border, so the pill
-            reads as broken next to a single-line label. Putting the label on
-            its own line gives the group the full width, and it stays on one
-            line at 274px. Adding a fifth face will need this revisited. */}
-        <div className="flex flex-col items-start gap-3">
-          <span className="text-sm tracking-widest text-black/70 dark:text-white/70">
-            FONT
-          </span>
-
-          {/* Each option's label is set in its own typeface, so the control
-              doubles as the specimen — you can see the difference between them
-              before committing to one, instead of switching and judging
-              afterwards. */}
-          <div
-            role="radiogroup"
-            aria-label="Font"
-            className="flex items-center gap-1 rounded-full border border-black/10 p-1 dark:border-white/10"
-          >
-            {FONT_OPTIONS.map((option) => {
-              const active = font === option.value
-              return (
-                <button
-                  key={option.value}
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setFont(option.value)}
-                  style={{ fontFamily: option.preview }}
-                  className={`rounded-full px-2.5 py-1 text-[10px] tracking-widest transition-colors duration-200 ${
-                    active
-                      ? "bg-black text-white dark:bg-white dark:text-black"
-                      : "text-black/50 hover:text-black dark:text-white/50 dark:hover:text-white"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
         {/* The closet grouped by type (contexts/typeHeadings.ts). */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
@@ -260,6 +265,29 @@ function SettingsModal({
             GROUPS THE CLOSET BY TYPE, UNDER A HEADING EACH, HOWEVER IT&apos;S SORTED.
           </p>
         </div>
+
+        {/* Each page's tips card (components/Tips.tsx). Switched back on,
+            every page shows its card again. */}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span id="tutorials-label" className="text-sm tracking-widest text-black/70 dark:text-white/70">
+              TUTORIALS
+            </span>
+            <SettingSwitch
+              checked={tutorials}
+              onChange={(on) => {
+                if (on) setTipsSeen("")
+                setTutorials(on)
+              }}
+              labelledBy="tutorials-label"
+            />
+          </div>
+          <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
+            A FEW TIPS ON EACH PAGE, UNTIL YOU PUT THEM AWAY.
+          </p>
+        </div>
+
+        <ExamplePiecesSection isOpen={isOpen} />
 
         <div className="border-t border-black/10 dark:border-white/10" />
         <RecoveryCodeSection />

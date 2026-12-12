@@ -430,15 +430,27 @@ export const deleteOutfit = mutation({
   handler: async (ctx, args) => {
     const outfit = await ctx.db.get(args.id)
     if (!owns(outfit, ownerOf(args.device))) return
-    for (const job of [outfit.lookJob, outfit.analysisJob]) {
-      if (job && (await ctx.db.system.get("_scheduled_functions", job))?.state.kind === "pending") {
-        await ctx.scheduler.cancel(job)
-      }
-    }
-    await deleteFiles(ctx, [outfit.lookImageId])
-    await ctx.db.delete(args.id)
+    await removeOutfit(ctx, outfit)
   },
 })
+
+/** Deletes an outfit, its picture, and the picture or rating still to come. */
+export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
+  for (const job of [outfit.lookJob, outfit.analysisJob]) {
+    if (job && (await ctx.db.system.get("_scheduled_functions", job))?.state.kind === "pending") {
+      await ctx.scheduler.cancel(job)
+    }
+  }
+  await deleteFiles(ctx, [outfit.lookImageId])
+  await ctx.db.delete(outfit._id)
+}
+
+/** The ids of every piece an outfit is made of. */
+export function pieceIdsOf(outfit: Doc<"outfits">): Id<"items">[] {
+  return [outfit.shirtId, outfit.pantsId, outfit.shoesId, outfit.hoodieId, outfit.jacketId, ...outfit.accessoryIds].filter(
+    (id): id is Id<"items"> => id !== undefined
+  )
+}
 
 // A new picture for an outfit, from convex/look.ts. It replaces the last one,
 // which is deleted. If the outfit's been deleted while it was being made,

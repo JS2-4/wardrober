@@ -10,6 +10,7 @@ import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
 import { OutfitModel, type ModelPart } from "@/components/OutfitModel"
 import { OutfitSlider, type SliderEntry } from "@/components/OutfitSlider"
+import { Tips } from "@/components/Tips"
 
 // BUILD OUTFIT. Every part of an outfit has its own slider, so there's no
 // category to pick first: pick a piece in any row and that row lights up,
@@ -576,6 +577,8 @@ export default function NewOutfitPage() {
           />
         </div>
       </div>
+      {/* This page's small tutorial (components/Tips.tsx). */}
+      <Tips page="builder" />
     </main>
   )
 }

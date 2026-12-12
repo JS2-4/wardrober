@@ -498,9 +498,14 @@ const SELECTABLE_SEASON_RANKS = ["IDEAL", "GOOD"]
 // instruction that outfit aesthetics come from how the fragrance SMELLS, not
 // from what the bottle looks like (the bottle is the only thing actually
 // visible in the photo, so that's the pull to resist).
+// How a fragrance's name is written, everywhere one is made (the bottle read
+// at IS THIS ...?, and "fragranceId" in the analysis): the way the fragrance
+// community writes it, short, rather than the bottle's full legal name.
+const COMMUNITY_NAMING = `Write the name the way the fragrance community writes it (on Fragrantica, Parfumo and fragrance forums), short: the house's usual short form where one is standard (YSL for Yves Saint Laurent, MFK for Maison Francis Kurkdjian, JPG for Jean Paul Gaultier, PDM for Parfums de Marly, CK for Calvin Klein, D&G for Dolce & Gabbana, TF for Tom Ford, A&F for Abercrombie & Fitch), the full house name where none is (Dior, Chanel, Creed, Armani), and the concentration as EDT, EDP, EDC, Parfum or the flanker's own word (Elixir, Intense, Absolu). For example "YSL Y EDP", not "Yves Saint Laurent Y Eau de Parfum"; "Dior Sauvage Elixir"; "Bleu de Chanel EDP"; "JPG Le Male Le Parfum"; "Creed Aventus".`
+
 const FRAGRANCE_GUIDANCE = `This item is a FRAGRANCE. Identify it from the bottle, then describe the SCENT — not the bottle. Everything below is about how it smells and how it's worn.
 
-IDENTIFY IT FIRST. Read the bottle and name the specific fragrance in "fragranceId" — brand plus the specific name and concentration where you can tell, e.g. "Creed Aventus", "Yves Saint Laurent Y Eau de Parfum", "Dior Sauvage Elixir". In "fragranceIdEvidence", write the actual text or design detail you used. If the bottle doesn't give you enough to name a specific fragrance, set "fragranceId" to null — a brand on its own is not enough, because two fragrances from one house smell nothing alike.
+IDENTIFY IT FIRST. Read the bottle and name the specific fragrance in "fragranceId" — brand plus the specific name and concentration where you can tell. ${COMMUNITY_NAMING} In "fragranceIdEvidence", write the actual text or design detail you used. If the bottle doesn't give you enough to name a specific fragrance, set "fragranceId" to null — a brand on its own is not enough, because two fragrances from one house smell nothing alike.
 
 THEN DECIDE IF YOU ACTUALLY KNOW IT. "notesKnown" is a separate, honest question: do you genuinely recall THIS specific fragrance's published note pyramid? Not "can you produce something plausible for a fragrance like this" — do you actually know it. Answer false whenever the honest answer is "I'd be reconstructing this."
 
@@ -1176,9 +1181,9 @@ export type FragranceGuess = { name: string; versions: string[]; likely: string 
 const MAX_VERSIONS = 6
 
 async function nameFragrance(apiKey: string, base64Image: string, contentType: string): Promise<FragranceGuess | null> {
-  const prompt = `This photo shows a fragrance bottle. Name the specific fragrance: the brand plus the fragrance's own name, without the concentration, e.g. "Dior Sauvage", "Yves Saint Laurent Y", "Creed Aventus". First write in "evidence" the actual text or design detail you can see that identifies it. If you can't name a specific fragrance from what's visible, "fragrance" must be null: a brand on its own is not enough, and neither is a guess from the bottle's general look.
+  const prompt = `This photo shows a fragrance bottle. Name the specific fragrance: the brand plus the fragrance's own name, without the concentration, e.g. "Dior Sauvage", "YSL Y", "Creed Aventus". ${COMMUNITY_NAMING} Here, leave the concentration out of "fragrance": it goes in "versions" below. First write in "evidence" the actual text or design detail you can see that identifies it. If you can't name a specific fragrance from what's visible, "fragrance" must be null: a brand on its own is not enough, and neither is a guess from the bottle's general look.
 
-Then list in "versions" the versions of that fragrance sold in a bottle that looks like this one — its concentrations and flankers, e.g. ["Eau de Toilette", "Eau de Parfum", "Parfum", "Elixir"] — at most ${MAX_VERSIONS}, as just the part after the fragrance's name. Use [] when it only comes in one version. In "thisVersion", give the one this bottle is ONLY if you can actually read it on the label in the photo; otherwise null. Don't guess the version from the bottle's color or shape when the versions look alike.
+Then list in "versions" the versions of that fragrance sold in a bottle that looks like this one — its concentrations and flankers, written short the same way, e.g. ["EDT", "EDP", "Parfum", "Elixir"] — at most ${MAX_VERSIONS}, as just the part after the fragrance's name. Use [] when it only comes in one version. In "thisVersion", give the one this bottle is ONLY if you can actually read it on the label in the photo; otherwise null. Don't guess the version from the bottle's color or shape when the versions look alike.
 
 Respond with ONLY valid JSON, no other text, in exactly this shape: {"evidence": "...", "fragrance": "Brand Name", "versions": ["..."], "thisVersion": null}`
   const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -1421,7 +1426,7 @@ Respond with ONLY valid JSON, no other text, in exactly this shape:
     wantsFragranceProfile
       ? `,
   "fragranceIdEvidence": "the actual text or design detail on the bottle you used to identify it",
-  "fragranceId": "the specific fragrance, brand + name + concentration, or null if the bottle doesn't say enough",
+  "fragranceId": "the specific fragrance, brand + name + concentration as the community writes it (e.g. YSL Y EDP), or null if the bottle doesn't say enough",
   "notesKnown": true or false — do you actually recall THIS fragrance's published pyramid,
   "fragranceNotes": {
     "top": ["______", "______"],

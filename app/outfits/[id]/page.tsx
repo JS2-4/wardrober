@@ -8,6 +8,7 @@ import { LOOK_BLEND } from "@/components/OutfitModel"
 import { useToday, wornWhen } from "../wear"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
+import { Tips } from "@/components/Tips"
 
 // Display-only rename — keep in sync with the same mapping in app/page.tsx.
 // SHOES stays the internal/stored value; only the on-screen label changes.
@@ -420,6 +421,8 @@ export default function OutfitDetailPage() {
           )}
         </div>
       </div>
+      {/* This page's small tutorial (components/Tips.tsx). */}
+      <Tips page="outfit" />
     </main>
   )
 }

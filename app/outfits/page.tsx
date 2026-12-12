@@ -8,6 +8,7 @@ import MenuPanel from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon, TrashIcon } from "@/components/HeaderActionButton"
 import { LOOK_BLEND, OutfitModel } from "@/components/OutfitModel"
 import { useToday, wornWhen } from "./wear"
+import { Tips } from "@/components/Tips"
 
 // The outfits page: the outfits as cards, each its picture (the builder's
 // model wearing it, convex/look.ts) over its name and how many pieces it has,
@@ -141,6 +142,9 @@ function OutfitCard({
 // two ways forward. Adding pieces opens the closet's Add Item form (/?add=1).
 // It says so when the closet is empty too, since that's the first thing to
 // fix.
+const PRIMARY = "bg-black text-[12px] tracking-[0.2em] text-white transition-opacity hover:opacity-85 dark:bg-[#efefef] dark:text-black"
+const SECONDARY = "border border-black/20 text-[12px] tracking-[0.2em] transition-colors hover:border-black/45 dark:border-white/25 dark:hover:border-white/50"
+
 function EmptyOutfits({ closetEmpty }: { closetEmpty: boolean }) {
   return (
     <div className="animate-fade-in flex min-h-full flex-col items-center justify-center py-10 text-center">
@@ -166,19 +170,13 @@ function EmptyOutfits({ closetEmpty }: { closetEmpty: boolean }) {
           ? "Add pieces to organize your clothing, build outfits, and get styling insights."
           : "Build outfits from the pieces in your closet and get styling insights on them."}
       </p>
+      {/* BUILD AN OUTFIT first (on top on a phone): with the example pieces
+          there's something to build with from the start. It's the filled
+          button unless the closet's empty, when adding pieces comes first. */}
       <div className="mt-9 flex w-full max-w-[460px] flex-col gap-3 sm:flex-row sm:gap-4">
         <Link
-          href="/?add=1"
-          className="flex h-12 items-center justify-center gap-2.5 rounded-lg sm:flex-1 bg-black text-[12px] tracking-[0.2em] text-white transition-opacity hover:opacity-85 dark:bg-[#efefef] dark:text-black"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden className="h-4 w-4">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          ADD PIECES
-        </Link>
-        <Link
           href="/outfits/new"
-          className="flex h-12 items-center justify-center gap-2.5 rounded-lg sm:flex-1 border border-black/20 text-[12px] tracking-[0.2em] transition-colors hover:border-black/45 dark:border-white/25 dark:hover:border-white/50"
+          className={`flex h-12 items-center justify-center gap-2.5 rounded-lg sm:flex-1 ${closetEmpty ? SECONDARY : PRIMARY}`}
         >
           <svg
             viewBox="0 0 24 24"
@@ -193,6 +191,15 @@ function EmptyOutfits({ closetEmpty }: { closetEmpty: boolean }) {
             <path d="M12 3l9 5-9 5-9-5 9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5" />
           </svg>
           BUILD AN OUTFIT
+        </Link>
+        <Link
+          href="/?add=1"
+          className={`flex h-12 items-center justify-center gap-2.5 rounded-lg sm:flex-1 ${closetEmpty ? PRIMARY : SECONDARY}`}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden className="h-4 w-4">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          ADD PIECES
         </Link>
       </div>
     </div>
@@ -429,6 +436,8 @@ export default function OutfitsPage() {
           </div>
         </div>
       )}
+      {/* This page's small tutorial (components/Tips.tsx). */}
+      <Tips page="outfits" />
     </main>
   )
 }

@@ -33,7 +33,7 @@ type SampleTable = (typeof TABLES)[number]
 // Not copied: a sample starts unworn, and without the errors the owner's
 // closet had (an outfit without a picture just has it made again).
 const LEFT_OUT: Record<SampleTable, Set<string>> = {
-  items: new Set(["timesWorn"]),
+  items: new Set(["timesWorn", "example"]),
   outfits: new Set(["lastWornAt", "previousWornAt", "timesWorn", "lookError", "lookFailedAt", "analysisError"]),
 }
 
@@ -47,7 +47,8 @@ async function copyCloset(
   ctx: MutationCtx,
   from: string,
   to: string,
-  onFile: (file: Id<"_storage">) => Promise<void>
+  onFile: (file: Id<"_storage">) => Promise<void>,
+  asExamples = false
 ): Promise<Record<SampleTable, number>> {
   const newIds = new Map<string, Map<string, string>>()
   const counts: Record<SampleTable, number> = { items: 0, outfits: 0 }
@@ -85,7 +86,10 @@ async function copyCloset(
         if (error instanceof MissingLink) continue
         throw error
       }
-      ids.set(doc._id, await ctx.db.insert(table, { ...(copy as object), owner: to } as never))
+      // Loaded into a closet, the pieces are its example pieces
+      // (convex/examples.ts).
+      const marked = asExamples && table === "items" ? { example: true } : {}
+      ids.set(doc._id, await ctx.db.insert(table, { ...(copy as object), ...marked, owner: to } as never))
       for (const file of files) await onFile(file)
       counts[table]++
     }
@@ -151,7 +155,7 @@ export const loadSample = mutation({
       .withIndex("by_owner", (q) => q.eq("owner", owner))
       .first()
     if (own) throw new ConvexError("The sample closet only goes into an empty closet")
-    const copied = await copyCloset(ctx, SAMPLE, owner, async () => {})
+    const copied = await copyCloset(ctx, SAMPLE, owner, async () => {}, true)
     if (copied.items === 0) throw new ConvexError("There's no sample closet to load yet")
     return { pieces: copied.items, outfits: copied.outfits }
   },

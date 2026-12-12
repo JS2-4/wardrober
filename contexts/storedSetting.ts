@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react"
 
-// A setting kept in this browser, like DARK MODE and FONT, but read where
+// A setting kept in this browser, like DARK MODE and TYPE HEADINGS, but read where
 // it's used rather than through a provider in app/layout.tsx: whatever
 // subscribes to it (useSetting) sees a change from anywhere else at once,
 // this tab or another. Made once per setting, at module level:

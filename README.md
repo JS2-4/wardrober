@@ -13,9 +13,11 @@ Built with Next.js, Convex and the Anthropic API.
 
 ## What it does
 
-- **Try it with a sample closet.** A new visitor's closet is empty, so it
-  offers LOAD SAMPLE CLOSET: a copy of a real closet's pieces and outfits to
-  sort, open, build outfits with or delete, before photographing anything.
+- **Try it straight away.** A new device starts with example pieces and
+  outfits (a copy of the sample closet), so the outfit builder works before
+  anything's been photographed. Each kind makes way for your own: your first
+  shirt replaces the example shirts, and the outfits made with them. A small
+  tips card on each page explains it, until it's put away.
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. AI checks the photo
   against them, and asks "did you mean ...?" when it looks like something
@@ -165,7 +167,8 @@ else's.
   device can keep up to 300 pieces and 30 size charts, so nobody passing
   through can fill your free Convex storage.
 - **The sample closet** (`convex/sample.ts`) is a copy of one closet, which
-  an empty closet can load. Publish yours, and again whenever it should
+  a new device loads as its example pieces (`convex/examples.ts`), and an
+  empty closet can load again. Publish yours, and again whenever it should
   change, with its recovery code:
   `npx convex run sample:publish '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'`.
   Copies share its photos rather than duplicating them, and those photos are
@@ -208,8 +211,8 @@ giving it a production deployment of its own. Changes under `convex/` go live
 when `npx convex dev` pushes them, not when Vercel builds, so push both when a
 change touches both.
 
-The site can be public: each visitor gets a closet of their own, with the
-sample closet to load, and the AI features run for all of them on your
+The site can be public: each visitor gets a closet of their own, starting
+with the example pieces, and the AI features run for all of them on your
 accounts, within a daily allowance (see "Closets, devices and AI").
 
 ## Tests
@@ -223,7 +226,8 @@ The Convex functions are tested against
 backend (`tests/`), with Anthropic and Cloudflare answered by fakes:
 separate closets per device, backup and restore, the outfit builder's
 rules, outfit ratings and pictures (down to the images sent), the photo
-clean-up's prompts, the daily AI allowance, the sample closet, and the
+clean-up's prompts, the daily AI allowance, the sample closet and its example pieces,
+fragrance naming, and the
 PNG and ZIP code they rely on. GitHub Actions runs them on every push, with
 the type checks and lint (`.github/workflows/ci.yml`).
 

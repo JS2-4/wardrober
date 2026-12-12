@@ -29,33 +29,8 @@
      contrast-matched value to drop to. */
   --hairline: #8a8a8a;
 
-  /* Body typeface, switched from SETTINGS → FONT. One variable read by `body`
-     below, redefined per [data-font] value — so adding a face means adding a
-     block here and an entry to FONT_OPTIONS, and nothing else has to know.
-
-     SYSTEM (the default, and what the app has always used) needs no
-     [data-font] block: it's this value, so an unset or unrecognised attribute
-     falls back to it rather than to nothing.
-
-     Every stack keeps Arial/Helvetica behind the chosen face. next/font
-     self-hosts these, so they're not going to fail to arrive from a CDN — but
-     a font can still be blocked or fail to decode, and falling back to a
-     system sans beats falling back to a serif. */
+  /* The body typeface: Arial, with Helvetica and any sans behind it. */
   --app-font: Arial, Helvetica, sans-serif;
-}
-
-/* Higher specificity than the bare :root above, so these win when the
-   attribute is present. */
-:root[data-font="OUTFIT"] {
-  --app-font: var(--font-outfit), Arial, Helvetica, sans-serif;
-}
-
-:root[data-font="JAKARTA"] {
-  --app-font: var(--font-jakarta), Arial, Helvetica, sans-serif;
-}
-
-:root[data-font="VARELA"] {
-  --app-font: var(--font-varela), Arial, Helvetica, sans-serif;
 }
 
 @theme inline {

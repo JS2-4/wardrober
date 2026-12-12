@@ -3,6 +3,7 @@ import type { Id } from "./_generated/dataModel"
 import { v } from "convex/values"
 import { checkRoom, ownerOf, owns } from "./device"
 import { deleteFiles } from "./files"
+import { removeExamples } from "./examples"
 
 // Which version of a cleaned-up photo is on show, or null when the side has
 // never been cleaned up (so there's nothing to switch between).
@@ -110,6 +111,9 @@ export const createItem = mutation({
   },
   handler: async (ctx, args) => {
     const owner = ownerOf(args.device)
+    // Your first piece of a kind takes away the example pieces of that kind
+    // (convex/examples.ts), first, so they don't count against the room.
+    await removeExamples(ctx, owner, args.category)
     await checkRoom(ctx, "items", owner)
     return await ctx.db.insert("items", {
       owner,

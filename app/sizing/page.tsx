@@ -9,6 +9,7 @@ import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { GARMENT_OPTIONS, describeProfile, INPUT_CLASS, FIELD_CLASS } from "./shared"
 import { StatsPanel } from "./StatsPanel"
 import { ChartDetail, ChartSwitcher } from "./ChartDetail"
+import { Tips } from "@/components/Tips"
 
 // The laptop breakpoint, read as an external store rather than mirrored into
 // state. Same 1024px as Tailwind's `lg:` and as .stats-dock in globals.css —
@@ -647,6 +648,8 @@ export default function SizingPage() {
           />
         </button>
       )}
+      {/* This page's small tutorial (components/Tips.tsx). */}
+      <Tips page="sizing" />
     </main>
   )
 }
