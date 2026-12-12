@@ -29,7 +29,10 @@ import { Tips } from "@/components/Tips"
 // time sits in a sheet below it, with tabs to switch rows.
 //
 // Opened as /outfits/new?with=<piece>, it starts with that piece picked and
-// its row lit (BUILD OUTFIT WITH THIS PIECE on a piece's page).
+// its row lit (BUILD OUTFIT WITH THIS PIECE on a piece's page). Opened as
+// ?edit=<outfit> (the pencil on an outfit's page), it starts with that
+// outfit's pieces picked, and saving changes that outfit; as ?copy=<outfit>
+// (the copy icon), the same, saved as a new one.
 
 type Item = FunctionReturnType<typeof api.items.getAllItems>[number]
 type RowKey = "hoodie" | "jacket" | "shirt" | "pants" | "shoes" | "hat" | "accessories"
@@ -176,6 +179,7 @@ export default function NewOutfitPage() {
   const router = useRouter()
   const items = useDeviceQuery(api.items.getAllItems)
   const createOutfit = useDeviceMutation(api.outfits.createOutfit)
+  const updateOutfit = useDeviceMutation(api.outfits.updateOutfit)
 
   // Picks made here. A row missing from it hasn't been touched, and starts
   // on nothing, or on the piece this page was opened with.
@@ -205,18 +209,44 @@ export default function NewOutfitPage() {
 
   // The piece this page was opened with, and the row it goes in.
   const search = useSyncExternalStore(noSubscription, windowSearch, () => "")
-  const withId = new URLSearchParams(search).get("with")
+  const query = new URLSearchParams(search)
+  const withId = query.get("with")
+  // The outfit this page was opened to change (edit) or copy.
+  const editId = query.get("edit") as Id<"outfits"> | null
+  const fromId = editId ?? (query.get("copy") as Id<"outfits"> | null)
+  const fromOutfit = useDeviceQuery(api.outfits.getOutfit, fromId ? { id: fromId } : "skip")
+  // Its pieces, row by row: what each untouched row starts on. The HAT row
+  // takes its hat, and ACCESSORIES the rest of its accessories.
+  const fromPieces: Partial<Record<Slot, Id<"items">>> = {}
+  let fromAccessories: Id<"items">[] | undefined
+  if (fromOutfit) {
+    Object.assign(fromPieces, {
+      hoodie: fromOutfit.hoodieId,
+      jacket: fromOutfit.jacketId,
+      shirt: fromOutfit.shirtId,
+      pants: fromOutfit.pantsId,
+      shoes: fromOutfit.shoesId,
+    })
+    fromAccessories = []
+    for (const id of fromOutfit.accessoryIds) {
+      const item = items?.find((piece) => piece._id === id)
+      if (item && ROWS.find((row) => row.key === "hat")!.holds(item) && !fromPieces.hat) fromPieces.hat = id
+      else fromAccessories.push(id)
+    }
+  }
   const withItem = withId ? itemsById.get(withId as Id<"items">) : undefined
   const withRow = withItem ? ROWS.find((row) => row.holds(withItem))?.key : undefined
   const lit = chosenLit !== undefined ? chosenLit : (withRow ?? ROWS[0].key)
 
   // A pick whose piece has since been deleted counts as nothing.
   const picked = (slot: Slot): Item | null => {
-    const id = slot in picks ? picks[slot] : slot === withRow ? withItem?._id : null
+    const id = slot in picks ? picks[slot] : (fromPieces[slot] ?? (slot === withRow ? withItem?._id : null))
     return id ? (itemsById.get(id) ?? null) : null
   }
   // The accessories, in the order they were picked, without any deleted since.
-  const accessories = (accessoryPicks ?? (withRow === "accessories" && withItem ? [withItem._id] : [])).flatMap(
+  const accessories = (
+    accessoryPicks ?? fromAccessories ?? (withRow === "accessories" && withItem ? [withItem._id] : [])
+  ).flatMap(
     (id) => itemsById.get(id) ?? []
   )
 
@@ -271,7 +301,8 @@ export default function NewOutfitPage() {
     const swatchOf = (item: Item) => item.colors?.[0]?.hex ?? item.primaryColor?.hex ?? null
     if (row.multi) {
       const inOutfit = new Set<string>(accessories.map((item) => item._id))
-      const opened = withRow === row.key && withItem ? 1 + choices.findIndex((item) => item._id === withItem._id) : 0
+      const startOn = withRow === row.key && withItem ? withItem._id : fromAccessories?.[0]
+      const opened = startOn ? 1 + choices.findIndex((item) => item._id === startOn) : 0
       const only = accessories.length === 1 ? accessories[0] : null
       return {
         row,
@@ -354,18 +385,28 @@ export default function NewOutfitPage() {
       return
     }
     setIsSaving(true)
+    const pieces = {
+      shirtId: picked("shirt")?._id,
+      pantsId: picked("pants")?._id,
+      shoesId: picked("shoes")?._id,
+      hoodieId: picked("hoodie")?._id,
+      jacketId: picked("jacket")?._id,
+      accessoryIds: [picked("hat")?._id, ...accessories.map((item) => item._id)].filter(
+        (id): id is Id<"items"> => id !== undefined
+      ),
+    }
     try {
-      await createOutfit({
-        shirtId: picked("shirt")?._id,
-        pantsId: picked("pants")?._id,
-        shoesId: picked("shoes")?._id,
-        hoodieId: picked("hoodie")?._id,
-        jacketId: picked("jacket")?._id,
-        accessoryIds: [picked("hat")?._id, ...accessories.map((item) => item._id)].filter(
-          (id): id is Id<"items"> => id !== undefined
-        ),
-      })
-      router.push("/outfits")
+      if (editId) {
+        // Back to the outfit, which is rated and drawn again.
+        await updateOutfit({ id: editId, ...pieces })
+        router.push(`/outfits/${editId}`)
+      } else if (fromId) {
+        // The copy's own page.
+        router.push(`/outfits/${await createOutfit(pieces)}`)
+      } else {
+        await createOutfit(pieces)
+        router.push("/outfits")
+      }
     } catch (error) {
       // The server's own refusals are said on screen; anything else is a bug.
       if (!(error instanceof ConvexError)) console.error(error)
@@ -415,7 +456,7 @@ export default function NewOutfitPage() {
       <header className="shrink-0 border-b border-black/10 dark:border-white/10">
         <div className="relative mx-auto flex w-full items-center justify-between px-2 py-2 lg:max-w-[var(--layout-width)] lg:px-[var(--layout-gutter)] lg:py-4">
           <Link
-            href="/outfits"
+            href={fromId ? `/outfits/${fromId}` : "/outfits"}
             aria-label="Close"
             className="z-10 flex h-11 w-11 items-center justify-center text-3xl leading-none text-black/70 hover:text-black lg:-ml-3 dark:text-white/70 dark:hover:text-white"
           >
@@ -423,7 +464,7 @@ export default function NewOutfitPage() {
           </Link>
 
           <span className="pointer-events-none absolute inset-x-0 text-center text-xs tracking-[0.3em] text-black/60 lg:tracking-[0.2em] dark:text-white/60">
-            BUILD OUTFIT
+            {editId ? "EDIT OUTFIT" : fromId ? "COPY OUTFIT" : "BUILD OUTFIT"}
           </span>
 
           {/* Not disabled when something's missing: it's dimmed, and pressing

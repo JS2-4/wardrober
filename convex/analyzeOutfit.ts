@@ -36,6 +36,28 @@ const KINDS = [
   "contemporary",
 ]
 
+// The outfit page's SEASON, OCCASION and STYLE, picked from these.
+const SEASONS = ["Spring", "Summer", "Fall", "Winter"]
+const OCCASIONS = ["Daily", "School", "Work", "Date", "Going Out", "Formal", "Party", "Outdoor", "Travel"]
+const STYLES = [
+  "Minimal",
+  "Utility",
+  "Streetwear",
+  "Workwear",
+  "Technical",
+  "Casual",
+  "Smart Casual",
+  "Tailored",
+  "Classic",
+  "Rugged",
+  "Relaxed",
+  "Sporty",
+  "Preppy",
+  "Vintage",
+  "Avant-garde",
+  "Contemporary",
+]
+
 // What the model is told to judge by: the three scores, with the scale they
 // share, and what goes into each. COHESION, SILHOUETTE and STYLE are defined
 // in the words they're shown with in the app.
@@ -131,11 +153,15 @@ const REPLY_SHAPE = `Respond with ONLY valid JSON, no other text, in exactly thi
   "weaknesses": ["short phrase", "short phrase"],
   "suggestions": ["the change that would help most, and why", "the next one"],
   "whenToWear": "one sentence on the best occasion or setting for it",
+  "seasons": ["the seasons it suits best, from: ${SEASONS.join(", ")}"],
+  "occasions": ["the occasions it suits best, from: ${OCCASIONS.join(", ")}"],
+  "styles": ["its style, from: ${STYLES.join(", ")}"],
+  "tags": ["casual", "everyday"],
   "name": "a short, catchy 2-4 word name for the outfit",
   "description": "one sentence on the overall look"
 }
 
-Write each "why" before its "score", and let the score follow from it. Each "score" is a whole number from 1 to 10 on the scale above, judged on its own terms rather than copied from the others. "kind" is exactly one of the listed words. "strengths" and "weaknesses" have 2-3 short items each; "suggestions" has 1-3, most useful first.`
+Write each "why" before its "score", and let the score follow from it. Each "score" is a whole number from 1 to 10 on the scale above, judged on its own terms rather than copied from the others. "kind" is exactly one of the listed words. "strengths" and "weaknesses" have 2-3 short items each; "suggestions" has 1-3, most useful first. "seasons" has 1-3 and "occasions" and "styles" 1-2 each, best first, each spelled exactly as in its list; only what it genuinely suits best, not everything it could be worn for. "tags" is 2 short lowercase words or phrases (1-2 words each) someone would file it under, like "casual", "everyday", "layered", "date night", "monochrome".`
 
 type Reading = {
   scores: Record<ScoreKey, number>
@@ -145,6 +171,10 @@ type Reading = {
   weaknesses: string[]
   suggestions: string[]
   whenToWear: string
+  seasons: string[]
+  occasions: string[]
+  styles: string[]
+  tags: string[]
   name: string
   description: string
 }
@@ -182,6 +212,24 @@ function readReply(candidate: unknown): { reading: Reading } | { problems: strin
   if (weaknesses.length === 0) problems.push(`"weaknesses" was empty`)
   if (suggestions.length === 0) problems.push(`"suggestions" was empty`)
 
+  // Each kept only as spelled in its list, in the order given.
+  const pick = (value: unknown, options: string[], most: number) =>
+    list(value, 10)
+      .flatMap((entry) => options.find((option) => option.toLowerCase() === entry.toLowerCase()) ?? [])
+      .filter((entry, i, all) => all.indexOf(entry) === i)
+      .slice(0, most)
+  const seasons = pick(reply.seasons, SEASONS, 3)
+  const occasions = pick(reply.occasions, OCCASIONS, 2)
+  const styles = pick(reply.styles, STYLES, 2)
+  if (seasons.length === 0) problems.push(`"seasons" must have at least one of: ${SEASONS.join(", ")}`)
+  if (occasions.length === 0) problems.push(`"occasions" must have at least one of: ${OCCASIONS.join(", ")}`)
+  if (styles.length === 0) problems.push(`"styles" must have at least one of: ${STYLES.join(", ")}`)
+  const tags = list(reply.tags, 3)
+    .map((tag) => tag.toLowerCase())
+    .filter((tag) => tag.length <= 20)
+    .slice(0, 2)
+  if (tags.length === 0) problems.push(`"tags" must have 2 short words or phrases`)
+
   const whenToWear = text(reply.whenToWear)
   const name = text(reply.name).slice(0, 60)
   const description = text(reply.description)
@@ -190,7 +238,9 @@ function readReply(candidate: unknown): { reading: Reading } | { problems: strin
   }
 
   if (problems.length > 0) return { problems }
-  return { reading: { scores, scoreNotes, kind, strengths, weaknesses, suggestions, whenToWear, name, description } }
+  return {
+    reading: { scores, scoreNotes, kind, strengths, weaknesses, suggestions, whenToWear, seasons, occasions, styles, tags, name, description },
+  }
 }
 
 // The overall rating: the three scores' average, to one decimal place.

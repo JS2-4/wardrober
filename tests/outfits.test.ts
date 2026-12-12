@@ -216,6 +216,10 @@ describe("rating an outfit", () => {
     weaknesses: ["Flat colour"],
     suggestions: ["Add one contrasting piece, so the eye has somewhere to land."],
     whenToWear: "Cool weekends.",
+    seasons: ["Fall", "winter", "Monsoon"],
+    occasions: ["Daily", "School"],
+    styles: ["Streetwear"],
+    tags: ["Layered", "everyday"],
     name: "Layered Grey",
     description: "A relaxed layered look.",
   }
@@ -425,6 +429,65 @@ describe("rating an outfit", () => {
     // And if it goes while the rating is under way, the rating has nowhere to land.
     await t.action(internal.analyzeOutfit.analyzeOutfit, { id })
     expect(await t.run((ctx) => ctx.db.get(id))).toBeNull()
+  })
+
+  test("gives its season, occasion and style from the app's lists, and two tags", async () => {
+    answer()
+    const t = convexTest(schema, modules)
+    const id = await layeredOutfit(t)
+    const guide = requests[0].texts.at(-1)!
+    expect(guide).toContain('"seasons": ["the seasons it suits best, from: Spring, Summer, Fall, Winter"]')
+    expect(guide).toContain('"tags" is 2 short lowercase words')
+    // Spelled as in its list ("winter" is Winter), and what isn't on it left out.
+    expect(await t.query(api.outfits.getOutfit, { device: A, id })).toMatchObject({
+      seasons: ["Fall", "Winter"],
+      occasions: ["Daily", "School"],
+      styles: ["Streetwear"],
+      tags: ["layered", "everyday"],
+    })
+  })
+
+  test("asks again without a season, occasion, style or tags", async () => {
+    answer()
+    replies = [{ ...reply, seasons: ["Monsoon"], tags: [] }, reply]
+    const t = convexTest(schema, modules)
+    await layeredOutfit(t)
+    expect(requests).toHaveLength(2)
+    expect(requests[1].texts.at(-1)).toContain('"seasons" must have at least one of')
+    expect(requests[1].texts.at(-1)).toContain('"tags" must have 2 short words')
+  })
+
+  test("tags changed on its page are kept, through a new rating", async () => {
+    answer()
+    const t = convexTest(schema, modules)
+    const id = await layeredOutfit(t)
+    await t.mutation(api.outfits.setTags, { device: A, id, tags: ["  Date   Night ", "date night", "layered", ""] })
+    expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.tags).toEqual(["date night", "layered"])
+    replies = [{ ...reply, tags: ["other", "words"] }]
+    await t.mutation(api.outfits.requestAnalysis, { device: A, id })
+    await runScheduled(t)
+    expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.tags).toEqual(["date night", "layered"])
+    await expect(t.mutation(api.outfits.setTags, { device: B, id, tags: ["mine"] })).rejects.toThrow("Outfit not found")
+  })
+
+  test("the pencil changes its pieces: the same outfit, rated and pictured again", async () => {
+    answer()
+    const t = convexTest(schema, modules)
+    const c = await closet(t)
+    const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
+    await runScheduled(t)
+    await t.mutation(api.outfits.toggleFavorite, { device: A, id })
+    await t.mutation(api.outfits.updateOutfit, { device: A, id, ...basics(c), jacketId: c.jacket, accessoryIds: [c.hat] })
+    const updated = await t.query(api.outfits.getOutfit, { device: A, id })
+    expect(updated?.pieces.map((piece) => piece.code)).toEqual(["SH-01", "PA-01", "SO-01", "OU-02", "AC-01"])
+    expect(updated).toMatchObject({ analyzing: true, favorite: true })
+    expect(updated?.lookJob).toBeDefined()
+    await runScheduled(t)
+    expect(requests).toHaveLength(2)
+    // The same rules as saving one.
+    await expect(t.mutation(api.outfits.updateOutfit, { device: A, id, ...basics(c), shoesId: undefined, accessoryIds: [] })).rejects.toThrow("Pick a shirt, pants and footwear first")
+    await expect(t.mutation(api.outfits.updateOutfit, { device: A, id, ...basics(c), accessoryIds: [c.shirt] })).rejects.toThrow("doesn't go in that part")
+    await expect(t.mutation(api.outfits.updateOutfit, { device: B, id, ...basics(c), accessoryIds: [] })).rejects.toThrow("Outfit not found")
   })
 })
 

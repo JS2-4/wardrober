@@ -172,6 +172,7 @@ async function piecesOf(ctx: QueryCtx, owner: string, outfit: Doc<"outfits">) {
       subcategory: item.subcategory,
       code: item.code,
       name: item.name,
+      brand: item.brand,
       slot: slotted[i].slot,
       frontImageId: item.frontImageId,
       frontImageUrl: item.frontImageId ? await ctx.storage.getUrl(item.frontImageId) : null,
@@ -230,40 +231,55 @@ const SLOT_CATEGORIES = {
   jacketId: "OUTERWEAR",
 } as const
 
+// The pieces an outfit is made of, as the builder sends them.
+const pieceArgs = {
+  shirtId: v.optional(v.id("items")),
+  pantsId: v.optional(v.id("items")),
+  shoesId: v.optional(v.id("items")),
+  hoodieId: v.optional(v.id("items")),
+  jacketId: v.optional(v.id("items")),
+  accessoryIds: v.array(v.id("items")),
+}
+type Pieces = {
+  shirtId?: Id<"items">
+  pantsId?: Id<"items">
+  shoesId?: Id<"items">
+  hoodieId?: Id<"items">
+  jacketId?: Id<"items">
+  accessoryIds: Id<"items">[]
+}
+
+// Throws unless the pieces make an outfit: at least a shirt, pants and
+// footwear, each of this closet, of the part it's in, and none twice.
+async function checkPieces(ctx: QueryCtx, owner: string, args: Pieces): Promise<void> {
+  // The builder won't offer to save without them either; this is for
+  // anything that asks anyway.
+  if (!args.shirtId || !args.pantsId || !args.shoesId) {
+    throw new ConvexError("Pick a shirt, pants and footwear first")
+  }
+  const wanted: { id: Id<"items">; category: string }[] = []
+  for (const [field, category] of Object.entries(SLOT_CATEGORIES)) {
+    const id = args[field as keyof typeof SLOT_CATEGORIES]
+    if (id) wanted.push({ id, category })
+  }
+  for (const id of args.accessoryIds) wanted.push({ id, category: "ACCESSORIES" })
+
+  const seen = new Set<string>()
+  for (const { id, category } of wanted) {
+    const piece = await pieceOf(ctx, owner, id)
+    if (!piece) throw new ConvexError("That piece isn't in this closet")
+    if (piece.category !== category) throw new ConvexError("That piece doesn't go in that part of an outfit")
+    if (seen.has(id)) throw new ConvexError("An outfit can't hold the same piece twice")
+    seen.add(id)
+  }
+}
+
 export const createOutfit = mutation({
-  args: {
-    device: v.string(),
-    shirtId: v.optional(v.id("items")),
-    pantsId: v.optional(v.id("items")),
-    shoesId: v.optional(v.id("items")),
-    hoodieId: v.optional(v.id("items")),
-    jacketId: v.optional(v.id("items")),
-    accessoryIds: v.array(v.id("items")),
-  },
+  args: { device: v.string(), ...pieceArgs },
   returns: v.id("outfits"),
   handler: async (ctx, args) => {
     const owner = ownerOf(args.device)
-    // An outfit is at least a shirt, pants and footwear. The builder won't
-    // offer to save without them either; this is for anything that asks
-    // anyway.
-    if (!args.shirtId || !args.pantsId || !args.shoesId) {
-      throw new ConvexError("Pick a shirt, pants and footwear first")
-    }
-    const wanted: { id: Id<"items">; category: string }[] = []
-    for (const [field, category] of Object.entries(SLOT_CATEGORIES)) {
-      const id = args[field as keyof typeof SLOT_CATEGORIES]
-      if (id) wanted.push({ id, category })
-    }
-    for (const id of args.accessoryIds) wanted.push({ id, category: "ACCESSORIES" })
-
-    const seen = new Set<string>()
-    for (const { id, category } of wanted) {
-      const piece = await pieceOf(ctx, owner, id)
-      if (!piece) throw new ConvexError("That piece isn't in this closet")
-      if (piece.category !== category) throw new ConvexError("That piece doesn't go in that part of an outfit")
-      if (seen.has(id)) throw new ConvexError("An outfit can't hold the same piece twice")
-      seen.add(id)
-    }
+    await checkPieces(ctx, owner, args)
     const id = await ctx.db.insert("outfits", {
       owner,
       shirtId: args.shirtId,
@@ -279,6 +295,54 @@ export const createOutfit = mutation({
     await startAnalysis(ctx, id)
     await startLook(ctx, id)
     return id
+  },
+})
+
+// The pencil on an outfit's page: its pieces changed in the builder. It's
+// the same outfit (its tags, favourite and wear stay), rated and pictured
+// again for what it's made of now.
+export const updateOutfit = mutation({
+  args: { device: v.string(), id: v.id("outfits"), ...pieceArgs },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
+    const outfit = await ctx.db.get(args.id)
+    if (!owns(outfit, owner)) throw new ConvexError("Outfit not found")
+    await checkPieces(ctx, owner, args)
+    await ctx.db.patch("outfits", args.id, {
+      shirtId: args.shirtId,
+      pantsId: args.pantsId,
+      shoesId: args.shoesId,
+      hoodieId: args.hoodieId,
+      jacketId: args.jacketId,
+      accessoryIds: args.accessoryIds,
+    })
+    for (const job of [outfit.lookJob, outfit.analysisJob]) {
+      if (job && (await ctx.db.system.get("_scheduled_functions", job))?.state.kind === "pending") {
+        await ctx.scheduler.cancel(job)
+      }
+    }
+    await startAnalysis(ctx, args.id)
+    await startLook(ctx, args.id)
+    return null
+  },
+})
+
+// The tags on an outfit's page, as changed there: + adds one, tapping one
+// takes it off. Up to eight, each up to 20 characters, no repeats.
+export const setTags = mutation({
+  args: { device: v.string(), id: v.id("outfits"), tags: v.array(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const outfit = await ctx.db.get(args.id)
+    if (!owns(outfit, ownerOf(args.device))) throw new ConvexError("Outfit not found")
+    const tags: string[] = []
+    for (const raw of args.tags) {
+      const tag = raw.replace(/\s+/g, " ").trim().toLowerCase().slice(0, 20)
+      if (tag && !tags.includes(tag)) tags.push(tag)
+    }
+    await ctx.db.patch("outfits", args.id, { tags: tags.slice(0, 8), tagsEdited: true })
+    return null
   },
 })
 
@@ -512,14 +576,21 @@ export const saveOutfitAnalysis = internalMutation({
     weaknesses: v.array(v.string()),
     suggestions: v.array(v.string()),
     whenToWear: v.string(),
+    seasons: v.array(v.string()),
+    occasions: v.array(v.string()),
+    styles: v.array(v.string()),
+    tags: v.array(v.string()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { id, ...analysis } = args
+    const { id, tags, ...analysis } = args
+    const outfit = await ctx.db.get(id)
     // Deleted while it was being rated.
-    if (!(await ctx.db.get(id))) return null
+    if (!outfit) return null
     await ctx.db.patch("outfits", id, {
       ...analysis,
+      // Tags changed on its page are yours, and stay.
+      ...(outfit.tagsEdited ? {} : { tags }),
       // What a rating from before the three scores left behind.
       ratingBreakdown: undefined,
       biggestStrength: undefined,

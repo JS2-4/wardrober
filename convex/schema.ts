@@ -251,6 +251,15 @@ export default defineSchema({
     biggestWeakness: v.optional(v.string()),
     highestImpactImprovement: v.optional(v.string()),
     whenToWear: v.optional(v.string()),
+    // The outfit page's SEASON, OCCASION and STYLE, each from a fixed list
+    // (convex/analyzeOutfit.ts), filled in when it's rated.
+    seasons: v.optional(v.array(v.string())),
+    occasions: v.optional(v.array(v.string())),
+    styles: v.optional(v.array(v.string())),
+    // Its tags (CASUAL, EVERYDAY...): two from its rating, until they've been
+    // changed on its page (tagsEdited), after which a new rating leaves them.
+    tags: v.optional(v.array(v.string())),
+    tagsEdited: v.optional(v.boolean()),
     analyzedAt: v.optional(v.number()),
     // The latest request to rate it, which runs as soon as the outfit is
     // saved, and why it failed if it did. Its page shows ANALYZING while the
