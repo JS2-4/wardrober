@@ -10,14 +10,16 @@ import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
 import type { FunctionReturnType } from "convex/server"
 import { Tips } from "@/components/Tips"
+import { TagPicker } from "../TagPicker"
+import { MOST_TAGS } from "@/convex/outfitTags"
 import {
   AddIcon,
-  BookmarkIcon,
   CheckIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CloseIcon,
   CopyIcon,
+  HeartIcon,
   MinusIcon,
   PencilIcon,
   TrashIcon,
@@ -203,12 +205,14 @@ export default function OutfitDetailPage() {
         </section>
 
         <section className="flex flex-col gap-7 px-5 pb-32 lg:no-scrollbar lg:flex-1 lg:overflow-y-auto lg:px-14 lg:pt-10 lg:pb-14">
-          {/* Name, what it is, and its tags. */}
-          <div className="animate-fade-in-up flex flex-col gap-3 lg:max-w-[900px]">
+          {/* Name, what it is, and its tags. Raised over what follows, for
+              the list the + on its tags opens (TagPicker), which hangs down
+              over it. */}
+          <div className="animate-fade-in-up relative z-20 flex flex-col gap-3 lg:max-w-[900px]">
             <p className={label}>OUTFIT</p>
             <div className="flex items-start justify-between gap-4">
               <h1 className="text-[26px] leading-tight tracking-wide lg:text-[40px] lg:font-light">{title}</h1>
-              {/* The bookmark: FAVORITES on the outfits page. */}
+              {/* The heart: FAVORITES on the outfits page, as on its card. */}
               <button
                 type="button"
                 onClick={() => toggleFavorite({ id }).catch((error) => console.error(error))}
@@ -216,7 +220,7 @@ export default function OutfitDetailPage() {
                 aria-pressed={outfit.favorite === true}
                 className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-black/15 transition-colors hover:border-black/40 dark:border-white/15 dark:hover:border-white/40"
               >
-                <BookmarkIcon filled={outfit.favorite === true} className="h-5 w-5" />
+                <HeartIcon filled={outfit.favorite === true} className="h-5 w-5" />
               </button>
             </div>
             {outfit.description ? (
@@ -520,24 +524,17 @@ function Viewer({ outfit, title }: { outfit: Outfit; title: string }) {
   )
 }
 
-// The outfit's tags. + adds one; a tag pressed shows its ×, and pressed
-// again comes off (on a wide screen the × shows on hover too).
+// The outfit's tags. + opens the list to search, with OTHER for a tag of
+// your own (TagPicker); a tag pressed shows its ×, and pressed again comes
+// off (on a wide screen the × shows on hover too).
 function Tags({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) => void }) {
   const [picked, setPicked] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
-  const [typed, setTyped] = useState("")
   const chip =
     "flex h-9 items-center gap-1.5 rounded-full border border-black/20 px-4 text-[11px] tracking-[0.15em] uppercase transition-colors dark:border-white/25"
 
-  function add() {
-    const tag = typed.trim()
-    if (tag) onChange([...tags, tag])
-    setTyped("")
-    setAdding(false)
-  }
-
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="relative flex flex-wrap items-center gap-2">
       {tags.map((tag) => (
         <button
           key={tag}
@@ -556,37 +553,31 @@ function Tags({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) =
           <CloseIcon className={`h-3 w-3 ${picked === tag ? "block" : "hidden lg:group-hover:block"}`} />
         </button>
       ))}
-      {adding ? (
-        <input
-          autoFocus
-          value={typed}
-          maxLength={20}
-          aria-label="New tag"
-          placeholder="TAG"
-          onChange={(e) => setTyped(e.target.value)}
-          onBlur={add}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") add()
-            if (e.key === "Escape") {
-              // Only closes the box, not the page.
-              e.preventDefault()
-              setTyped("")
-              setAdding(false)
-            }
+      {tags.length < MOST_TAGS && (
+        <button
+          type="button"
+          onClick={() => setAdding((open) => !open)}
+          aria-label="Add a tag"
+          aria-expanded={adding}
+          data-tag-picker-toggle
+          className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
+            adding
+              ? "border-black/60 dark:border-white/70"
+              : "border-black/20 hover:border-black/45 dark:border-white/25 dark:hover:border-white/50"
+          }`}
+        >
+          <AddIcon className="h-4 w-4" />
+        </button>
+      )}
+      {adding && (
+        <TagPicker
+          tags={tags}
+          onAdd={(tag) => {
+            onChange([...tags, tag.toLowerCase()])
+            setAdding(false)
           }}
-          className={`${chip} w-32 bg-transparent outline-none placeholder:text-black/30 dark:placeholder:text-white/30`}
+          onClose={() => setAdding(false)}
         />
-      ) : (
-        tags.length < 8 && (
-          <button
-            type="button"
-            onClick={() => setAdding(true)}
-            aria-label="Add a tag"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-black/20 transition-colors hover:border-black/45 dark:border-white/25 dark:hover:border-white/50"
-          >
-            <AddIcon className="h-4 w-4" />
-          </button>
-        )
       )}
     </div>
   )

@@ -13,6 +13,7 @@ import { ownerOf, owns } from "./device"
 import { ALLOWANCE_USED } from "./enhance"
 import { isDailyLimit } from "./aiBudget"
 import { deleteFiles } from "./files"
+import { LONGEST_TAG, MOST_TAGS } from "./outfitTags"
 
 // A piece as one closet sees it: missing if it's been deleted, or if it's
 // another device's. An outfit only ever shows pieces from its own closet.
@@ -320,15 +321,15 @@ export const setTags = mutation({
     if (!owns(outfit, ownerOf(args.device))) throw new ConvexError("Outfit not found")
     const tags: string[] = []
     for (const raw of args.tags) {
-      const tag = raw.replace(/\s+/g, " ").trim().toLowerCase().slice(0, 20)
+      const tag = raw.replace(/\s+/g, " ").trim().toLowerCase().slice(0, LONGEST_TAG)
       if (tag && !tags.includes(tag)) tags.push(tag)
     }
-    await ctx.db.patch("outfits", args.id, { tags: tags.slice(0, 8), tagsEdited: true })
+    await ctx.db.patch("outfits", args.id, { tags: tags.slice(0, MOST_TAGS), tagsEdited: true })
     return null
   },
 })
 
-// The bookmark on an outfit: FAVORITES on the outfits page.
+// The heart on an outfit: FAVORITES on the outfits page.
 export const toggleFavorite = mutation({
   args: { device: v.string(), id: v.id("outfits") },
   returns: v.null(),

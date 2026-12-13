@@ -223,7 +223,7 @@ describe("rating an outfit", () => {
     seasons: ["Fall", "winter", "Monsoon"],
     occasions: ["Daily", "School"],
     styles: ["Streetwear"],
-    tags: ["Layered", "everyday"],
+    tags: ["streetwear", "Utility", "layered", "Minimalist", "Retro"],
     name: "Layered Grey",
     description: "A relaxed layered look.",
   }
@@ -435,19 +435,21 @@ describe("rating an outfit", () => {
     expect(await t.run((ctx) => ctx.db.get(id))).toBeNull()
   })
 
-  test("gives its season, occasion and style from the app's lists, and two tags", async () => {
+  test("gives its season, occasion, style and up to three tags from the app's lists", async () => {
     answer()
     const t = convexTest(schema, modules)
     const id = await layeredOutfit(t)
     const guide = requests[0].texts.at(-1)!
     expect(guide).toContain('"seasons": ["the seasons it suits best, from: Spring, Summer, Fall, Winter"]')
-    expect(guide).toContain('"tags" is 2 short lowercase words')
-    // Spelled as in its list ("winter" is Winter), and what isn't on it left out.
+    expect(guide).toContain('"tags": ["the tags someone would file it under, from: Minimalist, Streetwear, Utility, Techwear,')
+    expect(guide).toContain('"tags" has 1-3 from its list')
+    // Spelled as in its list ("winter" is Winter), and what isn't on it left
+    // out; tags kept lowercase, and no more than three.
     expect(await t.query(api.outfits.getOutfit, { device: A, id })).toMatchObject({
       seasons: ["Fall", "Winter"],
       occasions: ["Daily", "School"],
       styles: ["Streetwear"],
-      tags: ["layered", "everyday"],
+      tags: ["streetwear", "utility", "minimalist"],
     })
   })
 
@@ -458,7 +460,7 @@ describe("rating an outfit", () => {
     await layeredOutfit(t)
     expect(requests).toHaveLength(2)
     expect(requests[1].texts.at(-1)).toContain('"seasons" must have at least one of')
-    expect(requests[1].texts.at(-1)).toContain('"tags" must have 2 short words')
+    expect(requests[1].texts.at(-1)).toContain('"tags" must have at least one of: Minimalist, Streetwear')
   })
 
   test("tags changed on its page are kept, through a new rating", async () => {
@@ -467,7 +469,7 @@ describe("rating an outfit", () => {
     const id = await layeredOutfit(t)
     await t.mutation(api.outfits.setTags, { device: A, id, tags: ["  Date   Night ", "date night", "layered", ""] })
     expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.tags).toEqual(["date night", "layered"])
-    replies = [{ ...reply, tags: ["other", "words"] }]
+    replies = [{ ...reply, tags: ["Retro", "Luxury"] }]
     await t.mutation(api.outfits.requestAnalysis, { device: A, id })
     await runScheduled(t)
     expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.tags).toEqual(["date night", "layered"])

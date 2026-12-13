@@ -10,10 +10,11 @@ import { OutfitModel } from "@/components/OutfitModel"
 import { FlatLay } from "@/components/FlatLay"
 import { useToday, wornWhen } from "./wear"
 import { Tips } from "@/components/Tips"
+import { HeartIcon } from "@/components/icons"
 
 // The outfits page: the outfits as cards, each its picture (its pieces laid
 // out flat, components/FlatLay.tsx) over its name and how many pieces it has,
-// in four tabs. FAVORITES are the bookmarked ones; COLLECTIONS are grouped
+// in four tabs. FAVORITES are the hearted ones; COLLECTIONS are grouped
 // by the style their analysis gave them; RECENTLY WORN are the ones you've
 // pressed WORE IT TODAY on, last worn first.
 type Tab = "ALL" | "FAVORITES" | "COLLECTIONS" | "WORN"
@@ -27,14 +28,6 @@ const TABS: { key: Tab; label: string }[] = [
 
 type Outfit = NonNullable<ReturnType<typeof useDeviceQuery<typeof api.outfits.getAllOutfits>>>[number]
 
-function BookmarkIcon({ filled }: { filled: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden className="h-5 w-5">
-      <path d="M6.5 3.5h11v17L12 16.2l-5.5 4.3v-17z" />
-    </svg>
-  )
-}
-
 // What a tab with nothing in it says, and how to change that.
 function EmptyTab({ title, hint }: { title: string; hint: string }) {
   return (
@@ -45,12 +38,19 @@ function EmptyTab({ title, hint }: { title: string; hint: string }) {
   )
 }
 
+// An outfit's card, made like a closet tile (app/closetTiles.tsx): its
+// picture, with its ••• menu (EDIT, COPY, DELETE) at the top right, and its
+// name, how many pieces it has (or when it was worn) and its heart below.
+// A <div> with Links inside rather than one Link, so the ••• and the heart
+// are buttons beside the links and not inside one.
 function OutfitCard({
   outfit,
   index,
   subtitle,
   deleteMode,
   pendingDelete,
+  menuOpen,
+  onMenu,
   onDelete,
   onFavorite,
 }: {
@@ -59,10 +59,13 @@ function OutfitCard({
   subtitle: string
   deleteMode: boolean
   pendingDelete: boolean
+  menuOpen: boolean
+  onMenu: (open: boolean) => void
   onDelete: () => void
   onFavorite: () => void
 }) {
   const name = outfit.name ?? "Untitled outfit"
+  const href = `/outfits/${outfit._id}`
   // ?? []: for the moment between the site updating and the server
   // (convex/outfits.ts) sending each outfit's pieces with it.
   const pieces = outfit.pieces ?? []
@@ -70,64 +73,134 @@ function OutfitCard({
   // outfit's confirm dialog is open (moving the mouse toward the dialog would
   // otherwise drop :hover), hover-only in delete mode, and inert otherwise.
   const overlay = pendingDelete ? "opacity-100" : deleteMode ? "opacity-0 group-hover:opacity-100" : "pointer-events-none opacity-0"
+  const menuItem =
+    "block w-full px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
   return (
-    <Link
-      href={`/outfits/${outfit._id}`}
-      className="group relative animate-fade-in-up flex flex-col rounded-xl border border-black/10 bg-white p-2.5 transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] dark:border-white/10 dark:bg-[#0e0e0e]"
-      style={{ animationDelay: `${index * 50}ms` }}
-    >
-      {/* The stage, on the page's own colours like a closet tile: the
-          outfit's pieces laid out flat (components/FlatLay.tsx). Without a
-          photo of any of them, the builder's drawing, faint. */}
-      <div className="tile-spotlight relative aspect-[4/5] overflow-hidden rounded-lg bg-black/[0.02] dark:bg-white/[0.02]">
-        {pieces.some((piece) => piece.frontImageUrl) ? (
-          <div className="animate-fade-in absolute inset-[4%]">
-            <FlatLay pieces={pieces} label={name} />
-          </div>
-        ) : (
-          <div className="flex h-full items-center justify-center py-[5%] opacity-35 dark:invert">
-            <OutfitModel lit={null} worn={() => false} label="" className="h-full" />
-          </div>
+    <>
+      <div
+        /* z-35 while its menu is open: above the click catcher beside it,
+           so the menu stays clickable, and under the dialogs. */
+        className={`group relative animate-fade-in-up flex flex-col rounded-xl border border-black/10 bg-white p-2.5 transition-transform duration-150 hover:scale-[1.02] dark:border-white/10 dark:bg-[#0e0e0e] ${
+          menuOpen ? "z-35" : ""
+        }`}
+        style={{ animationDelay: `${index * 50}ms` }}
+      >
+        {!deleteMode && (
+          <button
+            type="button"
+            onClick={() => onMenu(!menuOpen)}
+            aria-label={`Options for ${name}`}
+            aria-expanded={menuOpen}
+            className="absolute right-4 top-4 z-30 flex h-7 w-7 items-center justify-center rounded-full text-black/45 transition-colors duration-150 hover:bg-black/5 hover:text-black dark:text-white/45 dark:hover:bg-white/10 dark:hover:text-white"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+              <circle cx="5" cy="12" r="1.6" />
+              <circle cx="12" cy="12" r="1.6" />
+              <circle cx="19" cy="12" r="1.6" />
+            </svg>
+          </button>
         )}
+
+        {menuOpen && (
+          <>
+            {/* The catcher's part over this card, which is raised above the
+                rest: a click on its picture, name or heart closes the menu
+                too, rather than acting. */}
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-hidden
+              onClick={() => onMenu(false)}
+              className="fixed inset-0 z-30 cursor-default"
+            />
+            <div className="absolute right-4 top-12 z-40 w-32 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
+              {/* EDIT changes its pieces in the builder; COPY makes a new
+                  outfit from them; as the pencil and copy on its page. */}
+              <Link href={`/outfits/new?edit=${outfit._id}`} onClick={() => onMenu(false)} className={menuItem}>
+                EDIT
+              </Link>
+              <Link href={`/outfits/new?copy=${outfit._id}`} onClick={() => onMenu(false)} className={menuItem}>
+                COPY
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  onMenu(false)
+                  onDelete()
+                }}
+                className="block w-full px-3 py-2 text-left text-xs tracking-widest text-red-500 hover:bg-red-500/10"
+              >
+                DELETE
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* The stage, on the page's own colours like a closet tile: the
+            outfit's pieces laid out flat (components/FlatLay.tsx). Without a
+            photo of any of them, the builder's drawing, faint. */}
+        <Link
+          href={href}
+          className="tile-spotlight relative block aspect-[4/5] overflow-hidden rounded-lg bg-black/[0.02] dark:bg-white/[0.02]"
+        >
+          {pieces.some((piece) => piece.frontImageUrl) ? (
+            <div className="animate-fade-in absolute inset-[4%]">
+              <FlatLay pieces={pieces} label={name} />
+            </div>
+          ) : (
+            <div className="flex h-full items-center justify-center py-[5%] opacity-35 dark:invert">
+              <OutfitModel lit={null} worn={() => false} label="" className="h-full" />
+            </div>
+          )}
+        </Link>
+
+        <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5 pt-4">
+          <Link href={href} className="min-w-0">
+            <p className="truncate text-[12px] uppercase tracking-[0.15em] sm:text-[13px]">{name}</p>
+            <p className="mt-1.5 text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">{subtitle}</p>
+          </Link>
+          {/* The closet's heart: filled is a favourite. */}
+          <button
+            type="button"
+            onClick={onFavorite}
+            aria-label={outfit.favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
+            aria-pressed={outfit.favorite === true}
+            className={`shrink-0 transition-colors duration-150 ${
+              outfit.favorite
+                ? "text-black dark:text-white"
+                : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
+            }`}
+          >
+            <HeartIcon filled={outfit.favorite === true} className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Delete affordance. pointer-events-none rather than `disabled` when
+            delete mode is off, so it never gets in the way of the card. */}
         <button
           type="button"
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            onFavorite()
-          }}
-          aria-label={outfit.favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
-          aria-pressed={outfit.favorite === true}
-          className="absolute right-1.5 top-1.5 z-[1] flex h-9 w-9 items-center justify-center rounded-full text-black/60 transition-colors hover:text-black dark:text-white/85 dark:hover:text-white"
+          tabIndex={deleteMode ? 0 : -1}
+          onClick={onDelete}
+          aria-label={`Delete ${name}`}
+          className={`absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-white/80 transition-opacity duration-150 ease-out dark:bg-black/80 ${overlay}`}
         >
-          <BookmarkIcon filled={outfit.favorite === true} />
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-12 w-12 text-neutral-700 dark:text-white">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-8 0v12a2 2 0 002 2h6a2 2 0 002-2V7H8z" />
+          </svg>
         </button>
       </div>
-
-      <div className="px-1.5 pb-1.5 pt-4">
-        <p className="truncate text-[12px] uppercase tracking-[0.15em] sm:text-[13px]">{name}</p>
-        <p className="mt-1.5 text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">{subtitle}</p>
-      </div>
-
-      {/* Delete affordance. pointer-events-none rather than `disabled` when
-          delete mode is off: a disabled button swallows the click instead of
-          letting it through to the card's link. */}
-      <button
-        type="button"
-        tabIndex={deleteMode ? 0 : -1}
-        onClick={(e) => {
-          e.preventDefault()
-          e.stopPropagation()
-          onDelete()
-        }}
-        aria-label={`Delete ${name}`}
-        className={`absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-white/80 transition-opacity duration-150 ease-out dark:bg-black/80 ${overlay}`}
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-12 w-12 text-neutral-700 dark:text-white">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-8 0v12a2 2 0 002 2h6a2 2 0 002-2V7H8z" />
-        </svg>
-      </button>
-    </Link>
+      {menuOpen && (
+        /* The rest of the screen's catcher, beside the card rather than in
+           it: the card keeps the transform its entrance ends on, which a
+           fixed child's inset-0 is measured from (see app/closetTiles.tsx). */
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={() => onMenu(false)}
+          className="fixed inset-0 z-30 cursor-default"
+        />
+      )}
+    </>
   )
 }
 
@@ -216,6 +289,8 @@ export default function OutfitsPage() {
   // rapid clicks in a row. Same technique as the closet page's trash button.
   const [trashPressCount, setTrashPressCount] = useState(0)
   const [outfitPendingDelete, setOutfitPendingDelete] = useState<Outfit | null>(null)
+  // The card whose ••• menu is open, if any: one at a time.
+  const [menuFor, setMenuFor] = useState<string | null>(null)
   const [isDeletingOutfit, setIsDeletingOutfit] = useState(false)
 
   async function handleConfirmDelete() {
@@ -247,6 +322,8 @@ export default function OutfitsPage() {
           subtitle={subtitle(outfit)}
           deleteMode={deleteMode}
           pendingDelete={outfitPendingDelete?._id === outfit._id}
+          menuOpen={menuFor === outfit._id}
+          onMenu={(open) => setMenuFor(open ? outfit._id : null)}
           onDelete={() => setOutfitPendingDelete(outfit)}
           onFavorite={() => toggleFavorite({ id: outfit._id }).catch((error) => console.error(error))}
         />
@@ -259,7 +336,7 @@ export default function OutfitsPage() {
       const favorites = newestFirst.filter((outfit) => outfit.favorite)
       return favorites.length > 0
         ? grid(favorites)
-        : <EmptyTab title="NO FAVORITES YET" hint="Tap the bookmark on an outfit to keep it here." />
+        : <EmptyTab title="NO FAVORITES YET" hint="Tap the heart on an outfit to keep it here." />
     }
     if (tab === "COLLECTIONS") {
       // By the style the analysis gave each outfit (convex/analyzeOutfit.ts),

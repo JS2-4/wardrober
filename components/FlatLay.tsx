@@ -31,7 +31,7 @@ export function FlatLay({ pieces, label }: { pieces: FlatLayInput[]; label: stri
 
   return (
     // isolate: its pieces are stacked among themselves, under anything over it
-    // (the bookmark on an outfit's card).
+    // (the ••• on an outfit's card).
     <div role="img" aria-label={label} className="relative isolate h-full w-full">
       {placed.map((piece, i) => (
         <img

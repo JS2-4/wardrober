@@ -60,9 +60,14 @@ Built with Next.js, Convex and the Anthropic API.
   pieces. Pictures of the outfit on the model are paused for now (Settings
   shows SWITCH TO MODELS as COMING SOON); see below.
 - **Outfits page** in four tabs: ALL OUTFITS; FAVORITES, the ones you've
-  bookmarked; COLLECTIONS, grouped by the style their analysis gave them;
+  hearted; COLLECTIONS, grouped by the style their analysis gave them;
   and RECENTLY WORN, the ones you've pressed WORE IT TODAY on, which also
-  counts a wear for each piece.
+  counts a wear for each piece. Each card has a heart and a ••• menu (EDIT,
+  COPY, DELETE), like the closet's tiles.
+- **Tags** on each outfit, from a list of styles (Minimalist, Streetwear,
+  Utility, Techwear, Gorpcore and so on, `convex/outfitTags.ts`): its
+  analysis picks one to three, and the + on its page searches the list,
+  with OTHER at the bottom for a tag of your own.
 
 ## Stack
 

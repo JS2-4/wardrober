@@ -23,6 +23,7 @@ import type * as look from "../look.js";
 import type * as lookImages from "../lookImages.js";
 import type * as migrations from "../migrations.js";
 import type * as outfitModel from "../outfitModel.js";
+import type * as outfitTags from "../outfitTags.js";
 import type * as outfits from "../outfits.js";
 import type * as sample from "../sample.js";
 import type * as sizing from "../sizing.js";
@@ -51,6 +52,7 @@ declare const fullApi: ApiFromModules<{
   lookImages: typeof lookImages;
   migrations: typeof migrations;
   outfitModel: typeof outfitModel;
+  outfitTags: typeof outfitTags;
   outfits: typeof outfits;
   sample: typeof sample;
   sizing: typeof sizing;

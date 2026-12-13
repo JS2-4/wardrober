@@ -5,6 +5,7 @@ import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { messageOf, spendAi } from "./aiBudget"
+import { OUTFIT_TAGS } from "./outfitTags"
 
 // Rating an outfit is a matter of taste across several photos at once, which
 // is where a bigger model earns its keep, and outfits are rated far less often
@@ -156,12 +157,12 @@ const REPLY_SHAPE = `Respond with ONLY valid JSON, no other text, in exactly thi
   "seasons": ["the seasons it suits best, from: ${SEASONS.join(", ")}"],
   "occasions": ["the occasions it suits best, from: ${OCCASIONS.join(", ")}"],
   "styles": ["its style, from: ${STYLES.join(", ")}"],
-  "tags": ["casual", "everyday"],
+  "tags": ["the tags someone would file it under, from: ${OUTFIT_TAGS.join(", ")}"],
   "name": "a short, catchy 2-4 word name for the outfit",
   "description": "one sentence on the overall look"
 }
 
-Write each "why" before its "score", and let the score follow from it. Each "score" is a whole number from 1 to 10 on the scale above, judged on its own terms rather than copied from the others. "kind" is exactly one of the listed words. "strengths" and "weaknesses" have 2-3 short items each; "suggestions" has 1-3, most useful first. "seasons" has 1-3 and "occasions" and "styles" 1-2 each, best first, each spelled exactly as in its list; only what it genuinely suits best, not everything it could be worn for. "tags" is 2 short lowercase words or phrases (1-2 words each) someone would file it under, like "casual", "everyday", "layered", "date night", "monochrome".`
+Write each "why" before its "score", and let the score follow from it. Each "score" is a whole number from 1 to 10 on the scale above, judged on its own terms rather than copied from the others. "kind" is exactly one of the listed words. "strengths" and "weaknesses" have 2-3 short items each; "suggestions" has 1-3, most useful first. "seasons" has 1-3 and "occasions" and "styles" 1-2 each, best first, each spelled exactly as in its list; only what it genuinely suits best, not everything it could be worn for. "tags" has 1-3 from its list, best first, spelled exactly as listed: only the ones that clearly describe it.`
 
 type Reading = {
   scores: Record<ScoreKey, number>
@@ -224,11 +225,9 @@ function readReply(candidate: unknown): { reading: Reading } | { problems: strin
   if (seasons.length === 0) problems.push(`"seasons" must have at least one of: ${SEASONS.join(", ")}`)
   if (occasions.length === 0) problems.push(`"occasions" must have at least one of: ${OCCASIONS.join(", ")}`)
   if (styles.length === 0) problems.push(`"styles" must have at least one of: ${STYLES.join(", ")}`)
-  const tags = list(reply.tags, 3)
-    .map((tag) => tag.toLowerCase())
-    .filter((tag) => tag.length <= 20)
-    .slice(0, 2)
-  if (tags.length === 0) problems.push(`"tags" must have 2 short words or phrases`)
+  // Kept lowercase, as every tag is (convex/outfits.ts setTags).
+  const tags = pick(reply.tags, OUTFIT_TAGS, 3).map((tag) => tag.toLowerCase())
+  if (tags.length === 0) problems.push(`"tags" must have at least one of: ${OUTFIT_TAGS.join(", ")}`)
 
   const whenToWear = text(reply.whenToWear)
   const name = text(reply.name).slice(0, 60)

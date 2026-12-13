@@ -84,7 +84,7 @@ const WORN_CENTER_WITH_SIDE = 36
 const SIDE_LEFT = 62
 const SIDE_RIGHT = BOARD_W - EDGE
 // The side column starts a little way down, clear of the corner an outfit's
-// card has its bookmark in.
+// card has its ••• menu in.
 const SIDE_TOP = 12
 
 function kindOf(piece: FlatLayPiece): "shirt" | "inner" | "outer" | "pants" | "shoes" | "accessory" {
