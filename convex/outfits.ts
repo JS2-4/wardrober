@@ -31,9 +31,21 @@ async function running(ctx: QueryCtx, job: Id<"_scheduled_functions"> | undefine
   return state === "pending" || state === "inProgress"
 }
 
+// Whether outfits are pictured on the model (convex/look.ts). Off for now:
+// the pictures weren't coming out consistently enough, so an outfit is shown
+// as its pieces laid out flat instead (components/FlatLay.tsx), and Settings
+// has SWITCH TO MODELS as COMING SOON. Nothing's asked of Cloudflare while
+// it's off, and the pictures outfits already have are kept. To turn it back
+// on: npx convex env set OUTFIT_MODELS on
+export function modelsOn(): boolean {
+  return process.env.OUTFIT_MODELS === "on"
+}
+
 // Asks for the outfit's picture (convex/look.ts), in `delayMs`, and notes
 // the request so its page and the outfits page can say it's being made.
+// Nothing while pictures are off (modelsOn).
 async function startLook(ctx: MutationCtx, id: Id<"outfits">, delayMs = 0, reroll = false) {
+  if (!modelsOn()) return
   const job = await ctx.scheduler.runAfter(delayMs, internal.look.makeLook, reroll ? { id, reroll } : { id })
   await ctx.db.patch("outfits", id, { lookJob: job, lookError: undefined, lookFailedAt: undefined })
 }
@@ -86,55 +98,25 @@ export const getAllOutfits = query({
 
     return await Promise.all(
       outfits.map(async (outfit) => {
-        const [shirt, pants, shoes, hoodie, jacket] = await Promise.all([
-          pieceOf(ctx, owner, outfit.shirtId),
-          pieceOf(ctx, owner, outfit.pantsId),
-          pieceOf(ctx, owner, outfit.shoesId),
-          pieceOf(ctx, owner, outfit.hoodieId),
-          pieceOf(ctx, owner, outfit.jacketId),
-        ])
-
-        const [shirtImageUrl, pantsImageUrl, shoesImageUrl, hoodieImageUrl, jacketImageUrl] =
-          await Promise.all([
-            shirt?.frontImageId ? ctx.storage.getUrl(shirt.frontImageId) : null,
-            pants?.frontImageId ? ctx.storage.getUrl(pants.frontImageId) : null,
-            shoes?.frontImageId ? ctx.storage.getUrl(shoes.frontImageId) : null,
-            hoodie?.frontImageId ? ctx.storage.getUrl(hoodie.frontImageId) : null,
-            jacket?.frontImageId ? ctx.storage.getUrl(jacket.frontImageId) : null,
-          ])
-
-        // Accessories are a variable-length list rather than four named slots,
-        // so they resolve as an array. Only outfits built before accessories
-        // existed lack the field, hence the ?? [].
-        //
-        // Items are fetched first and URLs second, in two waves, rather than
-        // fetching and resolving each accessory in one pass — a deleted item
-        // comes back null from db.get, and asking storage for its file would
-        // throw rather than yield null. Nulls are dropped here so the grid
-        // never has to reason about holes in the list.
-        const accessories = await Promise.all(
-          (outfit.accessoryIds ?? []).map((id) => pieceOf(ctx, owner, id))
-        )
-        const accessoryImageUrls = (
-          await Promise.all(
-            accessories.map((accessory) =>
-              accessory?.frontImageId ? ctx.storage.getUrl(accessory.frontImageId) : null
-            )
-          )
-        ).filter((url): url is string => url !== null)
-
+        // Its pieces still in the closet, each with its photo and what it's
+        // worn as: what its card lays out (components/FlatLay.tsx).
+        const pieces = await piecesOf(ctx, owner, outfit)
+        const photoOf = (slot: string) => pieces.find((piece) => piece.slot === slot)?.frontImageUrl ?? null
         return {
           ...outfit,
-          shirtImageUrl,
-          pantsImageUrl,
-          shoesImageUrl,
-          hoodieImageUrl,
-          jacketImageUrl,
-          accessoryImageUrls,
+          pieces,
+          shirtImageUrl: photoOf("SHIRT"),
+          pantsImageUrl: photoOf("PANTS"),
+          shoesImageUrl: photoOf("FOOTWEAR"),
+          hoodieImageUrl: photoOf("OUTERWEAR 1"),
+          jacketImageUrl: photoOf("OUTERWEAR 2"),
+          accessoryImageUrls: pieces
+            .filter((piece) => piece.slot === "ACCESSORY")
+            .flatMap((piece) => (piece.frontImageUrl ? [piece.frontImageUrl] : [])),
           // What the outfits page counts: its pieces still in the closet.
-          pieceCount: [shirt, pants, shoes, hoodie, jacket, ...accessories].filter(Boolean).length,
-          // The outfit's picture, its icon on the outfits page, and whether
-          // one is on its way.
+          pieceCount: pieces.length,
+          // The outfit's model picture (paused for now: modelsOn), and
+          // whether one is on its way.
           ...(await lookStatus(ctx, outfit)),
         }
       })
@@ -457,7 +439,7 @@ export const makeMissingLooks = mutation({
   returns: v.number(),
   handler: async (ctx, args) => {
     const owner = ownerOf(args.device)
-    if (!cloudflareKeys()) return 0
+    if (!modelsOn() || !cloudflareKeys()) return 0
     const outfits = await ctx.db
       .query("outfits")
       .withIndex("by_owner", (q) => q.eq("owner", owner))

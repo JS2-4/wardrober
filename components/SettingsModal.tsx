@@ -182,10 +182,14 @@ function SettingSwitch({
   checked,
   onChange,
   labelledBy,
+  describedBy,
+  disabled = false,
 }: {
   checked: boolean
   onChange: (next: boolean) => void
   labelledBy: string
+  describedBy?: string
+  disabled?: boolean
 }) {
   return (
     <button
@@ -193,8 +197,10 @@ function SettingSwitch({
       role="switch"
       aria-checked={checked}
       aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40 ${
         checked ? "bg-black dark:bg-white" : "bg-black/15 dark:bg-white/15"
       }`}
     >
@@ -265,6 +271,29 @@ function SettingsModal({
           </div>
           <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
             GROUPS THE CLOSET BY TYPE, UNDER A HEADING EACH, HOWEVER IT&apos;S SORTED.
+          </p>
+        </div>
+
+        {/* Outfits on the model instead of laid out flat. Not ready yet
+            (convex/outfits.ts modelsOn), so it's here to say it's coming,
+            and can't be switched. */}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex flex-wrap items-center gap-2">
+              <span id="models-label" className="text-sm tracking-widest text-black/70 dark:text-white/70">
+                SWITCH TO MODELS
+              </span>
+              <span
+                id="models-soon"
+                className="rounded-full border border-black/15 px-2 py-0.5 text-[9px] tracking-widest text-black/50 dark:border-white/15 dark:text-white/50"
+              >
+                COMING SOON
+              </span>
+            </span>
+            <SettingSwitch checked={false} onChange={() => {}} labelledBy="models-label" describedBy="models-soon" disabled />
+          </div>
+          <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
+            SHOWS EACH OUTFIT ON A MODEL INSTEAD OF ITS PIECES LAID OUT FLAT.
           </p>
         </div>
 

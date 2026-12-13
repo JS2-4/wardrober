@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
-import { LOOK_BLEND } from "@/components/OutfitModel"
+import { FlatLay } from "@/components/FlatLay"
 import { useToday, wornWhen } from "../wear"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
@@ -23,8 +23,8 @@ import {
   TrashIcon,
 } from "@/components/icons"
 
-// An outfit's page. On a wide screen: the picture and its pieces on the
-// left, and on the right its name, tags, when it's for, its pieces, style
+// An outfit's page. On a wide screen: the picture (its pieces laid out flat,
+// components/FlatLay.tsx) and its pieces on the left, and on the right its name, tags, when it's for, its pieces, style
 // notes and strengths, then its rating. On a phone: one column, the picture
 // on top, the rating with OVERVIEW / SUGGESTIONS / WHEN TO WEAR below, and
 // WORE IT TODAY held at the bottom. The pencil changes its pieces in the
@@ -64,12 +64,11 @@ export default function OutfitDetailPage() {
   const router = useRouter()
   const id = params.id as Id<"outfits">
   const outfit = useDeviceQuery(api.outfits.getOutfit, { id })
-  // Both run on the server by themselves (an outfit is rated and pictured as
-  // soon as it's saved); these only ask for them again. While one's under way
-  // the outfit says so (analyzing, lookMaking), so the page shows it however
-  // it was started, and after a reload too.
+  // The rating runs on the server by itself (an outfit is rated as soon as
+  // it's saved); this only asks for it again. While it's under way the
+  // outfit says so (analyzing), so the page shows it however it was
+  // started, and after a reload too.
   const requestAnalysis = useDeviceMutation(api.outfits.requestAnalysis)
-  const requestLook = useDeviceMutation(api.outfits.requestLook)
   const toggleFavorite = useDeviceMutation(api.outfits.toggleFavorite)
   const setWornToday = useDeviceMutation(api.outfits.setWornToday)
   const setTags = useDeviceMutation(api.outfits.setTags)
@@ -77,7 +76,6 @@ export default function OutfitDetailPage() {
   const today = useToday()
   const [settingWorn, setSettingWorn] = useState(false)
   const [askedToAnalyze, setAskedToAnalyze] = useState(false)
-  const [askedForLook, setAskedForLook] = useState(false)
   const [phoneTab, setPhoneTab] = useState<Tab>("overview")
   const [wideTab, setWideTab] = useState<Tab>("weaknesses")
   const [confirmingDelete, setConfirmingDelete] = useState(false)
@@ -121,17 +119,6 @@ export default function OutfitDetailPage() {
     }
   }
 
-  async function handleLook() {
-    setAskedForLook(true)
-    try {
-      await requestLook({ id })
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setAskedForLook(false)
-    }
-  }
-
   async function handleDelete() {
     setDeleting(true)
     try {
@@ -155,7 +142,6 @@ export default function OutfitDetailPage() {
 
   const analyzing = askedToAnalyze || outfit.analyzing
   const wornToday = today > 0 && outfit.lastWornAt !== undefined && outfit.lastWornAt >= today
-  const makingLook = askedForLook || outfit.lookMaking
   const title = outfit.name ?? outfit.pieces.map((piece) => piece.code).join(" · ")
   const wornLine =
     outfit.lastWornAt !== undefined && today > 0
@@ -213,12 +199,7 @@ export default function OutfitDetailPage() {
           screen. */}
       <div className="no-scrollbar flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         <section className="flex shrink-0 flex-col items-center px-5 pb-6 lg:no-scrollbar lg:w-[44%] lg:justify-center lg:overflow-y-auto lg:border-r lg:border-black/10 lg:px-10 lg:py-8 dark:lg:border-white/10">
-          <Viewer
-            outfit={outfit}
-            title={title}
-            makingLook={makingLook}
-            onLook={handleLook}
-          />
+          <Viewer outfit={outfit} title={title} />
         </section>
 
         <section className="flex flex-col gap-7 px-5 pb-32 lg:no-scrollbar lg:flex-1 lg:overflow-y-auto lg:px-14 lg:pt-10 lg:pb-14">
@@ -442,21 +423,10 @@ export default function OutfitDetailPage() {
   )
 }
 
-// The picture of the outfit on the model, then each piece's photo, one at
-// a time: swiped through on a phone, or picked by the dots or the pieces
-// below it. The picture's stage is dark in both themes, as it's drawn in
-// light on dark and blends into what's behind it (LOOK_BLEND).
-function Viewer({
-  outfit,
-  title,
-  makingLook,
-  onLook,
-}: {
-  outfit: Outfit
-  title: string
-  makingLook: boolean
-  onLook: () => void
-}) {
+// The outfit laid out flat, then each piece's photo, one at a time: swiped
+// through on a phone, or picked by the dots or the pieces below it. On the
+// page's own colours, like the closet's tiles.
+function Viewer({ outfit, title }: { outfit: Outfit; title: string }) {
   const strip = useRef<HTMLDivElement>(null)
   const [slide, setSlide] = useState(0)
   const slides = 1 + outfit.pieces.length
@@ -476,25 +446,15 @@ function Viewer({
           const at = Math.round(el.scrollLeft / Math.max(1, el.clientWidth))
           if (at !== slide) setSlide(at)
         }}
-        className="no-scrollbar flex aspect-[4/5] w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden rounded-2xl bg-neutral-950 lg:max-h-[62vh]"
+        className="tile-spotlight no-scrollbar flex aspect-[4/5] w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden rounded-2xl bg-black/[0.02] lg:max-h-[62vh] dark:bg-white/[0.02]"
       >
         <div className="relative flex h-full w-full shrink-0 snap-center items-center justify-center">
-          {outfit.lookImageUrl ? (
-            <img
-              key={outfit.lookImageUrl}
-              src={outfit.lookImageUrl}
-              alt={`The model wearing ${title}`}
-              className={`animate-fade-in h-full w-full object-contain ${LOOK_BLEND}`}
-            />
+          {outfit.pieces.some((piece) => piece.frontImageUrl) ? (
+            <div className="animate-fade-in absolute inset-[5%]">
+              <FlatLay pieces={outfit.pieces} label={`The pieces of ${title}, laid out`} />
+            </div>
           ) : (
-            <span className={`text-xs tracking-widest text-white/40 ${makingLook ? "animate-pulse" : ""}`}>
-              {makingLook ? "GENERATING LOOK..." : "NO LOOK YET"}
-            </span>
-          )}
-          {makingLook && outfit.lookImageUrl && (
-            <span className="pointer-events-none absolute inset-x-0 bottom-4 animate-pulse text-center text-[10px] tracking-[0.2em] text-white/70">
-              GENERATING A NEW LOOK...
-            </span>
+            <span className="text-xs tracking-widest text-black/40 dark:text-white/40">NO PHOTOS YET</span>
           )}
         </div>
         {outfit.pieces.map((piece) => (
@@ -507,9 +467,9 @@ function Viewer({
             {piece.frontImageUrl ? (
               <img src={piece.frontImageUrl} alt={piece.name ?? piece.code} className="h-full w-full object-contain" />
             ) : (
-              <span className="text-xs text-white/30">{categoryDisplayName(piece.category)}</span>
+              <span className="text-xs text-black/30 dark:text-white/30">{categoryDisplayName(piece.category)}</span>
             )}
-            <span className="absolute inset-x-0 bottom-4 text-center text-[10px] tracking-[0.2em] text-white/60 uppercase">
+            <span className="absolute inset-x-0 bottom-4 text-center text-[10px] tracking-[0.2em] text-black/55 uppercase dark:text-white/60">
               {piece.name ?? piece.code}
             </span>
           </Link>
@@ -524,7 +484,7 @@ function Viewer({
             type="button"
             role="tab"
             aria-selected={slide === i}
-            aria-label={i === 0 ? "The look" : (outfit.pieces[i - 1].name ?? outfit.pieces[i - 1].code)}
+            aria-label={i === 0 ? "All the pieces" : (outfit.pieces[i - 1].name ?? outfit.pieces[i - 1].code)}
             onClick={() => show(i)}
             className={`h-[3px] rounded-full transition-all duration-300 ${
               slide === i ? "w-7 bg-black dark:bg-white" : "w-5 bg-black/20 dark:bg-white/25"
@@ -532,25 +492,6 @@ function Viewer({
           />
         ))}
       </div>
-
-      {/* The look's own controls, while it's showing. */}
-      {slide === 0 && (
-        <div className="flex flex-col items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onLook}
-            disabled={makingLook}
-            className="text-[10px] tracking-[0.2em] text-black/45 transition-colors hover:text-black disabled:opacity-50 dark:text-white/45 dark:hover:text-white"
-          >
-            {makingLook ? "GENERATING..." : outfit.lookError ? "TRY AGAIN" : outfit.lookImageUrl ? "REGENERATE LOOK" : "GENERATE LOOK"}
-          </button>
-          {outfit.lookError && !makingLook && (
-            <p role="alert" className="max-w-sm text-center text-[11px] leading-relaxed text-black/50 dark:text-white/50">
-              {outfit.lookError}
-            </p>
-          )}
-        </div>
-      )}
 
       {/* The pieces: each shows its photo above. */}
       <div className="no-scrollbar flex max-w-full gap-2.5 overflow-x-auto px-1 py-1 lg:flex-wrap lg:justify-center lg:gap-3 lg:overflow-visible">

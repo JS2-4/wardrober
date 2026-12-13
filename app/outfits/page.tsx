@@ -1,17 +1,18 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import MenuPanel from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon, TrashIcon } from "@/components/HeaderActionButton"
-import { LOOK_BLEND, OutfitModel } from "@/components/OutfitModel"
+import { OutfitModel } from "@/components/OutfitModel"
+import { FlatLay } from "@/components/FlatLay"
 import { useToday, wornWhen } from "./wear"
 import { Tips } from "@/components/Tips"
 
-// The outfits page: the outfits as cards, each its picture (the builder's
-// model wearing it, convex/look.ts) over its name and how many pieces it has,
+// The outfits page: the outfits as cards, each its picture (its pieces laid
+// out flat, components/FlatLay.tsx) over its name and how many pieces it has,
 // in four tabs. FAVORITES are the bookmarked ones; COLLECTIONS are grouped
 // by the style their analysis gave them; RECENTLY WORN are the ones you've
 // pressed WORE IT TODAY on, last worn first.
@@ -62,6 +63,9 @@ function OutfitCard({
   onFavorite: () => void
 }) {
   const name = outfit.name ?? "Untitled outfit"
+  // ?? []: for the moment between the site updating and the server
+  // (convex/outfits.ts) sending each outfit's pieces with it.
+  const pieces = outfit.pieces ?? []
   // Same three-state rule as the closet tiles: pinned visible while this
   // outfit's confirm dialog is open (moving the mouse toward the dialog would
   // otherwise drop :hover), hover-only in delete mode, and inert otherwise.
@@ -72,29 +76,18 @@ function OutfitCard({
       className="group relative animate-fade-in-up flex flex-col rounded-xl border border-black/10 bg-white p-2.5 transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] dark:border-white/10 dark:bg-[#0e0e0e]"
       style={{ animationDelay: `${index * 50}ms` }}
     >
-      {/* The stage: dark in both themes, as the picture is drawn in light on
-          dark, and it's what the picture blends into (LOOK_BLEND). In the
-          dark it's the card's own colour, so the card is all one piece. */}
-      <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-[#0e0e0e]">
-        {outfit.lookImageUrl ? (
-          // Keyed on the picture, so a new one fades in over the last.
-          <img
-            key={outfit.lookImageUrl}
-            src={outfit.lookImageUrl}
-            alt=""
-            className={`animate-fade-in h-full w-full object-contain ${LOOK_BLEND}`}
-          />
+      {/* The stage, on the page's own colours like a closet tile: the
+          outfit's pieces laid out flat (components/FlatLay.tsx). Without a
+          photo of any of them, the builder's drawing, faint. */}
+      <div className="tile-spotlight relative aspect-[4/5] overflow-hidden rounded-lg bg-black/[0.02] dark:bg-white/[0.02]">
+        {pieces.some((piece) => piece.frontImageUrl) ? (
+          <div className="animate-fade-in absolute inset-[4%]">
+            <FlatLay pieces={pieces} label={name} />
+          </div>
         ) : (
-          // Until it has its picture: the builder's drawing, faint, in the
-          // same place the figure will stand.
-          <div className="flex h-full items-center justify-center py-[5%] opacity-35 invert">
+          <div className="flex h-full items-center justify-center py-[5%] opacity-35 dark:invert">
             <OutfitModel lit={null} worn={() => false} label="" className="h-full" />
           </div>
-        )}
-        {outfit.lookMaking && (
-          <span className="pointer-events-none absolute inset-x-0 bottom-3 animate-pulse text-center text-[9px] tracking-[0.25em] text-white/70">
-            GENERATING LOOK
-          </span>
         )}
         <button
           type="button"
@@ -105,7 +98,7 @@ function OutfitCard({
           }}
           aria-label={outfit.favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
           aria-pressed={outfit.favorite === true}
-          className="absolute right-1.5 top-1.5 z-[1] flex h-9 w-9 items-center justify-center rounded-full text-white/85 transition-colors hover:text-white"
+          className="absolute right-1.5 top-1.5 z-[1] flex h-9 w-9 items-center justify-center rounded-full text-black/60 transition-colors hover:text-black dark:text-white/85 dark:hover:text-white"
         >
           <BookmarkIcon filled={outfit.favorite === true} />
         </button>
@@ -211,7 +204,6 @@ export default function OutfitsPage() {
   // Only read when there are no outfits, for what the empty page says.
   const closetPieces = useDeviceQuery(api.items.getAllItems, outfits?.length === 0 ? {} : "skip")
   const deleteOutfit = useDeviceMutation(api.outfits.deleteOutfit)
-  const makeMissingLooks = useDeviceMutation(api.outfits.makeMissingLooks)
   const toggleFavorite = useDeviceMutation(api.outfits.toggleFavorite)
   const today = useToday()
 
@@ -225,19 +217,6 @@ export default function OutfitsPage() {
   const [trashPressCount, setTrashPressCount] = useState(0)
   const [outfitPendingDelete, setOutfitPendingDelete] = useState<Outfit | null>(null)
   const [isDeletingOutfit, setIsDeletingOutfit] = useState(false)
-
-  // Outfits saved before there were pictures, or while Cloudflare wasn't set
-  // up, or whose picture is an older kind, get a new one in the background
-  // (convex/outfits.ts makeMissingLooks). Asked once a visit, if any outfit
-  // could do with one; the server decides which to make, and only ever asks
-  // once for each.
-  const askedForMissingLooks = useRef(false)
-  useEffect(() => {
-    if (askedForMissingLooks.current || !outfits) return
-    if (!outfits.some((outfit) => (!outfit.lookImageId || outfit.lookOutdated) && !outfit.lookMaking)) return
-    askedForMissingLooks.current = true
-    makeMissingLooks().catch((error) => console.error(error))
-  }, [outfits, makeMissingLooks])
 
   async function handleConfirmDelete() {
     if (!outfitPendingDelete) return

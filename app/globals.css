@@ -276,6 +276,19 @@ main {
   );
 }
 
+/* A piece in an outfit's flat lay (components/FlatLay.tsx): a soft shadow
+   under it, as a garment laid on a table has, which is also what tells one
+   piece from another where they overlap. In the dark a shadow can't show,
+   so a faint light edge does that instead, which keeps a black piece from
+   melting into the black behind it. */
+.flat-lay-piece {
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.14));
+}
+
+.dark .flat-lay-piece {
+  filter: drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.4)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.7));
+}
+
 /* Tactile "press" feedback for the header trash-can (delete mode) toggle —
    alongside, not instead of, its existing red/black color change. Grows
    past full size then overshoots slightly small before settling back at

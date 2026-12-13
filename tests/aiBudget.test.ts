@@ -23,6 +23,9 @@ const rows = (t: T) => t.run((ctx) => ctx.db.query("aiUse").collect())
 beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date("2026-12-10T15:00:00Z"))
+  // Outfit pictures on the model are off for now (convex/outfits.ts
+  // modelsOn); these run them as they'd be once they're back.
+  process.env.OUTFIT_MODELS = "on"
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -30,6 +33,7 @@ afterEach(() => {
   delete process.env.CLOUDFLARE_ACCOUNT_ID
   delete process.env.CLOUDFLARE_API_TOKEN
   delete process.env.ANTHROPIC_API_KEY
+  delete process.env.OUTFIT_MODELS
 })
 
 describe("a day's AI", () => {

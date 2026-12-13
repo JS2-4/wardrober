@@ -22,6 +22,9 @@ const B = "B".repeat(25)
 // waiting until a test runs them (t.finishAllScheduledFunctions).
 beforeEach(() => {
   vi.useFakeTimers()
+  // Outfit pictures on the model are off for now (convex/outfits.ts
+  // modelsOn); these run them as they'd be once they're back.
+  process.env.OUTFIT_MODELS = "on"
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -29,6 +32,7 @@ afterEach(() => {
   delete process.env.ANTHROPIC_API_KEY
   delete process.env.CLOUDFLARE_ACCOUNT_ID
   delete process.env.CLOUDFLARE_API_TOKEN
+  delete process.env.OUTFIT_MODELS
 })
 const runScheduled = (t: T) => t.finishAllScheduledFunctions(vi.runAllTimers)
 
@@ -1066,5 +1070,48 @@ describe("favourites and wear", () => {
     await expect(t.mutation(api.outfits.setWornToday, { device: A, id, today: Date.now() - 3 * DAY, worn: true })).rejects.toThrow("That isn't today")
     await expect(t.mutation(api.outfits.setWornToday, { device: A, id, today: Date.now() + DAY, worn: true })).rejects.toThrow("That isn't today")
     await expect(t.mutation(api.outfits.setWornToday, { device: B, id, today: Date.now(), worn: true })).rejects.toThrow("Outfit not found")
+  })
+})
+
+// For now an outfit is shown as its pieces laid out flat (components/FlatLay.tsx),
+// not on the model: nothing's asked of Cloudflare until OUTFIT_MODELS is on.
+describe("while pictures on the model are off", () => {
+  test("saving, asking again and opening the outfits page make none, and its pieces come with it to lay out", async () => {
+    delete process.env.OUTFIT_MODELS
+    process.env.CLOUDFLARE_ACCOUNT_ID = "account"
+    process.env.CLOUDFLARE_API_TOKEN = "token"
+    const t = convexTest(schema, modules)
+    const c = await closet(t)
+    const id = await t.mutation(api.outfits.createOutfit, {
+      device: A,
+      ...basics(c),
+      hoodieId: c.hoodie,
+      jacketId: c.jacket,
+      accessoryIds: [c.hat, c.bag],
+    })
+    await t.mutation(api.outfits.requestLook, { device: A, id })
+    expect(await t.mutation(api.outfits.makeMissingLooks, { device: A })).toBe(0)
+
+    // Only its rating was asked for.
+    const jobs = await t.run(async (ctx) => (await ctx.db.system.query("_scheduled_functions").collect()).map((job) => job.name))
+    expect(jobs.some((name) => name.includes("look"))).toBe(false)
+    expect(jobs.some((name) => name.includes("analyzeOutfit"))).toBe(true)
+    const outfit = await t.run((ctx) => ctx.db.get(id))
+    expect(outfit?.lookJob).toBeUndefined()
+
+    const [listed] = await t.query(api.outfits.getAllOutfits, { device: A })
+    expect(listed.lookMaking).toBe(false)
+    expect(listed.pieces.map((piece) => [piece.slot, piece.subcategory])).toEqual([
+      ["SHIRT", "LONG SLEEVE"],
+      ["PANTS", "LONG PANTS"],
+      ["FOOTWEAR", "SNEAKERS"],
+      ["OUTERWEAR 1", "HOODIES"],
+      ["OUTERWEAR 2", "JACKETS"],
+      ["ACCESSORY", "HATS"],
+      ["ACCESSORY", "BAGS"],
+    ])
+    expect(listed.pieces.every((piece) => piece.frontImageUrl)).toBe(true)
+    expect(listed.pieceCount).toBe(7)
+    expect(listed.accessoryImageUrls).toHaveLength(2)
   })
 })

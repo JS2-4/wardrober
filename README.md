@@ -49,14 +49,16 @@ Built with Next.js, Convex and the Anthropic API.
   jewelry, bags, belts, sunglasses, fragrances. An outfit needs at least a
   shirt, pants and footwear. Everywhere, categories go outerwear, shirts,
   pants, footwear, accessories.
-- **Rated and pictured on save.** Saving an outfit has it rated straight away
-  on cohesion, silhouette and style, each out of 10 with the reason,
-  averaging to an overall score. It also gets a picture, used as its card on
-  the outfits page: the builder's model, in the same stance, wearing the
-  outfit's own pieces and only the accessories the outfit has, as a line
-  drawing like the builder's own in the dark (thin white glowing lines on
-  black, nothing shaded). Outfits saved before pictures existed, or with an
-  older kind of picture, get a new one the first time the outfits page opens.
+- **Rated on save, and laid out flat.** Saving an outfit has it rated straight
+  away on cohesion, silhouette and style, each out of 10 with the reason,
+  averaging to an overall score. Its picture, on its card and its page, is
+  its pieces' own photos laid out flat the way resale apps show outfits:
+  worn top to bottom, cap over the hood, the top's hem over the pants, the
+  shoes over the hems, and a second layer, a bag and the smaller accessories
+  in a column beside (`app/outfits/flatLay.ts`). Nothing is generated for
+  it, so it's there the moment the outfit's saved and always matches the
+  pieces. Pictures of the outfit on the model are paused for now (Settings
+  shows SWITCH TO MODELS as COMING SOON); see below.
 - **Outfits page** in four tabs: ALL OUTFITS; FAVORITES, the ones you've
   bookmarked; COLLECTIONS, grouped by the style their analysis gave them;
   and RECENTLY WORN, the ones you've pressed WORE IT TODAY on, which also
@@ -85,6 +87,13 @@ rejected empty fragrance notes, which forced the model to invent them — two
 unrelated fragrances came back with identical notes. The fix was an explicit
 decline path plus web-search grounding, so the model returns nothing rather
 than something plausible and wrong.
+
+**Outfit pictures on the model are paused.** They weren't coming out
+consistently enough, so outfits are laid out flat instead, and nothing is
+asked of Cloudflare for them. The code is all still here and the pictures
+outfits already have are kept; `npx convex env set OUTFIT_MODELS on` turns
+making them back on (`modelsOn` in `convex/outfits.ts`), for when the pages
+offer them again. What follows is how they work.
 
 **Outfit pictures are drawn on the builder's model,** and in its style: the
 model is asked to redraw the builder's line drawing as the same kind of line
