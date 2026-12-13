@@ -13,6 +13,7 @@ import type * as aiBudget from "../aiBudget.js";
 import type * as analyze from "../analyze.js";
 import type * as analyzeOutfit from "../analyzeOutfit.js";
 import type * as backup from "../backup.js";
+import type * as collections from "../collections.js";
 import type * as device from "../device.js";
 import type * as enhance from "../enhance.js";
 import type * as examples from "../examples.js";
@@ -42,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   analyze: typeof analyze;
   analyzeOutfit: typeof analyzeOutfit;
   backup: typeof backup;
+  collections: typeof collections;
   device: typeof device;
   enhance: typeof enhance;
   examples: typeof examples;

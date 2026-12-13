@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import type { Id } from "@/convex/_generated/dataModel"
 import Link from "next/link"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
@@ -10,13 +11,16 @@ import { OutfitModel } from "@/components/OutfitModel"
 import { FlatLay } from "@/components/FlatLay"
 import { useToday, wornWhen } from "./wear"
 import { Tips } from "@/components/Tips"
-import { HeartIcon } from "@/components/icons"
+import { AddIcon, CheckIcon, HeartIcon } from "@/components/icons"
+import { AddToCollection, CollectionEditor, DeleteCollection, type Collection } from "./CollectionDialogs"
+import { collectionTabs, sortOutfits, SORTS, type OutfitSort } from "./collections"
 
 // The outfits page: the outfits as cards, each its picture (its pieces laid
 // out flat, components/FlatLay.tsx) over its name and how many pieces it has,
-// in four tabs. FAVORITES are the hearted ones; COLLECTIONS are grouped
-// by the style their analysis gave them; RECENTLY WORN are the ones you've
-// pressed WORE IT TODAY on, last worn first.
+// in four tabs. FAVORITES are the hearted ones; COLLECTIONS has a side tab
+// for each style their analysis gave them, then each collection of your own
+// (+ OTHER makes one), showing one at a time; RECENTLY WORN are the ones
+// you've pressed WORE IT TODAY on, last worn first.
 type Tab = "ALL" | "FAVORITES" | "COLLECTIONS" | "WORN"
 
 const TABS: { key: Tab; label: string }[] = [
@@ -39,7 +43,8 @@ function EmptyTab({ title, hint }: { title: string; hint: string }) {
 }
 
 // An outfit's card, made like a closet tile (app/closetTiles.tsx): its
-// picture, with its ••• menu (EDIT, COPY, DELETE) at the top right, and its
+// picture, with its ••• menu (EDIT, COPY, ADD TO COLLECTION, DELETE) at the
+// top right, and its
 // name, how many pieces it has (or when it was worn) and its heart below.
 // A <div> with Links inside rather than one Link, so the ••• and the heart
 // are buttons beside the links and not inside one.
@@ -53,6 +58,8 @@ function OutfitCard({
   onMenu,
   onDelete,
   onFavorite,
+  onAddToCollection,
+  onRemoveFromCollection,
 }: {
   outfit: Outfit
   index: number
@@ -63,6 +70,9 @@ function OutfitCard({
   onMenu: (open: boolean) => void
   onDelete: () => void
   onFavorite: () => void
+  onAddToCollection: () => void
+  // Inside a collection of your own: taking it out of that one.
+  onRemoveFromCollection?: () => void
 }) {
   const name = outfit.name ?? "Untitled outfit"
   const href = `/outfits/${outfit._id}`
@@ -113,7 +123,7 @@ function OutfitCard({
               onClick={() => onMenu(false)}
               className="fixed inset-0 z-30 cursor-default"
             />
-            <div className="absolute right-4 top-12 z-40 w-32 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
+            <div className="absolute right-4 top-12 z-40 w-52 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
               {/* EDIT changes its pieces in the builder; COPY makes a new
                   outfit from them; as the pencil and copy on its page. */}
               <Link href={`/outfits/new?edit=${outfit._id}`} onClick={() => onMenu(false)} className={menuItem}>
@@ -122,6 +132,28 @@ function OutfitCard({
               <Link href={`/outfits/new?copy=${outfit._id}`} onClick={() => onMenu(false)} className={menuItem}>
                 COPY
               </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  onMenu(false)
+                  onAddToCollection()
+                }}
+                className={menuItem}
+              >
+                ADD TO COLLECTION
+              </button>
+              {onRemoveFromCollection && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onMenu(false)
+                    onRemoveFromCollection()
+                  }}
+                  className={menuItem}
+                >
+                  REMOVE FROM COLLECTION
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -156,7 +188,7 @@ function OutfitCard({
 
         <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5 pt-4">
           <Link href={href} className="min-w-0">
-            <p className="truncate text-[12px] uppercase tracking-[0.15em] sm:text-[13px]">{name}</p>
+            <p className="truncate text-[14px] sm:text-[15px]">{name}</p>
             <p className="mt-1.5 text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">{subtitle}</p>
           </Link>
           {/* The closet's heart: filled is a favourite. */}
@@ -278,6 +310,9 @@ export default function OutfitsPage() {
   const closetPieces = useDeviceQuery(api.items.getAllItems, outfits?.length === 0 ? {} : "skip")
   const deleteOutfit = useDeviceMutation(api.outfits.deleteOutfit)
   const toggleFavorite = useDeviceMutation(api.outfits.toggleFavorite)
+  // Your own collections (convex/collections.ts).
+  const collections = useDeviceQuery(api.collections.getCollections)
+  const setInCollection = useDeviceMutation(api.collections.setInCollection)
   const today = useToday()
 
   const [tab, setTab] = useState<Tab>("ALL")
@@ -292,6 +327,16 @@ export default function OutfitsPage() {
   // The card whose ••• menu is open, if any: one at a time.
   const [menuFor, setMenuFor] = useState<string | null>(null)
   const [isDeletingOutfit, setIsDeletingOutfit] = useState(false)
+
+  // COLLECTIONS: the side tab shown (the first, until one's picked), how
+  // its outfits are sorted, and the menu open in its heading.
+  const [shownCollection, setShownCollection] = useState<string | null>(null)
+  const [sort, setSort] = useState<OutfitSort>("newest")
+  const [headingMenu, setHeadingMenu] = useState<"sort" | "collection" | null>(null)
+  // The dialogs for collections of your own (./CollectionDialogs.tsx).
+  const [editor, setEditor] = useState<{ editing?: Collection; startWith?: string[] } | null>(null)
+  const [addingTo, setAddingTo] = useState<Outfit | null>(null)
+  const [deletingCollection, setDeletingCollection] = useState<Collection | null>(null)
 
   async function handleConfirmDelete() {
     if (!outfitPendingDelete) return
@@ -310,15 +355,20 @@ export default function OutfitsPage() {
   const newestFirst = [...(outfits ?? [])].sort((a, b) => b.createdAt - a.createdAt)
   const pieces = (outfit: Outfit) => (outfit.pieceCount === 1 ? "1 PIECE" : `${outfit.pieceCount} PIECES`)
 
-  // A grid of cards. Keyed with the tab too, so switching tabs plays the
-  // cards' entrance again rather than silently rearranging them.
-  const grid = (list: Outfit[], subtitle: (outfit: Outfit) => string = pieces, offset = 0) => (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+  // A grid of cards. Keyed with the tab too (and the collection), so
+  // switching plays the cards' entrance again rather than silently
+  // rearranging them.
+  const grid = (
+    list: Outfit[],
+    subtitle: (outfit: Outfit) => string = pieces,
+    { cols = "md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5", inCollection }: { cols?: string; inCollection?: Collection } = {}
+  ) => (
+    <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${cols}`}>
       {list.map((outfit, i) => (
         <OutfitCard
-          key={`${tab}-${outfit._id}`}
+          key={`${tab}-${inCollection?._id ?? shownCollection ?? ""}-${outfit._id}`}
           outfit={outfit}
-          index={offset + i}
+          index={i}
           subtitle={subtitle(outfit)}
           deleteMode={deleteMode}
           pendingDelete={outfitPendingDelete?._id === outfit._id}
@@ -326,6 +376,12 @@ export default function OutfitsPage() {
           onMenu={(open) => setMenuFor(open ? outfit._id : null)}
           onDelete={() => setOutfitPendingDelete(outfit)}
           onFavorite={() => toggleFavorite({ id: outfit._id }).catch((error) => console.error(error))}
+          onAddToCollection={() => setAddingTo(outfit)}
+          onRemoveFromCollection={
+            inCollection
+              ? () => setInCollection({ id: inCollection._id, outfitId: outfit._id, inIt: false }).catch((error) => console.error(error))
+              : undefined
+          }
         />
       ))}
     </div>
@@ -338,37 +394,6 @@ export default function OutfitsPage() {
         ? grid(favorites)
         : <EmptyTab title="NO FAVORITES YET" hint="Tap the heart on an outfit to keep it here." />
     }
-    if (tab === "COLLECTIONS") {
-      // By the style the analysis gave each outfit (convex/analyzeOutfit.ts),
-      // the biggest first; those not analyzed yet go last.
-      const byKind = new Map<string, Outfit[]>()
-      for (const outfit of newestFirst) {
-        const kind = outfit.kind ?? ""
-        byKind.set(kind, [...(byKind.get(kind) ?? []), outfit])
-      }
-      const kinds = [...byKind.keys()].sort((a, b) =>
-        a === "" ? 1 : b === "" ? -1 : byKind.get(b)!.length - byKind.get(a)!.length || a.localeCompare(b)
-      )
-      let offset = 0
-      return (
-        <div className="flex flex-col gap-10">
-          {kinds.map((kind) => {
-            const list = byKind.get(kind)!
-            const section = (
-              <section key={kind || "none"} aria-label={kind || "Not analyzed yet"} className="flex flex-col gap-4">
-                <h2 className="flex items-baseline gap-3 text-xs uppercase tracking-[0.2em]">
-                  {kind || "Not analyzed yet"}
-                  <span className="text-black/40 dark:text-white/40">{list.length}</span>
-                </h2>
-                {grid(list, pieces, offset)}
-              </section>
-            )
-            offset += list.length
-            return section
-          })}
-        </div>
-      )
-    }
     if (tab === "WORN") {
       const worn = newestFirst
         .filter((outfit) => outfit.lastWornAt !== undefined)
@@ -378,6 +403,164 @@ export default function OutfitsPage() {
         : <EmptyTab title="NOTHING WORN YET" hint="Press WORE IT TODAY on an outfit's page, and it'll show up here." />
     }
     return grid(newestFirst)
+  }
+
+  // COLLECTIONS: a side tab for each collection (on a phone, a row of them
+  // along the top), and the one picked's outfits beside them. Hovering a tab
+  // highlights it; picking it shows its outfits.
+  function collectionsView() {
+    const tabs = collectionTabs(newestFirst, collections ?? [])
+    const current = tabs.find((t) => t.key === shownCollection) ?? tabs[0]
+    const mine = current?.mine ? collections?.find((c) => c._id === current.mine) : undefined
+    const shown = current ? sortOutfits(newestFirst.filter((outfit) => current.outfitIds.includes(outfit._id)), sort) : []
+    const menuItem =
+      "flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
+    const round =
+      "flex h-10 w-10 items-center justify-center rounded-full border border-black/15 transition-colors hover:border-black/40 dark:border-white/15 dark:hover:border-white/40"
+    return (
+      <div className="animate-fade-in flex min-h-0 flex-1 flex-col lg:flex-row">
+        <aside className="shrink-0 lg:no-scrollbar lg:w-[272px] lg:overflow-y-auto lg:border-r lg:border-black/10 lg:px-6 lg:py-8 dark:lg:border-white/10">
+          <p className="mb-4 hidden px-1 text-[11px] tracking-[0.2em] text-black/50 lg:block dark:text-white/50">COLLECTIONS</p>
+          <div
+            role="tablist"
+            aria-label="Collections"
+            className="no-scrollbar flex gap-2 overflow-x-auto px-8 pt-5 lg:flex-col lg:gap-1.5 lg:overflow-visible lg:px-0 lg:pt-0"
+          >
+            {tabs.map((t) => {
+              const on = t.key === current?.key
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => {
+                    setShownCollection(t.key)
+                    setHeadingMenu(null)
+                  }}
+                  className={`flex shrink-0 items-center justify-between gap-4 rounded-xl border px-4 py-2.5 text-left text-[14px] transition-colors lg:px-5 lg:py-3.5 lg:text-[15px] ${
+                    on
+                      ? "border-black/70 bg-black/[0.03] dark:border-white/80 dark:bg-white/[0.04]"
+                      : "border-black/10 text-black/75 hover:border-black/30 hover:bg-black/[0.04] hover:text-black lg:border-transparent dark:border-white/10 dark:text-white/75 dark:hover:border-white/30 dark:hover:bg-white/[0.06] dark:hover:text-white lg:dark:border-transparent"
+                  }`}
+                >
+                  <span className="truncate">{t.name}</span>
+                  <span className="text-[12px] text-black/45 dark:text-white/45">{t.outfitIds.length}</span>
+                </button>
+              )
+            })}
+            {/* + OTHER: a collection of your own, named as you like. */}
+            <button
+              type="button"
+              onClick={() => setEditor({})}
+              className="flex shrink-0 items-center gap-2.5 rounded-xl border border-black/15 px-4 py-2.5 text-[14px] text-black/70 transition-colors hover:border-black/40 hover:text-black lg:mt-3 lg:px-5 lg:py-3.5 lg:text-[15px] dark:border-white/15 dark:text-white/70 dark:hover:border-white/40 dark:hover:text-white"
+            >
+              <AddIcon className="h-4 w-4" />
+              Other
+            </button>
+          </div>
+        </aside>
+
+        <section aria-label={current?.name} className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-8 pb-14 pt-6 lg:px-10 lg:pt-8">
+          {current && (
+            <>
+              <div className="mb-6 flex items-center justify-between gap-4">
+                <div className="flex min-w-0 items-baseline gap-4">
+                  <h2 className="truncate text-[26px] font-light leading-tight lg:text-[32px]">{current.name}</h2>
+                  <span className="shrink-0 text-[11px] tracking-[0.2em] text-black/50 dark:text-white/50">
+                    {shown.length === 1 ? "1 OUTFIT" : `${shown.length} OUTFITS`}
+                  </span>
+                </div>
+                <div className="relative flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setHeadingMenu((open) => (open === "sort" ? null : "sort"))}
+                    aria-label="Sort outfits"
+                    aria-expanded={headingMenu === "sort"}
+                    className={round}
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-4 w-4">
+                      <path d="M8 4v16M4.5 16.5 8 20l3.5-3.5M16 20V4M12.5 7.5 16 4l3.5 3.5" />
+                    </svg>
+                  </button>
+                  {mine && (
+                    <button
+                      type="button"
+                      onClick={() => setHeadingMenu((open) => (open === "collection" ? null : "collection"))}
+                      aria-label={`Options for the collection ${mine.name}`}
+                      aria-expanded={headingMenu === "collection"}
+                      className={round}
+                    >
+                      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className="h-4 w-4">
+                        <circle cx="5" cy="12" r="1.6" />
+                        <circle cx="12" cy="12" r="1.6" />
+                        <circle cx="19" cy="12" r="1.6" />
+                      </svg>
+                    </button>
+                  )}
+                  {headingMenu && (
+                    <>
+                      <button type="button" aria-label="Close menu" onClick={() => setHeadingMenu(null)} className="fixed inset-0 z-30 cursor-default" />
+                      <div className="absolute right-0 top-12 z-40 w-52 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
+                        {headingMenu === "sort"
+                          ? SORTS.map(({ key, label }) => (
+                              <button
+                                key={key}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={sort === key}
+                                onClick={() => {
+                                  setSort(key)
+                                  setHeadingMenu(null)
+                                }}
+                                className={menuItem}
+                              >
+                                {label}
+                                {sort === key && <CheckIcon className="h-3.5 w-3.5" />}
+                              </button>
+                            ))
+                          : mine && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHeadingMenu(null)
+                                    setEditor({ editing: mine })
+                                  }}
+                                  className={menuItem}
+                                >
+                                  EDIT COLLECTION
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHeadingMenu(null)
+                                    setDeletingCollection(mine)
+                                  }}
+                                  className="block w-full px-3 py-2 text-left text-xs tracking-widest text-red-500 hover:bg-red-500/10"
+                                >
+                                  DELETE COLLECTION
+                                </button>
+                              </>
+                            )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+              {shown.length > 0 ? (
+                grid(shown, pieces, { cols: "md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5", inCollection: mine })
+              ) : (
+                <EmptyTab
+                  title="NOTHING IN IT YET"
+                  hint="Add outfits with EDIT COLLECTION in its ••• menu, or with ADD TO COLLECTION in an outfit's."
+                />
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    )
   }
 
   return (
@@ -449,11 +632,15 @@ export default function OutfitsPage() {
             ))}
           </nav>
 
-          <div className="no-scrollbar flex-1 overflow-y-auto px-8 pb-14 pt-8">
-            <div key={tab} className="animate-fade-in">
-              {content()}
+          {tab === "COLLECTIONS" ? (
+            collectionsView()
+          ) : (
+            <div className="no-scrollbar flex-1 overflow-y-auto px-8 pb-14 pt-8">
+              <div key={tab} className="animate-fade-in">
+                {content()}
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
 
@@ -491,6 +678,39 @@ export default function OutfitsPage() {
             </div>
           </div>
         </div>
+      )}
+      {editor && outfits && (
+        <CollectionEditor
+          outfits={newestFirst}
+          editing={editor.editing}
+          startWith={editor.startWith}
+          onClose={() => setEditor(null)}
+          onSaved={(id: Id<"collections">) => {
+            setEditor(null)
+            setShownCollection(`mine:${id}`)
+          }}
+        />
+      )}
+      {addingTo && (
+        <AddToCollection
+          outfit={addingTo}
+          collections={collections ?? []}
+          onClose={() => setAddingTo(null)}
+          onNew={() => {
+            setEditor({ startWith: [addingTo._id] })
+            setAddingTo(null)
+          }}
+        />
+      )}
+      {deletingCollection && (
+        <DeleteCollection
+          collection={deletingCollection}
+          onClose={() => setDeletingCollection(null)}
+          onDeleted={() => {
+            setDeletingCollection(null)
+            setShownCollection(null)
+          }}
+        />
       )}
       {/* This page's small tutorial (components/Tips.tsx). */}
       <Tips page="outfits" />

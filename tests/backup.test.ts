@@ -69,13 +69,15 @@ async function seed(t: T) {
 
     const hoodie = await ctx.db.insert("items", { owner: DEVICE, category: "OUTERWEAR", subcategory: "HOODIES", code: "OU-02", createdAt: now + 4 })
 
-    await ctx.db.insert("outfits", { owner: DEVICE,
+    const friday = await ctx.db.insert("outfits", { owner: DEVICE,
       shirtId: shirt, pantsId: pants, shoesId: shoes, hoodieId: hoodie, jacketId: gone, accessoryIds: [scent, gone],
       name: "Friday", rating: 8.5,
       ratingBreakdown: { silhouette: 8, color: 9, proportion: 8, cohesion: 9, footwearAccessories: 8 },
       strengths: ["Colour"], createdAt: now + 5,
     })
-    await ctx.db.insert("outfits", { owner: DEVICE, shirtId: shirt, accessoryIds: [], createdAt: now + 6 })
+    const plain = await ctx.db.insert("outfits", { owner: DEVICE, shirtId: shirt, accessoryIds: [], createdAt: now + 6 })
+    // A collection of your own, pointing at both outfits.
+    await ctx.db.insert("collections", { owner: DEVICE, name: "Weekend", outfitIds: [plain, friday], createdAt: now + 9 })
     await ctx.db.insert("bodyProfile", { owner: DEVICE, heightCm: 180, weightKg: 72.57, sex: "MALE", units: "IMPERIAL", updatedAt: now })
     await ctx.db.insert("sizeCharts", { owner: DEVICE,
       garmentType: "HOODIE", brand: "Acme", imageId: chartImage, chartUnit: "IN", measurementBasis: "BODY",
@@ -135,6 +137,15 @@ async function snapshot(t: T) {
         shirtId: pieceOf(o.shirtId), pantsId: pieceOf(o.pantsId), shoesId: pieceOf(o.shoesId),
         hoodieId: pieceOf(o.hoodieId), jacketId: pieceOf(o.jacketId), accessoryIds: o.accessoryIds.map(pieceOf),
       })),
+      collections: await Promise.all(
+        (await ctx.db.query("collections").collect()).map(async (c) => ({
+          ...strip(c),
+          outfitIds: await Promise.all(c.outfitIds.map(async (id: Id<"outfits">) => {
+            const outfit = await ctx.db.get(id)
+            return outfit ? (outfit.name ?? `made ${outfit.createdAt}`) : "DANGLING"
+          })),
+        }))
+      ),
       bodyProfile: (await ctx.db.query("bodyProfile").collect()).map(strip),
       sizeCharts: await Promise.all(
         (await ctx.db.query("sizeCharts").collect()).map(async (c) => ({ ...strip(c), imageId: await fileOf(c.imageId) }))
@@ -208,7 +219,7 @@ describe("backup and restore", () => {
     const manifest = JSON.parse(await (await entries.get("backup.json")!.read()).text())
     expect(manifest.app).toBe("wardrober")
     expect(manifest.missingPhotos).toHaveLength(1)
-    expect(Object.keys(manifest.tables)).toEqual(["items", "outfits", "bodyProfile", "sizeCharts"])
+    expect(Object.keys(manifest.tables)).toEqual(["items", "outfits", "collections", "bodyProfile", "sizeCharts"])
     for (const p of Object.values(manifest.photos) as { path: string }[]) expect(entries.has(p.path)).toBe(true)
 
     // Change everything after the backup: delete a piece, add one, edit the
@@ -233,6 +244,7 @@ describe("backup and restore", () => {
     expect(result.restored).toEqual([
       { table: "items", count: 5 },
       { table: "outfits", count: 2 },
+      { table: "collections", count: 1 },
       { table: "bodyProfile", count: 1 },
       { table: "sizeCharts", count: 1 },
     ])
@@ -374,6 +386,7 @@ describe("backup and restore", () => {
     expect(counts).toEqual([
       { table: "items", count: 5, more: false, photos: 5 },
       { table: "outfits", count: 2, more: false, photos: 0 },
+      { table: "collections", count: 1, more: false, photos: 0 },
       { table: "bodyProfile", count: 1, more: false, photos: 0 },
       { table: "sizeCharts", count: 2, more: false, photos: 2 },
     ])

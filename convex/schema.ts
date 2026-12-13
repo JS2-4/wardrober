@@ -292,6 +292,17 @@ export default defineSchema({
     owner: v.optional(v.string()),
   }).index("by_owner", ["owner"]),
 
+  // A collection of outfits you've made and named yourself (+ OTHER under
+  // COLLECTIONS on the outfits page; convex/collections.ts), listed below
+  // the ones made from each outfit's style. An outfit can be in any number
+  // of them, and deleting one leaves its outfits alone.
+  collections: defineTable({
+    name: v.string(),
+    outfitIds: v.array(v.id("outfits")),
+    createdAt: v.number(),
+    owner: v.optional(v.string()),
+  }).index("by_owner", ["owner"]),
+
   // One row per device. The person's own measurements, used to read a size
   // chart against. Height/weight/sex are what the form asks for up front
   // because almost everyone knows those; the tape measurements below are

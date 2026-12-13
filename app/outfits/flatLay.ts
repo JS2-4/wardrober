@@ -1,8 +1,9 @@
 // An outfit laid out flat, the way outfits are shown on resale apps: its
 // pieces' own photos arranged as if worn, with a cap on top, the top under
-// it, the pants below with the shoes over their hems, and what isn't worn
-// that way (a second layer, a bag, the smaller accessories) in a column
-// beside. Only arranged, nothing drawn or generated: it's the closet's own
+// it, the pants a little below, and a pair of the shoes over their hems
+// (the closet has a photo of one shoe, so it's shown twice, one behind the
+// other); and what isn't worn that way (a second layer, a bag, the smaller
+// accessories, a fragrance last of all) in a column beside. Only arranged, nothing drawn or generated: it's the closet's own
 // photos, placed. components/FlatLay.tsx draws it.
 //
 // Worked out on a 100 x 125 board (the outfit picture's 4:5), then handed
@@ -16,6 +17,9 @@ export type FlatLayPiece = {
   // What it's worn as in the outfit (convex/outfits.ts piecesOf): SHIRT,
   // PANTS, FOOTWEAR, OUTERWEAR 1 (the inner layer), OUTERWEAR 2, ACCESSORY.
   slot?: string | null
+  // A shoe photographed pointing left, which the closet turns to point
+  // right (items' needsFlip), as it is here.
+  flip?: boolean | null
 }
 
 export type Placed = {
@@ -34,6 +38,10 @@ export type Placed = {
   // meet (a top's hem over the pants' waist, shoes over the hems) meet
   // whatever shape their photo is.
   position: string
+  // Mirrored, so it points the way the closet shows it.
+  flip: boolean
+  // The far shoe of a pair, a shade darker, as it's further away.
+  behind?: boolean
 }
 
 type Role = "hat" | "top" | "pants" | "shoes" | "layer" | "bag" | "small"
@@ -54,13 +62,17 @@ const TOP_SIZE: Record<string, Box> = {
 }
 const LONG_PANTS: Box = { w: 46, h: 70 }
 const SHORTS: Box = { w: 46, h: 38 }
-const SHOES: Box = { w: 42, h: 24 }
+// The pair: each shoe this much of the pair's box, the far one up and to
+// the right of the near one.
+const SHOES: Box = { w: 44, h: 26 }
+const SHOE_OF_PAIR = { w: 0.74, h: 0.8 }
 const HAT: Box = { w: 32, h: 20 }
 
 // How far each piece in the worn column reaches up under or over the one
-// above it.
+// above it. The top and the pants are boxes that overlap by less than their
+// photos' margins add up to, so there's a little space between the two.
 const HAT_INTO_TOP = 9
-const TOP_INTO_PANTS = 15
+const TOP_INTO_PANTS = 8
 const PANTS_INTO_SHOES = 14
 const SHORTS_TO_SHOES = -4
 
@@ -127,7 +139,10 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   const accessories = pieces.filter((piece) => kindOf(piece) === "accessory")
   const hat = accessories.find((piece) => piece.subcategory === "HATS")
   const bag = accessories.find((piece) => piece.subcategory === "BAGS")
-  const smalls = accessories.filter((piece) => piece !== hat && piece !== bag)
+  // A fragrance goes at the very bottom, after everything else.
+  const isFragrance = (piece: FlatLayPiece) => piece.subcategory === "FRAGRANCES"
+  const others = accessories.filter((piece) => piece !== hat && piece !== bag)
+  const smalls = [...others.filter((piece) => !isFragrance(piece)), ...others.filter(isFragrance)]
 
   // Worn: the inner layer if there is one (a hoodie's what shows), else the
   // shirt, else the outer layer. Whichever tops that leaves go beside, the
@@ -176,6 +191,31 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
       // The shoes a little off to the side of the hems, as they'd be put
       // down; the rest straight down the middle.
       const x = row.role === "shoes" ? center - w / 2 - 4 * scale : center - w / 2
+      const flip = row.piece.flip === true
+      if (row.role === "shoes") {
+        // A pair: the near shoe down and to the left, the far one up and
+        // to the right, behind it.
+        const sw = w * SHOE_OF_PAIR.w
+        const sh = h * SHOE_OF_PAIR.h
+        for (const near of [false, true]) {
+          placed.push({
+            id: row.piece.id,
+            url: row.piece.url,
+            role: "shoes",
+            left: near ? x : x + w - sw,
+            top: near ? y + h - sh : y,
+            width: sw,
+            height: sh,
+            z: near ? 4 : 3,
+            rotate: -3,
+            position: "50% 50%",
+            flip,
+            ...(near ? {} : { behind: true }),
+          })
+        }
+        y += h - row.into * scale
+        return
+      }
       placed.push({
         id: row.piece.id,
         url: row.piece.url,
@@ -184,11 +224,11 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
         top: y,
         width: w,
         height: h,
-        // Pants under the top's hem, the shoes over the pants', the hat
-        // over the hood.
-        z: { hat: 4, top: 2, pants: 1, shoes: 3 }[row.role as "hat" | "top" | "pants" | "shoes"] ?? i,
-        rotate: row.role === "hat" ? -6 : row.role === "shoes" ? -3 : 0,
+        // The shoes (above) over the pants' hems, the hat over the hood.
+        z: { hat: 5, top: 2, pants: 1 }[row.role as "hat" | "top" | "pants"] ?? i,
+        rotate: row.role === "hat" ? -6 : 0,
         position: row.position,
+        flip,
       })
       y += h - row.into * scale
     })
@@ -232,6 +272,7 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
         // Alternately a touch one way and the other.
         rotate: row.role === "layer" ? 0 : i % 2 === 0 ? 4 : -4,
         position: "50% 50%",
+        flip: row.piece.flip === true,
       })
       y += h + gap
     })

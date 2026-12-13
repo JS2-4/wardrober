@@ -159,6 +159,8 @@ async function piecesOf(ctx: QueryCtx, owner: string, outfit: Doc<"outfits">) {
       slot: slotted[i].slot,
       frontImageId: item.frontImageId,
       frontImageUrl: item.frontImageId ? await ctx.storage.getUrl(item.frontImageId) : null,
+      // A shoe facing left, turned to face right wherever it's shown.
+      needsFlip: item.needsFlip,
     })
   }
   return pieces
@@ -490,6 +492,16 @@ export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
   }
   await deleteFiles(ctx, [outfit.lookImageId])
   await ctx.db.delete(outfit._id)
+  // Out of any collection of yours it was in (convex/collections.ts).
+  const collections = await ctx.db
+    .query("collections")
+    .withIndex("by_owner", (q) => q.eq("owner", outfit.owner))
+    .collect()
+  for (const collection of collections) {
+    if (collection.outfitIds.includes(outfit._id)) {
+      await ctx.db.patch("collections", collection._id, { outfitIds: collection.outfitIds.filter((id) => id !== outfit._id) })
+    }
+  }
 }
 
 /** The ids of every piece an outfit is made of. */

@@ -76,7 +76,38 @@ describe("laying an outfit out flat", () => {
         expect(p.top + p.height).toBeLessThanOrEqual(100.01)
       }
     }
-    expect(arrangeFlatLay(everything)).toHaveLength(everything.length)
+    // Every piece, and the shoes twice, as a pair.
+    expect(arrangeFlatLay(everything)).toHaveLength(everything.length + 1)
+  })
+
+  test("the top and the pants a little apart: their photos' margins more than their overlap", () => {
+    for (const top of [shirt, hoodie]) {
+      const at = byId(arrangeFlatLay([top, pants, shoes]))
+      const margin = 0.12 / 1.24 // each side of a photo, as a share of it
+      const hem = at[top.id].top + at[top.id].height * (1 - margin)
+      const waist = at.pants.top + at.pants.height * margin
+      expect(waist - hem).toBeGreaterThan(1)
+      expect(waist - hem).toBeLessThan(6)
+    }
+  })
+
+  test("a pair of shoes from the one photo: the far one up, to the right, behind and darker", () => {
+    const flipped = { ...shoes, flip: true }
+    const pair = arrangeFlatLay([shirt, pants, flipped]).filter((p) => p.role === "shoes")
+    expect(pair).toHaveLength(2)
+    const [far, near] = pair
+    expect(far.behind).toBe(true)
+    expect(near.behind).toBeUndefined()
+    expect(far.left).toBeGreaterThan(near.left)
+    expect(far.top).toBeLessThan(near.top)
+    expect(far.z).toBeLessThan(near.z)
+    // Both pointing the way the closet shows them.
+    expect(pair.every((p) => p.flip && p.url === "/shoes.png")).toBe(true)
+  })
+
+  test("a fragrance goes at the very bottom of the column beside", () => {
+    const column = arrangeFlatLay([shirt, pants, shoes, scent, chain, bag, glasses]).filter((p) => p.left > 55)
+    expect(column.sort((a, b) => a.top - b.top).map((p) => p.id)).toEqual(["bag", "chain", "glasses", "scent"])
   })
 
   test("shorts sit higher than long pants would, with the shoes below them", () => {

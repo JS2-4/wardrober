@@ -13,6 +13,7 @@ export type FlatLayInput = {
   category?: string | null
   subcategory?: string | null
   slot?: string | null
+  needsFlip?: boolean | null
 }
 
 export function FlatLay({ pieces, label }: { pieces: FlatLayInput[]; label: string }) {
@@ -21,7 +22,16 @@ export function FlatLay({ pieces, label }: { pieces: FlatLayInput[]; label: stri
       arrangeFlatLay(
         pieces.flatMap((piece) =>
           piece.frontImageUrl
-            ? [{ id: piece._id, url: piece.frontImageUrl, category: piece.category, subcategory: piece.subcategory, slot: piece.slot }]
+            ? [
+                {
+                  id: piece._id,
+                  url: piece.frontImageUrl,
+                  category: piece.category,
+                  subcategory: piece.subcategory,
+                  slot: piece.slot,
+                  flip: piece.needsFlip,
+                },
+              ]
             : []
         )
       ),
@@ -40,7 +50,7 @@ export function FlatLay({ pieces, label }: { pieces: FlatLayInput[]; label: stri
           alt=""
           draggable={false}
           data-role={piece.role}
-          className="flat-lay-piece absolute object-contain"
+          className={`flat-lay-piece absolute object-contain ${piece.behind ? "flat-lay-behind" : ""}`}
           style={{
             left: `${piece.left}%`,
             top: `${piece.top}%`,
@@ -48,7 +58,7 @@ export function FlatLay({ pieces, label }: { pieces: FlatLayInput[]; label: stri
             height: `${piece.height}%`,
             zIndex: piece.z,
             objectPosition: piece.position,
-            transform: piece.rotate ? `rotate(${piece.rotate}deg)` : undefined,
+            transform: [piece.rotate ? `rotate(${piece.rotate}deg)` : "", piece.flip ? "scaleX(-1)" : ""].join(" ").trim() || undefined,
           }}
         />
       ))}

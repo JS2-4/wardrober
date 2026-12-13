@@ -3,7 +3,7 @@ import type { Id, TableNames } from "./_generated/dataModel"
 import { paginationOptsValidator } from "convex/server"
 import { ConvexError, v } from "convex/values"
 import schema from "./schema"
-import { LIMITS, ownerOf } from "./device"
+import { LIMIT_NAMES, LIMITS, ownerOf } from "./device"
 import { isSampleFile } from "./files"
 
 // BACKUP in the ☰ menu, modelled on the finance app's: EXPORT saves the whole
@@ -404,7 +404,7 @@ export const restoreBackup = mutation({
     // A device holds a limited closet (convex/device.ts), restored or not.
     for (const [table, limit] of Object.entries(LIMITS)) {
       if ((incoming.get(table)?.length ?? 0) > limit) {
-        throw new ConvexError(`This backup is bigger than a device can keep (${limit} ${table === "items" ? "pieces" : "size charts"})`)
+        throw new ConvexError(`This backup is bigger than a device can keep (${limit} ${LIMIT_NAMES[table as keyof typeof LIMITS]})`)
       }
     }
 

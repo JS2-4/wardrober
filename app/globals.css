@@ -289,6 +289,15 @@ main {
   filter: drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.4)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.7));
 }
 
+/* The far shoe of a pair, a shade darker, as further away. */
+.flat-lay-piece.flat-lay-behind {
+  filter: brightness(0.86) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.14));
+}
+
+.dark .flat-lay-piece.flat-lay-behind {
+  filter: brightness(0.8) drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.4)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.7));
+}
+
 /* Tactile "press" feedback for the header trash-can (delete mode) toggle —
    alongside, not instead of, its existing red/black color change. Grows
    past full size then overshoots slightly small before settling back at

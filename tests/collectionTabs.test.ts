@@ -1,0 +1,49 @@
+// The COLLECTIONS tab's side tabs and sorting (app/outfits/collections.ts).
+import { describe, expect, test } from "vitest"
+import { collectionTabs, sortOutfits, styleName } from "../app/outfits/collections"
+
+describe("the COLLECTIONS side tabs", () => {
+  test("a tab per style, biggest first, those not rated yet last, then your own in the order made", () => {
+    const outfits = [
+      { _id: "a", kind: "casual" },
+      { _id: "b", kind: "streetwear" },
+      { _id: "c" },
+      { _id: "d", kind: "streetwear" },
+      { _id: "e", kind: "avant-garde" },
+    ]
+    const tabs = collectionTabs(outfits, [
+      { _id: "x", name: "Weekend", outfitIds: ["a", "c"] },
+      { _id: "y", name: "Work", outfitIds: [] },
+    ])
+    expect(tabs.map((t) => [t.name, t.outfitIds.join(""), t.mine ?? null])).toEqual([
+      ["Streetwear", "bd", null],
+      ["Avant-garde", "e", null],
+      ["Casual", "a", null],
+      ["Not rated yet", "c", null],
+      ["Weekend", "ac", "x"],
+      ["Work", "", "y"],
+    ])
+    expect(new Set(tabs.map((t) => t.key)).size).toBe(tabs.length)
+  })
+
+  test("a style's name, as a tab shows it", () => {
+    expect(styleName("streetwear")).toBe("Streetwear")
+    expect(styleName("")).toBe("Not rated yet")
+  })
+
+  test("sorted newest, oldest, by name, rating or wear; what has none goes last", () => {
+    const list = [
+      { id: "a", createdAt: 1, name: "Zed", rating: 6, timesWorn: 2 },
+      { id: "b", createdAt: 3, rating: 9 },
+      { id: "c", createdAt: 2, name: "Alpha", timesWorn: 5 },
+    ]
+    const order = (sort: Parameters<typeof sortOutfits>[1]) => sortOutfits(list, sort).map((o) => o.id).join("")
+    expect(order("newest")).toBe("bca")
+    expect(order("oldest")).toBe("acb")
+    expect(order("name")).toBe("cab")
+    expect(order("rating")).toBe("bac")
+    expect(order("worn")).toBe("cab")
+    // A new list; the one given is left as it was.
+    expect(list.map((o) => o.id).join("")).toBe("abc")
+  })
+})
