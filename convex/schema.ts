@@ -123,6 +123,11 @@ export default defineSchema({
     // convex/items.ts), so it empties out on its own as in-scope items get
     // re-analyzed. Safe to drop from the schema once no document has it.
     productId: v.optional(v.string()),
+    // Its styles: one to three of the outfits' tags (Streetwear, Workwear…,
+    // convex/outfitTags.ts), lowercase, from its analysis or
+    // convex/pieceTags.ts. [] when it was asked and none fitted; missing
+    // until then. BUILD OUTFIT's shuffles go by them.
+    tags: v.optional(v.array(v.string())),
 
     // ---- Fragrance-only analysis ----------------------------------------
     // Everything below is only ever set for ACCESSORIES/FRAGRANCES items

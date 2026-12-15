@@ -105,7 +105,7 @@ export function PlusIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.5"
+      strokeWidth="2.1"
       className="h-4 w-4"
       aria-hidden="true"
     >
@@ -122,7 +122,7 @@ export function TickIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2.5"
+      strokeWidth="2.1"
       className="h-4 w-4"
       aria-hidden="true"
     >

@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
 import type { FunctionReturnType } from "convex/server"
-import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
 import { OutfitModel, type ModelPart } from "@/components/OutfitModel"
@@ -15,7 +15,7 @@ import { HeaderActionButton, TickIcon } from "@/components/HeaderActionButton"
 import { ShuffleIcon, SlidersIcon } from "@/components/icons"
 import { storedSetting } from "@/contexts/storedSetting"
 import { GuidedShufflePanel } from "./GuidedShuffle"
-import { NO_PREFERENCES, hasPreferences, parsePreferences, shuffleOutfit, type ShufflePreferences } from "./shuffle"
+import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit, type ShufflePreferences } from "./shuffle"
 
 // BUILD OUTFIT. Every part of an outfit has its own slider, so there's no
 // category to pick first: pick a piece in any row and that row lights up,
@@ -39,8 +39,10 @@ import { NO_PREFERENCES, hasPreferences, parsePreferences, shuffleOutfit, type S
 // outfit's pieces picked, and saving changes that outfit; as ?copy=<outfit>
 // (the copy icon), the same, saved as a new one.
 //
-// SHUFFLE and GUIDED SHUFFLE, under the model, pick pieces at random for the
-// rows you haven't picked in yourself (see ./shuffle.ts).
+// SHUFFLE and GUIDED SHUFFLE, under the model, put together an outfit that
+// goes together, in the rows you haven't picked in yourself (see
+// ./shuffle.ts). They go by the pieces' style tags; a closet with pieces not
+// tagged yet has them tagged when this page opens (convex/pieceTags.ts).
 
 type Item = FunctionReturnType<typeof api.items.getAllItems>[number]
 type RowKey = "hoodie" | "jacket" | "shirt" | "pants" | "shoes" | "hat" | "accessories"
@@ -215,6 +217,10 @@ export default function NewOutfitPage() {
   const [shuffled, setShuffled] = useState<RowKey[]>([])
   const [guidedOpen, setGuidedOpen] = useState(false)
   const guidedButton = useRef<HTMLButtonElement | null>(null)
+  const tagPieces = useDeviceAction(api.pieceTags.tagPieces)
+  // Tagging the closet's untagged pieces: once a visit, when there are any.
+  const [tagging, setTagging] = useState(false)
+  const taggingAsked = useRef(false)
   const [storedPreferences, storePreferences] = useStoredPreferences()
   const preferences = useMemo(() => parsePreferences(storedPreferences), [storedPreferences])
   const setPreferences = (next: ShufflePreferences) =>
@@ -274,6 +280,28 @@ export default function NewOutfitPage() {
   useEffect(() => () => {
     if (noteTimer.current) clearTimeout(noteTimer.current)
   }, [])
+
+  // Pieces from before pieces had style tags, or whose analysis gave none
+  // yet, are tagged now, all in one go (one of the day's AI uses), so the
+  // shuffles can go by them. If that can't be done (no AI left today), the
+  // shuffles go by colour alone for those pieces.
+  const untaggedCount = (items ?? []).filter((item) => item.tags === undefined).length
+  useEffect(() => {
+    if (untaggedCount === 0 || taggingAsked.current) return
+    taggingAsked.current = true
+    // Not set straight away: the effect only starts the work.
+    queueMicrotask(() => setTagging(true))
+    tagPieces({})
+      .catch(() => {})
+      .finally(() => setTagging(false))
+  }, [untaggedCount, tagPieces])
+
+  // The style tags GUIDED SHUFFLE offers: the ones the closet's pieces have
+  // (all of them, until any have), and the one chosen, whatever it is.
+  const closetStyles = new Set((items ?? []).flatMap((item) => item.tags ?? []))
+  const styles = STYLES.filter(
+    (style) => closetStyles.size === 0 || closetStyles.has(style.key) || style.key === preferences.style
+  )
 
   function showNote(text: string) {
     setNote(text)
@@ -400,15 +428,17 @@ export default function NewOutfitPage() {
     if (result.unmatched.length > 0) {
       const names = result.unmatched.map((key) => ROWS.find((row) => row.key === key)!.noun.toUpperCase())
       showNote(
-        result.unmatched.length === 3 ? "NOTHING MATCHED · PICKED AT RANDOM" : `NO ${listWords(names)} MATCHED · PICKED AT RANDOM`
+        result.unmatched.length === 3 ? "NOTHING MATCHED · PICKED WHAT GOES BEST" : `NO ${listWords(names)} MATCHED · PICKED WHAT GOES BEST`
       )
     }
   }
 
   // The big piece of a row: lights the row up, or, if it's lit already,
-  // shows the whole outfit.
+  // shows the whole outfit. A piece a shuffle put there becomes yours, which
+  // the next shuffle keeps.
   function toggleLit(key: RowKey) {
     setLit(lit === key ? null : key)
+    setShuffled((rows) => rows.filter((other) => other !== key))
   }
 
   const litRow = rows.find((entry) => entry.row.key === lit) ?? null
@@ -708,6 +738,8 @@ export default function NewOutfitPage() {
             entries={sheet.entries}
             index={sheet.index}
             onPick={(next) => choose(sheet.row.key, sheet.pick, next)}
+            // A piece a shuffle put there, tapped: yours now (see toggleLit).
+            onPickedClick={() => setShuffled((rows) => rows.filter((other) => other !== sheet.row.key))}
             multi={sheet.multi}
             size={96}
             label={rowLabel(sheet.row)}
@@ -719,6 +751,8 @@ export default function NewOutfitPage() {
       {guidedOpen && (
         <GuidedShufflePanel
           preferences={preferences}
+          styles={styles}
+          tagging={tagging}
           onChange={setPreferences}
           anchor={guidedButton}
           onClose={() => setGuidedOpen(false)}

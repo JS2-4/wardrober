@@ -3,7 +3,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
 import { CloseIcon, ShuffleIcon, SlidersIcon } from "@/components/icons"
 import {
-  AESTHETICS,
   MOST_TAGS,
   LONGEST_TAG,
   NO_PREFERENCES,
@@ -13,10 +12,12 @@ import {
   type ShufflePreferences,
 } from "./shuffle"
 
-// GUIDED SHUFFLE's panel (the choosing is in ./shuffle.ts): an aesthetic, a
+// GUIDED SHUFFLE's panel (the choosing is in ./shuffle.ts): a style tag, a
 // silhouette and a colour palette, one of each or none, and tags of your own.
-// GENERATE OUTFIT shuffles to them; RESET clears them. What's chosen is kept
-// in this browser for next time (./page.tsx).
+// The style tags are the ones the closet's pieces are tagged with; the
+// silhouette and palette choose the shirt, and the rest is picked to go with
+// it. GENERATE OUTFIT shuffles to them; RESET clears them. What's chosen is
+// kept in this browser for next time (./page.tsx).
 //
 // On a wide screen it opens just above the GUIDED SHUFFLE button, over the
 // model; on a phone it's a sheet from the bottom, like the rows' sheet.
@@ -30,7 +31,7 @@ function Chip({ label, on, onClick }: { label: string; on: boolean; onClick: () 
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`h-8 rounded-full border px-3.5 text-[12px] transition-colors duration-150 ${
+      className={`h-8 rounded-full border px-3.5 text-[11px] tracking-[0.12em] transition-colors duration-150 ${
         on
           ? "border-black bg-black text-white dark:border-white/80 dark:bg-white/90 dark:text-black"
           : "border-black/15 text-black/70 hover:border-black/35 hover:text-black dark:border-white/15 dark:text-white/70 dark:hover:border-white/35 dark:hover:text-white"
@@ -46,15 +47,21 @@ function Section<T extends string>({
   options,
   value,
   onChange,
+  note,
 }: {
   heading: string
   options: { key: T; label: string }[]
   value: T | null
   onChange: (value: T | null) => void
+  // Beside the heading, smaller still.
+  note?: string
 }) {
   return (
     <div role="group" aria-label={heading} className="flex flex-col gap-2.5">
-      <span className={sectionHeading}>{heading}</span>
+      <span className={sectionHeading}>
+        {heading}
+        {note && <span className="ml-2 text-black/30 dark:text-white/30">· {note}</span>}
+      </span>
       <div className="flex flex-wrap gap-2">
         {/* One at a time; pressed again, it's off. */}
         {options.map((option) => (
@@ -72,12 +79,18 @@ function Section<T extends string>({
 
 export function GuidedShufflePanel({
   preferences,
+  styles,
+  tagging,
   onChange,
   onGenerate,
   onClose,
   anchor,
 }: {
   preferences: ShufflePreferences
+  // The style tags to offer: the ones the closet's pieces have.
+  styles: { key: string; label: string }[]
+  // While the closet's untagged pieces are being tagged.
+  tagging: boolean
   onChange: (preferences: ShufflePreferences) => void
   onGenerate: () => void
   onClose: () => void
@@ -149,7 +162,7 @@ export function GuidedShufflePanel({
         className={`no-scrollbar absolute flex flex-col gap-5 overflow-y-auto border-black/10 bg-white text-black shadow-lg outline-none dark:border-white/10 dark:bg-neutral-900 dark:text-white ${
           place
             ? "animate-pop-in rounded-2xl border p-6"
-            : "sheet-up inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[20px] border-t px-5 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+            : "sheet-up inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[20px] border-t px-5 pt-2.5"
         }`}
       >
         {!place && <span aria-hidden className="mx-auto -mb-2 block h-1 w-10 shrink-0 rounded-full bg-black/15 dark:bg-white/20" />}
@@ -170,24 +183,27 @@ export function GuidedShufflePanel({
             </button>
           </div>
           <p className="text-[13px] leading-snug text-black/55 dark:text-white/55">
-            A random outfit from your closet, to your liking. Pieces you picked yourself stay.
+            An outfit from your closet that goes together, to your liking. Pieces you picked yourself stay.
           </p>
         </div>
 
         <Section
           heading="AESTHETIC"
-          options={AESTHETICS}
-          value={preferences.aesthetic}
-          onChange={(aesthetic) => onChange({ ...preferences, aesthetic })}
+          note={tagging ? "TAGGING YOUR PIECES…" : undefined}
+          options={styles}
+          value={preferences.style}
+          onChange={(style) => onChange({ ...preferences, style })}
         />
         <Section
           heading="SILHOUETTE"
+          note="OF THE SHIRT"
           options={SILHOUETTES}
           value={preferences.silhouette}
           onChange={(silhouette) => onChange({ ...preferences, silhouette })}
         />
         <Section
           heading="COLOR PALETTE"
+          note="OF THE SHIRT"
           options={PALETTES}
           value={preferences.palette}
           onChange={(palette) => onChange({ ...preferences, palette })}
@@ -212,7 +228,7 @@ export function GuidedShufflePanel({
               onChange={(event) => setTag(event.target.value)}
               placeholder={full ? `Up to ${MOST_TAGS} tags` : "Add a tag (e.g. technical, layered)…"}
               autoComplete="off"
-              className="h-10 min-w-0 flex-1 rounded-lg border border-black/15 bg-transparent px-3 text-[13px] outline-none placeholder:text-black/35 focus:border-black/40 disabled:opacity-50 dark:border-white/15 dark:placeholder:text-white/35 dark:focus:border-white/40"
+              className="h-10 min-w-0 flex-1 rounded-lg border border-black/15 bg-transparent px-3 text-[12px] tracking-[0.08em] uppercase outline-none placeholder:text-black/35 focus:border-black/40 disabled:opacity-50 dark:border-white/15 dark:placeholder:text-white/35 dark:focus:border-white/40"
             />
             <button
               type="submit"
@@ -220,7 +236,7 @@ export function GuidedShufflePanel({
               disabled={!cleanTag(tag) || full}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-black/15 text-black/80 transition-colors hover:border-black/40 disabled:opacity-40 dark:border-white/15 dark:text-white/80 dark:hover:border-white/40"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="h-4 w-4" aria-hidden>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" className="h-4 w-4" aria-hidden>
                 <path strokeLinecap="round" d="M12 5v14M5 12h14" />
               </svg>
             </button>
@@ -233,9 +249,9 @@ export function GuidedShufflePanel({
                     type="button"
                     onClick={() => onChange({ ...preferences, tags: preferences.tags.filter((other) => other !== own) })}
                     aria-label={`Remove ${own}`}
-                    className="flex h-8 items-center gap-1.5 rounded-full border border-black bg-black pr-2.5 pl-3.5 text-[12px] text-white dark:border-white/80 dark:bg-white/90 dark:text-black"
+                    className="flex h-8 items-center gap-1.5 rounded-full border border-black bg-black pr-2.5 pl-3.5 text-[11px] tracking-[0.12em] text-white dark:border-white/80 dark:bg-white/90 dark:text-black"
                   >
-                    {own}
+                    {own.toUpperCase()}
                     <CloseIcon className="h-3 w-3 opacity-70" />
                   </button>
                 </li>
@@ -244,7 +260,13 @@ export function GuidedShufflePanel({
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-4 border-t border-black/10 pt-5 dark:border-white/10">
+        {/* On a phone it stays at the foot of the sheet as the choices
+            scroll under it. */}
+        <div
+          className={`flex items-center justify-between gap-4 border-t border-black/10 pt-5 dark:border-white/10 ${
+            place ? "" : "sticky bottom-0 -mx-5 bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] dark:bg-neutral-900"
+          }`}
+        >
           <button
             type="button"
             onClick={() => {

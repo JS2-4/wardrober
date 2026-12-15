@@ -5,6 +5,7 @@ import { ConvexError, v } from "convex/values"
 import { api, internal } from "./_generated/api"
 import { ownerOf } from "./device"
 import { spendAi } from "./aiBudget"
+import { STYLE_TAG_GUIDANCE, resolveStyleTags } from "./pieceTags"
 
 const MODEL = "claude-haiku-4-5-20251001"
 
@@ -1407,6 +1408,7 @@ ${wantsFragranceProfile ? "" : `\n${DESCRIPTION_GUIDANCE}\n`}
 ${isFootwear ? `\n${FOOTWEAR_ORIENTATION_GUIDANCE}\n` : ""}
 ${needsName ? `\n${NAME_GUIDANCE}\n` : ""}
 ${wantsBrand ? `\n${BRAND_GUIDANCE}\n` : ""}
+${STYLE_TAG_GUIDANCE}
 ${wantsFragranceProfile ? `\n${FRAGRANCE_GUIDANCE}\n${ownerNamedGuidance}${fragranceResearchGuidance}` : ""}
 ${userContextGuidance}
 
@@ -1415,7 +1417,8 @@ Respond with ONLY valid JSON, no other text, in exactly this shape:
   "silhouette": "the silhouette description described above, as a single short comma-separated phrase",
   "material": "the material guess described above, as a short 1-2 word phrase",
   "colors": ["BLACK"],
-  "colorShade": "DARK",${wantsFragranceProfile ? "" : `\n  "description": "one or two short sentences about the piece, as described above",`}${isFootwear ?`\n  "toeAndHeelSides": "e.g. toe on the left, heel/opening on the right",\n  "facingDirection": "LEFT",` : ""}${needsName ? `\n  "name": "______",` : ""}${wantsBrand ? `\n  "brandEvidence": "e.g. the specific text or logo mark you can actually see — not a general brand vibe",\n  "brand": "the brand name on its own, or null if not confident enough to name one",` : ""}
+  "colorShade": "DARK",
+  "styleTags": ["Streetwear"],${wantsFragranceProfile ? "" : `\n  "description": "one or two short sentences about the piece, as described above",`}${isFootwear ?`\n  "toeAndHeelSides": "e.g. toe on the left, heel/opening on the right",\n  "facingDirection": "LEFT",` : ""}${needsName ? `\n  "name": "______",` : ""}${wantsBrand ? `\n  "brandEvidence": "e.g. the specific text or logo mark you can actually see — not a general brand vibe",\n  "brand": "the brand name on its own, or null if not confident enough to name one",` : ""}
   "complementaryColors": [
     { "name": "______", "tier": "EXCELLENT" },
     { "name": "______", "tier": "EXCELLENT" },
@@ -1801,6 +1804,9 @@ For the fragrance fields, follow the fragrance instructions above. Write "fragra
       // ABOUT on the piece's page: the description, or for a fragrance its
       // character read (checked above to be real sentences).
       description: aboutText(wantsFragranceProfile ? parsed.fragranceCharacter : parsed.description),
+      // Its style tags, as many of the answer's as are on the list (see
+      // convex/pieceTags.ts). Not a reason to retry: [] is an answer.
+      tags: resolveStyleTags(parsed.styleTags),
       // Mirrors the most prominent item color into the legacy single-color
       // field, so anything still reading primaryColor stays consistent
       // with the new colors[0].

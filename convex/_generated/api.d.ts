@@ -26,6 +26,7 @@ import type * as migrations from "../migrations.js";
 import type * as outfitModel from "../outfitModel.js";
 import type * as outfitTags from "../outfitTags.js";
 import type * as outfits from "../outfits.js";
+import type * as pieceTags from "../pieceTags.js";
 import type * as sample from "../sample.js";
 import type * as sizing from "../sizing.js";
 import type * as sizingRead from "../sizingRead.js";
@@ -56,6 +57,7 @@ declare const fullApi: ApiFromModules<{
   outfitModel: typeof outfitModel;
   outfitTags: typeof outfitTags;
   outfits: typeof outfits;
+  pieceTags: typeof pieceTags;
   sample: typeof sample;
   sizing: typeof sizing;
   sizingRead: typeof sizingRead;

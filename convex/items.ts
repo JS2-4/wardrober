@@ -452,6 +452,9 @@ export const saveAnalysis = internalMutation({
     // ABOUT on the piece's page (see the schema). Always sent; "" clears an
     // old one when this analysis didn't write a usable one.
     description: v.optional(v.string()),
+    // Its style tags (convex/pieceTags.ts), resolved to the list. Always
+    // sent by analysis; [] when none fitted.
+    tags: v.optional(v.array(v.string())),
     complementaryColors: v.array(
       v.object({
         category: v.optional(v.string()),
@@ -524,6 +527,7 @@ export const saveAnalysis = internalMutation({
         ? { brand: args.brand || undefined, productId: undefined }
         : {}),
       ...(args.description !== undefined ? { description: args.description || undefined } : {}),
+      ...(args.tags !== undefined ? { tags: args.tags } : {}),
       complementaryColors: args.complementaryColors,
       // `?? undefined` is the clearing step: setting a key to undefined in a
       // Convex patch removes the field, so an explicit null from analysis
