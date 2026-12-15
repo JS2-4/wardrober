@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
@@ -11,6 +11,11 @@ import { Id } from "@/convex/_generated/dataModel"
 import { OutfitModel, type ModelPart } from "@/components/OutfitModel"
 import { OutfitSlider, type SliderEntry } from "@/components/OutfitSlider"
 import { Tips } from "@/components/Tips"
+import { HeaderActionButton, TickIcon } from "@/components/HeaderActionButton"
+import { ShuffleIcon, SlidersIcon } from "@/components/icons"
+import { storedSetting } from "@/contexts/storedSetting"
+import { GuidedShufflePanel } from "./GuidedShuffle"
+import { NO_PREFERENCES, hasPreferences, parsePreferences, shuffleOutfit, type ShufflePreferences } from "./shuffle"
 
 // BUILD OUTFIT. Every part of an outfit has its own slider, so there's no
 // category to pick first: pick a piece in any row and that row lights up,
@@ -33,6 +38,9 @@ import { Tips } from "@/components/Tips"
 // ?edit=<outfit> (the pencil on an outfit's page), it starts with that
 // outfit's pieces picked, and saving changes that outfit; as ?copy=<outfit>
 // (the copy icon), the same, saved as a new one.
+//
+// SHUFFLE and GUIDED SHUFFLE, under the model, pick pieces at random for the
+// rows you haven't picked in yourself (see ./shuffle.ts).
 
 type Item = FunctionReturnType<typeof api.items.getAllItems>[number]
 type RowKey = "hoodie" | "jacket" | "shirt" | "pants" | "shoes" | "hat" | "accessories"
@@ -142,6 +150,10 @@ const NEEDED: { slot: Slot; words: string }[] = [
   { slot: "shoes", words: "FOOTWEAR" },
 ]
 
+// GUIDED SHUFFLE's choices, kept in this browser for next time (a JSON
+// string, read guardedly by parsePreferences).
+const useStoredPreferences = storedSetting<string>("guidedShuffle", "", (stored) => stored ?? "")
+
 // The window's size, for scaling the wide-screen layout to it. The server
 // has no window; it renders as a 1440x900 one, and the browser corrects that
 // as it takes over.
@@ -198,6 +210,15 @@ export default function NewOutfitPage() {
   const [isSaving, setIsSaving] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // The rows the last shuffle filled (or left empty): the next one picks
+  // them afresh. A pick of your own in one takes it off.
+  const [shuffled, setShuffled] = useState<RowKey[]>([])
+  const [guidedOpen, setGuidedOpen] = useState(false)
+  const guidedButton = useRef<HTMLButtonElement | null>(null)
+  const [storedPreferences, storePreferences] = useStoredPreferences()
+  const preferences = useMemo(() => parsePreferences(storedPreferences), [storedPreferences])
+  const setPreferences = (next: ShufflePreferences) =>
+    storePreferences(hasPreferences(next) ? JSON.stringify(next) : "")
 
   const width = useSyncExternalStore(subscribeToResize, windowWidth, () => DESIGN_WIDTH)
   const height = useSyncExternalStore(subscribeToResize, windowHeight, () => DESIGN_HEIGHT)
@@ -324,6 +345,7 @@ export default function NewOutfitPage() {
             setAccessoryPicks(
               id === undefined ? [] : inOutfit.has(id) ? ids.filter((other) => other !== id) : [...ids, id]
             )
+            setShuffled((rows) => rows.filter((key) => key !== row.key))
             setLit(row.key)
           },
         },
@@ -344,7 +366,43 @@ export default function NewOutfitPage() {
 
   function choose(key: RowKey, pick: (index: number) => void, index: number) {
     pick(index)
+    // A pick of your own, which shuffling leaves alone from now on. In
+    // ACCESSORIES this only moves along the row; its ticks are the picks.
+    if (!ROWS.find((row) => row.key === key)?.multi) setShuffled((rows) => rows.filter((other) => other !== key))
     setLit(key)
+  }
+
+  // SHUFFLE (no preferences) and GUIDED SHUFFLE: the rows that are empty, or
+  // that the last shuffle filled, picked afresh around your own picks.
+  function shuffle(with_: ShufflePreferences) {
+    if (!items) return
+    const isEmpty = (key: RowKey) => (key === "accessories" ? accessories.length === 0 : picked(key) === null)
+    const fill = ROWS.map((row) => row.key).filter((key) => shuffled.includes(key) || isEmpty(key))
+    if (fill.length === 0) {
+      showNote("EVERY ROW HAS A PICK OF YOUR OWN")
+      return
+    }
+    const kept = [
+      ...SLOTS.filter((slot) => !fill.includes(slot)).flatMap((slot) => picked(slot) ?? []),
+      ...(fill.includes("accessories") ? [] : accessories),
+    ]
+    const result = shuffleOutfit({ rows: ROWS, items, kept, fill, preferences: with_ })
+    setPicks((current) => ({ ...current, ...(result.picks as Partial<Record<Slot, Id<"items"> | null>>) }))
+    if (result.accessories) {
+      const ids = result.accessories as Id<"items">[]
+      setAccessoryPicks(ids)
+      const choices = items.filter(ROWS.find((row) => row.key === "accessories")!.holds)
+      setAccessoryFrame(ids.length > 0 ? 1 + choices.findIndex((item) => item._id === ids[0]) : 0)
+    }
+    setShuffled(result.shuffled as RowKey[])
+    // The whole outfit, to see what came up.
+    setLit(null)
+    if (result.unmatched.length > 0) {
+      const names = result.unmatched.map((key) => ROWS.find((row) => row.key === key)!.noun.toUpperCase())
+      showNote(
+        result.unmatched.length === 3 ? "NOTHING MATCHED · PICKED AT RANDOM" : `NO ${listWords(names)} MATCHED · PICKED AT RANDOM`
+      )
+    }
   }
 
   // The big piece of a row: lights the row up, or, if it's lit already,
@@ -445,6 +503,44 @@ export default function NewOutfitPage() {
     </div>
   )
 
+  // SHUFFLE and GUIDED SHUFFLE, under the model's caption. GUIDED shows a
+  // dot while it has choices made.
+  const shuffleButton = (wide: boolean) =>
+    `flex items-center justify-center gap-2 rounded-lg border border-black/20 text-black/80 transition-colors duration-150 hover:border-black/45 hover:text-black disabled:opacity-40 dark:border-white/20 dark:text-white/80 dark:hover:border-white/45 dark:hover:text-white ${
+      wide ? "h-10 px-4 text-[11px] tracking-[0.18em]" : "h-9 px-3.5 text-[10px] tracking-[0.15em]"
+    }`
+  const shuffleButtons = (wide: boolean) => (
+    <div
+      className="builder-fade-in flex shrink-0 items-center justify-center gap-2.5"
+      style={{ "--delay": "1000ms" } as CSSProperties}
+    >
+      <button
+        type="button"
+        onClick={() => shuffle(NO_PREFERENCES)}
+        disabled={!ready}
+        className={shuffleButton(wide)}
+      >
+        <ShuffleIcon className="h-4 w-4" />
+        SHUFFLE
+      </button>
+      <button
+        type="button"
+        ref={wide ? guidedButton : undefined}
+        onClick={() => setGuidedOpen(true)}
+        disabled={!ready}
+        aria-haspopup="dialog"
+        aria-label="Guided shuffle"
+        className={`relative ${shuffleButton(wide)}`}
+      >
+        <SlidersIcon className="h-4 w-4" />
+        {wide ? "GUIDED SHUFFLE" : "GUIDED"}
+        {hasPreferences(preferences) && (
+          <span aria-hidden className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-black dark:bg-white" />
+        )}
+      </button>
+    </div>
+  )
+
   return (
     <main
       className="flex h-dvh flex-col overflow-hidden bg-white text-black dark:bg-neutral-950 dark:text-white"
@@ -467,35 +563,24 @@ export default function NewOutfitPage() {
             {editId ? "EDIT OUTFIT" : fromId ? "COPY OUTFIT" : "BUILD OUTFIT"}
           </span>
 
-          {/* Not disabled when something's missing: it's dimmed, and pressing
-              it says what's missing and takes you there. */}
-          <button
-            type="button"
-            onClick={handleSave}
-            aria-disabled={!canSave || isSaving}
-            title={canSave ? undefined : "Pick a shirt, pants and footwear first"}
-            className={`z-10 flex h-11 items-center gap-2 px-3 text-[13px] font-bold tracking-[0.1em] transition-opacity duration-150 lg:h-auto lg:rounded-full lg:border lg:border-black/20 lg:px-5 lg:py-2 lg:text-xs lg:font-normal lg:tracking-[0.15em] lg:hover:border-black/40 dark:lg:border-white/20 dark:lg:hover:border-white/40 ${
-              canSave && !isSaving ? "" : "opacity-30"
-            }`}
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              className="hidden h-4 w-4 lg:block"
-              aria-hidden
+          {/* SAVE OUTFIT: a square with a tick, like the closet's ADD ITEM.
+              Not disabled when something's missing: it's dimmed, and
+              pressing it says what's missing and takes you there. */}
+          <div className="mr-1 flex lg:mr-0">
+            <HeaderActionButton
+              label={isSaving ? "SAVING" : "SAVE OUTFIT"}
+              ariaLabel={isSaving ? "Saving" : "Save outfit"}
+              onClick={handleSave}
+              muted={!canSave || isSaving}
+              title={canSave ? undefined : "Pick a shirt, pants and footwear first"}
             >
-              <path strokeLinecap="round" strokeLinejoin="round" d="M5 12l5 5L20 7" />
-            </svg>
-            <span className="lg:hidden">{isSaving ? "SAVING" : "SAVE"}</span>
-            <span className="hidden lg:inline">{isSaving ? "SAVING" : "SAVE OUTFIT"}</span>
-          </button>
+              <TickIcon />
+            </HeaderActionButton>
+          </div>
 
           <p
             role="status"
-            className={`pointer-events-none absolute left-1/2 top-full z-30 mt-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-black px-4 py-2 text-[10px] tracking-widest text-white transition-opacity duration-200 dark:bg-white dark:text-black ${
+            className={`pointer-events-none absolute left-1/2 top-full z-30 mt-3 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-black px-4 py-2 text-center text-[10px] tracking-widest text-white transition-opacity duration-200 dark:bg-white dark:text-black ${
               note ? "opacity-100" : "opacity-0"
             }`}
           >
@@ -524,13 +609,24 @@ export default function NewOutfitPage() {
                 <div
                   key={row.key}
                   data-row={row.key}
-                  className={`shrink-0 border transition-colors duration-200 ${
+                  className={`relative shrink-0 border transition-colors duration-200 ${
                     on
                       ? "border-black/50 bg-black/[0.03] dark:border-white/55 dark:bg-white/[0.045]"
                       : "border-black/10 dark:border-white/10"
                   } ${ready ? "builder-row-in" : "builder-waiting"}`}
                   style={{ padding: `${px(12)}px ${px(8)}px`, borderRadius: px(18), "--row": order } as CSSProperties}
                 >
+                  {/* The row's name, small and faint in its top corner: the
+                      slider says it to screen readers already. */}
+                  <span
+                    aria-hidden
+                    className={`pointer-events-none absolute text-[9px] tracking-[0.25em] transition-colors duration-200 ${
+                      on ? "text-black/55 dark:text-white/55" : "text-black/30 dark:text-white/30"
+                    }`}
+                    style={{ left: px(22), top: px(14) }}
+                  >
+                    {row.tab}
+                  </span>
                   <OutfitSlider
                     entries={entries}
                     index={index}
@@ -550,7 +646,7 @@ export default function NewOutfitPage() {
 
           <aside
             className="flex min-w-0 flex-1 flex-col items-center justify-center border-l border-black/10 dark:border-white/10"
-            style={{ paddingLeft: px(32), gap: px(20) }}
+            style={{ paddingLeft: px(32), gap: px(18) }}
           >
             <OutfitModel
               lit={litParts}
@@ -558,9 +654,10 @@ export default function NewOutfitPage() {
               label={modelLabel}
               onPick={pickPart}
               className="builder-draw-in shrink-0"
-              style={{ height: px(710) }}
+              style={{ height: px(630) }}
             />
             {captionBlock}
+            {shuffleButtons(true)}
           </aside>
         </div>
       </div>
@@ -578,6 +675,7 @@ export default function NewOutfitPage() {
             />
           </div>
           {captionBlock}
+          {shuffleButtons(false)}
         </div>
 
         <div className="builder-sheet-in shrink-0 rounded-t-[20px] border-t border-black/10 bg-neutral-50 pb-5 pt-2.5 dark:border-white/10 dark:bg-neutral-900">
@@ -618,6 +716,18 @@ export default function NewOutfitPage() {
           />
         </div>
       </div>
+      {guidedOpen && (
+        <GuidedShufflePanel
+          preferences={preferences}
+          onChange={setPreferences}
+          anchor={guidedButton}
+          onClose={() => setGuidedOpen(false)}
+          onGenerate={() => {
+            setGuidedOpen(false)
+            shuffle(preferences)
+          }}
+        />
+      )}
       {/* This page's small tutorial (components/Tips.tsx). */}
       <Tips page="builder" />
     </main>

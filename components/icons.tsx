@@ -118,3 +118,26 @@ export const SearchIcon = (p: IconProps) => (
     <path d="M16 16l4 4" />
   </Svg>
 )
+
+// Two arrows crossing: SHUFFLE in BUILD OUTFIT.
+export const ShuffleIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M16 4h4v4" />
+    <path d="M4 19L20 4" />
+    <path d="M20 16v4h-4" />
+    <path d="M14.5 14.5L20 20" />
+    <path d="M4 5l5 5" />
+  </Svg>
+)
+
+// Three sliders: GUIDED SHUFFLE, which takes your preferences.
+export const SlidersIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 6h9M17 6h3" />
+    <circle cx="15" cy="6" r="2" />
+    <path d="M4 12h3M11 12h9" />
+    <circle cx="9" cy="12" r="2" />
+    <path d="M4 18h7M15 18h5" />
+    <circle cx="13" cy="18" r="2" />
+  </Svg>
+)

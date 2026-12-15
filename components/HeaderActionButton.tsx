@@ -34,6 +34,11 @@ export type HeaderActionButtonProps = {
   /** Renders a Link instead of a button. */
   href?: string
   onClick?: () => void
+  /** Dimmed, and aria-disabled, but still pressable: for an action that
+   *  isn't ready yet and says why when pressed (BUILD OUTFIT's save). */
+  muted?: boolean
+  /** The tooltip. */
+  title?: string
 }
 
 export function HeaderActionButton({
@@ -42,13 +47,17 @@ export function HeaderActionButton({
   ariaLabel,
   href,
   onClick,
+  muted = false,
+  title,
 }: HeaderActionButtonProps) {
   // Colour comes from app/globals.css rather than Tailwind classes, because
   // both the square and its icon depend on the theme AND on hover — four
   // combinations that are two CSS rules and an unreadable pile of utilities.
   // Its corners are the name's (rounded-[10px] on both), so the name reads
   // as the square stretching out rather than a tab behind it.
-  const disc = "orb relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] outline-none"
+  const disc = `orb relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] outline-none${
+    muted ? " opacity-30" : ""
+  }`
 
   return (
     // z-index lifts while active so this control's label passes over its
@@ -74,6 +83,8 @@ export function HeaderActionButton({
           type="button"
           onClick={onClick}
           aria-label={ariaLabel ?? label}
+          aria-disabled={muted || undefined}
+          title={title}
           className={disc}
         >
           {children}
@@ -83,6 +94,9 @@ export function HeaderActionButton({
   )
 }
 
+// The icons these squares carry: heavier than the app's other line icons
+// (components/icons.tsx), so they hold their own on the solid square.
+
 /** The plus carried by every "add" action in a header. */
 export function PlusIcon() {
   return (
@@ -91,11 +105,28 @@ export function PlusIcon() {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="2.5"
       className="h-4 w-4"
       aria-hidden="true"
     >
       <path strokeLinecap="round" d="M12 5v14M5 12h14" />
+    </svg>
+  )
+}
+
+/** The tick carried by a "save" action (BUILD OUTFIT's SAVE OUTFIT). */
+export function TickIcon() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      <path strokeLinecap="round" strokeLinejoin="round" d="M5 12.5l4.5 4.5L19 7.5" />
     </svg>
   )
 }

@@ -535,15 +535,18 @@ export default function OutfitsPage() {
     <main className="flex h-screen flex-col overflow-hidden bg-white text-black dark:bg-neutral-950 dark:text-white">
       {/* Pinned to the same 72px as the closet, item and Sizing Help headers,
           so the menu button doesn't move when you switch tabs. */}
-      <header className="flex h-[72px] shrink-0 items-center justify-between px-8">
-        <div className="flex items-center gap-7">
+      {/* Three columns, as the closet's header: the menu, the title in the
+          middle of the page (the outer two are as wide as each other), and
+          NEW OUTFIT. */}
+      <header className="grid h-[72px] shrink-0 grid-cols-[1fr_auto_1fr] items-center px-8">
+        <div className="flex items-center">
           <MenuPanel />
-          <h1 className="text-xs tracking-[0.2em]">OUTFITS</h1>
         </div>
+        <h1 className="text-center text-xs tracking-[0.2em]">OUTFITS</h1>
 
         {/* The add action, matching the closet's ADD ITEM. An outfit's
             DELETE is in its card's ••• menu. */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center justify-end gap-3">
           <HeaderActionButton label="NEW OUTFIT" href="/outfits/new">
             <PlusIcon />
           </HeaderActionButton>
@@ -558,7 +561,8 @@ export default function OutfitsPage() {
         </div>
       ) : (
         <>
-          {/* The tabs: sideways only, like the closet's categories on a phone. */}
+          {/* The tabs: sideways only, like the closet's categories on a phone,
+              and like them, the one shown is underlined just under its name. */}
           <nav
             aria-label="Outfits"
             className="no-scrollbar mx-8 flex shrink-0 justify-start gap-8 overflow-x-auto overflow-y-hidden border-b border-black/10 sm:justify-center sm:gap-16 dark:border-white/10"
@@ -569,18 +573,20 @@ export default function OutfitsPage() {
                 type="button"
                 onClick={() => setTab(key)}
                 aria-pressed={tab === key}
-                className={`relative shrink-0 whitespace-nowrap pb-4 pt-3 text-[11px] tracking-[0.2em] transition-colors duration-200 ${
+                className={`shrink-0 whitespace-nowrap pb-4 pt-3 text-xs tracking-widest transition-colors duration-200 ${
                   tab === key
-                    ? "text-black dark:text-white"
-                    : "text-black/45 hover:text-black/75 dark:text-white/45 dark:hover:text-white/75"
+                    ? "font-medium text-black dark:text-white"
+                    : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
                 }`}
               >
-                {label}
-                <span
-                  className={`absolute inset-x-0 -bottom-px h-px origin-center bg-black transition-transform duration-300 dark:bg-white ${
-                    tab === key ? "scale-x-100" : "scale-x-0"
-                  }`}
-                />
+                <span className="relative block pb-1">
+                  {label}
+                  <span
+                    className={`absolute inset-x-0 -bottom-0.5 h-px origin-center bg-black transition-transform duration-300 dark:bg-white ${
+                      tab === key ? "scale-x-100" : "scale-x-0"
+                    }`}
+                  />
+                </span>
               </button>
             ))}
           </nav>

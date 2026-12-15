@@ -49,6 +49,11 @@ Built with Next.js, Convex and the Anthropic API.
   jewelry, bags, belts, sunglasses, fragrances. An outfit needs at least a
   shirt, pants and footwear. Everywhere, categories go outerwear, shirts,
   pants, footwear, accessories.
+- **Shuffle.** Under the model, SHUFFLE picks at random for the rows you
+  haven't picked in yourself (again re-picks what it picked), and GUIDED
+  SHUFFLE does it to an aesthetic, silhouette, colour palette and tags of
+  your own, matched against what each piece's analysis says about it. Both
+  run on the device, with no AI (`app/outfits/new/shuffle.ts`).
 - **Rated on save, and laid out flat.** Saving an outfit has it rated straight
   away on cohesion, silhouette and style, each out of 10 with the reason,
   averaging to an overall score. Its picture, on its card and its page, is
