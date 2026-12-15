@@ -69,9 +69,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             `,
           }}
         />
-        {/* The splash screen's icon, fetched straight away so it's there in
-            the first frames (components/SplashScreen.tsx). */}
+        {/* The splash screen's icons, fetched straight away so they're there
+            in the first frames (components/SplashScreen.tsx). Both images
+            are on the page, one hidden by the mode, and an image loads even
+            hidden, so preloading both costs nothing extra. */}
         <link rel="preload" href="/icon-512.png" as="image" />
+        <link rel="preload" href="/icon-512-light.png" as="image" />
       </head>
       <body className="min-h-full flex flex-col">
         {/* Once per visit, over everything, until the app has loaded. The

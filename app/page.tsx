@@ -1008,7 +1008,13 @@ function HomePageContent() {
           are duplicated, which is fine: they hold no state of their own, and
           they genuinely differ between the two — the phone's filter carries a
           label and its sort menu opens right-aligned. */}
-      <header className="flex flex-col px-5 sm:h-[72px] sm:flex-row sm:items-center sm:justify-between sm:px-8">
+      {/* On a wide screen, three columns: the menu, filter and sort, the
+          category tabs, and ADD ITEM. The outer two are as wide as each
+          other (1fr each), so the tabs sit in the middle of the page however
+          much wider the left group is than the right; only when the window's
+          too narrow to fit them that way does the left column grow and push
+          the tabs over, rather than overlap them. */}
+      <header className="flex flex-col px-5 sm:grid sm:h-[72px] sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:px-8">
         <div className="flex h-[60px] shrink-0 items-center justify-between sm:h-auto sm:justify-start sm:gap-10">
           <MenuPanel />
 
@@ -1048,7 +1054,7 @@ function HomePageContent() {
           {sortControl("right")}
         </div>
 
-        <div className="hidden items-center gap-3 sm:flex">{addItemButton}</div>
+        <div className="hidden items-center justify-end gap-3 sm:flex">{addItemButton}</div>
       </header>
 
       {/* Subcategory ("TYPE") filter row — always mounted so it can animate
@@ -1213,9 +1219,11 @@ function HomePageContent() {
              1600px the same five columns land around 290px each, and below
              that nothing changes at all: a 1440 or 1512 laptop never reaches
              the cap, so the layout it had is the layout it keeps. */
-          className={`mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-4 px-5 pt-4 pb-14 sm:grid-cols-3 sm:gap-[22px] sm:px-8 sm:pt-6 md:grid-cols-5 ${
-            closetEmpty ? "hidden" : ""
-          }`}
+          /* Closer under the TYPE row while it's open (it has room of its
+             own below it), easing with it as it opens and closes. */
+          className={`mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-4 px-5 pb-14 transition-[padding-top] duration-300 ease-out sm:grid-cols-3 sm:gap-[22px] sm:px-8 md:grid-cols-5 ${
+            showSubcategoryMenu ? "pt-1 sm:pt-2" : "pt-4 sm:pt-6"
+          } ${closetEmpty ? "hidden" : ""}`}
         >
         {showReturnPlaceholder && returnHint && (
           <Link

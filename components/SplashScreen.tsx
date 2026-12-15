@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 
 // The screen the app opens on: the Wardrober app icon, as it is on a home
-// screen (inverted in LIGHT MODE), alone in the middle of the page's own
+// screen (an inverted copy in LIGHT MODE), alone in the middle of the page's own
 // colour (white in LIGHT MODE, near-black otherwise), like a phone app's
 // launch screen. It's in the root layout (app/layout.tsx), so it's there in
 // the very first paint, before any script has run, and it isn't drawn again
@@ -61,15 +61,25 @@ export function SplashScreen() {
       style={{ transitionDuration: `${FADE_MS}ms` }}
     >
       {/* The icon's own picture, rounded corners and all (the same artwork
-          as app/icon.png and the home-screen icons). In LIGHT MODE it's
-          inverted, a light tile with a black hanger, to sit on the white. */}
+          as app/icon.png and the home-screen icons). In LIGHT MODE it's the
+          inverted version, a light tile with a solid black hanger, to sit on
+          the white (public/icon-512-light.png, made from the icon rather than
+          inverted in CSS, which would leave the hanger a blue-grey). */}
+      <img
+        src="/icon-512-light.png"
+        alt=""
+        width={512}
+        height={512}
+        draggable={false}
+        className="h-24 w-24 select-none sm:h-28 sm:w-28 dark:hidden"
+      />
       <img
         src="/icon-512.png"
         alt=""
         width={512}
         height={512}
         draggable={false}
-        className="h-24 w-24 select-none invert sm:h-28 sm:w-28 dark:invert-0"
+        className="hidden h-24 w-24 select-none sm:h-28 sm:w-28 dark:block"
       />
     </div>
   )

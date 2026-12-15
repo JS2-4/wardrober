@@ -200,7 +200,9 @@ function ItemDetailPageContent() {
     if (!start || start.pointer !== e.pointerId || photos.length < 2) return
     const dx = e.clientX - start.x
     if (Math.abs(dx) < 40) return
-    setPhotoIndex(Math.max(0, Math.min(photos.length - 1, shownPhoto + (dx < 0 ? 1 : -1))))
+    // Round and round: swiping on from the last photo comes back to the
+    // first, and back from the first goes to the last.
+    setPhotoIndex((shownPhoto + (dx < 0 ? 1 : -1) + photos.length) % photos.length)
   }
 
   // The chips under the name: the silhouette, a phrase at a time, then the
@@ -625,7 +627,8 @@ function ItemDetailPageContent() {
             {/* The photos: front, and back when there is one (the other way
                 round if the back's been put first), one at a time.
                 The bars at the bottom switch between them, and so does a
-                swipe across the photo. A card on a wide screen; on a phone
+                swipe across the photo, which keeps going round (on from the
+                back comes to the front again). A card on a wide screen; on a phone
                 the photo sits on the page itself. */}
             <div
               onPointerDown={handlePhotoPointerDown}
