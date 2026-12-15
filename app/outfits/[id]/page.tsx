@@ -42,8 +42,9 @@ function categoryDisplayName(category?: string | null): string {
   return category ?? ""
 }
 
-// What an outfit is rated on (convex/analyzeOutfit.ts). The overall rating
-// is the average of the three.
+// The three scores an outfit's rating shows (convex/analyzeOutfit.ts): each
+// gathers some of the seven weighted criteria the overall rating is worked
+// out from.
 const SCORES = [
   { key: "cohesion", label: "COHESION" },
   { key: "silhouette", label: "SILHOUETTE" },
@@ -295,7 +296,7 @@ export default function OutfitDetailPage() {
                     <div key={key} className="flex flex-col gap-2.5 rounded-xl border border-black/10 p-3.5 lg:p-5 dark:border-white/10">
                       <span className="truncate text-[10px] tracking-[0.15em] text-black/60 lg:text-[11px] dark:text-white/60">{name}</span>
                       <span className="flex items-baseline gap-1">
-                        <span className="text-[22px] leading-none">{score}</span>
+                        <span className="text-[22px] leading-none">{Number.isInteger(score) ? score : score.toFixed(1)}</span>
                         <span className="text-[12px] text-black/50 dark:text-white/50">/10</span>
                       </span>
                       <div
@@ -732,6 +733,13 @@ function TabBody({ tab, outfit, analyzing }: { tab: Tab; outfit: Outfit; analyzi
       {tab === "whenToWear" && (
         <>
           {outfit.whenToWear && <p className="text-[15px] leading-relaxed">{outfit.whenToWear}</p>}
+          {/* How its fragrance's scent suits it: never part of the rating. */}
+          {outfit.fragranceNote && (
+            <div className="flex flex-col gap-2.5">
+              <p className={label}>FRAGRANCE</p>
+              <p className="text-[15px] leading-relaxed">{outfit.fragranceNote}</p>
+            </div>
+          )}
           <div className="lg:hidden">
             <WhenFor outfit={outfit} analyzing={analyzing} stacked />
           </div>

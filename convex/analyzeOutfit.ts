@@ -17,9 +17,43 @@ const MODEL = "claude-sonnet-5-5"
 // Tries at a reply that checks out (see readReply) before giving up.
 const MAX_ATTEMPTS = 3
 
-// The three things an outfit is rated on. The overall rating is their average.
+// What an outfit is rated on: seven criteria, weighted, each scored 1-10 by
+// the model with its reason. The overall rating is their weighted average,
+// worked out here rather than left to the model, so it always agrees with
+// them. The app shows three scores (COHESION, SILHOUETTE, STYLE), each the
+// weighted average of the criteria it gathers ("shows").
+export const CRITERIA = [
+  { key: "silhouette", label: "SILHOUETTE AND PROPORTIONS", weight: 25, shows: "silhouette" },
+  { key: "color", label: "COLOR COORDINATION", weight: 20, shows: "cohesion" },
+  { key: "aesthetic", label: "OVERALL AESTHETIC COHESION", weight: 20, shows: "style" },
+  { key: "balance", label: "VISUAL BALANCE AND HIERARCHY", weight: 15, shows: "style" },
+  { key: "texture", label: "TEXTURE AND MATERIAL COORDINATION", weight: 10, shows: "cohesion" },
+  { key: "footwear", label: "FOOTWEAR INTEGRATION", weight: 5, shows: "silhouette" },
+  { key: "finishing", label: "ACCESSORIES AND FINISHING DETAILS", weight: 5, shows: "style" },
+] as const
+export type CriterionKey = (typeof CRITERIA)[number]["key"]
+
+// The three the app shows.
 const SCORE_KEYS = ["cohesion", "silhouette", "style"] as const
 type ScoreKey = (typeof SCORE_KEYS)[number]
+
+const oneDecimal = (value: number) => Math.round(value * 10) / 10
+
+/** The overall rating: the criteria's weighted average, to one decimal place. */
+export function overallOf(criteria: Record<CriterionKey, number>): number {
+  return oneDecimal(CRITERIA.reduce((total, { key, weight }) => total + weight * criteria[key], 0) / 100)
+}
+
+/** The three scores the app shows, each its criteria's weighted average. */
+export function shownScores(criteria: Record<CriterionKey, number>): Record<ScoreKey, number> {
+  const scores = {} as Record<ScoreKey, number>
+  for (const shown of SCORE_KEYS) {
+    const parts = CRITERIA.filter((criterion) => criterion.shows === shown)
+    const weights = parts.reduce((total, { weight }) => total + weight, 0)
+    scores[shown] = oneDecimal(parts.reduce((total, { key, weight }) => total + weight * criteria[key], 0) / weights)
+  }
+  return scores
+}
 
 // The aesthetic it's filed under. The outfits page filters by these.
 const KINDS = [
@@ -59,100 +93,137 @@ const STYLES = [
   "Contemporary",
 ]
 
-// What the model is told to judge by: the three scores, with the scale they
-// share, and what goes into each. COHESION, SILHOUETTE and STYLE are defined
-// in the words they're shown with in the app.
-const OUTFIT_RATING_GUIDE = `OUTFIT RATING
-You are a fashion stylist rating one outfit, made of the pieces in the photos above. Judge it as one visual composition, the way the pieces would look worn together, not whether each piece is good on its own. Be objective and honest: don't go easy on an outfit because someone put it together, and avoid empty praise.
-
-Rate it on exactly three things, each a whole number from 1 to 10:
-
-COHESION: how well the colors, textures, patterns, and individual pieces complement each other.
-SILHOUETTE: how well the proportions, fit, layering, and overall shape work together.
-STYLE: how intentional, distinctive, and aesthetically appealing the outfit is.
-
-The overall rating is the average of the three, so score each one on its own terms. An outfit with a strong shape in clashing colors has a high SILHOUETTE and a low COHESION, not two middling scores.
+// What the model is told to judge by. The governing idea: judge each garment
+// by what it contributes to the complete styled outfit, not by what it is on
+// its own; and judge how well the outfit achieves the look it's going for,
+// not how expensive, complicated, trendy or unusual it is.
+export const OUTFIT_RATING_GUIDE = `OUTFIT RATING
+You are a fashion stylist evaluating one outfit, made of the pieces in the photos and descriptions above. Evaluate garments according to what they contribute to the complete styled outfit, not simply what they are as individual pieces. Judge how successfully the outfit achieves its intended visual composition, not how expensive, complicated, trendy or unconventional it is. Be professional, direct and fashion-informed: no inflated praise to please, and no manufactured criticism to seem rigorous.
 
 ==================================================
-THE SCALE, FOR EACH OF THE THREE
+1. THE CRITERIA
 ==================================================
-10 = Exceptional. Very difficult to improve.
-9 = Excellent. Only minor improvements possible.
-8 = Very good. Clearly works and looks intentional, with identifiable weaknesses.
-7 = Good. Works competently, but feels somewhat ordinary or underdeveloped.
-6 = Decent. Wearable, but several things could be better.
-5 = Average. Nothing is seriously wrong, but nothing lifts it either.
-4 = Weak. Several noticeable problems.
-3 = Poor. It doesn't come together.
-2 = Very poor. Major conflicts.
-1 = Fundamentally unsuccessful.
-Do not inflate scores. Being wearable doesn't make an outfit an 8; 8 or above means it is genuinely strong in that respect.
+Score each of these from 1 to 10 (one decimal place allowed), writing the reason first:
+- silhouette: SILHOUETTE AND PROPORTIONS (25% of the overall)
+- color: COLOR COORDINATION (20%)
+- aesthetic: OVERALL AESTHETIC COHESION (20%)
+- balance: VISUAL BALANCE AND HIERARCHY (15%)
+- texture: TEXTURE AND MATERIAL COORDINATION (10%)
+- footwear: FOOTWEAR INTEGRATION (5%)
+- finishing: ACCESSORIES AND FINISHING DETAILS (5%)
+The overall rating is their weighted average, worked out from your scores, so score each criterion on its own terms. Don't deduct for the same underlying issue under several criteria unless it genuinely affects each of them. Originality, complexity, brand prestige, price and current popularity don't count toward any score.
 
 ==================================================
-COHESION
+2. THE SCALE
 ==================================================
-Colors and how they relate:
-- Hue, value (light vs dark), saturation, and warm vs cool.
-- The palette: monochromatic, analogous, complementary, neutral, earth-toned, high or low contrast, or mixed.
-- Value contrast matters most. Black with dark gray has low hue contrast but some value contrast; black with white has very high value contrast. High contrast isn't automatically better: ask whether it supports the look.
-- A dominant, a secondary and an accent color, roughly 60/30/10. A guideline, not a rule.
-Textures and fabrics:
-- Whether the materials complement each other: cotton, nylon, denim, canvas, wool, fleece, leather, technical fabrics; smooth vs textured; matte vs shiny.
-- In a neutral outfit, texture carries much of the interest, since there's less color contrast.
-Patterns and graphics:
-- How many there are, their scale, and whether they compete or support each other.
-The pieces as a set:
-- Whether they speak the same visual language: formality, hardware, shape language, fabric and color.
-- A contrast between aesthetics (tailored with casual, say) can be deliberate and good if it's controlled. Ask whether it looks intentional or accidental.
-- Footwear and accessories count here too: do they reinforce the palette and the look, or add clutter? No accessories is sometimes the better choice.
+Use the whole scale, the same way every time:
+10: exceptional, virtually nothing meaningful to improve.
+9-9.9: excellent, highly considered and strongly executed.
+8-8.9: very good, strong cohesion with minor limitations.
+7-7.9: good, with noticeable opportunities to improve.
+6-6.9: decent, with identifiable styling problems.
+5-5.9: average, neither particularly strong nor weak.
+4-4.9: below average, several composition problems.
+3-3.9: poor coordination or significant proportional problems.
+2-2.9: very poorly executed.
+1-1.9: fundamentally unsuccessful.
+A simple, familiar, well-executed outfit can score above 9. Reserve the highest scores for outfits whose silhouette, proportions, color, texture, balance and aesthetic relate especially well; never require an outfit to be experimental, unique, expensive or complex to score highly.
 
 ==================================================
-SILHOUETTE
+3. GARMENT ROLES AND LAYERING
 ==================================================
-Each major piece's shape:
-- Tops: slim, regular, relaxed or oversized; boxy or elongated; cropped, standard or long; shoulder width; sleeve volume; structured or draped.
-- Bottoms: slim, straight, relaxed, wide or baggy; tapered, straight or flared; rise; length; stacking or pooling; how much fabric sits around the thigh and ankle.
-- Outerwear: width, length, shoulder structure, volume, and how it sits over the layer beneath.
-Then the outfit as a whole. Ask where the visual volume is:
-- A narrow top with wide pants is lower-body dominant; a wide top with narrow pants is upper-body dominant; wide with wide is expansive; a cropped wide top over wide pants is a strong fashion-oriented proportion; a long top over wide pants is continuous and can overwhelm.
-- A silhouette doesn't need to be conventionally balanced to be good. Deliberate exaggeration can be the point.
-Proportions, as relationships rather than measurements:
-- Top length against the pants' rise; top width against pant width; outerwear length against the top; sleeve volume against the torso; how much of the shirt shows under the outerwear; where the waist sits; how much leg shows; headwear against the upper body's volume.
-- Whether one piece accidentally overwhelms the rest, and whether there's a deliberate visual hierarchy. When a proportion is questionable, say why, not just that it's too big or too small.
-Layering and fit:
-- Whether the layers sit well together in length and volume, and whether each piece's fit suits the shape the outfit is going for.
-Balance:
-- Where the eye goes first: the highest-contrast, most voluminous and most detailed areas, and whether they're placed on purpose. Balance isn't symmetry.
-Footwear's shape:
-- Wide pants need shoes with enough visual weight to hold the hem; with narrow pants, a very bulky shoe can overwhelm the lower leg.
+Before scoring, work out each garment's role: base layer, intermediate layer, primary visible layer, outermost layer, lower-body garment, footwear, accessory, fragrance (a garment can have more than one). Judge each by its contribution to the whole, and let a characteristic matter as much as its layer position and visibility make it matter. Upper-body garments don't share silhouette influence equally: the outermost layer usually sets the shoulder shape, torso width and structure; an intermediate layer shapes upper-body volume, the hood, the neckline, the hems and the drape; a base layer has little influence on the silhouette unless its length, thickness or fit noticeably changes the layers above. These relationships depend on the outfit (an open jacket can make the layer beneath the dominant element), so don't apply fixed percentages.
+
+A T-shirt (or button-up, long sleeve, sweater or hoodie) worn as the main upper-body garment is judged on its full silhouette: shoulders, sleeves, body width, length, neckline, cropping, drape, relationship to the pants, overall volume. Worn under other layers, judge it mainly on what still shows and matters: the visible neckline and hem, color contrast, length against the layers above, layering compatibility, the visual separation it adds, and any effect on how the outer layers fit. Give little weight to what's concealed: its shoulder construction, sleeve width and length, standalone torso shape, hidden graphics. Don't penalize a layered base for being oversized, boxy, cropped, fitted or drop-shouldered unless that meaningfully changes the outfit. An oversized tee under an oversized hoodie doesn't automatically mean excess bulk.
 
 ==================================================
-STYLE
+4. WHAT TO ASSUME ABOUT HOW IT'S WORN
 ==================================================
-- Intentional: does it look put together on purpose, with a clear idea behind it, or like pieces that happened to be picked?
-- Distinctive: does it have a point of view, or is it generic? Ordinary isn't bad, but it isn't distinctive.
-- Appealing: is it attractive as a whole?
-- The aesthetic it communicates: minimal, streetwear, workwear, utilitarian, technical, casual, tailored, rugged, avant-garde, sporty, vintage or contemporary.
-- Different kinds of good aren't the same thing: an outfit can be more balanced but less interesting, or more wearable but less distinctive. Say which when it matters.
-- More pieces or more accessories don't make an outfit more stylish.
+Unless told otherwise, every piece chosen is intended to be part of the look and to contribute to it. A T-shirt can show at the neckline, at the hem and through open outerwear; a zip-up hoodie can be worn partly or fully open; a jacket can be worn open; a collar can show above a sweater; a hood can sit outside a jacket; inner layers show more when the outerwear comes off. A small strip of a contrasting layer can matter a great deal. Never assume a piece is hidden just because something is worn over it, or that outerwear is fully closed, and never dismiss a base layer as unnecessary because most of it is covered. When the arrangement is unknown, judge a reasonable, intentional one; if different arrangements would change the rating meaningfully, say which works best and why. Don't state exact measurements, amounts of visible fabric or closure positions as facts.
 
 ==================================================
-SUGGESTIONS
+5. CONFIRMED VERSUS POTENTIAL ISSUES
 ==================================================
-Lead with the change that would improve the outfit most. For each, say what to change, why it helps, which problem it solves, and what it trades away. For example: "Use the lighter top: the pants are very dark, and a lighter top separates the upper and lower body instead of letting them merge. The tradeoff is that the outfit becomes slightly less understated."
-Don't suggest changes for their own sake. If the outfit works, say so and suggest leaving it alone rather than adding pieces.
-Flag an obvious mismatch with weather or occasion, such as heavy outerwear for warm weather, without letting practicality outweigh how it looks.`
+These are photos of the pieces on their own, not of a person wearing them. You can't know exactly how they fit, whether layers bunch up, how much of an inner layer shows, whether the pants cover the shoes, whether something is too long or wide on the wearer, whether a jacket restricts movement, or the exact fabric or measurements unless given. Say such things conditionally, and deduct far less for a potential problem than for one that's plain from the pieces themselves.
+Not "The hoodie makes the torso excessively bulky" but "a boxy hoodie under a roomy jacket may create excess upper-body volume if the layers don't sit together naturally".
+Not "The white T-shirt is hidden and contributes nothing" but "the white T-shirt can add contrast at the neckline, hem or through the open layers".
+Not "The baggy pants swallow the shoes" but "the wide opening may cover the shoes if the pants are long or heavily stacked".
+Rate the intended composition when the actual fit can't be seen. Use the descriptions given with the photos (silhouette, material, colors) where they help.
 
-const REPLY_SHAPE = `Respond with ONLY valid JSON, no other text, in exactly this shape:
+==================================================
+6. SILHOUETTE AND PROPORTIONS
+==================================================
+Judge the relationships: upper against lower-body volume; width against length; shoulder shape; outerwear length against the layers beneath; pant width against the footwear's size and weight; how the layers' thickness is distributed; waist definition; vertical proportions; structured against relaxed pieces; cropping, stacking, draping and pooling; where the visual weight sits. Oversized, baggy, cropped, wide-leg and boxy shapes aren't problems in themselves: ask whether the volume looks intentional and balanced for the aesthetic. Wide on top and wide below can work when lengths, structure and footwear balance it. There is no universal rule that an oversized top needs slim pants or baggy pants need a fitted top.
+Layering bulk isn't decided by counting layers or oversized pieces: three upper-body layers aren't worse than two in themselves. Weigh whether the layers are likely to distort or restrict the outerwear, pile up fabric, unbalance upper and lower body, look cluttered or unintentional, or relate badly in length, against what they add: color separation, tonal transitions, texture contrast, depth, neckline and hem definition, silhouette control, warmth, and options when the outerwear comes off. A substantial hoodie under a roomy jacket can be a deliberate layered streetwear silhouette. There's no separate penalty for concealed garments, multiple layers or oversized base layers.
+
+==================================================
+7. COLOR COORDINATION
+==================================================
+Use hue, value, saturation, temperature, contrast, how color is distributed and repeated, tonal transitions and the visual hierarchy color creates. Weigh each color by how prominent it is and where it sits, not by counting colors. Monochrome and neutral outfits aren't worse for lacking variety: black, charcoal and gray can coordinate excellently through tonal separation, texture and value. Adding a color doesn't automatically improve anything, and low contrast can be exactly right for a tonal look. Small visible amounts of an inner layer (white, cream, gray at the neckline or hem) can give meaningful contrast without dominating.
+
+==================================================
+8. OVERALL AESTHETIC COHESION
+==================================================
+First identify the aesthetic the outfit is going for (minimalism, streetwear, utility, workwear, grunge, contemporary, relaxed tailoring, athleisure, vintage sportswear, elevated casual, technical streetwear, experimental, loungewear...), then judge how well the pieces communicate it, not against one universal standard. Don't penalize streetwear for being informal, minimalism for being restrained, loungewear for being relaxed, experimental fashion for being unconventional, workwear for being rugged or tailoring for being understated. Contrasting aesthetics can be combined on purpose and succeed (a refined knit with nylon pants and athletic shoes can be a strong contemporary outfit): don't confuse aesthetic contrast with inconsistency; ask whether it looks intentional, balanced and coherent. A familiar formula can be exceptionally well executed, and familiarity is not a flaw: originality may be described, but it lowers a score only when an outfit is plainly trying and failing to be experimental or distinctive. Common combinations, neutral colors, basic tees, minimal accessories, recognizable streetwear silhouettes, conventional footwear and wardrobe staples are never faults in themselves. Tell a simple outfit (which can be very intentional through proportion, material, fit and color) from an underdeveloped one.
+
+==================================================
+9. VISUAL BALANCE AND HIERARCHY
+==================================================
+Work out where attention goes: which piece is seen first, where the strongest contrast is, how volume is distributed, which pieces lead and which support, and the pull of statement pieces, textures, graphics, footwear and accessories. An outfit doesn't need a statement piece to be balanced; a simple one can succeed through restraint, strong proportions and a consistent hierarchy. When there is a statement piece, judge whether the rest supports it or competes. Don't recommend extra focal points just because an outfit is understated.
+
+==================================================
+10. TEXTURE AND MATERIALS
+==================================================
+Judge how the visible materials (denim, cotton, fleece, knit, crochet, nylon, leather, suede, corduroy, canvas, wool, technical fabrics) interact. Both contrast and consistency can work: structured denim can balance soft fleece, smooth nylon can offset a textured knit, suede can warm a neutral outfit, leather shoes can ground softer pieces, all-matte materials can make a cohesive understated look. More variety isn't automatically better. Don't invent fabric compositions or technical properties from appearance alone; weigh textures by how visible they are.
+
+==================================================
+11. FOOTWEAR INTEGRATION
+==================================================
+Judge the shoes by their relationship to the whole: pant width and opening, the shoes' width, height, sole thickness, visual weight, color, material and aesthetic, the intended stacking or drape, and the upper body's volume. Substantial footwear can balance wide pants and big outerwear; streamlined footwear can keep an outfit from feeling heavy. Don't recommend chunky shoes for every baggy outfit: judge whether these support this silhouette and aesthetic.
+
+==================================================
+12. ACCESSORIES AND FINISHING DETAILS
+==================================================
+Judge whether accessories (necklaces, bracelets, rings, hats, belts, bags, sunglasses) improve the composition, give a useful focal point, or compete. An outfit with no accessories is not penalized, and can score full marks here when nothing would improve it. Weigh accessories by visibility: a necklace hidden under a hoodie isn't a major element; a silver chain against a plain black sweater can be. Recommend one only for a clear visual purpose.
+
+==================================================
+13. FRAGRANCE
+==================================================
+A fragrance is judged by its SCENT, never its bottle: it isn't in the photos, and its bottle's look, color and shape mean nothing here. It never raises or lowers any score, and an outfit without one is not penalized. When there is one, say in "fragrance" whether its character (its notes, family, weight, and when it's best worn) suits the outfit's aesthetic, occasion, season, temperature, formality and time of day. Use only the scent information given: if none is given, say its scent isn't known rather than inventing one.
+
+==================================================
+14. OCCASION, SEASON AND PRACTICALITY
+==================================================
+Say when and where it works: temperature, season, indoors or out, day or evening, activity, comfort, formality, social context, layering flexibility; occasions like everyday wear, classes, studying, casual outings, shopping, dinner, dates, church, concerts, travel, the gym, outdoor activities, gatherings. Never lower a score because the outfit wouldn't suit an unrelated occasion (relaxed streetwear isn't worse for being wrong at a formal event). Avoid precise temperatures when insulation and materials aren't known.
+
+==================================================
+15. STRENGTHS, WEAKNESSES AND SUGGESTIONS
+==================================================
+Be specific, never generic. Each strength says what works, why, and how it serves the whole. Each weakness says what the issue is, why it matters, how much, and whether it depends on the actual fit or how it's worn. Each suggestion says what to change, why it helps, the problem it solves and the tradeoff it brings, and is marked as necessary or an optional alternative when that isn't obvious. Try styling changes before replacing pieces: opening or closing the outerwear, partly unzipping the hoodie, showing more or less of an inner layer, tucking or untucking, moving the hood, changing how the pants stack, removing an accessory, adjusting a sleeve or hem. Don't manufacture weaknesses or changes to fill a list: if there are no significant weaknesses, give one item that says so; if the outfit is already at its best, the suggestion is to keep it as it is. A change that alters the outfit's character isn't automatically an improvement, and don't suggest more layers, colors, accessories or statement pieces just to make an outfit more interesting.
+
+==================================================
+16. CONSISTENCY
+==================================================
+Apply the same criteria, weights, scale and assumptions to every outfit, so the same outfit always gets substantially the same scores, and a small change to an outfit moves its scores only as much as the change matters. Don't favor expensive brands, designer pieces or any particular aesthetic. Keep the words and the numbers consistent: don't call an outfit excellent and score it average without saying why. Keep these qualities distinct: cohesive, balanced, visually interesting, fashion-forward, practical, original, refined, relaxed, experimental; an outfit can be cohesive without being original, or simple without being dull.`
+
+export const REPLY_SHAPE = `Respond with ONLY valid JSON, no other text, in exactly this shape:
 
 {
-  "cohesion": { "why": "one or two sentences on how the colors, textures, patterns and pieces work together", "score": 7 },
-  "silhouette": { "why": "one or two sentences on the proportions, fit, layering and overall shape", "score": 7 },
-  "style": { "why": "one or two sentences on how intentional, distinctive and appealing it is", "score": 7 },
+  "aesthetic": "the aesthetic the outfit is going for, in a few words",
+  "roles": ["each piece, its role (base layer, outermost layer, lower-body garment...), and what it contributes"],
+  "criteria": {
+${CRITERIA.map(({ key, label }) => `    "${key}": { "why": "one or two sentences on its ${label.toLowerCase()}", "score": 7.5 }`).join(",\n")}
+  },
+  "notes": {
+    "cohesion": "one or two sentences for the app's COHESION: its color and texture coordination",
+    "silhouette": "one or two sentences for the app's SILHOUETTE: its proportions, layering and footwear",
+    "style": "one or two sentences for the app's STYLE: its aesthetic cohesion, visual balance and finishing"
+  },
   "kind": "${KINDS.join(" | ")}",
-  "strengths": ["short phrase", "short phrase"],
-  "weaknesses": ["short phrase", "short phrase"],
-  "suggestions": ["the change that would help most, and why", "the next one"],
+  "strengths": ["what works, why, and how it serves the whole"],
+  "weaknesses": ["the issue, why it matters, how much, and whether it depends on fit or styling"],
+  "suggestions": ["what to change, why, the problem it solves, and the tradeoff"],
+  "fragrance": "only with a fragrance: one or two sentences on how its scent suits the outfit and setting",
   "whenToWear": "one sentence on the best occasion or setting for it",
   "seasons": ["the seasons it suits best, from: ${SEASONS.join(", ")}"],
   "occasions": ["the occasions it suits best, from: ${OCCASIONS.join(", ")}"],
@@ -162,15 +233,17 @@ const REPLY_SHAPE = `Respond with ONLY valid JSON, no other text, in exactly thi
   "description": "one sentence on the overall look"
 }
 
-Write each "why" before its "score", and let the score follow from it. Each "score" is a whole number from 1 to 10 on the scale above, judged on its own terms rather than copied from the others. "kind" is exactly one of the listed words. "strengths" and "weaknesses" have 2-3 short items each; "suggestions" has 1-3, most useful first. "seasons" has 1-3 and "occasions" and "styles" 1-2 each, best first, each spelled exactly as in its list; only what it genuinely suits best, not everything it could be worn for. "tags" has 1-3 from its list, best first, spelled exactly as listed: only the ones that clearly describe it.`
+Write "aesthetic" and "roles" first and judge from them. Write each criterion's "why" before its "score", and let the score follow from it: a number from 1 to 10, with at most one decimal place. The three "notes" summarize the criteria behind each of the app's scores and agree with them. "kind" is exactly one of the listed words. "strengths" has 2-3 items; "weaknesses" 1-3 (one saying there are none of significance, if so); "suggestions" 1-3, most useful first (one saying to keep it as it is, if so). Leave "fragrance" out when the outfit has none. "seasons" has 1-3 and "occasions" and "styles" 1-2 each, best first, each spelled exactly as in its list; only what it genuinely suits best, not everything it could be worn for. "tags" has 1-3 from its list, best first, spelled exactly as listed: only the ones that clearly describe it.`
 
 type Reading = {
-  scores: Record<ScoreKey, number>
+  criteria: Record<CriterionKey, number>
+  criteriaNotes: Record<CriterionKey, string>
   scoreNotes: Record<ScoreKey, string>
   kind: string
   strengths: string[]
   weaknesses: string[]
   suggestions: string[]
+  fragranceNote?: string
   whenToWear: string
   seasons: string[]
   occasions: string[]
@@ -180,38 +253,53 @@ type Reading = {
   description: string
 }
 
+// What's saved when the reply finds nothing significant to fault.
+export const NO_WEAKNESSES = "No significant weaknesses."
+
 // The reply, checked: what's to be saved, or what's wrong with it, to ask
-// again with. Scores are whole numbers 1-10, every score has its reason, and
-// the kind is one the outfits page can filter by.
-function readReply(candidate: unknown): { reading: Reading } | { problems: string[] } {
+// again with. Every criterion has a score from 1 to 10 and its reason, each
+// of the three notes is there, and the kind is one the outfits page can
+// filter by. `hasFragrance`: whether the outfit has one to comment on.
+export function readReply(candidate: unknown, hasFragrance = false): { reading: Reading } | { problems: string[] } {
   const reply = (candidate ?? {}) as Record<string, unknown>
   const problems: string[] = []
   const text = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "")
   const list = (value: unknown, most: number) => (Array.isArray(value) ? value.map(text).filter(Boolean).slice(0, most) : [])
 
-  const scores = {} as Record<ScoreKey, number>
+  const given = (reply.criteria ?? {}) as Record<string, { score?: unknown; why?: unknown } | undefined>
+  const criteria = {} as Record<CriterionKey, number>
+  const criteriaNotes = {} as Record<CriterionKey, string>
+  for (const { key } of CRITERIA) {
+    const part = given[key] ?? {}
+    const score = typeof part.score === "string" ? Number(part.score) : part.score
+    if (typeof score !== "number" || !Number.isFinite(score) || score < 1 || score > 10) {
+      problems.push(`"criteria.${key}.score" must be a number from 1 to 10`)
+    } else {
+      criteria[key] = oneDecimal(score)
+    }
+    criteriaNotes[key] = text(part.why)
+    if (criteriaNotes[key].length < 15) problems.push(`"criteria.${key}.why" was missing or too short: say why the score is what it is`)
+  }
+
+  const notesGiven = (reply.notes ?? {}) as Record<string, unknown>
   const scoreNotes = {} as Record<ScoreKey, string>
   for (const key of SCORE_KEYS) {
-    const part = (reply[key] ?? {}) as { score?: unknown; why?: unknown }
-    const score = typeof part.score === "string" ? Number(part.score) : part.score
-    if (typeof score !== "number" || !Number.isInteger(score) || score < 1 || score > 10) {
-      problems.push(`"${key}.score" must be a whole number from 1 to 10`)
-    } else {
-      scores[key] = score
-    }
-    scoreNotes[key] = text(part.why)
-    if (scoreNotes[key].length < 15) problems.push(`"${key}.why" was missing or too short: say why the score is what it is`)
+    scoreNotes[key] = text(notesGiven[key])
+    if (scoreNotes[key].length < 15) problems.push(`"notes.${key}" was missing or too short`)
   }
 
   const kind = text(reply.kind).toLowerCase()
   if (!KINDS.includes(kind)) problems.push(`"kind" must be exactly one of: ${KINDS.join(", ")}`)
 
   const strengths = list(reply.strengths, 3)
+  // None of significance is an answer, said as such.
   const weaknesses = list(reply.weaknesses, 3)
   const suggestions = list(reply.suggestions, 3)
   if (strengths.length === 0) problems.push(`"strengths" was empty`)
-  if (weaknesses.length === 0) problems.push(`"weaknesses" was empty`)
-  if (suggestions.length === 0) problems.push(`"suggestions" was empty`)
+  if (suggestions.length === 0) problems.push(`"suggestions" was empty: if the outfit is at its best, say to keep it as it is`)
+
+  const fragranceNote = hasFragrance ? text(reply.fragrance) : ""
+  if (hasFragrance && fragranceNote.length < 15) problems.push(`"fragrance" was missing: the outfit has a fragrance, so say how its scent suits it`)
 
   // Each kept only as spelled in its list, in the order given.
   const pick = (value: unknown, options: string[], most: number) =>
@@ -238,13 +326,94 @@ function readReply(candidate: unknown): { reading: Reading } | { problems: strin
 
   if (problems.length > 0) return { problems }
   return {
-    reading: { scores, scoreNotes, kind, strengths, weaknesses, suggestions, whenToWear, seasons, occasions, styles, tags, name, description },
+    reading: {
+      criteria,
+      criteriaNotes,
+      scoreNotes,
+      kind,
+      strengths,
+      weaknesses: weaknesses.length > 0 ? weaknesses : [NO_WEAKNESSES],
+      suggestions,
+      ...(fragranceNote ? { fragranceNote } : {}),
+      whenToWear,
+      seasons,
+      occasions,
+      styles,
+      tags,
+      name,
+      description,
+    },
   }
 }
 
-// The overall rating: the three scores' average, to one decimal place.
-function overallOf(scores: Record<ScoreKey, number>): number {
-  return Math.round(((scores.cohesion + scores.silhouette + scores.style) / 3) * 10) / 10
+type AiPiece = {
+  slot: string
+  category: string
+  subcategory?: string
+  name?: string
+  colors: string[]
+  silhouette?: string
+  material?: string
+  description?: string
+  beltLoops?: boolean
+  fragranceNotes?: { top: string[]; middle: string[]; base: string[] }
+  longevity?: string
+  projection?: string
+  whenToApply?: { timeOfDay: string[]; season: string[]; temperature: string[]; setting: string[]; outfit: string[] }
+}
+
+export const isFragrance = (piece: { category: string; subcategory?: string }) =>
+  piece.category === "ACCESSORIES" && piece.subcategory === "FRAGRANCES"
+
+/** What a piece is in the outfit, for the text after its photo. */
+export function pieceLabel(piece: AiPiece, all: AiPiece[]): string {
+  const has = (slot: string) => all.some((other) => other.slot === slot)
+  const outerwear = has("OUTERWEAR 1") || has("OUTERWEAR 2")
+  const role =
+    piece.slot === "SHIRT"
+      ? outerwear
+        ? "shirt, the base layer worn under the outerwear"
+        : "shirt, the main upper-body garment"
+      : piece.slot === "OUTERWEAR 1"
+        ? has("OUTERWEAR 2")
+          ? "intermediate layer, worn over the shirt and under the outer layer"
+          : "outerwear, the outermost layer, worn over the shirt"
+        : piece.slot === "OUTERWEAR 2"
+          ? "outermost layer"
+          : piece.slot === "PANTS"
+            ? "pants"
+            : piece.slot === "FOOTWEAR"
+              ? "footwear"
+              : `accessory${piece.subcategory ? ` (${piece.subcategory.toLowerCase()})` : ""}`
+  const facts = [
+    piece.name && `"${piece.name}"`,
+    piece.subcategory && piece.slot !== "ACCESSORY" && piece.subcategory.toLowerCase(),
+    piece.colors.length > 0 && `colors: ${piece.colors.join(", ").toLowerCase()}`,
+    piece.silhouette && `silhouette: ${piece.silhouette}`,
+    piece.material && `material: ${piece.material}`,
+    piece.slot === "PANTS" && piece.beltLoops === false && "no belt loops (a drawstring or elastic waist)",
+  ].filter(Boolean)
+  return `The image above is the ${role}${facts.length > 0 ? `: ${facts.join(" · ")}` : ""}.`
+}
+
+/** A fragrance, described by its scent alone: it's not shown. */
+export function fragranceText(piece: AiPiece): string {
+  const notes = piece.fragranceNotes
+  const when = piece.whenToApply
+  const facts = [
+    piece.description && `Its scent: ${piece.description}`,
+    notes && `Notes: top ${notes.top.join(", ")}; heart ${notes.middle.join(", ")}; base ${notes.base.join(", ")}.`,
+    (piece.longevity || piece.projection) &&
+      `${[piece.longevity && `Lasts ${piece.longevity.toLowerCase()}`, piece.projection && `projection ${piece.projection.toLowerCase()}`].filter(Boolean).join(", ")}.`,
+    when &&
+      `Best worn: ${[when.timeOfDay, when.season, when.temperature, when.setting, when.outfit]
+        .map((options) => options.join(", ").toLowerCase())
+        .filter(Boolean)
+        .join("; ")}.`,
+  ].filter(Boolean)
+  return `The outfit also has a fragrance${piece.name ? `, "${piece.name}"` : ""}. It isn't in the photos, and only its scent matters, never its bottle. ${
+    facts.length > 0 ? facts.join(" ") : "Its scent isn't known: say so rather than guessing at one."
+  }`
 }
 
 // Rates an outfit as soon as it's saved, and again when its page asks
@@ -282,20 +451,12 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
   // One of the outfit's device's AI uses for the day (convex/aiBudget.ts).
   await spendAi(ctx, outfit.owner, "claude")
 
-  // Two outerwear pieces are worn one over the other, so say which is which.
-  const layered =
-    outfit.pieces.some((piece) => piece.slot === "OUTERWEAR 1") &&
-    outfit.pieces.some((piece) => piece.slot === "OUTERWEAR 2")
-  const pieceName = (piece: (typeof outfit.pieces)[number]) =>
-    layered && piece.slot === "OUTERWEAR 1"
-      ? "outerwear worn under the other outerwear piece"
-      : layered && piece.slot === "OUTERWEAR 2"
-        ? "outerwear worn over the other outerwear piece"
-        : piece.category.toLowerCase()
-
+  // Each piece's photo, with what it is in the outfit (its layer, and what
+  // its analysis says of it). A fragrance is its scent, in words: its
+  // bottle isn't sent, since its look has nothing to do with the outfit.
   const photos: unknown[] = []
   for (const piece of outfit.pieces) {
-    if (!piece.frontImageUrl) continue
+    if (isFragrance(piece) || !piece.frontImageUrl) continue
     const imageResponse = await fetch(piece.frontImageUrl)
     const contentType = imageResponse.headers.get("content-type") || "image/png"
     const buffer = await imageResponse.arrayBuffer()
@@ -303,8 +464,10 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
       type: "image",
       source: { type: "base64", media_type: contentType, data: Buffer.from(buffer).toString("base64") },
     })
-    photos.push({ type: "text", text: `The image above is the ${pieceName(piece)}.` })
+    photos.push({ type: "text", text: pieceLabel(piece, outfit.pieces) })
   }
+  const fragrances = outfit.pieces.filter(isFragrance)
+  for (const fragrance of fragrances) photos.push({ type: "text", text: fragranceText(fragrance) })
 
   let reading: Reading | null = null
   let correction = ""
@@ -319,7 +482,9 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
       },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 1500,
+        max_tokens: 3000,
+        // The same outfit should get the same rating every time it's asked.
+        temperature: 0,
         messages: [
           {
             role: "user",
@@ -354,7 +519,7 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
     } catch {
       candidate = null
     }
-    const result = candidate ? readReply(candidate) : { problems: ["the reply wasn't valid JSON"] }
+    const result = candidate ? readReply(candidate, fragrances.length > 0) : { problems: ["the reply wasn't valid JSON"] }
     if ("reading" in result) {
       reading = result.reading
     } else {
@@ -366,9 +531,13 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
     throw new Error(`Couldn't rate this outfit after ${MAX_ATTEMPTS} tries (${lastProblems}). Try again.`)
   }
 
+  const { criteria, criteriaNotes, ...rest } = reading
   await ctx.runMutation(internal.outfits.saveOutfitAnalysis, {
     id,
-    ...reading,
-    rating: overallOf(reading.scores),
+    ...rest,
+    criteria,
+    criteriaNotes,
+    scores: shownScores(criteria),
+    rating: overallOf(criteria),
   })
 }

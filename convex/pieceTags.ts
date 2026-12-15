@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values"
 import { internal } from "./_generated/api"
 import { ownerOf, owns } from "./device"
 import { spendAi } from "./aiBudget"
-import { OUTFIT_TAGS } from "./outfitTags"
+import { OUTFIT_TAGS, scentTags } from "./outfitTags"
 
 // A piece's style tags: one to three of the outfits' own list (Streetwear,
 // Workwear, Techwear…, convex/outfitTags.ts), kept lowercase like theirs.
@@ -28,8 +28,16 @@ const MODEL = "claude-haiku-4-5-20251001"
 
 const TAG_LIST = OUTFIT_TAGS.join(", ")
 
-/** The guidance analysis gives Claude for a piece's style tags. */
-export const STYLE_TAG_GUIDANCE = `Also tag this piece with the styles it belongs to: 1 to ${MOST_PIECE_TAGS} of these, spelled exactly as here, most fitting first: ${TAG_LIST}. Judge by the piece itself (its cut, fabric, details and colour), as the kind of outfit it would naturally be worn in. A basic that suits many styles (a plain white tee, plain jeans) gets the one to three it suits best.`
+/** The guidance analysis gives Claude for a piece's style tags. A fragrance
+ *  is tagged by its scent, never its bottle. */
+export function styleTagGuidance(fragrance: boolean): string {
+  return fragrance
+    ? `Also tag this fragrance with the styles of outfit its SCENT suits: 1 to ${MOST_PIECE_TAGS} of these, spelled exactly as here, most fitting first: ${TAG_LIST}. Judge only by the scent (its notes, family and character, as you describe them), never by the bottle's look, color or shape.`
+    : `Also tag this piece with the styles it belongs to: 1 to ${MOST_PIECE_TAGS} of these, spelled exactly as here, most fitting first: ${TAG_LIST}. Judge by the piece itself (its cut, fabric, details and colour), as the kind of outfit it would naturally be worn in. A basic that suits many styles (a plain white tee, plain jeans) gets the one to three it suits best.`
+}
+
+const isFragrance = (piece: { category: string; subcategory?: string }) =>
+  piece.category === "ACCESSORIES" && piece.subcategory === "FRAGRANCES"
 
 /** The tags in an answer that are on the list, lowercase, at most three. */
 export function resolveStyleTags(raw: unknown): string[] {
@@ -44,7 +52,8 @@ export function resolveStyleTags(raw: unknown): string[] {
   return found
 }
 
-// One closet's pieces without tags yet, as many as one question takes.
+// One closet's pieces without tags yet, as many as one question takes. A
+// fragrance is described by its scent alone.
 export const untagged = internalQuery({
   args: { owner: v.string() },
   handler: async (ctx, args) => {
@@ -60,11 +69,14 @@ export const untagged = internalQuery({
         category: piece.category,
         subcategory: piece.subcategory,
         name: piece.name,
-        colors: (piece.colors ?? (piece.primaryColor ? [piece.primaryColor] : [])).map((color) => color.name),
-        silhouette: piece.silhouette,
-        material: piece.material,
+        colors: isFragrance(piece) ? [] : (piece.colors ?? (piece.primaryColor ? [piece.primaryColor] : [])).map((color) => color.name),
+        silhouette: isFragrance(piece) ? undefined : piece.silhouette,
+        material: isFragrance(piece) ? undefined : piece.material,
         brand: piece.brand,
         description: piece.description,
+        notes: piece.fragranceNotes ? [...piece.fragranceNotes.top, ...piece.fragranceNotes.middle, ...piece.fragranceNotes.base] : [],
+        // The outfits its scent suits, which its tags come straight from.
+        suits: piece.whenToApply?.outfit,
       }))
   },
 })
@@ -94,8 +106,19 @@ export const tagPieces = action({
   args: { device: v.string() },
   handler: async (ctx, args): Promise<number> => {
     const owner = ownerOf(args.device)
-    const pieces = await ctx.runQuery(internal.pieceTags.untagged, { owner })
-    if (pieces.length === 0) return 0
+    const untaggedPieces = await ctx.runQuery(internal.pieceTags.untagged, { owner })
+    if (untaggedPieces.length === 0) return 0
+    // A fragrance whose analysis says which outfits its scent suits is
+    // tagged from that, with no question asked.
+    const fromScent = untaggedPieces.filter((piece) => scentTags(piece.suits).length > 0)
+    if (fromScent.length > 0) {
+      await ctx.runMutation(internal.pieceTags.saveTags, {
+        owner,
+        tags: fromScent.map((piece) => ({ id: piece._id, tags: scentTags(piece.suits) })),
+      })
+    }
+    const pieces = untaggedPieces.filter((piece) => !fromScent.includes(piece))
+    if (pieces.length === 0) return fromScent.length
     const apiKey = process.env.ANTHROPIC_API_KEY
     if (!apiKey) throw new ConvexError("AI isn't set up on the server yet.")
     await spendAi(ctx, owner, "claude")
@@ -107,10 +130,11 @@ export const tagPieces = action({
         [piece.category, piece.subcategory].filter(Boolean).join(" / "),
         piece.name && `"${piece.name}"`,
         piece.colors.length > 0 && `colours: ${piece.colors.join(", ").toLowerCase()}`,
+        piece.notes.length > 0 && `scent notes: ${piece.notes.join(", ").toLowerCase()}`,
         piece.silhouette && `silhouette: ${piece.silhouette}`,
         piece.material && `material: ${piece.material}`,
         piece.brand && `brand: ${piece.brand}`,
-        piece.description && `about: ${piece.description}`,
+        piece.description && `${isFragrance(piece) ? "scent" : "about"}: ${piece.description}`,
       ]
         .filter(Boolean)
         .join(" · ")
@@ -119,7 +143,7 @@ export const tagPieces = action({
 
 ${lines.join("\n")}
 
-For each piece, give the styles it belongs to: 1 to ${MOST_PIECE_TAGS} of these, spelled exactly as here, most fitting first: ${TAG_LIST}. Judge each by what's known of it (its type, cut, fabric, details and colour), as the kind of outfit it would naturally be worn in. A basic that suits many styles (a plain white tee, plain jeans) gets the one to three it suits best.
+For each piece, give the styles it belongs to: 1 to ${MOST_PIECE_TAGS} of these, spelled exactly as here, most fitting first: ${TAG_LIST}. Judge each by what's known of it (its type, cut, fabric, details and colour), as the kind of outfit it would naturally be worn in. A basic that suits many styles (a plain white tee, plain jeans) gets the one to three it suits best. A fragrance (ACCESSORIES / FRAGRANCES) is judged only by its scent (its notes and character), as the outfits that scent suits, never by its bottle.
 
 Respond with ONLY valid JSON, no other text: an object from each piece's number to its list, in exactly this shape: {"1": ["Streetwear", "Athleisure"], "2": ["Workwear"]}`
 
@@ -156,6 +180,6 @@ Respond with ONLY valid JSON, no other text: an object from each piece's number 
 
     const tags = pieces.map((piece, index) => ({ id: piece._id, tags: resolveStyleTags(got[String(index + 1)]) }))
     await ctx.runMutation(internal.pieceTags.saveTags, { owner, tags })
-    return tags.length
+    return fromScent.length + tags.length
   },
 })

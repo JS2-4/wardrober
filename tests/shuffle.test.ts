@@ -8,6 +8,8 @@ import {
   parsePreferences,
   shuffleOutfit,
   STYLES,
+  tagsOf,
+  takesBelt,
   type ShuffleItem,
   type ShufflePreferences,
   type ShuffleRowKey,
@@ -109,6 +111,21 @@ describe("SHUFFLE", () => {
     expect(picksIn(results, "shoes")).toEqual(new Set(["Brown Work Boots"]))
   })
 
+  test("no belt with pants that have no belt loops", () => {
+    const belt = piece("ACCESSORIES", "BELTS", "Black Leather Belt", { ...color("BLACK"), tags: ["minimalist", "workwear"] })
+    const joggers = piece("PANTS", "LONG PANTS", "Grey Joggers", { ...color("GRAY"), description: "Fleece joggers with a drawstring waist.", tags: ["athleisure"] })
+    const flagged = piece("PANTS", "LONG PANTS", "Black Pants", { ...color("BLACK"), beltLoops: false, tags: ["minimalist"] })
+    const looped = piece("PANTS", "LONG PANTS", "Black Trousers", { ...color("BLACK"), beltLoops: true, tags: ["minimalist"] })
+    const items = [...closet, belt]
+    const belts = (pants: ShuffleItem) =>
+      outfits(NO_PREFERENCES, [whiteTee, pants, whiteSneakers], ["accessories"], items).filter((result) => result.accessories?.includes(belt._id)).length
+    // Its analysis said none; or, from before it asked, its words say drawstring.
+    expect(belts(flagged)).toBe(0)
+    expect(belts(joggers)).toBe(0)
+    // With loops, it can.
+    expect(belts(looped)).toBeGreaterThan(0)
+  })
+
   test("no boots with shorts", () => {
     const shoes = picksIn(outfits(NO_PREFERENCES, [whiteTee, greenShorts], ["shoes"]), "shoes")
     expect(shoes).toEqual(new Set(["White Sneakers"]))
@@ -134,6 +151,28 @@ describe("SHUFFLE", () => {
     const jackets = results.filter((result) => result.picks.jacket).length
     expect(hoodies).toBeGreaterThan(jackets)
   })
+})
+
+test("whether pants take a belt: their analysis, or else their words", () => {
+  expect(takesBelt(piece("PANTS", "LONG PANTS", "Wide Pants", { beltLoops: true, description: "Drawstring waist." }))).toBe(true)
+  expect(takesBelt(piece("PANTS", "SHORTS", "Mesh Shorts", { description: "Elastic waistband." }))).toBe(false)
+  expect(takesBelt(piece("PANTS", "LONG PANTS", "Grey Sweatpants"))).toBe(false)
+  expect(takesBelt(piece("PANTS", "LONG PANTS", "Blue Jeans"))).toBe(true)
+  expect(takesBelt(piece("PANTS", "LONG PANTS", "Wide Pants"))).toBeNull()
+})
+
+test("a fragrance's style is its scent's, never its bottle's", () => {
+  const fragrance = piece("ACCESSORIES", "FRAGRANCES", "Cedar Eau de Parfum", {
+    ...color("RED"),
+    tags: ["luxury"],
+    whenToApply: { outfit: ["Workwear", "Rugged"] },
+  })
+  expect(tagsOf(fragrance)).toEqual(["workwear", "outdoor"])
+  // With nothing said of its scent, its own tags.
+  expect(tagsOf({ ...fragrance, whenToApply: undefined })).toEqual(["luxury"])
+  // Its red bottle doesn't stop it joining a brown work outfit.
+  const results = outfits(NO_PREFERENCES, [brownFlannel, khakiCarpenter, brownBoots], ["accessories"], [...closet, fragrance])
+  expect(results.some((result) => result.accessories?.includes(fragrance._id))).toBe(true)
 })
 
 describe("GUIDED SHUFFLE", () => {

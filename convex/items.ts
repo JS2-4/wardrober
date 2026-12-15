@@ -440,6 +440,9 @@ export const saveAnalysis = internalMutation({
     // non-footwear item (or an older run) can't accidentally wipe out a
     // previously-set flip flag.
     needsFlip: v.optional(v.boolean()),
+    // Pants only: whether they have visible belt loops (see the schema).
+    // Only patched when sent.
+    beltLoops: v.optional(v.boolean()),
     // The AI's brand guess — just the brand ("Nike", "New Era"), never a
     // specific product/model (see wantsBrand in convex/analyze.ts). Only
     // ever sent for in-scope categories, and ALWAYS sent (even as "")
@@ -509,6 +512,7 @@ export const saveAnalysis = internalMutation({
       ...(args.colors !== undefined ? { colors: args.colors } : {}),
       ...(args.colorShade !== undefined ? { colorShade: args.colorShade } : {}),
       ...(args.needsFlip !== undefined ? { needsFlip: args.needsFlip } : {}),
+      ...(args.beltLoops !== undefined ? { beltLoops: args.beltLoops } : {}),
       // Explicitly setting a key to `undefined` in a Convex patch clears
       // that field (removes it), unlike omitting the key entirely (which
       // leaves it untouched) — args.brand || undefined turns "" into that

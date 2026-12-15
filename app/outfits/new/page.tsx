@@ -15,7 +15,7 @@ import { HeaderActionButton, TickIcon } from "@/components/HeaderActionButton"
 import { ShuffleIcon, SlidersIcon } from "@/components/icons"
 import { storedSetting } from "@/contexts/storedSetting"
 import { GuidedShufflePanel } from "./GuidedShuffle"
-import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit, type ShufflePreferences } from "./shuffle"
+import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit, tagsOf, type ShufflePreferences } from "./shuffle"
 
 // BUILD OUTFIT. Every part of an outfit has its own slider, so there's no
 // category to pick first: pick a piece in any row and that row lights up,
@@ -298,7 +298,7 @@ export default function NewOutfitPage() {
 
   // The style tags GUIDED SHUFFLE offers: the ones the closet's pieces have
   // (all of them, until any have), and the one chosen, whatever it is.
-  const closetStyles = new Set((items ?? []).flatMap((item) => item.tags ?? []))
+  const closetStyles = new Set((items ?? []).flatMap(tagsOf))
   const styles = STYLES.filter(
     (style) => closetStyles.size === 0 || closetStyles.has(style.key) || style.key === preferences.style
   )

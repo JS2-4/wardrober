@@ -204,17 +204,33 @@ describe("saving an outfit", () => {
 describe("rating an outfit", () => {
   // Every request to Claude, and the replies to give, one per request (the
   // last one repeating).
-  let requests: { model: string; texts: string[] }[] = []
+  let requests: { model: string; temperature?: number; texts: string[]; images: number }[] = []
   let replies: unknown[] = []
   afterEach(() => {
     requests = []
     replies = []
   })
 
+  // Weighted 25/20/20/15/10/5/5: (175 + 160 + 140 + 105 + 80 + 35 + 35) / 100
+  // = 7.3 overall; COHESION (color, texture) 8, SILHOUETTE (silhouette,
+  // footwear) 7, STYLE (aesthetic, balance, finishing) 7.
   const reply = {
-    cohesion: { why: "The greys sit close together, with texture doing the work.", score: 8 },
-    silhouette: { why: "The cropped hoodie over wide pants gives a clear shape.", score: 7 },
-    style: { why: "It reads as considered streetwear rather than a default.", score: 7 },
+    aesthetic: "Layered utility streetwear",
+    roles: ["Grey long sleeve: base layer, showing at the neckline and hem"],
+    criteria: {
+      silhouette: { why: "The cropped hoodie over wide pants gives a clear shape.", score: 7 },
+      color: { why: "The greys sit close together, with value doing the work.", score: 8 },
+      aesthetic: { why: "It reads as considered streetwear rather than a default.", score: 7 },
+      balance: { why: "The jacket leads and the rest supports it quietly.", score: 7 },
+      texture: { why: "Fleece against denim gives the neutral palette depth.", score: 8 },
+      footwear: { why: "The sneakers hold the wide hem without overpowering it.", score: 7 },
+      finishing: { why: "Nothing is missing; accessories would only compete here.", score: 7 },
+    },
+    notes: {
+      cohesion: "The greys sit close together, with texture doing the work.",
+      silhouette: "The cropped hoodie over wide pants gives a clear shape.",
+      style: "It reads as considered streetwear rather than a default.",
+    },
     kind: "streetwear",
     strengths: ["Layering", "Tonal palette"],
     weaknesses: ["Flat colour"],
@@ -237,7 +253,12 @@ describe("rating an outfit", () => {
       }
       const body = JSON.parse(String(init?.body))
       const content = body.messages[0].content as { type: string; text?: string }[]
-      requests.push({ model: body.model, texts: content.filter((part) => part.type === "text").map((part) => part.text!) })
+      requests.push({
+        model: body.model,
+        temperature: body.temperature,
+        texts: content.filter((part) => part.type === "text").map((part) => part.text!),
+        images: content.filter((part) => part.type === "image").length,
+      })
       const next = replies.length > 1 ? replies.shift() : (replies[0] ?? reply)
       if (next instanceof Response) return next
       return new Response(
@@ -278,36 +299,49 @@ describe("rating an outfit", () => {
     expect(rated?.analysisError).toBeUndefined()
   })
 
-  test("says which outerwear goes under which", async () => {
+  test("says what layer each piece is: the shirt the base, one outerwear over the other", async () => {
     answer()
     const t = convexTest(schema, modules)
     await layeredOutfit(t)
     const labels = requests[0].texts.filter((text) => text.startsWith("The image above"))
     expect(labels).toEqual([
-      "The image above is the shirts.",
-      "The image above is the pants.",
-      "The image above is the shoes.",
-      "The image above is the outerwear worn under the other outerwear piece.",
-      "The image above is the outerwear worn over the other outerwear piece.",
+      "The image above is the shirt, the base layer worn under the outerwear: long sleeve.",
+      "The image above is the pants: long pants.",
+      "The image above is the footwear: sneakers.",
+      "The image above is the intermediate layer, worn over the shirt and under the outer layer: hoodies.",
+      "The image above is the outermost layer: jackets.",
     ])
   })
 
-  test("on cohesion, silhouette and style, with Sonnet, the overall being their average", async () => {
+  test("on seven weighted criteria, with Sonnet at temperature 0, the overall and the three shown worked out from them", async () => {
     answer()
     const t = convexTest(schema, modules)
     const id = await layeredOutfit(t)
     expect(requests).toHaveLength(1)
     expect(requests[0].model).toBe("claude-sonnet-5-5")
+    expect(requests[0].temperature).toBe(0)
     const guide = requests[0].texts.at(-1)!
-    expect(guide).toContain("COHESION: how well the colors, textures, patterns, and individual pieces complement each other.")
-    expect(guide).toContain("SILHOUETTE: how well the proportions, fit, layering, and overall shape work together.")
-    expect(guide).toContain("STYLE: how intentional, distinctive, and aesthetically appealing the outfit is.")
+    expect(guide).toContain("Evaluate garments according to what they contribute to the complete styled outfit, not simply what they are as individual pieces.")
+    for (const line of [
+      "- silhouette: SILHOUETTE AND PROPORTIONS (25% of the overall)",
+      "- color: COLOR COORDINATION (20%)",
+      "- aesthetic: OVERALL AESTHETIC COHESION (20%)",
+      "- balance: VISUAL BALANCE AND HIERARCHY (15%)",
+      "- texture: TEXTURE AND MATERIAL COORDINATION (10%)",
+      "- footwear: FOOTWEAR INTEGRATION (5%)",
+      "- finishing: ACCESSORIES AND FINISHING DETAILS (5%)",
+    ]) {
+      expect(guide).toContain(line)
+    }
+    expect(guide).toContain("A simple, familiar, well-executed outfit can score above 9.")
+    expect(guide).toContain("An outfit with no accessories is not penalized")
+    expect(guide).toContain("deduct far less for a potential problem")
     expect(await t.query(api.outfits.getOutfit, { device: A, id })).toMatchObject({
       name: "Layered Grey",
       kind: "streetwear",
-      // (8 + 7 + 7) / 3, to one decimal place
       rating: 7.3,
       scores: { cohesion: 8, silhouette: 7, style: 7 },
+      criteria: { silhouette: 7, color: 8, aesthetic: 7, balance: 7, texture: 8, footwear: 7, finishing: 7 },
       scoreNotes: {
         cohesion: "The greys sit close together, with texture doing the work.",
         silhouette: "The cropped hoodie over wide pants gives a clear shape.",
@@ -320,26 +354,91 @@ describe("rating an outfit", () => {
   test("a reply that doesn't check out is asked again, saying what was wrong", async () => {
     answer()
     replies = [
-      { ...reply, silhouette: { why: "Fine.", score: 11 }, kind: "cool" },
+      { ...reply, criteria: { ...reply.criteria, silhouette: { why: "Fine.", score: 11 } }, notes: { ...reply.notes, style: "" }, kind: "cool" },
       "not json at all",
-      { ...reply, style: { why: "A clear, deliberate point of view.", score: 9 } },
+      { ...reply, criteria: { ...reply.criteria, aesthetic: { why: "A clear, deliberate point of view.", score: 9 } } },
     ]
     const t = convexTest(schema, modules)
     const id = await layeredOutfit(t)
     expect(requests).toHaveLength(3)
     const second = requests[1].texts.at(-1)!
     expect(second).toContain("IMPORTANT CORRECTION")
-    expect(second).toContain(`"silhouette.score" must be a whole number from 1 to 10`)
-    expect(second).toContain(`"silhouette.why" was missing or too short`)
+    expect(second).toContain(`"criteria.silhouette.score" must be a number from 1 to 10`)
+    expect(second).toContain(`"criteria.silhouette.why" was missing or too short`)
+    expect(second).toContain(`"notes.style" was missing or too short`)
     expect(second).toContain(`"kind" must be exactly one of`)
     expect(requests[2].texts.at(-1)!).toContain("the reply wasn't valid JSON")
-    // (8 + 7 + 9) / 3
-    expect(await t.query(api.outfits.getOutfit, { device: A, id })).toMatchObject({ rating: 8, scores: { style: 9 } })
+    // Aesthetic 9: 7.3 + 0.2 × 2 overall; STYLE (9 × 20 + 7 × 15 + 7 × 5) / 40
+    expect(await t.query(api.outfits.getOutfit, { device: A, id })).toMatchObject({ rating: 7.7, scores: { style: 8 } })
+  })
+
+  test("scores in tenths, and the three shown to one decimal place", async () => {
+    answer()
+    replies = [{ ...reply, criteria: { ...reply.criteria, silhouette: { ...reply.criteria.silhouette, score: 8.46 }, footwear: { ...reply.criteria.footwear, score: "9" } } }]
+    const t = convexTest(schema, modules)
+    const id = await layeredOutfit(t)
+    const outfit = await t.query(api.outfits.getOutfit, { device: A, id })
+    // 8.5 and 9: SILHOUETTE (8.5 × 25 + 9 × 5) / 30 = 8.58…
+    expect(outfit?.criteria).toMatchObject({ silhouette: 8.5, footwear: 9 })
+    expect(outfit?.scores?.silhouette).toBe(8.6)
+    // (212.5 + 160 + 140 + 105 + 80 + 45 + 35) / 100 = 7.775
+    expect(outfit?.rating).toBe(7.8)
+  })
+
+  test("no weaknesses of significance is an answer", async () => {
+    answer()
+    replies = [{ ...reply, weaknesses: [] }]
+    const t = convexTest(schema, modules)
+    const id = await layeredOutfit(t)
+    expect(requests).toHaveLength(1)
+    expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.weaknesses).toEqual(["No significant weaknesses."])
+  })
+
+  test("a fragrance is its scent, in words, not its bottle; and its note never touches the rating", async () => {
+    answer()
+    const t = convexTest(schema, modules)
+    const c = await closet(t)
+    const perfume = await t.mutation(api.items.createItem, {
+      device: A,
+      category: "ACCESSORIES",
+      subcategory: "FRAGRANCES",
+      code: "AC-09",
+      frontImageId: await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(16).fill(9)], { type: "image/png" }))),
+    })
+    await t.run((ctx) =>
+      ctx.db.patch(perfume, {
+        name: "Cedar Eau de Parfum",
+        description: "A dry, woody scent with a soft smoky edge.",
+        fragranceNotes: { top: ["Bergamot"], middle: ["Cedar"], base: ["Vetiver", "Smoke"] },
+        whenToApply: { timeOfDay: ["Evening"], season: ["Fall", "Winter"], temperature: ["Cool"], setting: ["Going Out"], outfit: ["Streetwear", "Dark / Edgy"] },
+      })
+    )
+    replies = [reply, { ...reply, fragrance: "Its dry cedar and smoke suit the dark layered look on a cool evening." }]
+    const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [perfume] })
+    await runScheduled(t)
+    // The bottle isn't sent: three photos, for the shirt, pants and shoes.
+    expect(requests[0].images).toBe(3)
+    const scent = requests[0].texts.find((text) => text.startsWith("The outfit also has a fragrance"))!
+    expect(scent).toContain('"Cedar Eau de Parfum"')
+    expect(scent).toContain("only its scent matters, never its bottle")
+    expect(scent).toContain("Its scent: A dry, woody scent with a soft smoky edge.")
+    expect(scent).toContain("Notes: top Bergamot; heart Cedar; base Vetiver, Smoke.")
+    expect(scent).toContain("Best worn: evening; fall, winter; cool; going out; streetwear, dark / edgy.")
+    // Without a note on it, asked again.
+    expect(requests).toHaveLength(2)
+    expect(requests[1].texts.at(-1)).toContain(`"fragrance" was missing`)
+    const outfit = await t.query(api.outfits.getOutfit, { device: A, id })
+    expect(outfit).toMatchObject({ rating: 7.3, fragranceNote: "Its dry cedar and smoke suit the dark layered look on a cool evening." })
+
+    // Rated again without it, the note goes.
+    await t.mutation(api.outfits.updateOutfit, { device: A, id, ...basics(c), accessoryIds: [] })
+    await runScheduled(t)
+    expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.fragranceNote).toBeUndefined()
   })
 
   test("gives up after three replies that don't check out, saving nothing but why", async () => {
     answer()
-    replies = [{ ...reply, cohesion: { why: "Good colours throughout the look.", score: 0 } }]
+    replies = [{ ...reply, criteria: { ...reply.criteria, color: { why: "Good colours throughout the look.", score: 0 } } }]
     const t = convexTest(schema, modules)
     const id = await layeredOutfit(t)
     expect(requests).toHaveLength(3)

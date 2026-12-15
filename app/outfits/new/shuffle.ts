@@ -16,8 +16,12 @@
 //    two loud colours of different families don't;
 //  · its style is theirs: each piece's analysis tags it with a style or
 //    three (Streetwear, Workwear, Techwear… the outfits' own list), and
-//    pieces that share a tag, or a related one, go together best;
-//  · it makes sense with them: no boots with shorts, no sandals under a coat.
+//    pieces that share a tag, or a related one, go together best. A
+//    fragrance's style is its scent's (the outfits it suits), never its
+//    bottle's, and its bottle's colour counts for nothing;
+//  · it makes sense with them: no boots with shorts, no sandals under a
+//    coat, and no belt with pants that have no belt loops (a drawstring or
+//    elastic waist).
 //
 // It then picks at random among the few that go best, so an outfit is good
 // but not the same one every time. A shirt, pants and footwear go in every
@@ -28,7 +32,7 @@
 // looked for in every piece. A colour palette and a silhouette choose the
 // shirt only; the rest go with the shirt, as above.
 
-import { OUTFIT_TAGS } from "../../../convex/outfitTags"
+import { OUTFIT_TAGS, scentTags } from "../../../convex/outfitTags"
 
 export type ShuffleRowKey = "hoodie" | "jacket" | "shirt" | "pants" | "shoes" | "hat" | "accessories"
 
@@ -48,6 +52,10 @@ export type ShuffleItem = {
   complementaryColors?: { name: string; tier?: string }[]
   // Its styles, lowercase, from OUTFIT_TAGS (convex/pieceTags.ts).
   tags?: string[]
+  // A fragrance's: the outfits its scent suits (convex/analyze.ts).
+  whenToApply?: { outfit?: string[] }
+  // Pants': whether they have belt loops (convex/analyze.ts). Never shown.
+  beltLoops?: boolean
 }
 
 export type Silhouette = "RELAXED" | "OVERSIZED" | "STRUCTURED" | "BALANCED"
@@ -135,11 +143,34 @@ export function hasPreferences(preferences: ShufflePreferences): boolean {
 // ——— What a piece is ———
 
 const isFragrance = (item: ShuffleItem) => item.category === "ACCESSORIES" && item.subcategory === "FRAGRANCES"
+
+/** A piece's style tags. A fragrance's are its scent's, never its bottle's:
+ *  read from the outfits its scent suits, when its analysis says. */
+export function tagsOf(item: ShuffleItem): string[] {
+  if (isFragrance(item)) {
+    const fromScent = scentTags(item.whenToApply?.outfit)
+    if (fromScent.length > 0) return fromScent
+  }
+  return item.tags ?? []
+}
 const isShorts = (item: ShuffleItem) => item.category === "PANTS" && item.subcategory === "SHORTS"
 const isBoots = (item: ShuffleItem) => item.category === "SHOES" && item.subcategory === "BOOTS"
 const isOpenShoe = (item: ShuffleItem) =>
   item.category === "SHOES" && (item.subcategory === "SANDALS" || item.subcategory === "SLIDES")
 const isCoat = (item: ShuffleItem) => item.category === "OUTERWEAR" && item.subcategory === "COATS"
+const isBelt = (item: ShuffleItem) => item.category === "ACCESSORIES" && item.subcategory === "BELTS"
+
+/** Whether pants can take a belt: their analysis says, or for pants analysed
+ *  before it asked, their words do (a drawstring or elastic waist, joggers
+ *  and sweatpants can't; jeans, chinos, trousers and the like can). null
+ *  when nothing says. */
+export function takesBelt(pants: ShuffleItem): boolean | null {
+  if (typeof pants.beltLoops === "boolean") return pants.beltLoops
+  const words = wordsOf(pants)
+  if (/drawstring|draw-string|elastic|jogger|sweatpant|sweat pant|track ?pant|pull-on|lounge|no belt loops/.test(words)) return false
+  if (/belt loop|jean|denim|chino|trouser|carpenter|cargo|work pant|slacks|khaki/.test(words)) return true
+  return null
+}
 
 // A piece's words: its name, type, silhouette, material, description and
 // brand, lower case.
@@ -294,7 +325,7 @@ const related = (a: string, b: string) => a === b || (RELATED[a]?.includes(b) ??
 // How well a piece's tags fit one style: 1 its own, 0.6 a related one, 0
 // neither; untagged pieces are an unknown.
 function styleFit(item: ShuffleItem, style: string): number {
-  const tags = item.tags ?? []
+  const tags = tagsOf(item)
   if (tags.length === 0) return 0.35
   if (tags.includes(style)) return 1
   return tags.some((tag) => related(tag, style)) ? 0.6 : 0
@@ -303,12 +334,12 @@ function styleFit(item: ShuffleItem, style: string): number {
 // How well a piece's style goes with the outfit so far: sharing a tag with
 // each tagged piece, or a related one.
 function styleTogether(item: ShuffleItem, worn: ShuffleItem[]): number {
-  const mine = item.tags ?? []
-  const tagged = worn.filter((piece) => piece._id !== item._id && (piece.tags?.length ?? 0) > 0)
+  const mine = tagsOf(item)
+  const tagged = worn.filter((piece) => piece._id !== item._id && tagsOf(piece).length > 0)
   if (mine.length === 0 || tagged.length === 0) return 0.5
   let total = 0
   for (const piece of tagged) {
-    const theirs = piece.tags!
+    const theirs = tagsOf(piece)
     total += mine.some((tag) => theirs.includes(tag)) ? 1 : mine.some((tag) => theirs.some((other) => related(tag, other))) ? 0.65 : 0.15
   }
   return total / tagged.length
@@ -322,7 +353,7 @@ function ownTagsFit(item: ShuffleItem, tags: string[]): number {
   let total = 0
   for (const tag of tags) {
     const stem = tag.length > 3 && tag.endsWith("s") ? tag.slice(0, -1) : tag
-    if (item.tags?.some((own) => own === tag || own === stem)) total += 1
+    if (tagsOf(item).some((own) => own === tag || own === stem)) total += 1
     else if (words.includes(tag) || words.includes(stem)) total += 0.85
   }
   return total / tags.length
@@ -387,6 +418,14 @@ function sense(item: ShuffleItem, worn: ShuffleItem[]): number {
   if (isShorts(item) && (has(isBoots) || has(isCoat))) score *= 0.4
   if (isOpenShoe(item) && has(isCoat)) score *= 0.45
   if (isCoat(item) && (has(isShorts) || has(isOpenShoe))) score *= 0.45
+  // A belt needs belt loops: never with drawstring or elastic pants, and
+  // less likely when nothing says the pants have loops.
+  if (isBelt(item)) {
+    const pants = worn.find((piece) => piece.category === "PANTS")
+    const loops = pants ? takesBelt(pants) : null
+    if (loops === false) score = 0
+    else if (loops === null) score *= 0.75
+  }
   return score
 }
 

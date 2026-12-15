@@ -105,11 +105,43 @@ test("analysis asks for a piece's style tags and keeps them", async () => {
     colors: ["TAN"],
     colorShade: "LIGHT",
     styleTags: ["Workwear", "Not A Style"],
+    beltLoops: true,
     description: "Relaxed carpenter pants in a heavy cotton canvas, with a hammer loop.",
     complementaryColors: ["WHITE", "GRAY", "CREAM", "NAVY", "OLIVE"].map((name) => ({ name, tier: "STRONG" })),
   }
   await t.action(api.analyze.analyzeItem, { device: A, id })
   expect(prompts[0]).toContain('"styleTags"')
+  // Pants are asked about belt loops too, and the answer kept (never shown).
+  expect(prompts[0]).toContain("also say whether the waistband has visible belt loops")
+  expect(await t.run(async (ctx) => (await ctx.db.get(id))?.beltLoops)).toBe(true)
   expect(prompts[0]).toContain("Also tag this piece with the styles it belongs to")
   expect(await tagsOf(t, id)).toEqual(["workwear"])
+})
+
+test("a fragrance's style tags come from its scent, never its bottle", async () => {
+  const t = convexTest(schema, modules)
+  const scented = await piece(t, A, "Cedar Eau de Parfum", {
+    category: "ACCESSORIES",
+    subcategory: "FRAGRANCES",
+    colors: [{ hex: "#000000", name: "BLACK" }],
+    whenToApply: { timeOfDay: ["Evening"], season: ["Fall"], temperature: ["Cool"], setting: ["Going Out"], outfit: ["Dark / Edgy", "Streetwear"] },
+  })
+  const unknown = await piece(t, A, "Unnamed Bottle", {
+    category: "ACCESSORIES",
+    subcategory: "FRAGRANCES",
+    colors: [{ hex: "#ff0000", name: "RED" }],
+    description: "A bright citrus scent with a clean musk drydown.",
+    fragranceNotes: { top: ["Lemon"], middle: ["Neroli"], base: ["Musk"] },
+  })
+  answer = { "1": ["Sportswear", "Minimalist"] }
+  expect(await t.action(api.pieceTags.tagPieces, { device: A })).toBe(2)
+  // The one that says which outfits its scent suits: tagged from that, unasked.
+  expect(await tagsOf(t, scented)).toEqual(["grunge", "avant-garde", "streetwear"])
+  // The other asked about by its scent alone: its notes, not its bottle's colour.
+  expect(prompts).toHaveLength(1)
+  expect(prompts[0]).toContain('1. ACCESSORIES / FRAGRANCES · "Unnamed Bottle" · scent notes: lemon, neroli, musk · scent: A bright citrus scent with a clean musk drydown.')
+  expect(prompts[0]).not.toContain("colours: red")
+  expect(prompts[0]).not.toContain("Cedar Eau de Parfum")
+  expect(prompts[0]).toContain("never by its bottle")
+  expect(await tagsOf(t, unknown)).toEqual(["sportswear", "minimalist"])
 })

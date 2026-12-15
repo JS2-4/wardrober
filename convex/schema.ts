@@ -83,6 +83,11 @@ export default defineSchema({
     // right. Unset for every other category, and unset until the item has
     // been analyzed at least once.
     needsFlip: v.optional(v.boolean()),
+    // Pants only, and never shown: whether they have visible belt loops, from
+    // their analysis (convex/analyze.ts). Drawstring or elastic pants don't,
+    // so BUILD OUTFIT's shuffles never put a belt with them
+    // (app/outfits/new/shuffle.ts, which reads older pants' words instead).
+    beltLoops: v.optional(v.boolean()),
     // The back photo goes first: on the piece's closet tile, and first of its
     // photos on its page. FIRST PHOTO in the edit menu, which offers it only
     // when there's a back photo; unset is the front first. A piece with no
@@ -228,16 +233,23 @@ export default defineSchema({
     name: v.optional(v.string()),
     description: v.optional(v.string()),
     kind: v.optional(v.string()),
-    // The overall rating: the average of the three scores below, to one
-    // decimal place (an outfit rated before them has a whole number).
+    // The overall rating, to one decimal place: the weighted average of the
+    // seven criteria below (convex/analyzeOutfit.ts CRITERIA). Outfits rated
+    // before those have the average of the three scores, or a whole number.
     rating: v.optional(v.number()),
-    // What an outfit is rated on, each 1-10 (convex/analyzeOutfit.ts):
-    // cohesion, how well the colours, textures, patterns and pieces
-    // complement each other; silhouette, how well the proportions, fit,
-    // layering and overall shape work together; style, how intentional,
-    // distinctive and appealing it is. With a sentence or two on each.
+    // The three scores the app shows, each 1-10 with a sentence or two:
+    // cohesion (colour and texture), silhouette (proportions and footwear),
+    // style (aesthetic cohesion, balance and finishing details). Since the
+    // seven criteria, each is the weighted average of the ones it gathers.
     scores: v.optional(v.object({ cohesion: v.number(), silhouette: v.number(), style: v.number() })),
     scoreNotes: v.optional(v.object({ cohesion: v.string(), silhouette: v.string(), style: v.string() })),
+    // The seven criteria, each scored 1-10 with its reason, that the rating
+    // and the three scores are worked out from.
+    criteria: v.optional(v.object({ silhouette: v.number(), color: v.number(), aesthetic: v.number(), balance: v.number(), texture: v.number(), footwear: v.number(), finishing: v.number() })),
+    criteriaNotes: v.optional(v.object({ silhouette: v.string(), color: v.string(), aesthetic: v.string(), balance: v.string(), texture: v.string(), footwear: v.string(), finishing: v.string() })),
+    // How its fragrance's scent suits it, when it has one (never part of the
+    // rating).
+    fragranceNote: v.optional(v.string()),
     // From before the three scores: five sub-scores, and the three "biggest"
     // lines below, which nothing showed. Rating an outfit again clears them.
     ratingBreakdown: v.optional(

@@ -5,7 +5,8 @@ import { ConvexError, v } from "convex/values"
 import { api, internal } from "./_generated/api"
 import { ownerOf } from "./device"
 import { spendAi } from "./aiBudget"
-import { STYLE_TAG_GUIDANCE, resolveStyleTags } from "./pieceTags"
+import { resolveStyleTags, styleTagGuidance } from "./pieceTags"
+import { scentTags } from "./outfitTags"
 
 const MODEL = "claude-haiku-4-5-20251001"
 
@@ -151,6 +152,11 @@ If neither applies, don't guess. A wrong confident-sounding brand is worse than 
 // the description necessarily happens before the model commits to
 // "facingDirection") gives the model a chance to actually look instead of
 // pattern-matching to a guess.
+// Pants only: whether they have belt loops, for BUILD OUTFIT's shuffles,
+// which never put a belt with pants that can't take one (drawstrings, an
+// elastic waist). Never shown.
+const BELT_LOOP_GUIDANCE = `These are pants: also say whether the waistband has visible belt loops. Pants held up by a drawstring or an elastic waist, with no loops, can't be worn with a belt.`
+
 const FOOTWEAR_ORIENTATION_GUIDANCE = `This is also a photo of footwear. Before answering, carefully identify the shoe's two ends:
 - The TOE is the closed, tapered end where the toes sit — the forward-pointing end of the shoe.
 - The HEEL/OPENING is the taller end with the ankle collar, where the foot goes in — usually taller and more vertical, often showing a tongue, laces, or an ankle cutout.
@@ -1288,6 +1294,8 @@ export const analyzeItem = action({
     // FOOTWEAR_ORIENTATION_GUIDANCE and the "facingDirection" field below.
     // Every other category skips this entirely.
     const isFootwear = item.category === "SHOES"
+    // Pants get one: whether they have belt loops (BELT_LOOP_GUIDANCE).
+    const isPants = item.category === "PANTS"
 
     // Only ask for a name suggestion when the item doesn't already have one
     // — covers both "left the name field blank when adding it" and a
@@ -1405,10 +1413,10 @@ ${pairingGuidance}
 
 ${MATERIAL_GUIDANCE}
 ${wantsFragranceProfile ? "" : `\n${DESCRIPTION_GUIDANCE}\n`}
-${isFootwear ? `\n${FOOTWEAR_ORIENTATION_GUIDANCE}\n` : ""}
+${isFootwear ? `\n${FOOTWEAR_ORIENTATION_GUIDANCE}\n` : ""}${isPants ? `\n${BELT_LOOP_GUIDANCE}\n` : ""}
 ${needsName ? `\n${NAME_GUIDANCE}\n` : ""}
 ${wantsBrand ? `\n${BRAND_GUIDANCE}\n` : ""}
-${STYLE_TAG_GUIDANCE}
+${styleTagGuidance(wantsFragranceProfile)}
 ${wantsFragranceProfile ? `\n${FRAGRANCE_GUIDANCE}\n${ownerNamedGuidance}${fragranceResearchGuidance}` : ""}
 ${userContextGuidance}
 
@@ -1418,7 +1426,7 @@ Respond with ONLY valid JSON, no other text, in exactly this shape:
   "material": "the material guess described above, as a short 1-2 word phrase",
   "colors": ["BLACK"],
   "colorShade": "DARK",
-  "styleTags": ["Streetwear"],${wantsFragranceProfile ? "" : `\n  "description": "one or two short sentences about the piece, as described above",`}${isFootwear ?`\n  "toeAndHeelSides": "e.g. toe on the left, heel/opening on the right",\n  "facingDirection": "LEFT",` : ""}${needsName ? `\n  "name": "______",` : ""}${wantsBrand ? `\n  "brandEvidence": "e.g. the specific text or logo mark you can actually see — not a general brand vibe",\n  "brand": "the brand name on its own, or null if not confident enough to name one",` : ""}
+  "styleTags": ["Streetwear"],${isPants ? `\n  "beltLoops": true,` : ""}${wantsFragranceProfile ? "" : `\n  "description": "one or two short sentences about the piece, as described above",`}${isFootwear ?`\n  "toeAndHeelSides": "e.g. toe on the left, heel/opening on the right",\n  "facingDirection": "LEFT",` : ""}${needsName ? `\n  "name": "______",` : ""}${wantsBrand ? `\n  "brandEvidence": "e.g. the specific text or logo mark you can actually see — not a general brand vibe",\n  "brand": "the brand name on its own, or null if not confident enough to name one",` : ""}
   "complementaryColors": [
     { "name": "______", "tier": "EXCELLENT" },
     { "name": "______", "tier": "EXCELLENT" },
@@ -1451,7 +1459,7 @@ ${FRAGRANCE_WHEN_CATEGORIES.map((c) => `    "${c.key}": ["______"]`).join(",\n")
   }
 }
 
-For "colors", follow the item-color instructions above — an array of 1 or more names chosen only from that exact list, ordered most-to-least prominent. For "colorShade", return exactly "LIGHT" or "DARK".
+${isPants ? `For "beltLoops", return exactly true if the waistband has visible belt loops, or false if it has none (a drawstring or elastic waist).\n` : ""}For "colors", follow the item-color instructions above — an array of 1 or more names chosen only from that exact list, ordered most-to-least prominent. For "colorShade", return exactly "LIGHT" or "DARK".
 ${isFootwear ? `\nFor "toeAndHeelSides", write one short phrase actually describing what you see — which side of the image has the toe, which side has the heel/opening — before you answer facingDirection. Do this reasoning honestly based on the photo, not by copying the example text above. For "facingDirection", based on that reasoning, return exactly "LEFT" or "RIGHT" — whichever side the TOE is on, as described above.\n` : ""}${needsName ? `\nFor "name", follow the naming instructions above — a short, natural, descriptive name for this item, describing what it physically looks like and never naming the brand.\n` : ""}${wantsBrand ? `\nFor "brandEvidence", write one short phrase naming the SPECIFIC thing that justifies your answer — actual text you can read, or an actual logo mark or design detail you recognize. "This looks like the kind of thing that brand makes" is not evidence and doesn't count — if that's genuinely all you have, say so plainly (e.g. "no visible branding") and then "brand" below must be null. For "brand", based on that evidence, the brand name on its own if you're actually confident, otherwise the JSON literal null. Never include a product, model, or line name — "Nike", not "Nike Air Force 1". Don't return an empty string or a vague guess like "some sportswear brand" — either a real brand or null.\n` : ""}
 For "complementaryColors", follow the pairing instructions above. Between ${MIN_COMPLEMENT_COUNT} and ${MAX_COMPLEMENT_COUNT} entries, best-first, at most one per family. Each "name" must be spelled exactly as one of the family names listed above — do NOT include a hex code, the app looks the swatch color up from the name itself. Each "tier" must be exactly "EXCELLENT", "STRONG", or "GOOD".
 
@@ -1805,8 +1813,12 @@ For the fragrance fields, follow the fragrance instructions above. Write "fragra
       // character read (checked above to be real sentences).
       description: aboutText(wantsFragranceProfile ? parsed.fragranceCharacter : parsed.description),
       // Its style tags, as many of the answer's as are on the list (see
-      // convex/pieceTags.ts). Not a reason to retry: [] is an answer.
-      tags: resolveStyleTags(parsed.styleTags),
+      // convex/pieceTags.ts). Not a reason to retry: [] is an answer. A
+      // fragrance's come from the outfits its scent suits, when it says.
+      tags:
+        wantsFragranceProfile && scentTags(resolvedFragranceProfile?.whenToApply?.outfit).length > 0
+          ? scentTags(resolvedFragranceProfile?.whenToApply?.outfit)
+          : resolveStyleTags(parsed.styleTags),
       // Mirrors the most prominent item color into the legacy single-color
       // field, so anything still reading primaryColor stays consistent
       // with the new colors[0].
@@ -1817,6 +1829,8 @@ For the fragrance fields, follow the fragrance instructions above. Write "fragra
       // untouched (saveAnalysis only patches it when explicitly provided,
       // see convex/items.ts).
       needsFlip: isFootwear ? parsed.facingDirection === "LEFT" : undefined,
+      // Pants only, and only a clear answer: true or false.
+      beltLoops: isPants && typeof parsed.beltLoops === "boolean" ? parsed.beltLoops : undefined,
       // The resolved/deduped/tier-sorted list, NOT parsed.complementaryColors
       // — every hex here came from the fixed palette rather than the model
       // (see resolvePairColors), so a saved swatch always matches the same

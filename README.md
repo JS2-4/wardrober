@@ -54,15 +54,22 @@ Built with Next.js, Convex and the Anthropic API.
   random, then pieces that go with it, by the colours each piece's analysis
   says go with it, by sharing a style tag, and by sense (no boots with
   shorts). GUIDED SHUFFLE does it to a style tag and tags of your own, with
-  a silhouette and colour palette choosing the shirt. The choosing runs on
-  the device (`app/outfits/new/shuffle.ts`).
+  a silhouette and colour palette choosing the shirt. A belt only goes with
+  pants that have belt loops (a hidden flag their analysis sets), and a
+  fragrance goes by its scent. The choosing runs on the device
+  (`app/outfits/new/shuffle.ts`).
 - **Pieces have style tags,** one to three of the outfits' list, from their
   analysis. Pieces from before that are tagged all at once, in one
   text-only question to Claude, when BUILD OUTFIT opens
   (`convex/pieceTags.ts`).
 - **Rated on save, and laid out flat.** Saving an outfit has it rated straight
-  away on cohesion, silhouette and style, each out of 10 with the reason,
-  averaging to an overall score. Its picture, on its card and its page, is
+  away (`convex/analyzeOutfit.ts`) on seven weighted criteria: silhouette and
+  proportions 25%, colour 20%, aesthetic cohesion 20%, visual balance 15%,
+  texture 10%, footwear 5%, accessories 5%. The overall score is worked out
+  from them in code, and the page's COHESION, SILHOUETTE and STYLE each
+  gather some of them. Each piece is judged by its layer and what it adds
+  to the whole; a fragrance by its scent, never its bottle, and never in the
+  score. Its picture, on its card and its page, is
   its pieces' own photos laid out flat the way resale apps show outfits:
   worn top to bottom, cap over the hood, the top's hem over the pants, the
   shoes over the hems, and a second layer, a bag and the smaller accessories

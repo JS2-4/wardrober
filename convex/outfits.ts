@@ -200,7 +200,19 @@ export const forAI = internalQuery({
         pieces.map(async (piece) => {
           const item = await ctx.db.get(piece._id)
           const colors = item?.colors?.length ? item.colors : item?.primaryColor ? [item.primaryColor] : []
-          return { ...piece, colors: colors.map((color) => color.name), material: item?.material, silhouette: item?.silhouette }
+          return {
+            ...piece,
+            colors: colors.map((color) => color.name),
+            material: item?.material,
+            silhouette: item?.silhouette,
+            description: item?.description,
+            beltLoops: item?.beltLoops,
+            // A fragrance's scent, which is what the rating judges it by.
+            fragranceNotes: item?.fragranceNotes,
+            longevity: item?.longevity,
+            projection: item?.projection,
+            whenToApply: item?.whenToApply,
+          }
         })
       ),
     }
@@ -563,10 +575,14 @@ export const saveOutfitAnalysis = internalMutation({
     name: v.string(),
     description: v.string(),
     kind: v.string(),
-    // The average of the three scores, to one decimal place.
+    // The criteria's weighted average, to one decimal place.
     rating: v.number(),
     scores: v.object({ cohesion: v.number(), silhouette: v.number(), style: v.number() }),
     scoreNotes: v.object({ cohesion: v.string(), silhouette: v.string(), style: v.string() }),
+    criteria: v.object({ silhouette: v.number(), color: v.number(), aesthetic: v.number(), balance: v.number(), texture: v.number(), footwear: v.number(), finishing: v.number() }),
+    criteriaNotes: v.object({ silhouette: v.string(), color: v.string(), aesthetic: v.string(), balance: v.string(), texture: v.string(), footwear: v.string(), finishing: v.string() }),
+    // Only when it has a fragrance; a rating without one clears an old note.
+    fragranceNote: v.optional(v.string()),
     strengths: v.array(v.string()),
     weaknesses: v.array(v.string()),
     suggestions: v.array(v.string()),
@@ -578,12 +594,13 @@ export const saveOutfitAnalysis = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { id, tags, ...analysis } = args
+    const { id, tags, fragranceNote, ...analysis } = args
     const outfit = await ctx.db.get(id)
     // Deleted while it was being rated.
     if (!outfit) return null
     await ctx.db.patch("outfits", id, {
       ...analysis,
+      fragranceNote,
       // Tags changed on its page are yours, and stay.
       ...(outfit.tagsEdited ? {} : { tags }),
       // What a rating from before the three scores left behind.
