@@ -216,8 +216,9 @@ else's.
   closet have no owner and are hidden from everyone. To bring them into your
   closet, copy its recovery code from SETTINGS and run
   `npx convex run ai:claimOldCloset '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'`.
-- **Backups** are of one device's closet and can be restored on any device,
-  or on another copy of the app.
+- **Backups** (BACKUP in SETTINGS, switched to from RECOVERY CODE) are of
+  one device's closet and can be restored on any device, or on another copy
+  of the app.
 
 `localhost` and the deployed site are different browsers as far as this goes:
 use the recovery code to open the same closet on both.

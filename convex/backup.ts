@@ -6,7 +6,7 @@ import schema from "./schema"
 import { LIMIT_NAMES, LIMITS, ownerOf } from "./device"
 import { isSampleFile } from "./files"
 
-// BACKUP in the ☰ menu, modelled on the finance app's: EXPORT saves the whole
+// BACKUP in SETTINGS, modelled on the finance app's: EXPORT saves the whole
 // closet into one file on your device, IMPORT puts a backup's contents back
 // in place of everything here now. This is the server half; the browser half,
 // which builds and reads the file, is app/backup.ts.

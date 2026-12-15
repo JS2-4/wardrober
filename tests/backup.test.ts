@@ -155,7 +155,7 @@ async function snapshot(t: T) {
   })
 }
 
-// Convex calls wired to the test deployment, as the menu wires them to the real one.
+// Convex calls wired to the test deployment, as SETTINGS wires them to the real one.
 function sourceFor(t: T, pageSize = 2) {
   return {
     tables: async () => (await t.query(api.backup.backupInfo, { device: DEVICE })).tables,

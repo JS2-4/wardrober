@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { SettingsModal } from "./SettingsModal"
-import { BackupControls } from "./BackupControls"
 
 const links = [
   { href: "/", label: "CLOTHING" },
@@ -83,10 +82,7 @@ function MenuPanel() {
 
           <div className="flex-1" />
 
-          <div className="border-t border-black/10 px-8 py-6 dark:border-white/10">
-            <BackupControls open={isOpen} />
-          </div>
-
+          {/* BACKUP is in SETTINGS, beside RECOVERY CODE. */}
           <div className="flex flex-col gap-4 border-t border-black/10 px-8 py-6 dark:border-white/10">
             <button
               onClick={() => {

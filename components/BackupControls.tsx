@@ -87,7 +87,8 @@ async function saveFile(file: File): Promise<boolean> {
 }
 
 /**
- * BACKUP in the ☰ menu, like the finance app's. EXPORT gathers everything,
+ * BACKUP in SETTINGS (beside RECOVERY CODE, one at a time: SettingsModal
+ * names them, so there's no heading here), like the finance app's. EXPORT gathers everything,
  * photos included, into one .zip, then SAVE hands it over. That's a second
  * tap because gathering takes a moment, and phones only let a page save a
  * file straight after a tap. IMPORT replaces everything with a backup's
@@ -106,8 +107,8 @@ export function BackupControls({ open }: { open: boolean }) {
   const [pending, setPending] = useState<{ backup: OpenedBackup; current: BackupCounts | null } | null>(null)
   const [confirmed, setConfirmed] = useState(false)
 
-  // Asked each time the menu opens rather than kept live, so a page that
-  // never opens the menu never asks.
+  // Asked each time it's opened rather than kept live, so a page that never
+  // opens it never asks.
   useEffect(() => {
     if (!open || !device) return
     let current = true
@@ -125,7 +126,7 @@ export function BackupControls({ open }: { open: boolean }) {
   }, [open, convex, device])
 
   // ESC closes the restore summary before it reaches the menu's own handler,
-  // which would otherwise close the menu underneath and leave this open.
+  // which would otherwise close SETTINGS underneath and leave this open.
   useEffect(() => {
     if (!pending) return
     function onKeyDown(e: KeyboardEvent) {
@@ -277,10 +278,13 @@ export function BackupControls({ open }: { open: boolean }) {
 
   return (
     <div>
-      <p className="text-sm tracking-widest text-black/70 dark:text-white/70">BACKUP</p>
+      <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
+        A COPY OF YOUR CLOSET, PHOTOS AND ALL, SAVED AS A FILE. IMPORTING ONE PUTS IT BACK IN PLACE
+        OF EVERYTHING HERE.
+      </p>
       <p
         aria-live="polite"
-        className={`mt-1 min-h-4 text-[10px] leading-4 tracking-widest ${
+        className={`mt-3 min-h-4 text-[10px] leading-4 tracking-widest ${
           status?.error ? "text-red-500" : "text-black/40 dark:text-white/40"
         }`}
       >

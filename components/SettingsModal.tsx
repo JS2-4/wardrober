@@ -1,11 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useTheme } from "@/contexts/ThemeContext"
 import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { formatRecoveryCode, parseRecoveryCode, switchDevice, useDevice, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import { useTipsSeen, useTutorials } from "./Tips"
+import { BackupControls } from "./BackupControls"
 
 const smallButton =
   "self-start text-[10px] tracking-widest text-black/60 underline-offset-4 transition-colors duration-200 hover:text-black hover:underline disabled:opacity-40 dark:text-white/60 dark:hover:text-white"
@@ -18,7 +19,8 @@ const filledButton =
 
 // This browser's key, shown as a code (contexts/device.ts). Typed into any
 // browser, it opens this same closet: that's how a cleared browser gets its
-// closet back, and how two of your devices can share one.
+// closet back, and how two of your devices can share one. Named by the
+// switch above it (KeepingSection), so it has no heading of its own.
 function RecoveryCodeSection() {
   const device = useDevice()
   const [shown, setShown] = useState(false)
@@ -57,7 +59,6 @@ function RecoveryCodeSection() {
 
   return (
     <div className="flex flex-col gap-3">
-      <span className="text-sm tracking-widest text-black/70 dark:text-white/70">RECOVERY CODE</span>
       <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
         OPENS THIS CLOSET IN ANY BROWSER, AND BRINGS IT BACK IF THIS ONE&apos;S DATA IS CLEARED.
         KEEP IT PRIVATE: IT&apos;S THE KEY TO YOUR CLOSET.
@@ -169,6 +170,75 @@ function ExamplePiecesSection({ isOpen }: { isOpen: boolean }) {
           REMOVE EXAMPLE PIECES
         </button>
       )}
+    </div>
+  )
+}
+
+const keepingParts = [
+  { key: "code", label: "RECOVERY CODE" },
+  { key: "backup", label: "BACKUP" },
+] as const
+type KeepingPart = (typeof keepingParts)[number]["key"]
+
+// The two ways to keep the closet, one at a time to keep SETTINGS short,
+// with a switch between them: RECOVERY CODE, the key that opens this same
+// closet anywhere, and BACKUP, a copy of it saved as a file
+// (components/BackupControls.tsx). Both stay mounted, only hidden, so an
+// export or restore that's under way carries on while the other's shown.
+function KeepingSection({ isOpen }: { isOpen: boolean }) {
+  const [part, setPart] = useState<KeepingPart>("code")
+  const tabs = useRef<(HTMLButtonElement | null)[]>([])
+
+  // The arrow keys move between the two, as in any set of tabs.
+  function onKeyDown(event: React.KeyboardEvent, index: number) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
+    event.preventDefault()
+    const next = (index + (event.key === "ArrowRight" ? 1 : -1) + keepingParts.length) % keepingParts.length
+    setPart(keepingParts[next].key)
+    tabs.current[next]?.focus()
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div
+        role="tablist"
+        aria-label="Keeping your closet"
+        className="flex border border-black/10 p-0.5 dark:border-white/10"
+      >
+        {keepingParts.map((tab, index) => {
+          const chosen = tab.key === part
+          return (
+            <button
+              key={tab.key}
+              ref={(el) => {
+                tabs.current[index] = el
+              }}
+              type="button"
+              role="tab"
+              id={`keeping-tab-${tab.key}`}
+              aria-selected={chosen}
+              aria-controls={`keeping-panel-${tab.key}`}
+              tabIndex={chosen ? 0 : -1}
+              onClick={() => setPart(tab.key)}
+              onKeyDown={(e) => onKeyDown(e, index)}
+              className={`flex-1 py-2 text-[10px] tracking-widest transition-colors duration-200 ${
+                chosen
+                  ? "bg-black text-white dark:bg-neutral-200 dark:text-black"
+                  : "text-black/50 hover:text-black dark:text-white/50 dark:hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
+      </div>
+      <div role="tabpanel" id="keeping-panel-code" aria-labelledby="keeping-tab-code" hidden={part !== "code"}>
+        <RecoveryCodeSection />
+      </div>
+      <div role="tabpanel" id="keeping-panel-backup" aria-labelledby="keeping-tab-backup" hidden={part !== "backup"}>
+        {/* Asks the server when it was last backed up only once it's shown. */}
+        <BackupControls open={isOpen && part === "backup"} />
+      </div>
     </div>
   )
 }
@@ -321,7 +391,7 @@ function SettingsModal({
         <ExamplePiecesSection isOpen={isOpen} />
 
         <div className="border-t border-black/10 dark:border-white/10" />
-        <RecoveryCodeSection />
+        <KeepingSection isOpen={isOpen} />
       </div>
     </div>
   )

@@ -434,7 +434,7 @@ export default defineSchema({
     owner: v.optional(v.string()),
   }).index("by_owner", ["owner"]),
 
-  // When the closet was last backed up (EXPORT under BACKUP in the ☰ menu).
+  // When the closet was last backed up (EXPORT under BACKUP in SETTINGS).
   // One row per device, written by convex/backup.ts. The backup file itself
   // never comes here: it goes from the browser straight to wherever you save
   // it. Not itself part of a backup, so restoring one doesn't change it.

@@ -1,4 +1,4 @@
-// BACKUP in the ☰ menu (components/BackupControls.tsx), modelled on the
+// BACKUP in SETTINGS (components/BackupControls.tsx), modelled on the
 // finance app's: EXPORT saves the whole closet into one file, and IMPORT
 // replaces the whole closet with one, after a summary and a confirm tick.
 //
