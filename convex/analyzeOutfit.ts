@@ -483,8 +483,11 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
       body: JSON.stringify({
         model: MODEL,
         max_tokens: 3000,
-        // The same outfit should get the same rating every time it's asked.
-        temperature: 0,
+        // No `temperature`: this model refuses it ("`temperature` is
+        // deprecated for this model", HTTP 400). What keeps one outfit's
+        // ratings close from one try to the next is the guide above —
+        // fixed criteria, weights and scale, and an overall score worked
+        // out in code rather than guessed at.
         messages: [
           {
             role: "user",

@@ -313,13 +313,14 @@ describe("rating an outfit", () => {
     ])
   })
 
-  test("on seven weighted criteria, with Sonnet at temperature 0, the overall and the three shown worked out from them", async () => {
+  test("on seven weighted criteria, with Sonnet, the overall and the three shown worked out from them", async () => {
     answer()
     const t = convexTest(schema, modules)
     const id = await layeredOutfit(t)
     expect(requests).toHaveLength(1)
     expect(requests[0].model).toBe("claude-sonnet-5-5")
-    expect(requests[0].temperature).toBe(0)
+    // No `temperature`: this model refuses it (HTTP 400).
+    expect(requests[0].temperature).toBeUndefined()
     const guide = requests[0].texts.at(-1)!
     expect(guide).toContain("Evaluate garments according to what they contribute to the complete styled outfit, not simply what they are as individual pieces.")
     for (const line of [
