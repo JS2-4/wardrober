@@ -6,7 +6,7 @@ import Link from "next/link"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import MenuPanel from "@/components/MenuPanel"
-import { HeaderActionButton, PlusIcon, TrashIcon } from "@/components/HeaderActionButton"
+import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { OutfitModel } from "@/components/OutfitModel"
 import { FlatLay } from "@/components/FlatLay"
 import { useToday, wornWhen } from "./wear"
@@ -52,8 +52,6 @@ function OutfitCard({
   outfit,
   index,
   subtitle,
-  deleteMode,
-  pendingDelete,
   menuOpen,
   onMenu,
   onDelete,
@@ -64,8 +62,6 @@ function OutfitCard({
   outfit: Outfit
   index: number
   subtitle: string
-  deleteMode: boolean
-  pendingDelete: boolean
   menuOpen: boolean
   onMenu: (open: boolean) => void
   onDelete: () => void
@@ -79,10 +75,6 @@ function OutfitCard({
   // ?? []: for the moment between the site updating and the server
   // (convex/outfits.ts) sending each outfit's pieces with it.
   const pieces = outfit.pieces ?? []
-  // Same three-state rule as the closet tiles: pinned visible while this
-  // outfit's confirm dialog is open (moving the mouse toward the dialog would
-  // otherwise drop :hover), hover-only in delete mode, and inert otherwise.
-  const overlay = pendingDelete ? "opacity-100" : deleteMode ? "opacity-0 group-hover:opacity-100" : "pointer-events-none opacity-0"
   const menuItem =
     "block w-full px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
   return (
@@ -90,26 +82,24 @@ function OutfitCard({
       <div
         /* z-35 while its menu is open: above the click catcher beside it,
            so the menu stays clickable, and under the dialogs. */
-        className={`group relative animate-fade-in-up flex flex-col rounded-xl border border-black/10 bg-white p-2.5 transition-transform duration-150 hover:scale-[1.02] dark:border-white/10 dark:bg-[#0e0e0e] ${
+        className={`relative animate-fade-in-up flex flex-col rounded-xl border border-black/10 bg-white p-2.5 transition-transform duration-150 hover:scale-[1.02] dark:border-white/10 dark:bg-[#0e0e0e] ${
           menuOpen ? "z-35" : ""
         }`}
         style={{ animationDelay: `${index * 50}ms` }}
       >
-        {!deleteMode && (
-          <button
-            type="button"
-            onClick={() => onMenu(!menuOpen)}
-            aria-label={`Options for ${name}`}
-            aria-expanded={menuOpen}
-            className="absolute right-4 top-4 z-30 flex h-7 w-7 items-center justify-center rounded-full text-black/45 transition-colors duration-150 hover:bg-black/5 hover:text-black dark:text-white/45 dark:hover:bg-white/10 dark:hover:text-white"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
-              <circle cx="5" cy="12" r="1.6" />
-              <circle cx="12" cy="12" r="1.6" />
-              <circle cx="19" cy="12" r="1.6" />
-            </svg>
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => onMenu(!menuOpen)}
+          aria-label={`Options for ${name}`}
+          aria-expanded={menuOpen}
+          className="absolute right-4 top-4 z-30 flex h-7 w-7 items-center justify-center rounded-full text-black/45 transition-colors duration-150 hover:bg-black/5 hover:text-black dark:text-white/45 dark:hover:bg-white/10 dark:hover:text-white"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+            <circle cx="5" cy="12" r="1.6" />
+            <circle cx="12" cy="12" r="1.6" />
+            <circle cx="19" cy="12" r="1.6" />
+          </svg>
+        </button>
 
         {menuOpen && (
           <>
@@ -206,20 +196,6 @@ function OutfitCard({
             <HeartIcon filled={outfit.favorite === true} className="h-4 w-4" />
           </button>
         </div>
-
-        {/* Delete affordance. pointer-events-none rather than `disabled` when
-            delete mode is off, so it never gets in the way of the card. */}
-        <button
-          type="button"
-          tabIndex={deleteMode ? 0 : -1}
-          onClick={onDelete}
-          aria-label={`Delete ${name}`}
-          className={`absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-white/80 transition-opacity duration-150 ease-out dark:bg-black/80 ${overlay}`}
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-12 w-12 text-neutral-700 dark:text-white">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-8 0v12a2 2 0 002 2h6a2 2 0 002-2V7H8z" />
-          </svg>
-        </button>
       </div>
       {menuOpen && (
         /* The rest of the screen's catcher, beside the card rather than in
@@ -316,13 +292,7 @@ export default function OutfitsPage() {
   const today = useToday()
 
   const [tab, setTab] = useState<Tab>("ALL")
-  // Header state, mirroring the closet page so the two tabs behave
-  // identically: same controls, same spots, same interactions.
-  const [deleteMode, setDeleteMode] = useState(false)
-  // Bumped on every trash click, independent of deleteMode itself. Used only
-  // as a remount key so the press animation restarts from frame 0 even on two
-  // rapid clicks in a row. Same technique as the closet page's trash button.
-  const [trashPressCount, setTrashPressCount] = useState(0)
+  // The outfit whose DELETE (in its ••• menu) is waiting on the confirm.
   const [outfitPendingDelete, setOutfitPendingDelete] = useState<Outfit | null>(null)
   // The card whose ••• menu is open, if any: one at a time.
   const [menuFor, setMenuFor] = useState<string | null>(null)
@@ -370,8 +340,6 @@ export default function OutfitsPage() {
           outfit={outfit}
           index={i}
           subtitle={subtitle(outfit)}
-          deleteMode={deleteMode}
-          pendingDelete={outfitPendingDelete?._id === outfit._id}
           menuOpen={menuFor === outfit._id}
           onMenu={(open) => setMenuFor(open ? outfit._id : null)}
           onDelete={() => setOutfitPendingDelete(outfit)}
@@ -573,24 +541,9 @@ export default function OutfitsPage() {
           <h1 className="text-xs tracking-[0.2em]">OUTFITS</h1>
         </div>
 
-        {/* Circular actions, matching the closet page exactly. */}
+        {/* The add action, matching the closet's ADD ITEM. An outfit's
+            DELETE is in its card's ••• menu. */}
         <div className="flex items-center gap-3">
-          <HeaderActionButton
-            label={deleteMode ? "DONE" : "DELETE"}
-            ariaLabel={deleteMode ? "Exit delete mode" : "Delete outfits"}
-            pressed={deleteMode}
-            danger={deleteMode}
-            onClick={() => {
-              setDeleteMode((prev) => !prev)
-              setTrashPressCount((count) => count + 1)
-            }}
-          >
-            {/* Keyed on trashPressCount to restart the press animation on
-                every click; withheld until the first, so loading is silent. */}
-            <span key={trashPressCount} className={trashPressCount > 0 ? "animate-trash-press flex h-5 w-5" : "flex h-5 w-5"}>
-              <TrashIcon />
-            </span>
-          </HeaderActionButton>
           <HeaderActionButton label="NEW OUTFIT" href="/outfits/new">
             <PlusIcon />
           </HeaderActionButton>

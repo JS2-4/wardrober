@@ -305,34 +305,6 @@ main {
   filter: brightness(0.8) drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.4)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.7));
 }
 
-/* Tactile "press" feedback for the header trash-can (delete mode) toggle —
-   alongside, not instead of, its existing red/black color change. Grows
-   past full size then overshoots slightly small before settling back at
-   1, like a quick squeeze — rather than just growing and stopping, which
-   would read more like a hover-zoom than a press. Applied to a span keyed
-   on a click counter (see app/page.tsx), since remounting is what
-   guarantees this restarts from frame 0 on every single click, even two
-   rapid ones in a row. */
-@keyframes trashPress {
-  0% {
-    transform: scale(1);
-  }
-  35% {
-    transform: scale(1.3);
-  }
-  65% {
-    transform: scale(0.88);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-.animate-trash-press {
-  animation: trashPress 0.35s ease-out;
-  transform-origin: center;
-}
-
 /* Shared by both the icon silhouette shimmer and the border shimmer below
    — same keyframe, same duration/easing, same animation-delay applied at
    the call site in app/page.tsx — so the two read as one cohesive sweep
@@ -525,15 +497,16 @@ main {
   }
 }
 
-/* Circular header actions — see components/HeaderActionButton.tsx.
+/* Header actions, squares with rounded corners — see
+   components/HeaderActionButton.tsx.
 
    Flat black or flat white, whichever the page background isn't, and the icon
-   is whichever the disc isn't. No gradient: an earlier version modelled a
+   is whichever the square isn't. No gradient: an earlier version modelled a
    lacquered sphere with four stacked gradients and, at 36px against a flat
    monochrome interface, it read as decoration that had wandered in from a
    different app.
 
-   Hovering swaps the pair over. That leaves the disc the same colour as the
+   Hovering swaps the pair over. That leaves the square the same colour as the
    page it sits on, so each hover rule carries a hairline — without it the
    control disappears at exactly the moment you are pointing at it. */
 .orb {
@@ -564,17 +537,6 @@ main {
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
 }
 
-/* A destructive toggle that is currently on. Red in every state, because it
-   has to survive both sides of the swap. */
-.orb-danger,
-.orb-group:hover .orb-danger,
-.orb-group:focus-within .orb-danger,
-.dark .orb-danger,
-.dark .orb-group:hover .orb-danger,
-.dark .orb-group:focus-within .orb-danger {
-  color: #ef4444;
-}
-
 /* The name.
 
    Absolutely positioned, which is the whole point: it sits outside the layout
@@ -583,9 +545,10 @@ main {
    label clear of its neighbour, but it also dragged the category tabs
    sideways every time the pointer crossed a button.
 
-   It carries the same colours as the hovered disc so the two read as one
-   pill rather than a circle sitting on top of a tab, and the same hairline,
-   which on the pill is what gives the whole shape its edge. */
+   It carries the same colours as the hovered square, and the same corners,
+   so the two read as one rounded rectangle rather than a square sitting on
+   top of a tab, and the same hairline, which on the name is what gives the
+   whole shape its edge. */
 .orb-label {
   background-color: #ffffff;
   color: #000000;

@@ -140,10 +140,7 @@ function HomePageContent() {
   // hover overlay on every tile. It's gone, along with that overlay — each
   // tile's ••• menu already has DELETE, and two routes to the same
   // destructive action is one more than anyone needs.
-  // Toggled from the switch in the Add Item modal's header. Controls
-  // whether the "+" add-tile shows up in the grid next to the clothing
-  // pieces (the header's "ADD ITEM" button always works regardless).
-  const [showAddTile, setShowAddTile] = useState(true)
+  // No "+" tile in the grid: the header's ADD ITEM adds a piece.
   // Toggled by the filter (funnel) button in the header. Controls whether
   // the subcategory row below the category nav is shown. The row is always
   // mounted now (see the grid-rows wrapper below) so it can animate open
@@ -505,8 +502,8 @@ function HomePageContent() {
   const pendingStagger = 150
 
   // Opens the Add Item form on the tab you're on, with the type you last
-  // added there, from the header's ADD ITEM button and the grid's + tile
-  // alike. Anything already typed or picked in the form stays.
+  // added there, from the header's ADD ITEM button (and the empty closet's
+  // ADD A PIECE). Anything already typed or picked in the form stays.
   function openAddForm() {
     setNewItemCategory(activeCategory)
     setNewItemSubcategory(lastSubcategoryByCategory[activeCategory] ?? subcategoryOptions[activeCategory][0])
@@ -1297,42 +1294,6 @@ function HomePageContent() {
           const top = heading(index * 40)
           return top ? [top, tile] : [tile]
         })}
-
-        {/* Add-item tile — always the last "piece" in the grid for the
-            active category, unless hidden via the SHOW ADD TILE switch in
-            the Add Item modal. Waits out whichever pending tiles are still
-            doing their one-time delayed entrance (see above); once none
-            are, it just follows the real items' own stagger instead. */}
-        {showAddTile && (
-          <button
-            /* Keyed on gridEpoch for the same reason as the item tiles — it
-               sits at the end of their stagger, so if they replay their
-               entrance and it doesn't, it's left conspicuously already-there
-               at the tail of a grid that's still arriving. */
-            key={gridEpoch}
-            type="button"
-            onClick={openAddForm}
-            className="animate-fade-in-up group flex flex-col rounded-xl border border-dashed border-black/15 p-3 transition-colors duration-150 hover:border-black/30 dark:border-white/15 dark:hover:border-white/30"
-            style={{
-              animationDelay: `${(() => {
-                const stillEntering = visiblePendingUploads.filter((pending) => !pending.revealed)
-                if (stillEntering.length === 0) return visibleItems.length * 40
-                const maxDelay = Math.max(...stillEntering.map((pending) => pending.revealDelayMs))
-                return maxDelay + pendingStagger
-              })()}ms`,
-            }}
-          >
-            <div className="flex aspect-square w-full items-center justify-center overflow-hidden">
-              <span className="relative flex h-1/4 w-1/4 items-center justify-center transition-transform duration-150 group-hover:scale-110 group-active:scale-95">
-                <span className="absolute h-full w-[8%] rounded-full bg-neutral-500 transition-colors group-hover:bg-neutral-700 dark:bg-neutral-500 dark:group-hover:bg-neutral-300" />
-                <span className="absolute h-[8%] w-full rounded-full bg-neutral-500 transition-colors group-hover:bg-neutral-700 dark:bg-neutral-500 dark:group-hover:bg-neutral-300" />
-              </span>
-            </div>
-            <span className="mt-3 text-center text-xs tracking-widest text-black/40 dark:text-white/40">
-              ADD ITEM
-            </span>
-          </button>
-        )}
         </section>
       </div>
 
@@ -1619,18 +1580,14 @@ function HomePageContent() {
                       />
                     </label>
 
-                    <div className="flex flex-col gap-3 border-t border-black/10 pt-4 dark:border-white/10">
-                      {/* The AI clean-up of the photos into product shots (see
-                          app/photoPipeline.ts). When it can't run, the piece
-                          keeps its plain cut-out. */}
-                      {ENHANCE_ENABLED && (
+                    {/* The AI clean-up of the photos into product shots (see
+                        app/photoPipeline.ts). When it can't run, the piece
+                        keeps its plain cut-out. */}
+                    {ENHANCE_ENABLED && (
+                      <div className="flex flex-col gap-3 border-t border-black/10 pt-4 dark:border-white/10">
                         <SwitchRow label="ENHANCE PHOTOS" checked={enhancePhotos} onChange={setEnhancePhotos} />
-                      )}
-                      {/* Whether the "+" tile shows in the grid next to the
-                          pieces. The header's ADD ITEM button opens this
-                          modal either way. */}
-                      <SwitchRow label="SHOW ADD TILE IN GRID" checked={showAddTile} onChange={setShowAddTile} />
-                    </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

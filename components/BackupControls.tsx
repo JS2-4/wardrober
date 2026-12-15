@@ -23,11 +23,12 @@ import {
   type RestoreResult,
 } from "@/app/backup"
 
+// As SETTINGS' other buttons, and the app's dialogs' (components/SettingsModal.tsx).
 const button =
-  "flex-1 border border-black/10 py-2 text-[10px] tracking-widest text-black/70 transition-colors hover:border-black/30 hover:text-black disabled:pointer-events-none disabled:opacity-40 dark:border-white/10 dark:text-white/70 dark:hover:border-white/30 dark:hover:text-white"
+  "flex-1 rounded-lg border border-black/10 py-2 text-xs tracking-widest text-black/70 transition-colors hover:border-black/30 hover:text-black disabled:pointer-events-none disabled:opacity-40 dark:border-white/10 dark:text-white/70 dark:hover:border-white/30 dark:hover:text-white"
 
 const filledButton =
-  "flex-1 bg-black py-2 text-[10px] tracking-widest text-white disabled:pointer-events-none disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
+  "flex-1 rounded-lg bg-black py-2 text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:pointer-events-none disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
 
 function exportStatus(progress: ExportProgress): string {
   if (progress.step === "reading") return "READING YOUR CLOSET…"
@@ -278,14 +279,14 @@ export function BackupControls({ open }: { open: boolean }) {
 
   return (
     <div>
-      <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
+      <p className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
         A COPY OF YOUR CLOSET, PHOTOS AND ALL, SAVED AS A FILE. IMPORTING ONE PUTS IT BACK IN PLACE
         OF EVERYTHING HERE.
       </p>
       <p
         aria-live="polite"
         className={`mt-3 min-h-4 text-[10px] leading-4 tracking-widest ${
-          status?.error ? "text-red-500" : "text-black/40 dark:text-white/40"
+          status?.error ? "text-red-500" : "text-black/50 dark:text-white/50"
         }`}
       >
         {status?.text}
@@ -327,13 +328,10 @@ export function BackupControls({ open }: { open: boolean }) {
                 e.preventDefault()
                 restoreNow()
               }}
-              className="flex w-[360px] max-w-full flex-col gap-5 bg-white p-8 shadow-lg dark:bg-neutral-900"
+              className="flex w-[360px] max-w-full flex-col gap-5 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
             >
               <div className="flex items-center justify-between">
-                <h2
-                  id="restore-backup-title"
-                  className="text-sm font-medium tracking-widest text-black dark:text-white"
-                >
+                <h2 id="restore-backup-title" className="text-xs tracking-widest text-black dark:text-white">
                   RESTORE BACKUP
                 </h2>
                 <button
@@ -341,7 +339,7 @@ export function BackupControls({ open }: { open: boolean }) {
                   onClick={() => setPending(null)}
                   disabled={busy}
                   aria-label="Close"
-                  className="text-2xl leading-none text-black disabled:opacity-40 dark:text-white"
+                  className="text-2xl leading-none text-black/50 transition-colors hover:text-black disabled:opacity-40 dark:text-white/50 dark:hover:text-white"
                 >
                   ×
                 </button>
