@@ -33,6 +33,7 @@ afterEach(() => {
   delete process.env.CLOUDFLARE_ACCOUNT_ID
   delete process.env.CLOUDFLARE_API_TOKEN
   delete process.env.ANTHROPIC_API_KEY
+  delete process.env.GEMINI_API_KEY
   delete process.env.OUTFIT_MODELS
 })
 
@@ -102,6 +103,7 @@ describe("what a visitor sees once it's used up", () => {
     process.env.CLOUDFLARE_ACCOUNT_ID = "account"
     process.env.CLOUDFLARE_API_TOKEN = "token"
     process.env.ANTHROPIC_API_KEY = "key"
+    process.env.GEMINI_API_KEY = "key"
     vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
       asked.push(String(input instanceof Request ? input.url : input))
       throw new Error("Nothing should be asked once the day's AI is used up")
@@ -109,7 +111,7 @@ describe("what a visitor sees once it's used up", () => {
     return asked
   }
 
-  test("ENHANCE PHOTOS is refused, saying why, without asking Cloudflare", async () => {
+  test("ENHANCE PHOTOS is refused, saying why, without asking Google", async () => {
     const asked = services()
     const t = convexTest(schema, modules)
     for (let i = 0; i < AI_DAILY.image.device; i++) await spend(t, V, "image")

@@ -74,6 +74,10 @@ Built with Next.js, Convex and the Anthropic API.
   Utility, Techwear, Gorpcore and so on, `convex/outfitTags.ts`): its
   analysis picks one to three, and the + on its page searches the list,
   with OTHER at the bottom for a tag of your own.
+- **Opens on its icon.** Opening the app, on a phone or a computer, shows
+  the Wardrober app icon alone on a plain screen until it's loaded, once a
+  visit: not when moving between pages, or reloading the same tab
+  (`components/SplashScreen.tsx`).
 
 ## Stack
 
@@ -83,7 +87,8 @@ Built with Next.js, Convex and the Anthropic API.
 | Backend | Convex — schema, queries, mutations, actions, file storage |
 | AI | Anthropic API (Claude), with server-side web search for grounding |
 | Images | `@imgly/background-removal` in a Web Worker |
-| Photo clean-up, outfit pictures | Cloudflare Workers AI (FLUX.2 [klein] 9B), optional |
+| Photo clean-up (ENHANCE PHOTOS) | Google Nano Banana 3 on the Gemini API, optional, about 3.4¢ a photo |
+| Outfit pictures (paused) | Cloudflare Workers AI (FLUX.2 [klein] 9B), optional |
 
 ## Notes on a few decisions
 
@@ -98,6 +103,16 @@ rejected empty fragrance notes, which forced the model to invent them — two
 unrelated fragrances came back with identical notes. The fix was an explicit
 decline path plus web-search grounding, so the model returns nothing rather
 than something plausible and wrong.
+
+**Photo clean-up is Nano Banana 3.** ENHANCE PHOTOS sends the cut-out, on a
+plain backdrop picked for contrast, at up to 1024px, and asks for the product
+photo a store would show of that side, back at 1K (`convex/enhance.ts`); the
+browser cuts the result out again and keeps it only if it still looks like
+the same piece. It used to run on FLUX.2 [klein] 9B on Cloudflare's free
+allowance, which only took photos under 512px and ran four steps, so it gave
+back soft, partly made-up versions of the piece. Nano Banana 3 is paid (no
+free tier), drawn from the Gemini project's prepaid credit; when that's spent
+the clean-up says so and the piece keeps its plain cut-out.
 
 **Outfit pictures on the model are paused.** They weren't coming out
 consistently enough, so outfits are laid out flat instead, and nothing is
@@ -158,8 +173,11 @@ reach the browser):
 
 ```bash
 npx convex env set ANTHROPIC_API_KEY sk-ant-...
-# Optional, for ENHANCE PHOTOS and outfit pictures (Cloudflare Workers AI,
-# free daily allowance):
+# Optional, for ENHANCE PHOTOS (Nano Banana 3; a key from Google AI Studio on
+# a project with billing on, since it has no free tier):
+npx convex env set GEMINI_API_KEY <key>
+# Optional, for outfit pictures (Cloudflare Workers AI, free daily
+# allowance; paused for now):
 npx convex env set CLOUDFLARE_ACCOUNT_ID <account id>
 npx convex env set CLOUDFLARE_API_TOKEN <token with Workers AI permission>
 ```
@@ -177,8 +195,8 @@ else's.
   cleared gets its closet back, and how two devices can share one. Keep it
   private, since it's the key to the closet.
 - **AI.** Analysis, outfit scores and pictures, size-chart reading and photo
-  clean-up are on for everyone, and run on your Anthropic and Cloudflare
-  accounts, so they're rationed by the day (`convex/aiBudget.ts`): each
+  clean-up are on for everyone, and run on your Anthropic, Google and
+  Cloudflare accounts, so they're rationed by the day (`convex/aiBudget.ts`): each
   visitor's device gets 10 Claude uses and 2 pictures, and all visitors
   together 60 and 3, renewed at midnight UTC. Your own devices aren't
   counted once their recovery codes are set, comma-separated:
@@ -243,7 +261,7 @@ npm test
 
 The Convex functions are tested against
 [convex-test](https://docs.convex.dev/testing/convex-test)'s in-memory
-backend (`tests/`), with Anthropic and Cloudflare answered by fakes:
+backend (`tests/`), with Anthropic, Google and Cloudflare answered by fakes:
 separate closets per device, backup and restore, the outfit builder's
 rules, outfit ratings and pictures (down to the images sent), the photo
 clean-up's prompts, the daily AI allowance, the sample closet and its example pieces,

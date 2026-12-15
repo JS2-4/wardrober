@@ -84,10 +84,10 @@ export async function smallJpeg(file: Blob, maxSide = 640): Promise<Blob> {
   )
 }
 
-// The AI clean-up (ENHANCE PHOTOS) is switched off for now: false hides its
-// switches and buttons, and no new photo is enhanced. Photos already enhanced
-// keep their ORIGINAL / ENHANCED switch. Set back to true to bring it back.
-export const ENHANCE_ENABLED = false
+// The AI clean-up (ENHANCE PHOTOS), on Nano Banana 3 (convex/enhance.ts).
+// false hides its switches and buttons and enhances no new photo; photos
+// already enhanced keep their ORIGINAL / ENHANCED switch either way.
+export const ENHANCE_ENABLED = true
 
 export type GenerateUploadUrl = () => Promise<string>
 

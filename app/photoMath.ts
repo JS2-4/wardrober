@@ -324,8 +324,11 @@ export function unsharpMask(
 /** The plain backdrop a piece is put on for the AI clean-up — see makeAiInput in the worker. */
 export type Backdrop = "WHITE" | "GREY"
 
-/** Cloudflare's FLUX.2 [klein] takes reference images smaller than 512x512. */
-export const AI_INPUT_MAX_SIDE = 504
+/**
+ * The most the AI clean-up is sent on either side (convex/enhance.ts): enough
+ * for Nano Banana 3 to see a piece's prints, stitching and texture.
+ */
+export const AI_INPUT_MAX_SIDE = 1024
 
 /** Scales (width, height) down so the long side is at most `maxSide`; never enlarges. */
 export function fitWithin(

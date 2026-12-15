@@ -1,12 +1,13 @@
 // @vitest-environment node
 // ENHANCE PHOTOS' AI step (convex/enhance.ts): what the model is told to make
 // of a photo — the product photo a store would show of that side of the
-// piece — and what's sent to Cloudflare for it.
+// piece — and what's sent to Google's Nano Banana 3 for it.
 import { convexTest } from "convex-test"
+import type { FunctionArgs } from "convex/server"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import schema from "../convex/schema"
 import { api } from "../convex/_generated/api"
-import { ALLOWANCE_USED, buildPrompt } from "../convex/enhance"
+import { buildPrompt, CREDIT_USED } from "../convex/enhance"
 import { encodePng } from "../convex/lookImages"
 
 const modules = import.meta.glob("../convex/**/*.*s")
@@ -80,7 +81,11 @@ describe("the prompt", () => {
 })
 
 describe("the request", () => {
-  type Sent = { url: string; fields: Record<string, string>; files: { name: string; type: string; bytes: number }[] }
+  type Body = {
+    contents: { role: string; parts: { text?: string; inline_data?: { mime_type: string; data: string } }[] }[]
+    generationConfig: { responseModalities: string[]; imageConfig?: { aspectRatio: string; imageSize: string } }
+  }
+  type Sent = { url: string; key: string; body: Body }
   let sent: Sent[] = []
 
   beforeEach(() => {
@@ -90,43 +95,21 @@ describe("the request", () => {
     sent = []
     vi.useRealTimers()
     vi.unstubAllGlobals()
-    delete process.env.CLOUDFLARE_ACCOUNT_ID
-    delete process.env.CLOUDFLARE_API_TOKEN
+    delete process.env.GEMINI_API_KEY
   })
 
-  // Reads the multipart body back into its fields and files.
-  function readForm(body: Uint8Array, contentType: string) {
-    const boundary = contentType.split("boundary=")[1]
-    const text = Buffer.from(body).toString("latin1")
-    const fields: Record<string, string> = {}
-    const files: Sent["files"] = []
-    for (const part of text.split(`--${boundary}`).slice(1, -1)) {
-      const at = part.indexOf("\r\n\r\n")
-      const head = part.slice(0, at)
-      const content = part.slice(at + 4, -2)
-      const name = /name="([^"]+)"/.exec(head)![1]
-      if (head.includes("filename=")) {
-        files.push({ name, type: /Content-Type: (\S+)/.exec(head)![1], bytes: content.length })
-      } else {
-        fields[name] = Buffer.from(content, "latin1").toString("utf8")
-      }
-    }
-    return { fields, files }
-  }
-
   const made = encodePng({ width: 4, height: 4, data: new Uint8Array(48).fill(250) })
-  const ok = () => new Response(JSON.stringify({ success: true, result: { image: Buffer.from(made).toString("base64") } }))
+  const picture = { inlineData: { mimeType: "image/png", data: Buffer.from(made).toString("base64") } }
+  const ok = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Here it is." }, picture] }, finishReason: "STOP" }] }))
 
-  function cloudflare(reply: () => Response = ok) {
-    process.env.CLOUDFLARE_ACCOUNT_ID = "account"
-    process.env.CLOUDFLARE_API_TOKEN = "token"
+  function gemini(...replies: (() => Response)[]) {
+    process.env.GEMINI_API_KEY = "key"
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input instanceof Request ? input.url : input)
-      if (!url.startsWith("https://api.cloudflare.com/")) throw new Error(`Nothing else should be asked: ${url}`)
+      if (!url.startsWith("https://generativelanguage.googleapis.com/")) throw new Error(`Nothing else should be asked: ${url}`)
       const headers = init?.headers as Record<string, string>
-      expect(headers.Authorization).toBe("Bearer token")
-      sent.push({ url, ...readForm(init?.body as Uint8Array, headers["Content-Type"]) })
-      return reply()
+      sent.push({ url, key: headers["x-goog-api-key"], body: JSON.parse(String(init?.body)) })
+      return (replies[sent.length - 1] ?? replies.at(-1) ?? ok)()
     })
   }
 
@@ -135,22 +118,37 @@ describe("the request", () => {
     const png = encodePng({ width, height, data: new Uint8Array(width * height * 3).fill(255) })
     return png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer
   }
-
-  test("asks the 9B for a square product photo of a top, and keeps what it makes for ten minutes", async () => {
-    cloudflare()
-    const t = convexTest(schema, modules)
-    const { url } = await t.action(api.enhance.enhancePhoto, {
+  type Args = FunctionArgs<typeof api.enhance.enhancePhoto>
+  const enhance = (t: ReturnType<typeof convexTest>, args: Partial<Args> = {}) =>
+    t.action(api.enhance.enhancePhoto, {
       device: A,
       image: photo(),
       backdrop: "WHITE",
       category: "SHIRTS",
       subcategory: "T-SHIRTS",
       side: "FRONT",
+      ...args,
     })
+
+  test("asks Nano Banana 3 for a square 1K product photo of a top, and keeps what it makes for ten minutes", async () => {
+    gemini()
+    const t = convexTest(schema, modules)
+    const { url } = await enhance(t)
     expect(sent).toHaveLength(1)
-    expect(sent[0].url).toBe("https://api.cloudflare.com/client/v4/accounts/account/ai/run/@cf/black-forest-labs/flux-2-klein-9b")
-    expect(sent[0].fields).toEqual({ prompt: buildPrompt("SHIRTS", "T-SHIRTS", "WHITE", "FRONT"), width: "992", height: "992" })
-    expect(sent[0].files).toEqual([{ name: "input_image_0", type: "image/png", bytes: photo().byteLength }])
+    expect(sent[0].url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent")
+    expect(sent[0].key).toBe("key")
+    expect(sent[0].body).toEqual({
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: buildPrompt("SHIRTS", "T-SHIRTS", "WHITE", "FRONT") },
+            { inline_data: { mime_type: "image/png", data: Buffer.from(photo()).toString("base64") } },
+          ],
+        },
+      ],
+      generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" } },
+    })
 
     // What came back is in storage, for the browser to fetch and finish…
     expect(url).toMatch(/^https?:\/\//)
@@ -162,39 +160,78 @@ describe("the request", () => {
   })
 
   test("asks for the back when the photo is of the back, and a wider picture for shoes", async () => {
-    cloudflare()
+    gemini()
     const t = convexTest(schema, modules)
-    await t.action(api.enhance.enhancePhoto, { device: A, image: photo(), backdrop: "GREY", category: "OUTERWEAR", subcategory: "HOODIES", side: "BACK" })
-    await t.action(api.enhance.enhancePhoto, { device: A, image: photo(400, 300), backdrop: "WHITE", category: "SHOES", subcategory: "SNEAKERS", side: "FRONT" })
-    expect(sent[0].fields.prompt).toBe(buildPrompt("OUTERWEAR", "HOODIES", "GREY", "BACK"))
-    expect(sent[0].fields).toMatchObject({ width: "992", height: "992" })
-    expect(sent[1].fields.prompt).toBe(buildPrompt("SHOES", "SNEAKERS", "WHITE", "FRONT"))
-    expect(sent[1].fields).toMatchObject({ width: "1152", height: "864" })
-    // Both fit in the first megapixel, which the 9B charges for whatever the size.
-    for (const { fields } of sent) expect(Number(fields.width) * Number(fields.height)).toBeLessThanOrEqual(1024 * 1024)
+    await enhance(t, { backdrop: "GREY", category: "OUTERWEAR", subcategory: "HOODIES", side: "BACK" })
+    await enhance(t, { image: photo(400, 300), category: "SHOES", subcategory: "SNEAKERS" })
+    expect(sent[0].body.contents[0].parts[0].text).toBe(buildPrompt("OUTERWEAR", "HOODIES", "GREY", "BACK"))
+    expect(sent[0].body.generationConfig.imageConfig).toEqual({ aspectRatio: "1:1", imageSize: "1K" })
+    expect(sent[1].body.contents[0].parts[0].text).toBe(buildPrompt("SHOES", "SNEAKERS", "WHITE", "FRONT"))
+    expect(sent[1].body.generationConfig.imageConfig).toEqual({ aspectRatio: "4:3", imageSize: "1K" })
   })
 
   test("still takes a page open from before: the old size is ignored, and the photo is the front", async () => {
-    cloudflare()
+    gemini()
     const t = convexTest(schema, modules)
     await t.action(api.enhance.enhancePhoto, { device: A, image: photo(), width: 640, height: 880, backdrop: "WHITE", category: "PANTS", subcategory: "LONG PANTS" })
-    expect(sent[0].fields).toEqual({ prompt: buildPrompt("PANTS", "LONG PANTS", "WHITE", "FRONT"), width: "992", height: "992" })
+    expect(sent[0].body.contents[0].parts[0].text).toBe(buildPrompt("PANTS", "LONG PANTS", "WHITE", "FRONT"))
   })
 
-  test("turns away a photo too big for the model without asking it", async () => {
-    cloudflare()
+  test("takes a photo up to 1024px, and turns away a bigger one without asking", async () => {
+    gemini()
     const t = convexTest(schema, modules)
-    await expect(
-      t.action(api.enhance.enhancePhoto, { device: A, image: photo(512, 300), backdrop: "WHITE", category: "SHIRTS", side: "FRONT" })
-    ).rejects.toThrow("the model needs it under 512px on both sides")
-    expect(sent).toEqual([])
+    await enhance(t, { image: photo(1024, 700) })
+    expect(sent).toHaveLength(1)
+    await expect(enhance(t, { image: photo(1025, 300) })).rejects.toThrow("it should be at most 1024px on each side")
+    expect(sent).toHaveLength(1)
   })
 
-  test("says so when the day's free allowance is spent", async () => {
-    cloudflare(() => new Response(JSON.stringify({ success: false, errors: [{ code: 3036, message: "Account limited: daily free allocation of 10,000 neurons used" }] }), { status: 429 }))
+  test("without a key, says how to set one, and asks nothing", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("Nothing should be asked")
+    })
     const t = convexTest(schema, modules)
-    await expect(
-      t.action(api.enhance.enhancePhoto, { device: A, image: photo(), backdrop: "WHITE", category: "SHIRTS", side: "BACK" })
-    ).rejects.toThrow(ALLOWANCE_USED)
+    await expect(enhance(t)).rejects.toThrow("npx convex env set GEMINI_API_KEY <key>")
+  })
+
+  test("asks again without the picture's size and shape if Google doesn't know those fields", async () => {
+    gemini(
+      () => new Response(JSON.stringify({ error: { code: 400, status: "INVALID_ARGUMENT", message: 'Invalid JSON payload received. Unknown name "imageConfig" at \'generation_config\': Cannot find field.' } }), { status: 400 }),
+      ok
+    )
+    const t = convexTest(schema, modules)
+    await enhance(t)
+    expect(sent).toHaveLength(2)
+    expect(sent[1].body.generationConfig).toEqual({ responseModalities: ["TEXT", "IMAGE"] })
+  })
+
+  test("skips the model's thinking for the picture itself", async () => {
+    const draft = { thought: true, inlineData: { mimeType: "image/png", data: Buffer.from("not this").toString("base64") } }
+    gemini(() => new Response(JSON.stringify({ candidates: [{ content: { parts: [draft, picture] } }] })))
+    const t = convexTest(schema, modules)
+    const { url } = await enhance(t)
+    const blob = await (await t.run(async (ctx) => {
+      const [file] = await ctx.db.system.query("_storage").collect()
+      return (await ctx.storage.get(file._id))!.arrayBuffer()
+    }))
+    expect(new Uint8Array(blob)).toEqual(made)
+    expect(url).toBeTruthy()
+  })
+
+  test("says plainly what went wrong: a bad key, no billing, credit used up, too fast, or a photo it won't edit", async () => {
+    const cases: [() => Response, string][] = [
+      [() => new Response(JSON.stringify({ error: { code: 400, message: "API key not valid. Please pass a valid API key.", status: "INVALID_ARGUMENT" } }), { status: 400 }), "Google didn't accept the API key"],
+      [() => new Response(JSON.stringify({ error: { code: 429, message: "Quota exceeded for metric: generate_content_free_tier_requests, limit: 0", status: "RESOURCE_EXHAUSTED" } }), { status: 429 }), "needs a paid Gemini API project"],
+      [() => new Response(JSON.stringify({ error: { code: 402, message: "Payment required", status: "FAILED_PRECONDITION" } }), { status: 402 }), CREDIT_USED],
+      [() => new Response(JSON.stringify({ error: { code: 429, message: "Resource has been exhausted (e.g. check quota).", status: "RESOURCE_EXHAUSTED" } }), { status: 429 }), "Try again in a minute"],
+      [() => new Response(JSON.stringify({ candidates: [{ content: { parts: [] }, finishReason: "IMAGE_SAFETY" }] })), "wouldn't edit this photo (IMAGE_SAFETY)"],
+      [() => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "Sorry." }] }, finishReason: "STOP" }] })), "answered without a picture (STOP)"],
+    ]
+    for (const [reply, message] of cases) {
+      gemini(reply)
+      const t = convexTest(schema, modules)
+      await expect(enhance(t)).rejects.toThrow(message)
+      vi.unstubAllGlobals()
+    }
   })
 })

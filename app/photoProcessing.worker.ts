@@ -231,7 +231,7 @@ async function measure(blob: Blob): Promise<{ coverage: number; aspect: number }
 }
 
 // What the AI clean-up is sent: the finished cut-out on a plain backdrop,
-// under 512px on both sides (the model's limit for input images).
+// up to AI_INPUT_MAX_SIDE on either side.
 //
 // The backdrop is chosen against the piece, because the picture that comes
 // back has to go through background removal again, and that needs contrast.
@@ -262,9 +262,14 @@ async function makeAiInput(cutout: Blob): Promise<{ blob: Blob; backdrop: Backdr
   const bitmap = await createImageBitmap(cutout)
   ctx.drawImage(bitmap, 0, 0, width, height)
   bitmap.close()
-  // JPEG: Convex byte arguments have to stay under 1MB, and at this size a
-  // high-quality JPEG is a tenth of that with nothing visible lost.
-  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.95 })
+  // JPEG: Convex byte arguments have to stay under 1MB. At this size a
+  // high-quality JPEG is usually a third of that; a very busy photo steps
+  // down in quality until it fits.
+  let blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 })
+  for (const quality of [0.85, 0.75, 0.6]) {
+    if (blob.size < 900_000) break
+    blob = await canvas.convertToBlob({ type: "image/jpeg", quality })
+  }
   return { blob, backdrop }
 }
 

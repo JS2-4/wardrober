@@ -3,11 +3,10 @@ import { internal } from "./_generated/api"
 import { ConvexError, v } from "convex/values"
 import { keyFromCode } from "./device"
 
-// The AI features run on the owner's Anthropic and Cloudflare accounts, and
-// the site is public, so anyone passing through could run up the bill or use
-// up the day's free Cloudflare allowance. So AI is rationed by the day: each
-// device gets a few uses, and all visitors together a few more. A day is
-// midnight to midnight UTC, when Cloudflare's free allowance is renewed too.
+// The AI features run on the owner's Anthropic, Google and Cloudflare
+// accounts, and the site is public, so anyone passing through could run up
+// the bill. So AI is rationed by the day: each device gets a few uses, and
+// all visitors together a few more. A day is midnight to midnight UTC.
 //
 // The owner's own devices have no limit: their recovery codes (SETTINGS →
 // RECOVERY CODE) go in a Convex setting, comma-separated, set once from the
@@ -22,9 +21,9 @@ export const AI_DAILY: Record<AiKind, { device: number; visitors: number }> = {
   // Claude: analysing a piece, the Add Item form's category check, rating
   // an outfit, reading a size chart.
   claude: { device: 10, visitors: 60 },
-  // FLUX.2 [klein] 9B on Cloudflare: ENHANCE PHOTOS and outfit pictures.
-  // The free allowance is about six of these a day for everyone, the owner
-  // included (convex/enhance.ts), so visitors get half of it at most.
+  // Pictures: ENHANCE PHOTOS on Nano Banana 3, about 3.4 cents each
+  // (convex/enhance.ts), and outfit pictures on Cloudflare (paused). So
+  // visitors cost about 10 cents a day at most.
   image: { device: 2, visitors: 3 },
 }
 

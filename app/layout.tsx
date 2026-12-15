@@ -4,6 +4,7 @@ import "./globals.css";
 import { ConvexClientProvider } from "./ConvexClientProvider";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { PendingUploadsProvider } from "./PendingUploadsContext";
+import { SplashScreen } from "@/components/SplashScreen";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -58,11 +59,25 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   document.documentElement.classList.remove("dark");
                 }
               } catch (e) {}
+              try {
+                if (sessionStorage.getItem("splashShown")) {
+                  document.documentElement.classList.add("no-splash");
+                } else {
+                  sessionStorage.setItem("splashShown", "1");
+                }
+              } catch (e) {}
             `,
           }}
         />
+        {/* The splash screen's icon, fetched straight away so it's there in
+            the first frames (components/SplashScreen.tsx). */}
+        <link rel="preload" href="/icon-512.png" as="image" />
       </head>
       <body className="min-h-full flex flex-col">
+        {/* Once per visit, over everything, until the app has loaded. The
+            second part of the script above decides whether this visit has
+            already had it. */}
+        <SplashScreen />
         <ConvexClientProvider>
           <ThemeProvider>
             {/* Provided here (above every route) rather than inside

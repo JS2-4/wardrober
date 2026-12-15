@@ -5,32 +5,34 @@ import { ownerOf } from "./device"
 import { spendAi } from "./aiBudget"
 
 // The AI half of ENHANCE PHOTOS: turns a cut-out of a piece into a clean
-// product photo with Cloudflare Workers AI. The rest of the pipeline — the
-// cut-out before it and the one after it — runs in the browser; see
-// app/photoPipeline.ts.
+// product photo with Google's Nano Banana 3, on the Gemini API. The rest of
+// the pipeline — the cut-out before it and the one after it — runs in the
+// browser; see app/photoPipeline.ts.
 //
-// FLUX.2 [klein] 9B edits an input image from a text instruction: here, into
-// the flat-lay product photo a store would show of that side of the piece
-// (buildPrompt). It's the bigger sibling of the 4B, which this used before and
-// which kept the photo's own pose; turning a crumpled or angled photo into a
-// straight-on product shot is a harder edit, and the 9B does it better.
+// Nano Banana 3 edits an input image from a text instruction: here, into the
+// flat-lay product photo a store would show of that side of the piece
+// (buildPrompt), smoothed out and squared up. It replaced FLUX.2 [klein] 9B
+// on Cloudflare's free allowance, which only took photos under 512px and ran
+// four steps, so what came back was a soft, made-up version of the piece.
+// This gets the photo at up to 1024px and keeps its details far better.
 //
-// It's covered by Workers AI's free daily allocation, 10,000 "neurons" a
-// day, shared with the outfit pictures (convex/look.ts). The 9B is priced by
-// the megapixel: the first (whatever the picture's size up to it) about 1,364
-// neurons, and the photo it's given about 182 a megapixel, so a photo is
-// about 1,410, and roughly six or seven a day cost nothing. Past that, the
-// clean-up fails until midnight UTC and the piece keeps its plain cut-out;
-// ENHANCE PHOTOS on its page can try again. The model's steps are fixed at
-// 4; the only levers are the prompt and the size.
+// It's paid, with no free tier: about 3.4 cents a photo at 1K (the size
+// asked for; Google's price list, December 2026), drawn from the Gemini API
+// project's prepaid credit. When that runs out Google answers 402, the
+// clean-up says so, and the piece keeps its plain cut-out. Visitors are
+// rationed by the day (convex/aiBudget.ts); your own devices aren't.
 //
-// Runs on the default Convex runtime — fetch, Blob and atob are all there, so
-// it doesn't need "use node".
+// The Cloudflare helpers below (multipartBody, describeFailure, …) are still
+// what the outfit pictures use (convex/look.ts), paused for now.
 //
-// Setup, once:
-//   npx convex env set CLOUDFLARE_ACCOUNT_ID <account id>
-//   npx convex env set CLOUDFLARE_API_TOKEN <token with Workers AI permission>
-const MODEL = "@cf/black-forest-labs/flux-2-klein-9b"
+// Runs on the default Convex runtime — fetch, Blob, atob and btoa are all
+// there, so it doesn't need "use node".
+//
+// Setup, once: an API key from Google AI Studio (aistudio.google.com) on a
+// project with billing turned on, then
+//   npx convex env set GEMINI_API_KEY <key>
+export const MODEL = "gemini-nano-banana-3"
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`
 
 // The browser fetches the model's picture straight from storage, runs it
 // through background removal, and uploads the finished cut-out on its own.
@@ -39,8 +41,9 @@ const MODEL = "@cf/black-forest-labs/flux-2-klein-9b"
 // tab would otherwise leave it in storage forever.
 const RAW_OUTPUT_LIFETIME_MS = 10 * 60 * 1000
 
-// The model takes input images smaller than 512x512 (Cloudflare's docs).
-const MAX_INPUT_SIDE = 511
+// The most the browser sends on either side (AI_INPUT_MAX_SIDE in
+// app/photoMath.ts). Anything bigger is turned away here, before it costs.
+const MAX_INPUT_SIDE = 1024
 
 // What the piece is called in the prompt, by the closet's own subcategories
 // (app/page.tsx), falling back to the category. "Footwear" and the plural
@@ -163,13 +166,13 @@ export function buildPrompt(
   ].join(" ")
 }
 
-// The product photo's canvas, the same for every photo of a kind of piece
-// rather than the photo's own shape, as the piece is laid out anew: square,
-// or wider for shoes, seen side on. The 9B is priced by the megapixel, the
-// first one flat, so each is as big as fits within one.
-function canvasFor(category: string): { width: number; height: number } {
-  return category === "SHOES" ? { width: 1152, height: 864 } : { width: 992, height: 992 }
+// The product photo's shape, the same for every photo of a kind of piece
+// rather than the photo's own, as the piece is laid out anew: square, or
+// wider for shoes, seen side on. At 1K, the cheapest size.
+export function aspectFor(category: string): "1:1" | "4:3" {
+  return category === "SHOES" ? "4:3" : "1:1"
 }
+const IMAGE_SIZE = "1K"
 
 // Width and height of a PNG or JPEG, read from its header. Lets an oversized
 // input fail here with a clear reason instead of as an opaque model error.
@@ -203,8 +206,10 @@ export function imageType(bytes: Uint8Array): string {
   return "application/octet-stream"
 }
 
-// multipart/form-data, built by hand. Cloudflare requires multipart for this
-// model even with no image, and the image parts must be named input_image_0,
+// ---- Cloudflare (the outfit pictures, convex/look.ts) ------------------------
+
+// multipart/form-data, built by hand. Cloudflare requires multipart for
+// FLUX.2 [klein] even with no image, and the image parts must be named input_image_0,
 // input_image_1 and so on. Encoding it here rather than handing fetch a
 // FormData keeps the exact bytes on the wire under this file's control, and
 // testable outside Convex.
@@ -272,14 +277,102 @@ export function decodeBase64(base64: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
+// ---- The Gemini API ---------------------------------------------------------
+
+export function encodeBase64(bytes: Uint8Array): string {
+  let binary = ""
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  }
+  return btoa(binary)
+}
+
+/**
+ * What's sent: the instruction, then the photo, asking for a picture back at
+ * the size and shape wanted. Without `imageConfig`, Google picks those; the
+ * request is tried that way too if it ever turns the field down.
+ */
+export function geminiRequest(prompt: string, image: Uint8Array, mimeType: string, aspectRatio: string, withImageConfig = true) {
+  return {
+    contents: [{ role: "user", parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: encodeBase64(image) } }] }],
+    generationConfig: {
+      responseModalities: ["TEXT", "IMAGE"],
+      ...(withImageConfig ? { imageConfig: { aspectRatio, imageSize: IMAGE_SIZE } } : {}),
+    },
+  }
+}
+
+type GeminiPart = {
+  text?: string
+  thought?: boolean
+  inlineData?: { mimeType?: string; data?: string }
+  inline_data?: { mime_type?: string; data?: string }
+}
+export type GeminiReply = {
+  candidates?: { content?: { parts?: GeminiPart[] }; finishReason?: string }[]
+  promptFeedback?: { blockReason?: string }
+  error?: { code?: number; message?: string; status?: string }
+}
+
+/** The picture in a reply: the first image part that isn't the model thinking. */
+export function imageFromReply(reply: GeminiReply): Uint8Array | null {
+  for (const candidate of reply.candidates ?? []) {
+    for (const part of candidate.content?.parts ?? []) {
+      if (part.thought) continue
+      const data = part.inlineData?.data ?? part.inline_data?.data
+      if (data) return decodeBase64(data)
+    }
+  }
+  return null
+}
+
+/** Why a reply that came back fine has no picture in it. */
+export function whyNoImage(reply: GeminiReply): string {
+  const blocked = reply.promptFeedback?.blockReason
+  const finish = reply.candidates?.[0]?.finishReason
+  if (blocked || (finish && /SAFETY|PROHIBITED|BLOCK|RECITATION/.test(finish))) {
+    return `Google's model wouldn't edit this photo (${blocked ?? finish}), so the plain cut-out was kept.`
+  }
+  return `Google's model answered without a picture${finish ? ` (${finish})` : ""}.`
+}
+
+/** What a failure because the prepaid credit has run out says. */
+export const CREDIT_USED = "The photo clean-up's prepaid Gemini credit has run out. Top it up on the billing page in Google AI Studio."
+
+// Turns the Gemini API's failures into something worth reading in the app.
+// The ones that matter in practice: a key that's wrong, a project without
+// billing (Nano Banana 3 has no free tier, so that reads as a quota of 0),
+// prepaid credit that's run out, and being asked too fast.
+export function describeGeminiFailure(status: number, reply: GeminiReply | null, text: string): string {
+  const message = reply?.error?.message ?? ""
+  if (/API[_ ]?key[^.]*(not valid|invalid|expired)|API_KEY_INVALID/i.test(message) || status === 401) {
+    return "Google didn't accept the API key. Check GEMINI_API_KEY: make one in Google AI Studio and set it with npx convex env set GEMINI_API_KEY <key>."
+  }
+  if (status === 402 || /prepa(y|id)|credit balance|insufficient (funds|balance)/i.test(message)) return CREDIT_USED
+  if (status === 429 && /limit:\s*0\b|free[_ ]?tier/i.test(message)) {
+    return "Nano Banana 3 needs a paid Gemini API project. Turn on billing for the key's project in Google AI Studio."
+  }
+  if (status === 429) return "Google's limit on photo clean-ups for now is reached. Try again in a minute."
+  if (status === 403) return `Google turned the request away (HTTP 403): ${message || "permission denied"}`
+  if (status === 404) return `Google doesn't offer the model ${MODEL} to this key (HTTP 404).`
+  const detail = message || text.slice(0, 200) || "no details"
+  return `Gemini photo clean-up failed (HTTP ${status}): ${detail}`
+}
+
+// A request Google turned down only for a field it doesn't know (the
+// picture's size and shape): worth asking again without it.
+function unknownField(status: number, reply: GeminiReply | null): boolean {
+  return status === 400 && /Unknown name|Cannot find field|image_?config|aspect_?ratio|image_?size/i.test(reply?.error?.message ?? "")
+}
+
 export const enhancePhoto = action({
   args: {
     device: v.string(),
-    // The cut-out on its backdrop, under 512px on both sides, as JPEG or PNG.
-    // Convex byte values must stay under 1MB, which a 504px JPEG does easily.
+    // The cut-out on its backdrop, up to 1024px on either side, as JPEG or
+    // PNG. Convex byte values must stay under 1MB, which the browser sees to.
     image: v.bytes(),
-    // The size the photo used to be redrawn at. The product photo's canvas
-    // is its own now (canvasFor); still taken, from pages open from before.
+    // The size the photo used to be redrawn at. Unused now; still taken,
+    // from pages open from before.
     width: v.optional(v.number()),
     height: v.optional(v.number()),
     backdrop: v.union(v.literal("WHITE"), v.literal("GREY")),
@@ -291,60 +384,46 @@ export const enhancePhoto = action({
   returns: v.object({ url: v.string() }),
   handler: async (ctx, args): Promise<{ url: string }> => {
     const owner = ownerOf(args.device)
-    const accountId = process.env.CLOUDFLARE_ACCOUNT_ID
-    const token = process.env.CLOUDFLARE_API_TOKEN
-    if (!accountId || !token) {
-      throw new Error(
-        "Photo clean-up isn't set up yet. Run: npx convex env set CLOUDFLARE_ACCOUNT_ID <id> and npx convex env set CLOUDFLARE_API_TOKEN <token>"
-      )
+    const key = process.env.GEMINI_API_KEY
+    if (!key) {
+      throw new Error("Photo clean-up isn't set up yet. Make an API key in Google AI Studio, then run: npx convex env set GEMINI_API_KEY <key>")
     }
 
     const input = new Uint8Array(args.image)
     const size = imageSize(input)
     if (!size) throw new Error("The photo sent for clean-up isn't a PNG or JPEG")
     if (size.width > MAX_INPUT_SIDE || size.height > MAX_INPUT_SIDE) {
-      throw new Error(`The photo sent for clean-up is ${size.width}×${size.height}; the model needs it under 512px on both sides`)
+      throw new Error(`The photo sent for clean-up is ${size.width}×${size.height}; it should be at most ${MAX_INPUT_SIDE}px on each side`)
     }
 
     // One of this device's pictures for the day (convex/aiBudget.ts). Over
     // it, the piece keeps its plain cut-out, as for any failed clean-up.
     await spendAi(ctx, owner, "image")
 
-    const canvas = canvasFor(args.category)
-    const { body, contentType } = multipartBody(
-      {
-        prompt: buildPrompt(args.category, args.subcategory, args.backdrop, args.side ?? "FRONT"),
-        width: String(canvas.width),
-        height: String(canvas.height),
-      },
-      [{ name: "input_image_0", filename: "piece", type: imageType(input), bytes: input }]
-    )
-
-    const response = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/run/${MODEL}`,
-      {
+    const prompt = buildPrompt(args.category, args.subcategory, args.backdrop, args.side ?? "FRONT")
+    const ask = async (withImageConfig: boolean) => {
+      const response = await fetch(GEMINI_URL, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": contentType },
-        body,
+        headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+        body: JSON.stringify(geminiRequest(prompt, input, imageType(input), aspectFor(args.category), withImageConfig)),
+      })
+      const text = await response.text()
+      let reply: GeminiReply | null = null
+      try {
+        reply = JSON.parse(text) as GeminiReply
+      } catch {
+        reply = null
       }
-    )
-    const text = await response.text()
-    let reply: CloudflareReply | null = null
-    try {
-      reply = JSON.parse(text) as CloudflareReply
-    } catch {
-      reply = null
-    }
-    if (!response.ok || !reply || reply.success === false) {
-      throw new Error(describeFailure(response.status, reply, text))
-    }
-    const image = reply.result?.image
-    if (typeof image !== "string" || image.length === 0) {
-      throw new Error("Cloudflare answered without an image")
+      return { response, text, reply }
     }
 
-    const bytes = decodeBase64(image)
-    const storageId = await ctx.storage.store(new Blob([bytes], { type: imageType(bytes) }))
+    let { response, text, reply } = await ask(true)
+    if (unknownField(response.status, reply)) ({ response, text, reply } = await ask(false))
+    if (!response.ok || !reply) throw new Error(describeGeminiFailure(response.status, reply, text))
+    const bytes = imageFromReply(reply)
+    if (!bytes || bytes.length === 0) throw new Error(whyNoImage(reply))
+
+    const storageId = await ctx.storage.store(new Blob([new Uint8Array(bytes)], { type: imageType(bytes) }))
     await ctx.scheduler.runAfter(RAW_OUTPUT_LIFETIME_MS, internal.enhance.discardRawOutput, {
       storageId,
     })

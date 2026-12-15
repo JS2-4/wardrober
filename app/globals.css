@@ -276,6 +276,13 @@ main {
   );
 }
 
+/* The splash screen (components/SplashScreen.tsx): hidden before it's ever
+   painted on a reload in the same tab (the layout's script marks the page
+   no-splash). */
+.no-splash #splash {
+  display: none;
+}
+
 /* A piece in an outfit's flat lay (components/FlatLay.tsx): a soft shadow
    under it, as a garment laid on a table has, which is also what tells one
    piece from another where they overlap. In the dark a shadow can't show,
