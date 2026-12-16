@@ -18,6 +18,10 @@ Built with Next.js, Convex and the Anthropic API.
   anything's been photographed. Each kind makes way for your own: your first
   shirt replaces the example shirts, and the outfits made with them. A small
   tips card on each page explains it, until it's put away.
+- **Demo mode.** While a closet is only example pieces, the app says so as
+  soon as it opens, after the splash screen, once a visit: KEEP EXPLORING, or
+  START MY OWN CLOSET, which clears the example pieces and the outfits made
+  with them. An empty closet can load the sample again.
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. AI checks the photo
   against them, and asks "did you mean ...?" when it looks like something
@@ -227,7 +231,10 @@ else's.
   empty closet can load again. Publish yours, and again whenever it should
   change, with its recovery code:
   `npx convex run sample:publish '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'`.
-  Copies share its photos rather than duplicating them, and those photos are
+  To keep pieces out, name them by words of their names in `leaveOut`, e.g.
+  `'{"code": "…", "leaveOut": ["dove", "wb-01"]}'`; the outfits made with
+  them stay out too, the reply lists what was left out, and a name that
+  matches nothing publishes nothing. Copies share its photos rather than duplicating them, and those photos are
   never deleted with anything (`convex/files.ts`). The pieces and their
   photos become public.
 - **The closet from before.** Documents from before each device had its own

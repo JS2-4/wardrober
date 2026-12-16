@@ -5,6 +5,7 @@ import { ConvexClientProvider } from "./ConvexClientProvider";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { PendingUploadsProvider } from "./PendingUploadsContext";
 import { SplashScreen } from "@/components/SplashScreen";
+import { DemoModePrompt } from "@/components/DemoModePrompt";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -88,6 +89,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 pending/skeleton-tile state survives navigating away from the
                 grid page and back — see PendingUploadsContext.tsx. */}
             <PendingUploadsProvider>{children}</PendingUploadsProvider>
+            {/* DEMO MODE's way out, on whichever page the app opens on,
+                once the splash screen has gone. */}
+            <DemoModePrompt />
           </ThemeProvider>
         </ConvexClientProvider>
       </body>

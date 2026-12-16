@@ -149,3 +149,79 @@ describe("the sample closet", () => {
     }
   })
 })
+
+describe("publishing the sample without some pieces", () => {
+  // A's closet as above, plus a hoodie and a fragrance, and an outfit made
+  // with the hoodie.
+  async function withExtras(t: T) {
+    const a = await closet(t)
+    const insert = (fields: Record<string, unknown>) =>
+      t.run((ctx) => ctx.db.insert("items", { owner: A, createdAt: 3, ...fields } as never))
+    const hoodie = await insert({ category: "OUTERWEAR", subcategory: "HOODIES", code: "HD-01", name: "SHMG Zip Hoodie", frontImageId: await file(t, 7) })
+    await insert({ category: "ACCESSORIES", subcategory: "FRAGRANCES", code: "FR-01", name: "Dove Body Spray", frontImageId: await file(t, 8) })
+    await t.run((ctx) =>
+      ctx.db.insert("outfits", { owner: A, hoodieId: hoodie, pantsId: a.pants, shoesId: a.shoes, accessoryIds: [], createdAt: 4, name: "Hoodie Day" })
+    )
+    return a
+  }
+
+  test("leaves out the pieces it names and the outfits made with them, and says which", async () => {
+    const t = convexTest(schema, modules)
+    await withExtras(t)
+    expect(await t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["shmg hoodie", "dove"] })).toEqual({
+      pieces: 3,
+      outfits: 1,
+      leftOut: ["SHMG Zip Hoodie", "Dove Body Spray"],
+      outfitsLeftOut: 1,
+    })
+    await t.mutation(api.sample.loadSample, { device: B })
+    const pieces = await t.query(api.items.getAllItems, { device: B })
+    expect(pieces.map((piece) => piece.name ?? piece.code).sort()).toEqual(["PT-01", "SN-01", "White Tee"])
+    const outfits = await t.query(api.outfits.getAllOutfits, { device: B })
+    expect(outfits.map((outfit) => outfit.name)).toEqual(["Easy Sunday"])
+  })
+
+  test("names a piece by words of its name or code, in any order or case", async () => {
+    const t = convexTest(schema, modules)
+    await withExtras(t)
+    const published = await t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["TEE white", "pt-01"] })
+    expect(published.leftOut).toEqual(["White Tee", "PT-01"])
+    // Both outfits have the pants in them.
+    expect(published).toMatchObject({ pieces: 3, outfits: 0, outfitsLeftOut: 2 })
+  })
+
+  test("publishes nothing when a name matches no piece, leaving the last sample in place", async () => {
+    const t = convexTest(schema, modules)
+    await withExtras(t)
+    await t.mutation(internal.sample.publish, { code: codeOf(A) })
+    await expect(
+      t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["dove", "nylon track jacket", "wb-01"] })
+    ).rejects.toThrow('no piece is named "nylon track jacket", "wb-01"')
+    expect(await t.query(api.sample.sampleInfo, { device: B })).toEqual({ pieces: 5, outfits: 2 })
+  })
+})
+
+describe("demo mode", () => {
+  test("is a closet of example pieces and none of its own", async () => {
+    const t = convexTest(schema, modules)
+    await closet(t)
+    await t.mutation(internal.sample.publish, { code: codeOf(A) })
+    expect(await t.query(api.examples.demoMode, { device: B })).toEqual({ examples: 0, own: 0 })
+    await t.mutation(api.sample.loadSample, { device: B })
+    expect(await t.query(api.examples.demoMode, { device: B })).toEqual({ examples: 3, own: 0 })
+    await t.mutation(api.items.createItem, { device: B, category: "HATS", code: "AC-01" })
+    expect(await t.query(api.examples.demoMode, { device: B })).toEqual({ examples: 3, own: 1 })
+  })
+
+  test("ends with the example pieces gone, and the outfits made with them", async () => {
+    const t = convexTest(schema, modules)
+    await closet(t)
+    await t.mutation(internal.sample.publish, { code: codeOf(A) })
+    await t.mutation(api.sample.loadSample, { device: B })
+    expect(await t.mutation(api.examples.removeExamplePieces, { device: B })).toBe(3)
+    expect(await t.query(api.examples.demoMode, { device: B })).toEqual({ examples: 0, own: 0 })
+    expect(await t.query(api.outfits.getAllOutfits, { device: B })).toEqual([])
+    // And the sample is still there to load again.
+    expect(await t.mutation(api.sample.loadSample, { device: B })).toEqual({ pieces: 3, outfits: 1 })
+  })
+})

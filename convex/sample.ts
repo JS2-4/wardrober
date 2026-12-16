@@ -1,9 +1,10 @@
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server"
-import type { Id } from "./_generated/dataModel"
+import type { Doc, Id } from "./_generated/dataModel"
 import { ConvexError, v } from "convex/values"
 import { keyFromCode, LIMITS, ownerOf } from "./device"
 import { isSampleFile } from "./files"
 import { jobFields, MissingLink, shapeOf, swapIds } from "./backup"
+import { pieceIdsOf } from "./outfits"
 
 // LOAD SAMPLE CLOSET. A new visitor's closet is empty, which shows them
 // nothing of the app, so an empty closet can take a copy of a sample one:
@@ -15,6 +16,13 @@ import { jobFields, MissingLink, shapeOf, swapIds } from "./backup"
 // change:
 //
 //   npx convex run sample:publish '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'
+//
+// Pieces that shouldn't be in it are named in leaveOut, each by words of its
+// name (or code), any order, any case; the outfits made with them stay out
+// too. A name that matches nothing stops the publish, so a typo can't let a
+// piece through:
+//
+//   npx convex run sample:publish '{"code": "…", "leaveOut": ["dove", "wb-01"]}'
 //
 // A copy has its own documents but shares the files, photos and outfit
 // pictures alike, rather than duplicating them for everyone who looks.
@@ -41,14 +49,16 @@ const LEFT_OUT: Record<SampleTable, Set<string>> = {
  * Copies one closet's pieces and outfits into another, an outfit's pieces
  * pointing at their copies. Files aren't copied: the copies point at the
  * same ones, each passed to `onFile`. An outfit that points at a piece that
- * no longer exists leaves it out, as a backup does.
+ * no longer exists leaves it out, as a backup does. Pieces in `skip` aren't
+ * copied, and nor is any outfit made with one of them.
  */
 async function copyCloset(
   ctx: MutationCtx,
   from: string,
   to: string,
   onFile: (file: Id<"_storage">) => Promise<void>,
-  asExamples = false
+  asExamples = false,
+  skip: ReadonlySet<string> = new Set()
 ): Promise<Record<SampleTable, number>> {
   const newIds = new Map<string, Map<string, string>>()
   const counts: Record<SampleTable, number> = { items: 0, outfits: 0 }
@@ -63,6 +73,8 @@ async function copyCloset(
       .withIndex("by_owner", (q) => q.eq("owner", from))
       .collect()
     for (const doc of docs) {
+      if (skip.has(doc._id)) continue
+      if (table === "outfits" && pieceIdsOf(doc as Doc<"outfits">).some((id) => skip.has(id))) continue
       const fields: Record<string, unknown> = {}
       for (const [field, value] of Object.entries(doc)) {
         if (field.startsWith("_") || field === "owner" || jobs.has(field) || LEFT_OUT[table].has(field)) continue
@@ -99,17 +111,61 @@ async function copyCloset(
 
 const counts = v.object({ pieces: v.number(), outfits: v.number() })
 
+// Words of a piece's name, or of a name in leaveOut: lowercase letters and
+// digits, so "WB-01" is "wb 01" and "Yeezy WB-01" has both.
+const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+
+/**
+ * The pieces of `owner`'s closet that leaveOut names: each entry names every
+ * piece whose name (or code) has all its words. Throws for an entry that
+ * names nothing.
+ */
+async function piecesNamed(ctx: MutationCtx, owner: string, leaveOut: string[]): Promise<Doc<"items">[]> {
+  const pieces = await ctx.db
+    .query("items")
+    .withIndex("by_owner", (q) => q.eq("owner", owner))
+    .collect()
+  const named = new Map<string, Doc<"items">>()
+  const unmatched: string[] = []
+  for (const entry of leaveOut) {
+    const wanted = wordsOf(entry)
+    const hits = pieces.filter((piece) => {
+      const words = new Set(wordsOf(`${piece.name ?? ""} ${piece.code}`))
+      return wanted.length > 0 && wanted.every((word) => words.has(word))
+    })
+    if (hits.length === 0) unmatched.push(entry)
+    for (const hit of hits) named.set(hit._id, hit)
+  }
+  if (unmatched.length > 0) {
+    throw new ConvexError(
+      `Nothing was published: no piece is named ${unmatched.map((entry) => `"${entry}"`).join(", ")}. ` +
+        "Use words from the piece's name as the closet shows it."
+    )
+  }
+  return [...named.values()]
+}
+
 /**
  * Makes the closet of the device whose recovery code is given the sample, in
- * place of the last one. The last one's files stay: closets that loaded it
- * may still show them.
+ * place of the last one, without the pieces leaveOut names or the outfits
+ * made with them. The last one's files stay: closets that loaded it may
+ * still show them.
  */
 export const publish = internalMutation({
-  args: { code: v.string() },
-  returns: counts,
+  args: { code: v.string(), leaveOut: v.optional(v.array(v.string())) },
+  returns: v.object({
+    pieces: v.number(),
+    outfits: v.number(),
+    // What leaveOut kept out, by name, to check it's what was meant.
+    leftOut: v.optional(v.array(v.string())),
+    outfitsLeftOut: v.optional(v.number()),
+  }),
   handler: async (ctx, args) => {
     const from = keyFromCode(args.code)
     if (!from) throw new ConvexError("That isn't a recovery code. Copy it from SETTINGS → RECOVERY CODE.")
+    // Checked before the last sample goes, so a bad name leaves it in place.
+    const leftOut = args.leaveOut ? await piecesNamed(ctx, from, args.leaveOut) : []
+    const skip = new Set<string>(leftOut.map((piece) => piece._id))
     for (const table of TABLES) {
       const old = await ctx.db
         .query(table)
@@ -117,11 +173,28 @@ export const publish = internalMutation({
         .collect()
       for (const doc of old) await ctx.db.delete(table, doc._id)
     }
-    const copied = await copyCloset(ctx, from, SAMPLE, async (file) => {
-      if (!(await isSampleFile(ctx, file))) await ctx.db.insert("sampleFiles", { file })
-    })
+    const copied = await copyCloset(
+      ctx,
+      from,
+      SAMPLE,
+      async (file) => {
+        if (!(await isSampleFile(ctx, file))) await ctx.db.insert("sampleFiles", { file })
+      },
+      false,
+      skip
+    )
     if (copied.items === 0) throw new ConvexError("That closet has no pieces to publish")
-    return { pieces: copied.items, outfits: copied.outfits }
+    if (!args.leaveOut) return { pieces: copied.items, outfits: copied.outfits }
+    const outfits = await ctx.db
+      .query("outfits")
+      .withIndex("by_owner", (q) => q.eq("owner", from))
+      .collect()
+    return {
+      pieces: copied.items,
+      outfits: copied.outfits,
+      leftOut: leftOut.map((piece) => piece.name ?? piece.code),
+      outfitsLeftOut: outfits.filter((outfit) => pieceIdsOf(outfit).some((id) => skip.has(id))).length,
+    }
   },
 })
 

@@ -1,0 +1,161 @@
+"use client"
+
+import { useEffect, useState, useSyncExternalStore } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import { ConvexError } from "convex/values"
+import { api } from "@/convex/_generated/api"
+import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { storedSetting } from "@/contexts/storedSetting"
+import { useSplashGone } from "./SplashScreen"
+
+// DEMO MODE. A new device starts with a copy of the sample closet, real
+// pieces and outfits marked as examples (convex/sample.ts, convex/examples.ts),
+// so there's something to try the app with. While a closet is only that, the
+// app says so as soon as it opens, after the splash screen when there is one,
+// and offers the way out: START MY OWN CLOSET takes the example pieces away,
+// and the outfits made with them, leaving an empty closet that can load the
+// sample again.
+//
+// Once per visit, like the splash. A closet with pieces of its own isn't in
+// demo mode, so it's never asked; nor is one that loads the sample later in
+// the visit, by choice, from the empty closet.
+
+// Set by the closet page once this device has been given its example pieces
+// (app/page.tsx). Until then a new device's closet is empty only because
+// they're still on their way, so the question waits for them.
+const useExamplesGiven = storedSetting<boolean>("examplesGiven", false, (stored) => stored === "true")
+
+// Where this page load is with the question: waiting to find out whether
+// the closet is in demo mode, asking, or done (answered, not in demo mode, or
+// asked already this visit, which sessionStorage remembers across reloads).
+type Phase = "waiting" | "asking" | "done"
+const ASKED = "demoModeAsked"
+function askedThisVisit(): boolean {
+  try {
+    return sessionStorage.getItem(ASKED) === "1"
+  } catch {
+    return false
+  }
+}
+let phase: Phase = typeof window !== "undefined" && askedThisVisit() ? "done" : "waiting"
+const watchers = new Set<() => void>()
+function moveTo(next: Phase) {
+  if (next === "asking") {
+    try {
+      sessionStorage.setItem(ASKED, "1")
+    } catch {}
+  }
+  phase = next
+  for (const watcher of watchers) watcher()
+}
+function usePhase(): Phase {
+  return useSyncExternalStore(
+    (onChange) => {
+      watchers.add(onChange)
+      return () => watchers.delete(onChange)
+    },
+    () => phase,
+    () => "waiting"
+  )
+}
+
+export function DemoModePrompt() {
+  const splashGone = useSplashGone()
+  const [examplesGiven] = useExamplesGiven()
+  const current = usePhase()
+  const [leaving, setLeaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const removeExamples = useDeviceMutation(api.examples.removeExamplePieces)
+  const router = useRouter()
+  const pathname = usePathname()
+
+  const watching = splashGone && current === "waiting"
+  const mode = useDeviceQuery(api.examples.demoMode, watching ? {} : "skip")
+
+  useEffect(() => {
+    if (!watching || !mode) return
+    if (!examplesGiven && mode.examples === 0 && mode.own === 0) return
+    moveTo(mode.examples > 0 && mode.own === 0 ? "asking" : "done")
+  }, [watching, mode, examplesGiven])
+
+  const open = current === "asking"
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !leaving) moveTo("done")
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [open, leaving])
+
+  if (!open) return null
+
+  async function startOwnCloset() {
+    setLeaving(true)
+    setError(null)
+    try {
+      await removeExamples()
+      moveTo("done")
+      // An example piece's or outfit's own page has nothing left to show.
+      if (pathname !== "/") router.push("/")
+    } catch (caught) {
+      if (!(caught instanceof ConvexError)) console.error(caught)
+      setError("COULDN'T CLEAR THE DEMO. TRY AGAIN")
+    } finally {
+      setLeaving(false)
+    }
+  }
+
+  return (
+    <div
+      className="animate-fade-in fixed inset-0 z-[60] flex items-center justify-center bg-black/20 p-4"
+      onClick={() => !leaving && moveTo("done")}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="demo-mode-title"
+        aria-describedby="demo-mode-detail"
+        onClick={(event) => event.stopPropagation()}
+        className="flex w-[360px] max-w-full flex-col gap-5 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
+      >
+        <div className="flex flex-col gap-2">
+          <h2 id="demo-mode-title" className="text-xs tracking-widest">
+            DEMO MODE
+          </h2>
+          <p id="demo-mode-detail" className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
+            THIS CLOSET IS FILLED WITH REAL PIECES AND OUTFITS TO TRY THE APP WITH: BROWSE THEM, BUILD AN
+            OUTFIT, OR OPEN ONE TO SEE HOW IT RATES. CHANGES ONLY TOUCH THIS DEVICE&apos;S COPY.
+          </p>
+          <p className="text-[10px] leading-relaxed tracking-widest text-black/35 dark:text-white/35">
+            STARTING YOUR OWN CLOSET CLEARS THE DEMO PIECES. AN EMPTY CLOSET CAN LOAD THEM AGAIN.
+          </p>
+        </div>
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            autoFocus
+            disabled={leaving}
+            onClick={() => moveTo("done")}
+            className="min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
+          >
+            KEEP EXPLORING
+          </button>
+          <button
+            type="button"
+            disabled={leaving}
+            onClick={startOwnCloset}
+            className="min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 disabled:opacity-40 dark:border-white/10 dark:hover:border-white/30"
+          >
+            {leaving ? "CLEARING…" : "START MY OWN CLOSET"}
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="text-[10px] tracking-widest text-red-500">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}

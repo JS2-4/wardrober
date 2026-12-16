@@ -69,3 +69,22 @@ export const removeExamplePieces = mutation({
   returns: v.number(),
   handler: async (ctx, args) => await removeExamples(ctx, ownerOf(args.device)),
 })
+
+/**
+ * Whether this closet is in demo mode: it has example pieces and none of its
+ * own, which is how a new device starts. The app offers a way out of it when
+ * it opens (components/DemoModePrompt.tsx).
+ */
+export const demoMode = query({
+  args: { device: v.string() },
+  returns: v.object({ examples: v.number(), own: v.number() }),
+  handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
+    const items = await ctx.db
+      .query("items")
+      .withIndex("by_owner", (q) => q.eq("owner", owner))
+      .collect()
+    const examples = items.filter((item) => item.example === true).length
+    return { examples, own: items.length - examples }
+  },
+})

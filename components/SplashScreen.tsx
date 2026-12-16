@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 
 // The screen the app opens on: the Wardrober app icon, as it is on a home
 // screen (an inverted copy in LIGHT MODE), alone in the middle of the page's own
@@ -22,6 +22,26 @@ const LEAST_MS = 900
 const MOST_MS = 2000
 const FADE_MS = 300
 
+// Whether the splash has gone this visit (or was never shown), for what
+// should come after it rather than appear behind it: the demo mode question
+// (components/DemoModePrompt.tsx).
+let gone = false
+const watchers = new Set<() => void>()
+function markGone() {
+  gone = true
+  for (const watcher of watchers) watcher()
+}
+export function useSplashGone(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      watchers.add(onChange)
+      return () => watchers.delete(onChange)
+    },
+    () => gone,
+    () => false
+  )
+}
+
 export function SplashScreen() {
   const [phase, setPhase] = useState<"shown" | "fading" | "gone">("shown")
 
@@ -29,7 +49,10 @@ export function SplashScreen() {
     const timers: number[] = []
     const later = (ms: number, then: () => void) => timers.push(window.setTimeout(then, ms))
     if (document.documentElement.classList.contains("no-splash")) {
-      later(0, () => setPhase("gone"))
+      later(0, () => {
+        setPhase("gone")
+        markGone()
+      })
       return () => timers.forEach(clearTimeout)
     }
     let leaving = false
@@ -38,7 +61,10 @@ export function SplashScreen() {
       leaving = true
       later(Math.max(0, LEAST_MS - performance.now()), () => {
         setPhase("fading")
-        later(FADE_MS, () => setPhase("gone"))
+        later(FADE_MS, () => {
+          setPhase("gone")
+          markGone()
+        })
       })
     }
     if (document.readyState === "complete") leave()
