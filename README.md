@@ -23,7 +23,11 @@ Built with Next.js, Convex and the Anthropic API.
   START MY OWN CLOSET, which clears the example pieces and the outfits made
   with them. An empty closet can load the sample again.
 - **Catalogue.** Upload a photo; the background is removed in the browser and
-  the garment is filed by the category and type you pick. AI checks the photo
+  the garment is filed by the category and type you pick. Where the model
+  cuts a hole in the piece (a sneaker's white stripes, read as backdrop
+  showing through), the hole is put back from the photo unless it's the
+  backdrop's colour, and the edge gets the piece's colour rather than a
+  backdrop fringe (`app/matte.ts`). AI checks the photo
   against them, and asks "did you mean ...?" when it looks like something
   else. ENHANCE PHOTOS turns the front photo, and the back one if there is
   one, into the product photo a store would show of that side: clothes laid

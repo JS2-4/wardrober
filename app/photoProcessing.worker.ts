@@ -25,7 +25,8 @@
 //
 // Three jobs come through here (see app/photoPipeline.ts for the callers):
 //
-//   process  a new photo: cut-out, free colour clean-up, resize, edges, crop —
+//   process  a new photo: cut-out, gaps put back, free colour clean-up,
+//            resize, edges, crop —
 //            and, when the AI clean-up is on, the small copy it's sent
 //   finish   the AI's cleaned-up picture: cut out and framed like any other
 //   prepare  an already-saved cut-out, turned into that small copy, for
@@ -36,10 +37,12 @@ import {
   AI_INPUT_MAX_SIDE,
   type Backdrop,
   applyWhiteBalance,
+  chooseBackdrop,
   estimateWhiteBalance,
   fitWithin,
   unsharpMask,
 } from "./photoMath"
+import { fillGaps, gapRuleFor, softenEdges, type GapRule } from "./matte"
 
 // Same idea as the resize/edge-cleanup/crop helpers that used to live
 // directly in app/page.tsx and app/item/[id]/page.tsx — identical logic,
@@ -65,26 +68,49 @@ async function resizeImage(blob: Blob, maxDimension = 1568): Promise<Blob> {
   return await canvas.convertToBlob({ type: "image/png" })
 }
 
-// Background removal sometimes leaves semi-transparent "ghost" pixels at the
-// edges, which show up as a smudgy gray halo baked into the image. This
-// snaps every pixel to fully transparent or fully opaque. Threshold is 200
-// (not the more typical 128) because pixels in the 128-199 alpha range tend
-// to be background-tinted, and promoting them to opaque at a low threshold
-// bakes that tint in as a visible fringe.
-async function hardenAlphaEdges(blob: Blob): Promise<Blob> {
-  const bitmap = await createImageBitmap(blob)
+// The model's edge, made a short clean ramp with the piece's own colour
+// (softenEdges in ./matte). Every pixel used to be snapped to fully there or
+// fully gone at 200, to keep the backdrop's grey out of the soft edge; that
+// cut edges like scissors and dropped thin parts the model was less sure of.
+async function cleanEdges(blob: Blob): Promise<Blob> {
+  const image = await readPixels(blob)
+  softenEdges(image)
+  return await toPng(image)
+}
+
+// The gaps the model cut inside a piece, put back from the photo where
+// they're the piece rather than the backdrop (fillGaps in ./matte). `photo`
+// is what the model was given, drawn at the cut-out's size.
+async function repairGaps(cutout: Blob, photo: Blob, rule: GapRule): Promise<Blob> {
+  const image = await readPixels(cutout)
+  const bitmap = await createImageBitmap(photo)
+  const canvas = new OffscreenCanvas(image.width, image.height)
+  const ctx = canvas.getContext("2d", { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D
+  ctx.drawImage(bitmap, 0, 0, image.width, image.height)
+  bitmap.close()
+  const original = ctx.getImageData(0, 0, image.width, image.height)
+  const { filled } = fillGaps(image, original, rule)
+  return filled > 0 ? await toPng(image) : cutout
+}
+
+async function toPng(image: ImageData): Promise<Blob> {
+  const canvas = new OffscreenCanvas(image.width, image.height)
+  const ctx = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D
+  ctx.putImageData(image, 0, 0)
+  return await canvas.convertToBlob({ type: "image/png" })
+}
+
+// The model only reads PNG, JPEG and WebP, and fails on anything else with
+// "Invalid format" (an AVIF saved from a shop's site, say). Anything else
+// the browser can open is handed over as a PNG.
+const MODEL_READS = new Set(["image/png", "image/jpeg", "image/jpg", "image/webp"])
+async function readable(file: Blob): Promise<Blob> {
+  if (MODEL_READS.has(file.type)) return file
+  const bitmap = await createImageBitmap(file)
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
   const ctx = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D
   ctx.drawImage(bitmap, 0, 0)
   bitmap.close()
-
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
-  const data = imageData.data
-  for (let i = 3; i < data.length; i += 4) {
-    data[i] = data[i] < 200 ? 0 : 255
-  }
-  ctx.putImageData(imageData, 0, 0)
-
   return await canvas.convertToBlob({ type: "image/png" })
 }
 
@@ -203,7 +229,7 @@ async function surroundings(file: Blob): Promise<{ data: Uint8ClampedArray; widt
 
 // The free colour pass: white balance (only when the photo proves there's a
 // cast to remove — see estimateWhiteBalance in ./photoMath) and a light,
-// edge-aware sharpen. Runs before the edges are hardened, so the sharpen's
+// edge-aware sharpen. Runs before the edges are cleaned up, so the sharpen's
 // alpha weighting still sees the soft edge it's designed around.
 async function colourCleanup(
   cutout: Blob,
@@ -233,25 +259,16 @@ async function measure(blob: Blob): Promise<{ coverage: number; aspect: number }
 // What the AI clean-up is sent: the finished cut-out on a plain backdrop,
 // up to AI_INPUT_MAX_SIDE on either side.
 //
-// The backdrop is chosen against the piece, because the picture that comes
-// back has to go through background removal again, and that needs contrast.
-// A white tee on white is close to invisible to it — the commonest piece of
-// clothing there is, on the commonest product background there is. So light
-// pieces go on mid-grey and everything else on white. The final picture is a
-// cut-out either way, so the backdrop never shows.
+// The backdrop is chosen against the piece (chooseBackdrop in ./photoMath),
+// because the picture that comes back has to go through background removal
+// again, and that needs contrast. A white tee on white is close to invisible
+// to it, the commonest piece of clothing there is on the commonest product
+// background there is. The final picture is a cut-out either way, so the
+// backdrop never shows.
 async function makeAiInput(cutout: Blob): Promise<{ blob: Blob; backdrop: Backdrop }> {
   const pixels = await readPixels(cutout)
-  let total = 0
-  let count = 0
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    if (pixels.data[i + 3] < 250) continue
-    // Rec. 709 luma on the 0–1 encoded values — a coarse "is this a light
-    // piece" reading, which is all the choice needs.
-    total += (0.2126 * pixels.data[i] + 0.7152 * pixels.data[i + 1] + 0.0722 * pixels.data[i + 2]) / 255
-    count++
-  }
-  const light = count > 0 && total / count > 0.62
-  const backdrop: Backdrop = light ? "GREY" : "WHITE"
+  const backdrop = chooseBackdrop(pixels.data)
+  const light = backdrop === "GREY"
 
   const { width, height } = fitWithin(pixels.width, pixels.height, AI_INPUT_MAX_SIDE)
   const canvas = new OffscreenCanvas(width, height)
@@ -273,9 +290,11 @@ async function makeAiInput(cutout: Blob): Promise<{ blob: Blob; backdrop: Backdr
   return { blob, backdrop }
 }
 
+// category and subcategory say what kind of piece it is, for how readily a
+// gap inside it is put back (gapRuleFor in ./matte).
 type Request =
-  | { task?: "process"; file: Blob; publicPath: string; prepareAiInput?: boolean }
-  | { task: "finish"; file: Blob; publicPath: string }
+  | { task?: "process"; file: Blob; publicPath: string; prepareAiInput?: boolean; category?: string; subcategory?: string }
+  | { task: "finish"; file: Blob; publicPath: string; category?: string; subcategory?: string }
   | { task: "prepare"; file: Blob }
 
 // Each worker handles one request (see runPhotoTask in app/photoPipeline.ts,
@@ -296,26 +315,30 @@ self.onmessage = async (event: MessageEvent) => {
     if (request.task === "finish") {
       // The model's picture was lit as a product shot already, so it skips
       // the colour pass: white-balancing it again would correct a correction.
-      const removedBgBlob = await removeBackground(request.file, {
+      const photo = await readable(request.file)
+      const removedBgBlob = await removeBackground(photo, {
         publicPath: request.publicPath,
         output: { format: "image/png" },
       })
       const resizedBlob = await resizeImage(removedBgBlob)
-      const hardenedBlob = await hardenAlphaEdges(resizedBlob)
-      const finalBlob = await cropToContent(hardenedBlob)
+      const repairedBlob = await repairGaps(resizedBlob, photo, gapRuleFor(request.category, request.subcategory))
+      const edgedBlob = await cleanEdges(repairedBlob)
+      const finalBlob = await cropToContent(edgedBlob)
       self.postMessage({ blob: finalBlob, shape: await measure(finalBlob) })
       return
     }
 
-    const original = await surroundings(request.file)
-    const removedBgBlob = await removeBackground(request.file, {
+    const photo = await readable(request.file)
+    const original = await surroundings(photo)
+    const removedBgBlob = await removeBackground(photo, {
       publicPath: request.publicPath,
       output: { format: "image/png" },
     })
     const resizedBlob = await resizeImage(removedBgBlob)
-    const cleanedBlob = await colourCleanup(resizedBlob, original)
-    const hardenedBlob = await hardenAlphaEdges(cleanedBlob)
-    const finalBlob = await cropToContent(hardenedBlob)
+    const repairedBlob = await repairGaps(resizedBlob, photo, gapRuleFor(request.category, request.subcategory))
+    const cleanedBlob = await colourCleanup(repairedBlob, original)
+    const edgedBlob = await cleanEdges(cleanedBlob)
+    const finalBlob = await cropToContent(edgedBlob)
     self.postMessage({
       blob: finalBlob,
       shape: await measure(finalBlob),

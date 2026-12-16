@@ -325,6 +325,33 @@ export function unsharpMask(
 export type Backdrop = "WHITE" | "GREY"
 
 /**
+ * The backdrop a cut-out stands out from best: whichever fewer of its solid
+ * pixels look like, white (#ffffff) or mid-grey (#8c8c8c). Going by the
+ * piece's average lightness put a white sneaker with black stripes and a gum
+ * sole on white, as "not light", and the white leather was lost when the
+ * cleaned-up picture was cut out. Grey only when a real share of the piece
+ * is near-white, since black stands out from white best of all.
+ */
+export function chooseBackdrop(rgba: Uint8ClampedArray): Backdrop {
+  let total = 0
+  let white = 0
+  let grey = 0
+  for (let i = 0; i < rgba.length; i += 4) {
+    if (rgba[i + 3] < 250) continue
+    const r = rgba[i]
+    const g = rgba[i + 1]
+    const b = rgba[i + 2]
+    total++
+    // A clearly coloured pixel stands out from either.
+    if (Math.max(r, g, b) - Math.min(r, g, b) > 38) continue
+    const luma = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+    if (luma > 0.8) white++
+    else if (Math.abs(luma - 0.55) < 0.12) grey++
+  }
+  return total > 0 && white > grey && white > 0.02 * total ? "GREY" : "WHITE"
+}
+
+/**
  * The most the AI clean-up is sent on either side (convex/enhance.ts): enough
  * for Nano Banana 3 to see a piece's prints, stitching and texture.
  */

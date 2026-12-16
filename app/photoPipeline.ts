@@ -156,6 +156,8 @@ async function cleanUp(
     task: "finish",
     file: await response.blob(),
     publicPath: bgRemovalPath(),
+    category: options.category,
+    subcategory: options.subcategory,
   })
   if (!finished.blob || !finished.shape) throw new Error("The cleaned-up photo couldn't be processed")
   if (!plausibleCutout(original, finished.shape)) {
@@ -188,6 +190,8 @@ export async function processPhoto(
     file,
     publicPath: bgRemovalPath(),
     prepareAiInput: options.enhance,
+    category: options.category,
+    subcategory: options.subcategory,
   })
   if (!processed.blob) throw new Error("Photo processing returned nothing")
   const originalImageId = await uploadImage(options.generateUploadUrl, processed.blob)
