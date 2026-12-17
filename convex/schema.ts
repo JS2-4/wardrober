@@ -305,9 +305,16 @@ export default defineSchema({
     timesWorn: v.optional(v.number()),
     lastWornAt: v.optional(v.number()),
     previousWornAt: v.optional(v.number()),
+    // SHARE: the link that shows the outfit to anyone who has it, read-only
+    // (outfits.sharedOutfit, app/look/[token]/page.tsx); unset when it isn't
+    // shared. Made in the browser, like a device's key, and left out of
+    // backups and the sample closet, so no two outfits ever have the same.
+    shareToken: v.optional(v.string()),
     createdAt: v.number(),
     owner: v.optional(v.string()),
-  }).index("by_owner", ["owner"]),
+  })
+    .index("by_owner", ["owner"])
+    .index("by_shareToken", ["shareToken"]),
 
   // A collection of outfits you've made and named yourself (+ OTHER under
   // COLLECTIONS on the outfits page; convex/collections.ts), listed below

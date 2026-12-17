@@ -7,6 +7,7 @@ import { api } from "@/convex/_generated/api"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { storedSetting } from "@/contexts/storedSetting"
 import { useSplashGone } from "./SplashScreen"
+import { PhoneQr, useOnComputer } from "./PhoneQr"
 
 // DEMO MODE. A new device starts with a copy of the sample closet, real
 // pieces and outfits marked as examples (convex/sample.ts, convex/examples.ts),
@@ -68,6 +69,7 @@ export function DemoModePrompt() {
   const removeExamples = useDeviceMutation(api.examples.removeExamplePieces)
   const router = useRouter()
   const pathname = usePathname()
+  const onComputer = useOnComputer()
 
   const watching = splashGone && current === "waiting"
   const mode = useDeviceQuery(api.examples.demoMode, watching ? {} : "skip")
@@ -154,6 +156,15 @@ export function DemoModePrompt() {
           <p role="alert" className="text-[10px] tracking-widest text-red-500">
             {error}
           </p>
+        )}
+        {/* On a computer: the way to the phone it's made for. */}
+        {onComputer && (
+          <div className="flex items-center gap-4 border-t border-black/10 pt-4 dark:border-white/10">
+            <PhoneQr size={80} />
+            <p className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
+              IT&apos;S MADE FOR A PHONE. POINT YOURS AT THE CODE TO TRY IT THERE.
+            </p>
+          </div>
         )}
       </div>
     </div>

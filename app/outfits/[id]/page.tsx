@@ -1,64 +1,41 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
-import { FlatLay } from "@/components/FlatLay"
 import { useToday, wornWhen } from "../wear"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
-import type { FunctionReturnType } from "convex/server"
 import { Tips } from "@/components/Tips"
 import { TagPicker } from "../TagPicker"
 import { MOST_TAGS } from "@/convex/outfitTags"
+import { PieceRow, ScoreCards, StyleNotes, TabBody, Tabs, Viewer, WhenFor, label, ratingText, type Tab } from "../OutfitParts"
 import {
   AddIcon,
   CheckIcon,
   ChevronLeftIcon,
-  ChevronRightIcon,
   CloseIcon,
   CopyIcon,
   HeartIcon,
-  MinusIcon,
   PencilIcon,
+  ShareIcon,
   TrashIcon,
 } from "@/components/icons"
+import { ShareDialog } from "../ShareDialog"
 
 // An outfit's page. On a wide screen: the picture (its pieces laid out flat,
 // components/FlatLay.tsx) and its pieces on the left, and on the right its name, tags, when it's for, its pieces, style
 // notes and strengths, then its rating. On a phone: one column, the picture
 // on top, the rating with OVERVIEW / SUGGESTIONS / WHEN TO WEAR below, and
-// WORE IT TODAY held at the bottom. The pencil changes its pieces in the
+// WORE IT TODAY held at the bottom. SHARE makes a link that shows it to
+// anyone (app/outfits/ShareDialog.tsx), the pencil changes its pieces in the
 // builder, the copy saves them as a new outfit, the bin deletes it.
 
-type Outfit = NonNullable<FunctionReturnType<typeof api.outfits.getOutfit>>
-type Piece = Outfit["pieces"][number]
 
-// Display-only rename — keep in sync with the same mapping in app/page.tsx.
-// SHOES stays the internal/stored value; only the on-screen label changes.
-function categoryDisplayName(category?: string | null): string {
-  if (category === "SHOES") return "FOOTWEAR"
-  return category ?? ""
-}
 
-// The three scores an outfit's rating shows (convex/analyzeOutfit.ts): each
-// gathers some of the seven weighted criteria the overall rating is worked
-// out from.
-const SCORES = [
-  { key: "cohesion", label: "COHESION" },
-  { key: "silhouette", label: "SILHOUETTE" },
-  { key: "style", label: "STYLE" },
-] as const
 
-// "7.3", and "7.0" for a whole number.
-function ratingText(rating: number): string {
-  return rating.toFixed(1)
-}
 
-type Tab = "overview" | "weaknesses" | "suggestions" | "whenToWear"
-
-const label = "text-[11px] tracking-[0.2em] text-black/50 dark:text-white/50"
 const iconButton =
   "flex h-10 w-10 items-center justify-center rounded-full text-black/70 transition-colors hover:bg-black/5 hover:text-black dark:text-white/80 dark:hover:bg-white/10 dark:hover:text-white"
 
@@ -83,6 +60,7 @@ export default function OutfitDetailPage() {
   const [wideTab, setWideTab] = useState<Tab>("weaknesses")
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [sharing, setSharing] = useState(false)
 
   // ESC leaves the page, same destination as the × button, unless it's
   // closing something on it first (a dialog, a tag being typed).
@@ -93,11 +71,15 @@ export default function OutfitDetailPage() {
         setConfirmingDelete(false)
         return
       }
+      if (sharing) {
+        setSharing(false)
+        return
+      }
       router.push("/outfits")
     }
     document.addEventListener("keydown", handleKeyDown)
     return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [router, confirmingDelete])
+  }, [router, confirmingDelete, sharing])
 
   async function handleAnalyze() {
     setAskedToAnalyze(true)
@@ -186,6 +168,16 @@ export default function OutfitDetailPage() {
           <CloseIcon className="hidden h-6 w-6 lg:block" />
         </Link>
         <div className="flex items-center gap-1 lg:gap-3">
+          <button
+            type="button"
+            onClick={() => setSharing(true)}
+            aria-label={outfit.shareToken ? "Shared: see its link" : "Share outfit"}
+            title={outfit.shareToken ? "Shared: anyone with its link can see it" : "Share a link to it"}
+            className={`${iconButton} relative`}
+          >
+            <ShareIcon className="h-[22px] w-[22px]" />
+            {outfit.shareToken && <span aria-hidden className="absolute top-2 right-2 h-1.5 w-1.5 rounded-full bg-black dark:bg-white" />}
+          </button>
           <Link href={`/outfits/new?edit=${id}`} aria-label="Edit outfit" title="Change its pieces" className={iconButton}>
             <PencilIcon className="h-[22px] w-[22px]" />
           </Link>
@@ -289,30 +281,7 @@ export default function OutfitDetailPage() {
               </p>
             )}
             {outfit.scores ? (
-              <div className="grid grid-cols-3 gap-2.5 lg:gap-4">
-                {SCORES.map(({ key, label: name }) => {
-                  const score = outfit.scores![key]
-                  return (
-                    <div key={key} className="flex flex-col gap-2.5 rounded-xl border border-black/10 p-3.5 lg:p-5 dark:border-white/10">
-                      <span className="truncate text-[10px] tracking-[0.15em] text-black/60 lg:text-[11px] dark:text-white/60">{name}</span>
-                      <span className="flex items-baseline gap-1">
-                        <span className="text-[22px] leading-none">{Number.isInteger(score) ? score : score.toFixed(1)}</span>
-                        <span className="text-[12px] text-black/50 dark:text-white/50">/10</span>
-                      </span>
-                      <div
-                        role="meter"
-                        aria-label={name}
-                        aria-valuemin={1}
-                        aria-valuemax={10}
-                        aria-valuenow={score}
-                        className="h-[3px] overflow-hidden rounded-full bg-black/10 dark:bg-white/15"
-                      >
-                        <div className="h-full rounded-full bg-black dark:bg-white" style={{ width: `${score * 10}%` }} />
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+              <ScoreCards scores={outfit.scores} />
             ) : (
               outfit.analyzedAt && (
                 <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
@@ -422,106 +391,11 @@ export default function OutfitDetailPage() {
         </div>
       )}
 
+      {sharing && <ShareDialog id={id} title={title} token={outfit.shareToken} onClose={() => setSharing(false)} />}
+
       {/* This page's small tutorial (components/Tips.tsx). */}
       <Tips page="outfit" />
     </main>
-  )
-}
-
-// The outfit laid out flat, then each piece's photo, one at a time: swiped
-// through on a phone, or picked by the dots or the pieces below it. On the
-// page's own colours, like the closet's tiles.
-function Viewer({ outfit, title }: { outfit: Outfit; title: string }) {
-  const strip = useRef<HTMLDivElement>(null)
-  const [slide, setSlide] = useState(0)
-  const slides = 1 + outfit.pieces.length
-
-  function show(index: number) {
-    const el = strip.current
-    if (el) el.scrollTo({ left: index * el.clientWidth, behavior: "smooth" })
-    setSlide(index)
-  }
-
-  return (
-    <div className="animate-fade-in-up flex w-full max-w-[520px] flex-col items-center gap-4">
-      <div
-        ref={strip}
-        onScroll={(e) => {
-          const el = e.currentTarget
-          const at = Math.round(el.scrollLeft / Math.max(1, el.clientWidth))
-          if (at !== slide) setSlide(at)
-        }}
-        className="tile-spotlight no-scrollbar flex aspect-[4/5] w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden rounded-2xl bg-black/[0.02] lg:max-h-[62vh] dark:bg-white/[0.02]"
-      >
-        <div className="relative flex h-full w-full shrink-0 snap-center items-center justify-center">
-          {outfit.pieces.some((piece) => piece.frontImageUrl) ? (
-            <div className="animate-fade-in absolute inset-[5%]">
-              <FlatLay pieces={outfit.pieces} label={`The pieces of ${title}, laid out`} />
-            </div>
-          ) : (
-            <span className="text-xs tracking-widest text-black/40 dark:text-white/40">NO PHOTOS YET</span>
-          )}
-        </div>
-        {outfit.pieces.map((piece) => (
-          <Link
-            key={piece._id}
-            href={`/item/${piece._id}`}
-            aria-label={`Open ${piece.name ?? piece.code}`}
-            className="relative flex h-full w-full shrink-0 snap-center items-center justify-center p-10"
-          >
-            {piece.frontImageUrl ? (
-              <img src={piece.frontImageUrl} alt={piece.name ?? piece.code} className="h-full w-full object-contain" />
-            ) : (
-              <span className="text-xs text-black/30 dark:text-white/30">{categoryDisplayName(piece.category)}</span>
-            )}
-            <span className="absolute inset-x-0 bottom-4 text-center text-[10px] tracking-[0.2em] text-black/55 uppercase dark:text-white/60">
-              {piece.name ?? piece.code}
-            </span>
-          </Link>
-        ))}
-      </div>
-
-      {/* Which one's showing. */}
-      <div className="flex items-center gap-1.5" role="tablist" aria-label="Pictures">
-        {Array.from({ length: slides }, (_, i) => (
-          <button
-            key={i}
-            type="button"
-            role="tab"
-            aria-selected={slide === i}
-            aria-label={i === 0 ? "All the pieces" : (outfit.pieces[i - 1].name ?? outfit.pieces[i - 1].code)}
-            onClick={() => show(i)}
-            className={`h-[3px] rounded-full transition-all duration-300 ${
-              slide === i ? "w-7 bg-black dark:bg-white" : "w-5 bg-black/20 dark:bg-white/25"
-            }`}
-          />
-        ))}
-      </div>
-
-      {/* The pieces: each shows its photo above. */}
-      <div className="no-scrollbar flex max-w-full gap-2.5 overflow-x-auto px-1 py-1 lg:flex-wrap lg:justify-center lg:gap-3 lg:overflow-visible">
-        {outfit.pieces.map((piece, i) => (
-          <button
-            key={piece._id}
-            type="button"
-            onClick={() => show(i + 1)}
-            aria-label={`Show ${piece.name ?? piece.code}`}
-            aria-pressed={slide === i + 1}
-            className={`flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-xl border bg-black/[0.03] p-2 transition-colors lg:h-[88px] lg:w-[88px] dark:bg-white/[0.04] ${
-              slide === i + 1
-                ? "border-black dark:border-white"
-                : "border-black/10 hover:border-black/30 dark:border-white/10 dark:hover:border-white/30"
-            }`}
-          >
-            {piece.frontImageUrl ? (
-              <img src={piece.frontImageUrl} alt="" className="h-full w-full object-contain" />
-            ) : (
-              <span className="text-[8px] tracking-widest text-black/40 dark:text-white/40">{categoryDisplayName(piece.category)}</span>
-            )}
-          </button>
-        ))}
-      </div>
-    </div>
   )
 }
 
@@ -579,171 +453,6 @@ function Tags({ tags, onChange }: { tags: string[]; onChange: (tags: string[]) =
           }}
           onClose={() => setAdding(false)}
         />
-      )}
-    </div>
-  )
-}
-
-// SEASON, OCCASION and STYLE, from its rating.
-function WhenFor({ outfit, analyzing, stacked = false }: { outfit: Outfit; analyzing: boolean; stacked?: boolean }) {
-  const cells = [
-    { name: "SEASON", values: outfit.seasons },
-    { name: "OCCASION", values: outfit.occasions },
-    { name: "STYLE", values: outfit.styles },
-  ]
-  const missing = analyzing ? "Analyzing…" : outfit.analyzedAt ? "Re-analyze to see" : "—"
-  return (
-    <div
-      className={
-        stacked
-          ? "flex flex-col"
-          : "grid grid-cols-3 border-y border-black/10 py-4 dark:border-white/10"
-      }
-    >
-      {cells.map((cell, i) => (
-        <div
-          key={cell.name}
-          className={
-            stacked
-              ? "flex items-baseline justify-between gap-4 border-b border-black/10 py-3 dark:border-white/10"
-              : `flex flex-col gap-1.5 ${i > 0 ? "border-l border-black/10 pl-6 dark:border-white/10" : ""}`
-          }
-        >
-          <span className={label}>{cell.name}</span>
-          <span className={`text-[15px] ${cell.values?.length ? "" : "text-black/40 dark:text-white/40"}`}>
-            {cell.values?.length ? cell.values.join(" · ") : missing}
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-// A row of PIECES: its photo, name and brand (or what it is), to its page.
-function PieceRow({ piece }: { piece: Piece }) {
-  return (
-    <li>
-      <Link
-        href={`/item/${piece._id}`}
-        className="group flex items-center gap-4 border-b border-black/10 py-2.5 dark:border-white/10"
-      >
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-black/10 bg-black/[0.03] p-1.5 dark:border-white/10 dark:bg-white/[0.04]">
-          {piece.frontImageUrl && <img src={piece.frontImageUrl} alt="" className="h-full w-full object-contain" />}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate text-[15px]">{piece.name ?? piece.code}</span>
-          <span className="truncate text-[11px] tracking-[0.15em] text-black/50 uppercase dark:text-white/50">
-            {piece.brand ?? categoryDisplayName(piece.category)}
-          </span>
-        </span>
-        <ChevronRightIcon className="h-5 w-5 shrink-0 text-black/50 transition-transform group-hover:translate-x-0.5 dark:text-white/60" />
-      </Link>
-    </li>
-  )
-}
-
-// What its three scores say about it, as notes.
-function StyleNotes({ outfit }: { outfit: Outfit }) {
-  if (!outfit.scoreNotes) return null
-  return (
-    <div className="flex flex-col gap-3">
-      <h2 className="text-[13px] tracking-[0.15em]">STYLE NOTES</h2>
-      <ul className="flex list-disc flex-col gap-2.5 pl-5 text-[14px] leading-snug text-black/75 marker:text-black/40 dark:text-white/75 dark:marker:text-white/40">
-        {SCORES.map(({ key }) => (
-          <li key={key}>{outfit.scoreNotes![key]}</li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-function Tabs({
-  tabs,
-  active,
-  onChange,
-}: {
-  tabs: { key: Tab; label: string }[]
-  active: Tab
-  onChange: (tab: Tab) => void
-}) {
-  return (
-    <div role="tablist" className="grid grid-cols-3 gap-4">
-      {tabs.map((tab) => (
-        <button
-          key={tab.key}
-          type="button"
-          role="tab"
-          aria-selected={active === tab.key}
-          onClick={() => onChange(tab.key)}
-          className={`relative pb-3 text-[11px] tracking-[0.08em] whitespace-nowrap transition-colors duration-200 lg:text-xs lg:tracking-[0.15em] ${
-            active === tab.key ? "text-black dark:text-white" : "text-black/45 hover:text-black/70 dark:text-white/50 dark:hover:text-white/75"
-          }`}
-        >
-          {tab.label}
-          <span aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-black/10 dark:bg-white/10" />
-          <span
-            aria-hidden
-            className={`absolute inset-x-0 bottom-0 h-[2px] origin-center bg-black transition-transform duration-300 dark:bg-white ${
-              active === tab.key ? "scale-x-100" : "scale-x-0"
-            }`}
-          />
-        </button>
-      ))}
-    </div>
-  )
-}
-
-function TabBody({ tab, outfit, analyzing }: { tab: Tab; outfit: Outfit; analyzing: boolean }) {
-  const list = (title: string, items: string[] | undefined, mark: "plus" | "minus") =>
-    items && items.length > 0 ? (
-      <div className="flex flex-col gap-2.5">
-        <p className={label}>{title}</p>
-        <ul className="flex flex-col gap-2.5">
-          {items.map((item, i) => (
-            <li key={i} className="flex gap-3 text-[15px] leading-snug">
-              {mark === "plus" ? <AddIcon className="mt-0.5 h-4 w-4 shrink-0" /> : <MinusIcon className="mt-0.5 h-4 w-4 shrink-0" />}
-              {item}
-            </li>
-          ))}
-        </ul>
-      </div>
-    ) : null
-
-  return (
-    <div key={tab} className="animate-fade-in flex flex-col gap-6 pt-5">
-      {tab === "overview" && (
-        <>
-          {list("STRENGTHS", outfit.strengths, "plus")}
-          <div className="border-t border-black/10 dark:border-white/10" />
-          {list("WEAKNESSES", outfit.weaknesses, "minus")}
-          <StyleNotes outfit={outfit} />
-        </>
-      )}
-      {tab === "weaknesses" && list("WEAKNESSES", outfit.weaknesses, "minus")}
-      {tab === "suggestions" && (
-        <ol className="flex flex-col gap-3 text-[15px] leading-snug">
-          {outfit.suggestions?.map((suggestion, i) => (
-            <li key={i} className="flex gap-3">
-              <span className="w-5 shrink-0 text-black/45 tabular-nums dark:text-white/45">{i + 1}.</span>
-              {suggestion}
-            </li>
-          ))}
-        </ol>
-      )}
-      {tab === "whenToWear" && (
-        <>
-          {outfit.whenToWear && <p className="text-[15px] leading-relaxed">{outfit.whenToWear}</p>}
-          {/* How its fragrance's scent suits it: never part of the rating. */}
-          {outfit.fragranceNote && (
-            <div className="flex flex-col gap-2.5">
-              <p className={label}>FRAGRANCE</p>
-              <p className="text-[15px] leading-relaxed">{outfit.fragranceNote}</p>
-            </div>
-          )}
-          <div className="lg:hidden">
-            <WhenFor outfit={outfit} analyzing={analyzing} stacked />
-          </div>
-        </>
       )}
     </div>
   )

@@ -5,6 +5,7 @@ import { keyFromCode, LIMITS, ownerOf } from "./device"
 import { isSampleFile } from "./files"
 import { jobFields, MissingLink, shapeOf, swapIds } from "./backup"
 import { pieceIdsOf } from "./outfits"
+import { removeExamples } from "./examples"
 
 // LOAD SAMPLE CLOSET. A new visitor's closet is empty, which shows them
 // nothing of the app, so an empty closet can take a copy of a sample one:
@@ -42,7 +43,7 @@ type SampleTable = (typeof TABLES)[number]
 // closet had (an outfit without a picture just has it made again).
 const LEFT_OUT: Record<SampleTable, Set<string>> = {
   items: new Set(["timesWorn", "example"]),
-  outfits: new Set(["lastWornAt", "previousWornAt", "timesWorn", "lookError", "lookFailedAt", "analysisError"]),
+  outfits: new Set(["lastWornAt", "previousWornAt", "timesWorn", "lookError", "lookFailedAt", "analysisError", "shareToken"]),
 }
 
 /**
@@ -230,6 +231,35 @@ export const loadSample = mutation({
     if (own) throw new ConvexError("The sample closet only goes into an empty closet")
     const copied = await copyCloset(ctx, SAMPLE, owner, async () => {}, true)
     if (copied.items === 0) throw new ConvexError("There's no sample closet to load yet")
+    return { pieces: copied.items, outfits: copied.outfits }
+  },
+})
+
+/**
+ * START THE DEMO OVER (SETTINGS): a demo closet, one with only example
+ * pieces, goes back to the sample as it was published, whatever's been
+ * deleted, changed or made in it since. A closet with pieces of its own
+ * isn't a demo any more, and is left alone.
+ */
+export const restartDemo = mutation({
+  args: { device: v.string() },
+  returns: counts,
+  handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
+    const own = (
+      await ctx.db
+        .query("items")
+        .withIndex("by_owner", (q) => q.eq("owner", owner))
+        .collect()
+    ).some((piece) => piece.example !== true)
+    if (own) throw new ConvexError("Only a demo closet, with no pieces of your own, can start over")
+    const sample = await ctx.db
+      .query("items")
+      .withIndex("by_owner", (q) => q.eq("owner", SAMPLE))
+      .first()
+    if (!sample) throw new ConvexError("There's no sample closet to load yet")
+    await removeExamples(ctx, owner)
+    const copied = await copyCloset(ctx, SAMPLE, owner, async () => {}, true)
     return { pieces: copied.items, outfits: copied.outfits }
   },
 })

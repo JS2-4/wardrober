@@ -35,13 +35,16 @@ function ownedBy(ctx: QueryCtx, table: TableNames, owner: string) {
 }
 
 /**
- * A document as it goes into a backup: without the device it belongs to, or
- * any scheduled work it's waiting on (see jobFields).
+ * A document as it goes into a backup: without the device it belongs to,
+ * any scheduled work it's waiting on (see jobFields), or an outfit's share
+ * link, which belongs to this one outfit (a restored copy would have the
+ * same).
  */
 function forBackup<D extends { owner?: string }>(table: string, doc: D): Omit<D, "owner"> {
   const { owner, ...rest } = doc
   void owner
   for (const field of jobFields(table)) delete (rest as Record<string, unknown>)[field]
+  delete (rest as Record<string, unknown>).shareToken
   return rest
 }
 
@@ -448,7 +451,7 @@ export const restoreBackup = mutation({
       for (const doc of docs) {
         const fields: Record<string, unknown> = {}
         for (const [field, value] of Object.entries(doc)) {
-          if (field.startsWith("_") || field === "owner" || jobs.has(field)) continue
+          if (field.startsWith("_") || field === "owner" || field === "shareToken" || jobs.has(field)) continue
           if (known && !known.has(field)) continue
           fields[field] = value
         }

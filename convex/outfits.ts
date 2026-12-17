@@ -495,6 +495,84 @@ export const deleteOutfit = mutation({
   },
 })
 
+// SHARE (app/outfits/[id]/page.tsx): a link anyone can open to see an
+// outfit, read-only (sharedOutfit, app/look/[token]/page.tsx): its pieces,
+// its picture and its rating, nothing else of the closet. The token is made
+// in the browser from its own random source, as a device's key is
+// (contexts/device.ts): 20 characters, a-z and 2-7. An outfit that's shared
+// already keeps its link.
+const SHARE_TOKEN = /^[a-z2-7]{20}$/
+
+export const shareOutfit = mutation({
+  args: { device: v.string(), id: v.id("outfits"), token: v.string() },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const outfit = await ctx.db.get(args.id)
+    if (!owns(outfit, ownerOf(args.device))) throw new ConvexError("That outfit isn't in this closet")
+    if (outfit.shareToken) return outfit.shareToken
+    if (!SHARE_TOKEN.test(args.token)) throw new ConvexError("That isn't a share link")
+    const taken = await ctx.db
+      .query("outfits")
+      .withIndex("by_shareToken", (q) => q.eq("shareToken", args.token))
+      .first()
+    if (taken) throw new ConvexError("That link is taken. Try again")
+    await ctx.db.patch("outfits", outfit._id, { shareToken: args.token })
+    return args.token
+  },
+})
+
+/** STOP SHARING: the outfit's link stops working, for good. */
+export const stopSharing = mutation({
+  args: { device: v.string(), id: v.id("outfits") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const outfit = await ctx.db.get(args.id)
+    if (!owns(outfit, ownerOf(args.device))) return null
+    await ctx.db.patch("outfits", outfit._id, { shareToken: undefined })
+    return null
+  },
+})
+
+/**
+ * A shared outfit, for anyone with its link: what its page shows, and
+ * nothing that says whose it is. null for a link that isn't shared (any
+ * more).
+ */
+export const sharedOutfit = query({
+  args: { token: v.string() },
+  handler: async (ctx, args) => {
+    if (!SHARE_TOKEN.test(args.token)) return null
+    const outfit = await ctx.db
+      .query("outfits")
+      .withIndex("by_shareToken", (q) => q.eq("shareToken", args.token))
+      .first()
+    if (!outfit?.owner) return null
+    const pieces = await piecesOf(ctx, outfit.owner, outfit)
+    return {
+      name: outfit.name,
+      description: outfit.description,
+      kind: outfit.kind,
+      tags: outfit.tags,
+      rating: outfit.rating,
+      scores: outfit.scores,
+      scoreNotes: outfit.scoreNotes,
+      strengths: outfit.strengths,
+      weaknesses: outfit.weaknesses,
+      suggestions: outfit.suggestions,
+      whenToWear: outfit.whenToWear,
+      fragranceNote: outfit.fragranceNote,
+      seasons: outfit.seasons,
+      occasions: outfit.occasions,
+      styles: outfit.styles,
+      analyzedAt: outfit.analyzedAt,
+      pieces: pieces.map(({ frontImageId, ...piece }) => {
+        void frontImageId
+        return piece
+      }),
+    }
+  },
+})
+
 /** Deletes an outfit, its picture, and the picture or rating still to come. */
 export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
   for (const job of [outfit.lookJob, outfit.analysisJob]) {

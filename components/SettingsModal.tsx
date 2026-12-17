@@ -1,12 +1,15 @@
 "use client"
 
 import { useRef, useState } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import { ConvexError } from "convex/values"
 import { useTheme } from "@/contexts/ThemeContext"
 import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { formatRecoveryCode, parseRecoveryCode, switchDevice, useDevice, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import { useTipsSeen, useTutorials } from "./Tips"
 import { BackupControls } from "./BackupControls"
+import { PhoneQr, useOnComputer } from "./PhoneQr"
 
 // The looks of the app's other dialogs (DELETE OUTFIT, NEW COLLECTION, ADD
 // SIZE CHART…), so SETTINGS reads as one of them: rounded buttons, the same
@@ -139,46 +142,97 @@ function RecoveryCodeSection() {
 
 // The example pieces a new device starts with (convex/examples.ts), while
 // there are any: the same REMOVE EXAMPLE PIECES as the closet's tips card,
-// for after the tips are put away.
+// for after the tips are put away. A closet that's only example pieces is
+// the demo, and can START THE DEMO OVER: back to the sample as it was
+// published, whatever's been deleted, changed or made in it since
+// (convex/sample.ts restartDemo).
 function ExamplePiecesSection({ isOpen }: { isOpen: boolean }) {
-  const count = useDeviceQuery(api.examples.exampleCount, isOpen ? {} : "skip")
+  const mode = useDeviceQuery(api.examples.demoMode, isOpen ? {} : "skip")
   const removeExamples = useDeviceMutation(api.examples.removeExamplePieces)
-  const [confirming, setConfirming] = useState(false)
-  const [removing, setRemoving] = useState(false)
+  const restartDemo = useDeviceMutation(api.sample.restartDemo)
+  const router = useRouter()
+  const pathname = usePathname()
+  const [confirming, setConfirming] = useState<"remove" | "restart" | null>(null)
+  const [working, setWorking] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const count = mode?.examples ?? 0
   if (!count) return null
+  const demo = mode?.own === 0
 
-  async function remove() {
-    setRemoving(true)
+  async function run(work: () => Promise<unknown>) {
+    setWorking(true)
+    setError(null)
     try {
-      await removeExamples()
+      await work()
+      // An example piece's or outfit's own page has gone with it.
+      if (pathname !== "/" && pathname !== "/outfits") router.push("/")
+    } catch (caught) {
+      if (!(caught instanceof ConvexError)) console.error(caught)
+      setError(caught instanceof ConvexError && typeof caught.data === "string" ? caught.data.toUpperCase() : "THAT DIDN'T WORK. TRY AGAIN")
     } finally {
-      setRemoving(false)
-      setConfirming(false)
+      setWorking(false)
+      setConfirming(null)
     }
   }
 
   return (
     <div className="flex flex-col gap-2">
-      <span className={settingName}>EXAMPLE PIECES</span>
+      <span className={settingName}>{demo ? "DEMO CLOSET" : "EXAMPLE PIECES"}</span>
       <p className={note}>
-        {confirming
+        {confirming === "remove"
           ? `REMOVE ALL ${count}, AND THE OUTFITS MADE WITH THEM?`
-          : `${count} LEFT. EACH KIND GOES WHEN YOU ADD YOUR OWN.`}
+          : confirming === "restart"
+            ? "PUT THE DEMO BACK AS IT WAS? WHAT YOU'VE DELETED, CHANGED OR MADE IN IT IS UNDONE."
+            : demo
+              ? `${count} EXAMPLE PIECES. CHANGES ONLY TOUCH THIS DEVICE'S COPY, AND EACH KIND GOES WHEN YOU ADD YOUR OWN.`
+              : `${count} LEFT. EACH KIND GOES WHEN YOU ADD YOUR OWN.`}
       </p>
       {confirming ? (
         <div className="flex gap-2">
-          <button type="button" onClick={remove} disabled={removing} className={filledButton}>
-            {removing ? "REMOVING…" : "REMOVE"}
+          <button
+            type="button"
+            onClick={() => run(confirming === "remove" ? () => removeExamples() : () => restartDemo())}
+            disabled={working}
+            className={filledButton}
+          >
+            {working ? (confirming === "remove" ? "REMOVING…" : "STARTING OVER…") : confirming === "remove" ? "REMOVE" : "START OVER"}
           </button>
-          <button type="button" onClick={() => setConfirming(false)} className={button}>
-            KEEP THEM
+          <button type="button" onClick={() => setConfirming(null)} disabled={working} className={button}>
+            {confirming === "remove" ? "KEEP THEM" : "KEEP IT"}
           </button>
         </div>
       ) : (
-        <button type="button" onClick={() => setConfirming(true)} className={`${button} self-start`}>
-          REMOVE EXAMPLE PIECES
-        </button>
+        <div className="flex flex-wrap gap-2">
+          {demo && (
+            <button type="button" onClick={() => setConfirming("restart")} className={button}>
+              START THE DEMO OVER
+            </button>
+          )}
+          <button type="button" onClick={() => setConfirming("remove")} className={button}>
+            REMOVE EXAMPLE PIECES
+          </button>
+        </div>
       )}
+      {error && (
+        <p role="alert" className="text-[10px] tracking-widest text-red-500">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+// OPEN ON YOUR PHONE, on a computer only (components/PhoneQr.tsx).
+function PhoneSection() {
+  const onComputer = useOnComputer()
+  if (!onComputer) return null
+  return (
+    <div className="flex items-center gap-4">
+      <PhoneQr size={96} />
+      <div className="flex flex-col gap-2">
+        <span className={settingName}>OPEN ON YOUR PHONE</span>
+        <p className={note}>POINT YOUR PHONE&apos;S CAMERA AT THE CODE. IT INSTALLS TO A HOME SCREEN LIKE AN APP.</p>
+      </div>
     </div>
   )
 }
@@ -402,6 +456,8 @@ function SettingsModal({
         </div>
 
         <ExamplePiecesSection isOpen={isOpen} />
+
+        <PhoneSection />
 
         <div className="border-t border-black/10 dark:border-white/10" />
         <KeepingSection isOpen={isOpen} />
