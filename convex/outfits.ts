@@ -496,8 +496,9 @@ export const deleteOutfit = mutation({
 })
 
 // SHARE (app/outfits/[id]/page.tsx): a link anyone can open to see an
-// outfit, read-only (sharedOutfit, app/look/[token]/page.tsx): its pieces,
-// its picture and its rating, nothing else of the closet. The token is made
+// outfit, read-only (sharedOutfit, app/look/[token]/page.tsx): its picture,
+// its name and its pieces, and stars to give it (rateShared). Not its
+// analysis, and nothing else of the closet. The token is made
 // in the browser from its own random source, as a device's key is
 // (contexts/device.ts): 20 characters, a-z and 2-7. An outfit that's shared
 // already keeps its link.
@@ -533,47 +534,133 @@ export const stopSharing = mutation({
   },
 })
 
+async function outfitShared(ctx: QueryCtx, token: string) {
+  if (!SHARE_TOKEN.test(token)) return null
+  const outfit = await ctx.db
+    .query("outfits")
+    .withIndex("by_shareToken", (q) => q.eq("shareToken", token))
+    .first()
+  return outfit?.owner ? outfit : null
+}
+
+// The browser looking, if it sent a key that is one. A visitor's key is
+// only ever used to tell its own stars apart, and never sent back.
+function viewerOf(device: string | undefined): string | null {
+  if (device === undefined) return null
+  try {
+    return ownerOf(device)
+  } catch {
+    return null
+  }
+}
+
 /**
- * A shared outfit, for anyone with its link: what its page shows, and
- * nothing that says whose it is. null for a link that isn't shared (any
- * more).
+ * A shared outfit, for anyone with its link: its picture, name and pieces,
+ * and nothing that says whose it is or how it was rated. With the viewing
+ * browser's key: whether it's that browser's own outfit, and the stars it
+ * gave. null for a link that isn't shared (any more).
  */
 export const sharedOutfit = query({
-  args: { token: v.string() },
+  args: { token: v.string(), device: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    if (!SHARE_TOKEN.test(args.token)) return null
-    const outfit = await ctx.db
-      .query("outfits")
-      .withIndex("by_shareToken", (q) => q.eq("shareToken", args.token))
-      .first()
-    if (!outfit?.owner) return null
-    const pieces = await piecesOf(ctx, outfit.owner, outfit)
+    const outfit = await outfitShared(ctx, args.token)
+    if (!outfit) return null
+    const viewer = viewerOf(args.device)
+    const yours = viewer === outfit.owner
+    const given =
+      viewer && !yours
+        ? await ctx.db
+            .query("visitorRatings")
+            .withIndex("by_outfit_rater", (q) => q.eq("outfitId", outfit._id).eq("rater", viewer))
+            .unique()
+        : null
+    const pieces = await piecesOf(ctx, outfit.owner!, outfit)
     return {
       name: outfit.name,
       description: outfit.description,
-      kind: outfit.kind,
       tags: outfit.tags,
-      rating: outfit.rating,
-      scores: outfit.scores,
-      scoreNotes: outfit.scoreNotes,
-      strengths: outfit.strengths,
-      weaknesses: outfit.weaknesses,
-      suggestions: outfit.suggestions,
-      whenToWear: outfit.whenToWear,
-      fragranceNote: outfit.fragranceNote,
-      seasons: outfit.seasons,
-      occasions: outfit.occasions,
-      styles: outfit.styles,
-      analyzedAt: outfit.analyzedAt,
       pieces: pieces.map(({ frontImageId, ...piece }) => {
         void frontImageId
         return piece
       }),
+      yours,
+      yourStars: given?.stars ?? null,
     }
   },
 })
 
-/** Deletes an outfit, its picture, and the picture or rating still to come. */
+// How many browsers can rate one outfit: plenty for a link passed around,
+// and a ceiling on what anyone making up keys could fill.
+export const MOST_VISITOR_RATINGS = 500
+
+/** Stars (1-5) from someone with an outfit's link. Giving it again changes them. */
+export const rateShared = mutation({
+  args: { device: v.string(), token: v.string(), stars: v.number() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const rater = ownerOf(args.device)
+    if (!Number.isInteger(args.stars) || args.stars < 1 || args.stars > 5) {
+      throw new ConvexError("Give it 1 to 5 stars")
+    }
+    const outfit = await outfitShared(ctx, args.token)
+    if (!outfit) throw new ConvexError("This outfit isn't shared any more")
+    if (outfit.owner === rater) throw new ConvexError("This one's yours: the people you share it with rate it")
+    const given = await ctx.db
+      .query("visitorRatings")
+      .withIndex("by_outfit_rater", (q) => q.eq("outfitId", outfit._id).eq("rater", rater))
+      .unique()
+    if (given) {
+      await ctx.db.patch("visitorRatings", given._id, { stars: args.stars, ratedAt: Date.now() })
+      return null
+    }
+    const all = await ctx.db
+      .query("visitorRatings")
+      .withIndex("by_outfit_rater", (q) => q.eq("outfitId", outfit._id))
+      .take(MOST_VISITOR_RATINGS)
+    if (all.length >= MOST_VISITOR_RATINGS) throw new ConvexError("This outfit has all the ratings it can take")
+    await ctx.db.insert("visitorRatings", { outfitId: outfit._id, rater, stars: args.stars, ratedAt: Date.now() })
+    return null
+  },
+})
+
+/**
+ * The stars people with an outfit's link gave it, added up, for its own
+ * closet only: how many, their average, and how many gave each (1 to 5).
+ * null for anyone else's outfit.
+ */
+export const visitorRatings = query({
+  args: { device: v.string(), id: v.id("outfits") },
+  returns: v.union(
+    v.null(),
+    v.object({ count: v.number(), average: v.union(v.number(), v.null()), byStars: v.array(v.number()) })
+  ),
+  handler: async (ctx, args) => {
+    const outfit = await ctx.db.get(args.id)
+    if (!owns(outfit, ownerOf(args.device))) return null
+    const all = await ctx.db
+      .query("visitorRatings")
+      .withIndex("by_outfit_rater", (q) => q.eq("outfitId", outfit._id))
+      .collect()
+    const byStars = [0, 0, 0, 0, 0]
+    for (const rating of all) byStars[rating.stars - 1]++
+    const total = all.reduce((sum, rating) => sum + rating.stars, 0)
+    return { count: all.length, average: all.length ? total / all.length : null, byStars }
+  },
+})
+
+/** Deletes the stars visitors gave an outfit, as it goes. */
+export async function forgetVisitorRatings(ctx: MutationCtx, outfitId: Id<"outfits">) {
+  const all = await ctx.db
+    .query("visitorRatings")
+    .withIndex("by_outfit_rater", (q) => q.eq("outfitId", outfitId))
+    .collect()
+  for (const rating of all) await ctx.db.delete("visitorRatings", rating._id)
+}
+
+/**
+ * Deletes an outfit, its picture, the picture or rating still to come, and
+ * the stars visitors gave it.
+ */
 export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
   for (const job of [outfit.lookJob, outfit.analysisJob]) {
     if (job && (await ctx.db.system.get("_scheduled_functions", job))?.state.kind === "pending") {
@@ -582,6 +669,7 @@ export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
   }
   await deleteFiles(ctx, [outfit.lookImageId])
   await ctx.db.delete(outfit._id)
+  await forgetVisitorRatings(ctx, outfit._id)
   // Out of any collection of yours it was in (convex/collections.ts).
   const collections = await ctx.db
     .query("collections")

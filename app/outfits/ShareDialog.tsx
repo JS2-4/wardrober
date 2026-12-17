@@ -2,15 +2,17 @@
 
 import { useState } from "react"
 import { ConvexError } from "convex/values"
-import { useDeviceMutation } from "@/contexts/device"
+import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { StarIcon } from "@/components/icons"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 
 // SHARE, from an outfit's page: a link that shows the outfit to anyone who
-// has it (app/look/[token]/page.tsx), read-only: its picture, its pieces and
-// its rating, nothing else of the closet. Nothing is shared until CREATE
-// LINK, and STOP SHARING ends the link for good; sharing again makes a new
-// one.
+// has it (app/look/[token]/page.tsx), read-only: its picture and its
+// pieces, not its analysis, and nothing else of the closet. Whoever opens
+// it can give it stars, which only this closet sees, here. Nothing is
+// shared until CREATE LINK, and STOP SHARING ends the link for good (the
+// stars stay); sharing again makes a new one.
 
 // 20 characters from the browser's own random source, as a device's key is
 // (contexts/device.ts): 100 bits, a-z and 2-7, nothing to mistype.
@@ -44,6 +46,7 @@ export function ShareDialog({
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const url = token ? shareUrl(token) : null
+  const ratings = useDeviceQuery(api.outfits.visitorRatings, { id })
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function"
 
   async function run(work: () => Promise<unknown>) {
@@ -84,7 +87,8 @@ export function ShareDialog({
           SHARE OUTFIT
         </h2>
         <p className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
-          ANYONE WITH THE LINK CAN SEE {title.toUpperCase()}: ITS PICTURE, ITS PIECES AND ITS RATING. NOTHING ELSE IN YOUR CLOSET.
+          ANYONE WITH THE LINK CAN SEE {title.toUpperCase()}: ITS PICTURE AND ITS PIECES, AND GIVE IT STARS. NOT ITS ANALYSIS,
+          AND NOTHING ELSE IN YOUR CLOSET.
         </p>
         {url ? (
           <>
@@ -110,6 +114,7 @@ export function ShareDialog({
                 </button>
               )}
             </div>
+            {ratings && <VisitorStars count={ratings.count} average={ratings.average} />}
             <button
               type="button"
               disabled={busy}
@@ -120,14 +125,17 @@ export function ShareDialog({
             </button>
           </>
         ) : (
-          <div className="flex gap-3">
-            <button type="button" autoFocus disabled={busy} onClick={() => run(() => share({ id, token: newToken() }))} className={filled}>
-              {busy ? "MAKING IT…" : "CREATE LINK"}
-            </button>
-            <button type="button" disabled={busy} onClick={onClose} className={outlined}>
-              CANCEL
-            </button>
-          </div>
+          <>
+            {ratings && ratings.count > 0 && <VisitorStars count={ratings.count} average={ratings.average} />}
+            <div className="flex gap-3">
+              <button type="button" autoFocus disabled={busy} onClick={() => run(() => share({ id, token: newToken() }))} className={filled}>
+                {busy ? "MAKING IT…" : "CREATE LINK"}
+              </button>
+              <button type="button" disabled={busy} onClick={onClose} className={outlined}>
+                CANCEL
+              </button>
+            </div>
+          </>
         )}
         {error && (
           <p role="alert" className="text-[10px] tracking-widest text-red-500">
@@ -135,6 +143,26 @@ export function ShareDialog({
           </p>
         )}
       </div>
+    </div>
+  )
+}
+
+// The stars people with the link gave it, added up. Only this closet sees them.
+function VisitorStars({ count, average }: { count: number; average: number | null }) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-y border-black/10 py-3 dark:border-white/10">
+      <span className="text-[10px] tracking-widest text-black/50 dark:text-white/50">STARS FROM THE LINK</span>
+      {average === null ? (
+        <span className="text-[10px] tracking-widest text-black/50 dark:text-white/50">NONE YET</span>
+      ) : (
+        <span className="flex items-center gap-1.5 text-xs tracking-widest">
+          <StarIcon filled className="h-3.5 w-3.5" />
+          {average.toFixed(1)}
+          <span className="text-black/50 dark:text-white/50">
+            / 5 · {count} {count === 1 ? "RATING" : "RATINGS"}
+          </span>
+        </span>
+      )}
     </div>
   )
 }

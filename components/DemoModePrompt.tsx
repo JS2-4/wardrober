@@ -71,7 +71,9 @@ export function DemoModePrompt() {
   const pathname = usePathname()
   const onComputer = useOnComputer()
 
-  const watching = splashGone && current === "waiting"
+  // Not over someone's shared outfit (app/look/[token]/page.tsx): that
+  // page isn't about this closet. TRY WARDROBER, from it, asks.
+  const watching = splashGone && current === "waiting" && !pathname.startsWith("/look/")
   const mode = useDeviceQuery(api.examples.demoMode, watching ? {} : "skip")
 
   useEffect(() => {

@@ -316,6 +316,18 @@ export default defineSchema({
     .index("by_owner", ["owner"])
     .index("by_shareToken", ["shareToken"]),
 
+  // The stars (1-5) people who opened an outfit's share link gave it
+  // (outfits.rateShared), one per browser, which can change its mind. Only
+  // the outfit's own closet sees them, added up (outfits.visitorRatings).
+  // `rater` is the visiting browser's key, never shown to anyone. They go
+  // with the outfit, and aren't part of a backup: they're other people's.
+  visitorRatings: defineTable({
+    outfitId: v.id("outfits"),
+    rater: v.string(),
+    stars: v.number(),
+    ratedAt: v.number(),
+  }).index("by_outfit_rater", ["outfitId", "rater"]),
+
   // A collection of outfits you've made and named yourself (+ OTHER under
   // COLLECTIONS on the outfits page; convex/collections.ts), listed below
   // the ones made from each outfit's style. An outfit can be in any number

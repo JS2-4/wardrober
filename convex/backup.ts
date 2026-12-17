@@ -5,6 +5,7 @@ import { ConvexError, v } from "convex/values"
 import schema from "./schema"
 import { LIMIT_NAMES, LIMITS, ownerOf } from "./device"
 import { isSampleFile } from "./files"
+import { forgetVisitorRatings } from "./outfits"
 
 // BACKUP in SETTINGS, modelled on the finance app's: EXPORT saves the whole
 // closet into one file on your device, IMPORT puts a backup's contents back
@@ -25,8 +26,9 @@ import { isSampleFile } from "./files"
 // took a passcode (no longer read): about the device rather than its
 // closet, so not part of a backup, and left as they are by a restore. Nor
 // are the day's AI use (convex/aiBudget.ts) or the sample closet's files
-// (convex/sample.ts), which belong to no closet.
-const NOT_BACKED_UP = new Set(["backupStatus", "unlockedDevices", "aiUse", "sampleFiles"])
+// (convex/sample.ts), which belong to no closet, or the stars visitors gave
+// a shared outfit, which are other people's.
+const NOT_BACKED_UP = new Set(["backupStatus", "unlockedDevices", "aiUse", "sampleFiles", "visitorRatings"])
 
 // One device's documents in a table. Every backed-up table has a by_owner
 // index (schema.ts); the cast is only so one query can serve all of them.
@@ -430,6 +432,8 @@ export const restoreBackup = mutation({
       for (const doc of current) {
         filesIn(table, doc, oldFiles)
         await ctx.db.delete(table, doc._id)
+        // The restored copy is a new outfit, with no link or stars yet.
+        if (table === "outfits") await forgetVisitorRatings(ctx, doc._id as string as Id<"outfits">)
       }
     }
 

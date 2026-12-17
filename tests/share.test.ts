@@ -1,5 +1,6 @@
 // SHARE (convex/outfits.ts): an outfit's link, which shows it to anyone who
-// has it, read-only, and nothing else of the closet. And START THE DEMO OVER
+// has it, read-only, and nothing else of the closet, not even its analysis;
+// the stars visitors give it, which only its closet sees. And START THE DEMO OVER
 // (convex/sample.ts), which puts a demo closet back as the sample was.
 import { convexTest } from "convex-test"
 import { describe, expect, test } from "vitest"
@@ -11,6 +12,9 @@ type T = ReturnType<typeof convexTest>
 
 const A = "A".repeat(25)
 const B = "B".repeat(25)
+// Two browsers that open A's link.
+const C = "C".repeat(25)
+const D = "D".repeat(25)
 const codeOf = (key: string) => key.toLowerCase().replace(/(.{5})(?=.)/g, "$1-")
 const TOKEN = "abcdefghij234567klmn"
 const OTHER = "zzzzzzzzzz777777aaaa"
@@ -33,6 +37,11 @@ async function closet(t: T, owner = A) {
       rating: 7.4,
       scores: { cohesion: 7.5, silhouette: 7, style: 7.6 },
       strengths: ["Clean contrast"],
+      weaknesses: ["Shoes are plain"],
+      suggestions: ["Try a cap"],
+      scoreNotes: { cohesion: "Tight palette", silhouette: "Relaxed legs", style: "Weekend casual" },
+      whenToWear: "A slow weekend",
+      seasons: ["summer"],
       timesWorn: 3,
       favorite: true,
       analyzedAt: 3,
@@ -42,22 +51,25 @@ async function closet(t: T, owner = A) {
 }
 
 describe("sharing an outfit", () => {
-  test("makes a link anyone can open, showing the outfit and its pieces, and nothing of whose it is", async () => {
+  test("makes a link anyone can open, showing the outfit and its pieces, and nothing of whose it is or its analysis", async () => {
     const t = convexTest(schema, modules)
     const { outfit } = await closet(t)
     expect(await t.query(api.outfits.sharedOutfit, { token: TOKEN })).toBeNull()
     expect(await t.mutation(api.outfits.shareOutfit, { device: A, id: outfit, token: TOKEN })).toBe(TOKEN)
 
     const shared = await t.query(api.outfits.sharedOutfit, { token: TOKEN })
-    expect(shared).toMatchObject({ name: "Easy Sunday", rating: 7.4, strengths: ["Clean contrast"] })
+    expect(shared).toMatchObject({ name: "Easy Sunday", yours: false, yourStars: null })
     expect(shared!.pieces.map((piece) => [piece.name, piece.slot, piece.brand])).toEqual([
       ["White Tee", "SHIRT", "Uniqlo"],
       ["Black Cargos", "PANTS", undefined],
     ])
     expect(shared!.pieces[0].frontImageUrl).toMatch(/^https?:/)
-    // Nothing about the closet it's in.
+    // Nothing about the closet it's in, or how it was rated.
     const text = JSON.stringify(shared)
     for (const secret of [A, "owner", "favorite", "timesWorn", "frontImageId", "shareToken"]) expect(text).not.toContain(secret)
+    for (const analysis of ["rating", "7.4", "scores", "Clean contrast", "Shoes are plain", "Try a cap", "Tight palette", "slow weekend", "summer", "analyzedAt"]) {
+      expect(text).not.toContain(analysis)
+    }
   })
 
   test("keeps the outfit's first link when it's shared again", async () => {
@@ -116,6 +128,82 @@ describe("sharing an outfit", () => {
     const page = await t.query(api.backup.exportPage, { device: A, table: "outfits", paginationOpts: { numItems: 10, cursor: null } })
     expect((page.docs[0] as Record<string, unknown>).name).toBe("Easy Sunday")
     expect((page.docs[0] as Record<string, unknown>).shareToken).toBeUndefined()
+  })
+})
+
+describe("stars on a shared outfit", () => {
+  async function sharedCloset(t: T) {
+    const made = await closet(t)
+    await t.mutation(api.outfits.shareOutfit, { device: A, id: made.outfit, token: TOKEN })
+    return made
+  }
+  const ratingRows = (t: T) => t.run((ctx) => ctx.db.query("visitorRatings").collect())
+
+  test("come from anyone with the link, one rating per browser, and only the outfit's closet sees them", async () => {
+    const t = convexTest(schema, modules)
+    const { outfit } = await sharedCloset(t)
+    await t.mutation(api.outfits.rateShared, { device: C, token: TOKEN, stars: 4 })
+    await t.mutation(api.outfits.rateShared, { device: D, token: TOKEN, stars: 2 })
+    // C changes its mind: still one rating.
+    await t.mutation(api.outfits.rateShared, { device: C, token: TOKEN, stars: 5 })
+    expect(await ratingRows(t)).toHaveLength(2)
+
+    expect(await t.query(api.outfits.sharedOutfit, { token: TOKEN, device: C })).toMatchObject({ yours: false, yourStars: 5 })
+    expect(await t.query(api.outfits.sharedOutfit, { token: TOKEN, device: D })).toMatchObject({ yours: false, yourStars: 2 })
+    expect(await t.query(api.outfits.visitorRatings, { device: A, id: outfit })).toEqual({ count: 2, average: 3.5, byStars: [0, 1, 0, 0, 1] })
+    // Not for anyone else, and nothing on the link says what others gave it, or who.
+    expect(await t.query(api.outfits.visitorRatings, { device: C, id: outfit })).toBeNull()
+    const text = JSON.stringify(await t.query(api.outfits.sharedOutfit, { token: TOKEN, device: C }))
+    for (const secret of [C, D, "3.5", "count", "average"]) expect(text).not.toContain(secret)
+  })
+
+  test("are 1 to 5, not from the outfit's own closet, and only on a link that's shared", async () => {
+    const t = convexTest(schema, modules)
+    const { outfit } = await sharedCloset(t)
+    for (const stars of [0, 6, 2.5]) {
+      await expect(t.mutation(api.outfits.rateShared, { device: C, token: TOKEN, stars })).rejects.toThrow("1 to 5 stars")
+    }
+    await expect(t.mutation(api.outfits.rateShared, { device: A, token: TOKEN, stars: 5 })).rejects.toThrow("yours")
+    expect(await t.query(api.outfits.sharedOutfit, { token: TOKEN, device: A })).toMatchObject({ yours: true, yourStars: null })
+    await expect(t.mutation(api.outfits.rateShared, { device: C, token: OTHER, stars: 3 })).rejects.toThrow("isn't shared any more")
+    await t.mutation(api.outfits.stopSharing, { device: A, id: outfit })
+    await expect(t.mutation(api.outfits.rateShared, { device: C, token: TOKEN, stars: 3 })).rejects.toThrow("isn't shared any more")
+    expect(await ratingRows(t)).toHaveLength(0)
+  })
+
+  test("stay when sharing stops, and go with the outfit", async () => {
+    const t = convexTest(schema, modules)
+    const { outfit } = await sharedCloset(t)
+    await t.mutation(api.outfits.rateShared, { device: C, token: TOKEN, stars: 4 })
+    await t.mutation(api.outfits.stopSharing, { device: A, id: outfit })
+    expect((await t.query(api.outfits.visitorRatings, { device: A, id: outfit }))!.count).toBe(1)
+    // Shared again, on a new link: the stars are the outfit's.
+    await t.mutation(api.outfits.shareOutfit, { device: A, id: outfit, token: OTHER })
+    expect((await t.query(api.outfits.sharedOutfit, { token: OTHER, device: C }))!.yourStars).toBe(4)
+
+    await t.mutation(api.outfits.deleteOutfit, { device: A, id: outfit })
+    expect(await ratingRows(t)).toHaveLength(0)
+  })
+
+  test("aren't part of a backup, and go when a restore replaces the outfit", async () => {
+    const t = convexTest(schema, modules)
+    await sharedCloset(t)
+    await t.mutation(api.outfits.rateShared, { device: C, token: TOKEN, stars: 4 })
+    expect((await t.query(api.backup.backupInfo, { device: A })).tables).not.toContain("visitorRatings")
+    await t.mutation(api.backup.restoreBackup, { device: A, tables: [], files: [] })
+    expect(await ratingRows(t)).toHaveLength(0)
+  })
+
+  test("have a ceiling per outfit, for new browsers only", async () => {
+    const t = convexTest(schema, modules)
+    const { outfit } = await sharedCloset(t)
+    await t.mutation(api.outfits.rateShared, { device: C, token: TOKEN, stars: 4 })
+    await t.run(async (ctx) => {
+      for (let i = 1; i < 500; i++) await ctx.db.insert("visitorRatings", { outfitId: outfit, rater: `R${i}`, stars: 3, ratedAt: 1 })
+    })
+    await expect(t.mutation(api.outfits.rateShared, { device: D, token: TOKEN, stars: 5 })).rejects.toThrow("all the ratings")
+    await t.mutation(api.outfits.rateShared, { device: C, token: TOKEN, stars: 1 })
+    expect((await t.query(api.outfits.sharedOutfit, { token: TOKEN, device: C }))!.yourStars).toBe(1)
   })
 })
 

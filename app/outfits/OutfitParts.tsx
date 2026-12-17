@@ -7,8 +7,9 @@ import { AddIcon, ChevronRightIcon, MinusIcon } from "@/components/icons"
 
 // The parts of an outfit's page that show it, shared by its own page
 // (app/outfits/[id]/page.tsx) and the page a shared link opens, read-only
-// (app/look/[token]/page.tsx). What they need of an outfit is what both
-// queries give: outfits.getOutfit and outfits.sharedOutfit.
+// (app/look/[token]/page.tsx), which shows only its picture and pieces.
+// What they need of an outfit is what outfits.getOutfit gives, and
+// outfits.sharedOutfit for the picture and pieces.
 
 export type PieceView = {
   _id: string

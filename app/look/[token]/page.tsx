@@ -3,26 +3,27 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { useQuery } from "convex/react"
+import { ConvexError } from "convex/values"
 import { api } from "@/convex/_generated/api"
-import { PieceRow, ScoreCards, StyleNotes, TabBody, Tabs, Viewer, WhenFor, label, ratingText, type Tab } from "../../outfits/OutfitParts"
-import { CheckIcon } from "@/components/icons"
+import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { PieceRow, Viewer, label } from "../../outfits/OutfitParts"
+import { StarIcon } from "@/components/icons"
 
-// A shared outfit (SHARE on an outfit's page, convex/outfits.ts): what its
-// own page shows, read-only, for anyone with the link, with no closet of
-// their own needed. The way in for someone who hasn't seen the app: TRY
-// WARDROBER opens it, on a closet of example pieces to try it with.
+// A shared outfit (SHARE on an outfit's page, convex/outfits.ts), for anyone
+// with the link, with no closet of their own needed: its picture, name and
+// pieces, read-only, and stars to give it. Not its analysis. Only the
+// closet it's from sees the stars. The way in for someone who hasn't seen
+// the app: TRY WARDROBER opens it, on a closet of example pieces.
 
 const chip =
   "flex h-9 items-center rounded-full border border-black/20 px-4 text-[11px] tracking-[0.15em] uppercase dark:border-white/25"
 const tryIt =
   "flex h-10 items-center justify-center rounded-full bg-black px-5 text-[11px] tracking-[0.2em] text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-black"
+const note = "text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
 
 export default function SharedOutfitPage() {
   const { token } = useParams<{ token: string }>()
-  const outfit = useQuery(api.outfits.sharedOutfit, { token })
-  const [phoneTab, setPhoneTab] = useState<Tab>("overview")
-  const [wideTab, setWideTab] = useState<Tab>("weaknesses")
+  const outfit = useDeviceQuery(api.outfits.sharedOutfit, { token })
 
   const header = (
     <header className="flex shrink-0 items-center justify-between px-5 py-3 lg:border-b lg:border-black/10 lg:px-6 dark:lg:border-white/10">
@@ -84,39 +85,18 @@ export default function SharedOutfitPage() {
             )}
           </div>
 
-          <div className="hidden lg:block lg:max-w-[900px]">
-            <WhenFor outfit={outfit} analyzing={false} />
+          <div className="border-y border-black/10 py-5 lg:max-w-[560px] dark:border-white/10">
+            {outfit.yours ? (
+              <div className="flex flex-col gap-2">
+                <p className={label}>THIS IS YOUR OUTFIT</p>
+                <p className={note}>THE PEOPLE YOU SHARE IT WITH CAN GIVE IT STARS HERE. YOU SEE THEM IN ITS SHARE WINDOW.</p>
+              </div>
+            ) : (
+              <Stars token={token} given={outfit.yourStars} />
+            )}
           </div>
 
-          <div className="hidden gap-10 lg:grid lg:max-w-[900px] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-            <div className="flex flex-col gap-3">
-              <h2 className="text-[13px] tracking-[0.15em]">PIECES ({outfit.pieces.length})</h2>
-              <ul className="flex flex-col">
-                {outfit.pieces.map((piece) => (
-                  <PieceRow key={piece._id} piece={piece} linked={false} />
-                ))}
-              </ul>
-            </div>
-            <div className="flex flex-col gap-8 border-l border-black/10 pl-10 dark:border-white/10">
-              <StyleNotes outfit={outfit} />
-              {outfit.strengths && outfit.strengths.length > 0 && (
-                <div className="flex flex-col gap-3">
-                  <h2 className="text-[13px] tracking-[0.15em]">STRENGTHS</h2>
-                  <ul className="flex flex-col gap-2.5">
-                    {outfit.strengths.map((strength, i) => (
-                      <li key={i} className="flex gap-3 text-[14px] leading-snug text-black/75 dark:text-white/75">
-                        <CheckIcon className="mt-0.5 h-4 w-4 shrink-0" />
-                        {strength}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* A phone has the pieces here, under the picture's own row. */}
-          <div className="flex flex-col gap-3 lg:hidden">
+          <div className="flex flex-col gap-3 lg:max-w-[560px]">
             <h2 className="text-[13px] tracking-[0.15em]">PIECES ({outfit.pieces.length})</h2>
             <ul className="flex flex-col">
               {outfit.pieces.map((piece) => (
@@ -125,53 +105,9 @@ export default function SharedOutfitPage() {
             </ul>
           </div>
 
-          {outfit.rating !== undefined && (
-            <div className="flex flex-col gap-5 border-t border-black/10 pt-7 lg:max-w-[900px] dark:border-white/10">
-              <div className="flex items-baseline justify-between gap-4">
-                <h2 className="text-[13px] tracking-[0.15em] text-black/70 dark:text-white/70">OUTFIT ANALYSIS</h2>
-                {outfit.kind && <span className="text-[11px] tracking-[0.2em] text-black/50 uppercase dark:text-white/50">{outfit.kind}</span>}
-              </div>
-              <p className="flex items-baseline gap-2">
-                <span className="text-[44px] leading-none font-light">{ratingText(outfit.rating)}</span>
-                <span className="text-[17px] text-black/50 dark:text-white/50">/ 10</span>
-              </p>
-              {outfit.scores && <ScoreCards scores={outfit.scores} />}
-              {outfit.analyzedAt !== undefined && (
-                <>
-                  <div className="lg:hidden">
-                    <Tabs
-                      tabs={[
-                        { key: "overview", label: "OVERVIEW" },
-                        { key: "suggestions", label: "SUGGESTIONS" },
-                        { key: "whenToWear", label: "WHEN TO WEAR" },
-                      ]}
-                      active={phoneTab}
-                      onChange={setPhoneTab}
-                    />
-                    <TabBody tab={phoneTab} outfit={outfit} analyzing={false} />
-                  </div>
-                  <div className="hidden lg:block">
-                    <Tabs
-                      tabs={[
-                        { key: "weaknesses", label: "WEAKNESSES" },
-                        { key: "suggestions", label: "SUGGESTIONS" },
-                        { key: "whenToWear", label: "WHEN TO WEAR" },
-                      ]}
-                      active={wideTab}
-                      onChange={setWideTab}
-                    />
-                    <TabBody tab={wideTab} outfit={outfit} analyzing={false} />
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-
           {/* The way in, for someone who hasn't seen the app. */}
           <div className="flex flex-col items-start gap-3 border-t border-black/10 pt-7 lg:max-w-[900px] dark:border-white/10">
-            <p className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
-              MADE WITH WARDROBER, A CLOSET YOU CAN SEE ALL AT ONCE. TRY IT ON A DEMO CLOSET, NO SIGN-UP.
-            </p>
+            <p className={note}>MADE WITH WARDROBER, A CLOSET YOU CAN SEE ALL AT ONCE. TRY IT ON A DEMO CLOSET, NO SIGN-UP.</p>
             <Link href="/" className={tryIt}>
               TRY WARDROBER
             </Link>
@@ -179,5 +115,65 @@ export default function SharedOutfitPage() {
         </section>
       </div>
     </main>
+  )
+}
+
+// RATE THIS OUTFIT: one to five stars, which can be changed. Shown at once,
+// before the server has them; put back if they don't go through.
+function Stars({ token, given }: { token: string; given: number | null }) {
+  const rate = useDeviceMutation(api.outfits.rateShared)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [hovered, setHovered] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const stars = picked ?? given
+  const lit = hovered ?? stars ?? 0
+
+  async function give(count: number) {
+    setPicked(count)
+    setError(null)
+    try {
+      await rate({ token, stars: count })
+    } catch (caught) {
+      if (!(caught instanceof ConvexError)) console.error(caught)
+      setPicked(null)
+      setError(caught instanceof ConvexError && typeof caught.data === "string" ? caught.data.toUpperCase() : "THAT DIDN'T GO THROUGH. TRY AGAIN")
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p id="rate-label" className={label}>
+        {stars ? "YOUR RATING" : "RATE THIS OUTFIT"}
+      </p>
+      <div role="radiogroup" aria-labelledby="rate-label" className="-ml-2.5 flex" onPointerLeave={() => setHovered(null)}>
+        {[1, 2, 3, 4, 5].map((count) => (
+          <button
+            key={count}
+            type="button"
+            role="radio"
+            aria-checked={stars === count}
+            aria-label={count === 1 ? "1 star" : `${count} stars`}
+            onClick={() => give(count)}
+            onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(count)}
+            className="flex h-12 w-12 items-center justify-center transition-transform active:scale-90"
+          >
+            <StarIcon
+              filled={count <= lit}
+              className={`h-8 w-8 transition-colors ${count <= lit ? "text-black dark:text-white" : "text-black/30 dark:text-white/30"}`}
+            />
+          </button>
+        ))}
+      </div>
+      <p className={note} aria-live="polite">
+        {stars
+          ? `THANKS. YOU GAVE IT ${stars} ${stars === 1 ? "STAR" : "STARS"}. TAP ANOTHER TO CHANGE IT. ONLY WHOEVER SHARED IT SEES THE STARS.`
+          : "ONLY WHOEVER SHARED IT SEES THE STARS."}
+      </p>
+      {error && (
+        <p role="alert" className="text-[10px] tracking-widest text-red-500">
+          {error}
+        </p>
+      )}
+    </div>
   )
 }

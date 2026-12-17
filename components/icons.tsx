@@ -119,6 +119,16 @@ export const HeartIcon = ({ filled = false, ...p }: IconProps & { filled?: boole
   </Svg>
 )
 
+// A star, for the stars visitors give a shared outfit.
+export const StarIcon = ({ filled = false, ...p }: IconProps & { filled?: boolean }) => (
+  <Svg {...p}>
+    <path
+      d="M12 3.5l2.6 5.3 5.9.9-4.25 4.15 1 5.85L12 16.9l-5.25 2.8 1-5.85L3.5 9.7l5.9-.9L12 3.5z"
+      fill={filled ? "currentColor" : "none"}
+    />
+  </Svg>
+)
+
 export const SearchIcon = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="11" cy="11" r="6.5" />

@@ -25,8 +25,11 @@ Built with Next.js, Convex and the Anthropic API.
   START THE DEMO OVER, back to the sample as it was published. On a
   computer, a QR code in both opens the app on a phone.
 - **Share an outfit.** SHARE on an outfit's page makes a link anyone can
-  open (`/look/…`), read-only: its picture, its pieces and its rating,
-  nothing else of the closet, and a way into the app. STOP SHARING ends it.
+  open (`/look/…`), read-only: its picture and its pieces, not its analysis,
+  nothing else of the closet, and a way into the app. Whoever opens it can
+  give it 1 to 5 stars (one rating per browser, which they can change); only
+  the outfit's own closet sees them, added up, in its SHARE window. STOP
+  SHARING ends the link and keeps the stars.
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. Where the model
   cuts a hole in the piece (a sneaker's white stripes, read as backdrop
