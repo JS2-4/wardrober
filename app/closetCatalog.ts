@@ -115,8 +115,8 @@ export const fallbackIconPaths: Partial<Record<Category, string[]>> = {
 }
 
 // Per-category size correction for the REAL uploaded photo (the grid
-// tile's img wrapper further down). The loading tile's silhouettes don't
-// use it: they're sized by their drawn shape, one size for all (see
+// tile's img wrapper further down). The loading tile's silhouette reads
+// the same number, so it's drawn at the size its photo will be (see
 // skeletonShape below).
 //
 // object-contain already fits each photo to the tile along its own
@@ -240,33 +240,34 @@ export function silhouetteKey(category: Category, subcategory?: string): string 
   return template ?? categoryIconSrc[category] ?? `fallback:${category}`
 }
 
-// How big a loading tile's silhouette is drawn, as a fraction of the
-// tile's picture square: one size for every category, to the eye. Each is
-// fitted by its drawn shape, not by its image's margins (which differ from
-// file to file), and by area rather than by its longest side: a compact
-// shape (a hat, a hoodie, boots) has SILHOUETTE_AREA as the side of a
-// square of the same area, and a long one (a belt, sneakers, pants) grows
-// along its length to match, up to SILHOUETTE_LONGEST. Matching long sides
-// instead makes the compact shapes look much bigger than the long ones.
-export const SILHOUETTE_AREA = 0.62
-export const SILHOUETTE_LONGEST = 0.8
+// How much of a finished photo its piece fills, across and down: every
+// photo is cropped to the piece with a 12% margin all round (cropToContent
+// in app/photoProcessing.worker.ts), so 1 / 1.24 of it, whatever its shape.
+export const PHOTO_FILL = 1 / 1.24
 
+// How big a loading tile's silhouette is drawn: the size its photo will
+// be. The tile shows a photo whole (object-contain), scaled by its
+// category's getImageScale, so the piece in it is always PHOTO_FILL times
+// that scale along its longer side. The silhouette's longer side is drawn
+// the same, fitted by its drawn shape rather than by its image's margins
+// (which differ from file to file), so a piece comes in where its
+// placeholder was, at the same size.
 /** The drawn shape's width and height on the tile, as fractions of it. */
-export function silhouetteSize(bounds: SilhouetteBounds): { width: number; height: number } {
+export function silhouetteSize(bounds: SilhouetteBounds, scale: number): { width: number; height: number } {
   const ratio = ((bounds.right - bounds.left) * bounds.aspect) / (bounds.bottom - bounds.top)
-  const [width, height] = ratio >= 1 ? [1, 1 / ratio] : [ratio, 1]
-  const longest = Math.min(SILHOUETTE_LONGEST, SILHOUETTE_AREA / Math.sqrt(width * height))
-  return { width: width * longest, height: height * longest }
+  const longest = PHOTO_FILL * scale
+  return ratio >= 1 ? { width: longest, height: longest / ratio } : { width: longest * ratio, height: longest }
 }
 
 // The loading tile's silhouette, for both its solid shape and the shimmer
 // over it, kept as one helper so the two layers can never drift apart: an
 // absolutely placed box the size of the whole image, set so the drawn
-// shape lands centred at its silhouetteSize. The image's empty margin
-// falls outside the shape's box, where the tile crops it.
+// shape lands centred, as a photo does, at its silhouetteSize. The
+// image's empty margin falls outside the shape's box, where the tile
+// crops it.
 export function skeletonShape(category: Category, subcategory?: string): CSSProperties {
   const bounds = silhouetteBounds[silhouetteKey(category, subcategory)] ?? { left: 0, top: 0, right: 1, bottom: 1, aspect: 1 }
-  const shape = silhouetteSize(bounds)
+  const shape = silhouetteSize(bounds, getImageScale(category, subcategory))
   const width = shape.width / (bounds.right - bounds.left)
   const height = shape.height / (bounds.bottom - bounds.top)
   const percent = (fraction: number) => `${(fraction * 100).toFixed(2)}%`

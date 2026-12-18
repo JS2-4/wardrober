@@ -112,7 +112,8 @@ export function ClosetTile({
             <ViewTransition name={`item-image-${item._id}`}>
               <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
                 {/* Scaled by its category's categoryImageScale, so every
-                    category's photos fill their squares alike. Only the
+                    category's photos fill their squares alike, at the size
+                    its loading tile's silhouette was drawn. Only the
                     image itself scales — the delete-affordance button below
                     stays at full tile size so its click target doesn't
                     shrink. Footwear
@@ -215,8 +216,9 @@ export function ClosetTile({
    upload / Convex save) — swapped out for the real tile automatically once
    the upload finishes and the query updates. No fill background (matches
    the background-removed real photos); the shimmer sweep is masked to the
-   actual garment silhouette traced from a reference photo, drawn the same
-   size for every category and type (skeletonShape in closetCatalog.ts).
+   actual garment silhouette traced from a reference photo, drawn at the
+   size the finished photo's piece will be (skeletonShape in
+   closetCatalog.ts), so it comes in where its placeholder was.
    The card's outline sweeps too (shimmer-ring in globals.css), in the
    same rhythm. Each shimmer's animation-delay matches the tile's entrance
    delay, so it starts right when the tile becomes visible instead of

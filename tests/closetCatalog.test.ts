@@ -1,12 +1,12 @@
 // The loading tile's silhouettes (app/closetCatalog.ts): measured right
-// from their files, and drawn one size for every category and type.
+// from their files, and drawn at the size the finished photo will be.
 import { readFileSync } from "node:fs"
 import { describe, expect, test } from "vitest"
 import { decodePng } from "../convex/lookImages"
 import {
-  SILHOUETTE_AREA,
-  SILHOUETTE_LONGEST,
+  PHOTO_FILL,
   categories,
+  getImageScale,
   silhouetteBounds,
   silhouetteKey,
   silhouetteSize,
@@ -50,20 +50,23 @@ describe("loading silhouettes", () => {
     expect(bounds.aspect).toBeCloseTo(image.width / image.height, 2)
   })
 
-  test("are one size to the eye: the same area, unless a long one reaches its longest", () => {
-    for (const [key, bounds] of Object.entries(silhouetteBounds)) {
-      const { width, height } = silhouetteSize(bounds)
-      const longest = Math.max(width, height)
-      expect(longest, key).toBeLessThanOrEqual(SILHOUETTE_LONGEST + 1e-9)
-      if (longest < SILHOUETTE_LONGEST - 1e-9) expect(Math.sqrt(width * height), key).toBeCloseTo(SILHOUETTE_AREA, 6)
-      else expect(Math.sqrt(width * height), key).toBeLessThanOrEqual(SILHOUETTE_AREA)
+  test("are as long as the finished photo's piece, in its own shape", () => {
+    for (const { category, subcategory } of shapes) {
+      const bounds = silhouetteBounds[silhouetteKey(category, subcategory)]
+      const { width, height } = silhouetteSize(bounds, getImageScale(category, subcategory))
+      const name = `${category} ${subcategory ?? ""}`
+      // A photo's piece is PHOTO_FILL of the photo, which the tile shows
+      // whole at its category's scale.
+      expect(Math.max(width, height), name).toBeCloseTo(PHOTO_FILL * getImageScale(category, subcategory), 6)
+      expect(width / height, name).toBeCloseTo(((bounds.right - bounds.left) * bounds.aspect) / (bounds.bottom - bounds.top), 6)
+      expect(Math.max(width, height), name).toBeLessThan(1)
     }
   })
 
   test("sit centred in the tile, whatever margin their image has", () => {
     for (const { category, subcategory } of shapes) {
       const bounds = silhouetteBounds[silhouetteKey(category, subcategory)]
-      const { width, height } = silhouetteSize(bounds)
+      const { width, height } = silhouetteSize(bounds, getImageScale(category, subcategory))
       const style = skeletonShape(category, subcategory)
       const box = {
         left: parseFloat(String(style.left)) / 100,
