@@ -3,7 +3,7 @@ import { ConvexError, v } from "convex/values"
 import { keyFromCode, ownerOf } from "./device"
 
 // The AI features (piece analysis, outfit scores, size-chart reading, photo
-// clean-up) are on for every device, a few uses a day for each but the
+// clean-up) are on for every device, a daily allowance for each but the
 // owner's (convex/aiBudget.ts), and run on the owner's Anthropic and
 // Cloudflare accounts. There used to be a passcode for them; what's left of
 // that here is the way to bring back the closet from before each device had

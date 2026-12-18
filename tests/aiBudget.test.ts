@@ -1,7 +1,7 @@
 // @vitest-environment node
-// The day's AI for visitors (convex/aiBudget.ts): a few uses for each device,
-// a few more for all of them together, none of it counted for the owner's
-// devices, and what's said when it's used up.
+// The day's AI for visitors (convex/aiBudget.ts): an allowance for each
+// device, a ceiling for all of them together, none of it counted for the
+// owner's devices, and what's said when it's used up.
 import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import schema from "../convex/schema"
@@ -12,8 +12,12 @@ import { encodePng } from "../convex/lookImages"
 const modules = import.meta.glob("../convex/**/*.*s")
 type T = ReturnType<typeof convexTest>
 
-// Visitors: not in AI_OWNER_CODES (setup.ts).
-const visitors = ["V", "W", "X", "Y", "Z", "E", "F", "G", "H"].map((letter) => letter.repeat(25))
+// Visitors: not in AI_OWNER_CODES (setup.ts). Enough of them to use up
+// every kind's total between them, and one more.
+const visitorCount = Math.max(
+  ...(["claude", "image"] as const).map((kind) => Math.ceil(AI_DAILY[kind].visitors / AI_DAILY[kind].device) + 1)
+)
+const visitors = Array.from({ length: visitorCount }, (_, i) => `V${String(i).padStart(24, "0")}`)
 const [V, W] = visitors
 const OWNER = "A".repeat(25)
 
@@ -49,7 +53,7 @@ describe("a day's AI", () => {
     await spend(t, W, "claude")
   })
 
-  test("all visitors together get a few more, and then nobody gets any", async () => {
+  test("all visitors together have a ceiling, and then nobody gets any", async () => {
     const t = convexTest(schema, modules)
     const perDevice = AI_DAILY.claude.device
     let spent = 0
@@ -62,7 +66,7 @@ describe("a day's AI", () => {
     // A refused use isn't counted.
     expect((await rows(t)).find((row) => row.owner === fresh)).toBeUndefined()
 
-    for (let i = 0; i < AI_DAILY.image.visitors; i++) await spend(t, visitors[i], "image")
+    for (let i = 0; i < AI_DAILY.image.visitors; i++) await spend(t, visitors[Math.floor(i / AI_DAILY.image.device)], "image")
     await expect(spend(t, fresh, "image")).rejects.toThrow(DEMO_LIMIT_REACHED)
   })
 

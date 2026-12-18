@@ -231,8 +231,9 @@ else's.
 - **AI.** Analysis, outfit scores and pictures, size-chart reading and photo
   clean-up are on for everyone, and run on your Anthropic, Google and
   Cloudflare accounts, so they're rationed by the day (`convex/aiBudget.ts`): each
-  visitor's device gets 10 Claude uses and 2 pictures, and all visitors
-  together 60 and 3, renewed at midnight UTC. Your own devices aren't
+  visitor's device gets 50 Claude uses and 10 pictures, and all visitors
+  together 500 and 50, renewed at midnight UTC: at most about $20 and $1.70
+  a day. Your own devices aren't
   counted once their recovery codes are set, comma-separated:
   `npx convex env set AI_OWNER_CODES "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"`. A
   monthly spend limit in the Anthropic console is a good backstop. Each

@@ -5,8 +5,9 @@ import { keyFromCode } from "./device"
 
 // The AI features run on the owner's Anthropic, Google and Cloudflare
 // accounts, and the site is public, so anyone passing through could run up
-// the bill. So AI is rationed by the day: each device gets a few uses, and
-// all visitors together a few more. A day is midnight to midnight UTC.
+// the bill. So AI is rationed by the day: each device gets a day's uses,
+// and all visitors together a ceiling on the day's total. A day is midnight
+// to midnight UTC.
 //
 // The owner's own devices have no limit: their recovery codes (SETTINGS →
 // RECOVERY CODE) go in a Convex setting, comma-separated, set once from the
@@ -19,12 +20,15 @@ export type AiKind = "claude" | "image"
 // A day's uses, for one visitor's device and for all of them together.
 export const AI_DAILY: Record<AiKind, { device: number; visitors: number }> = {
   // Claude: analysing a piece, the Add Item form's category check, rating
-  // an outfit, reading a size chart.
-  claude: { device: 10, visitors: 60 },
+  // an outfit, reading a size chart. A piece's analysis is well under a
+  // cent and an outfit's rating a few (convex/analyzeOutfit.ts), so
+  // visitors cost about $20 a day at the very most, if every use were a
+  // rating.
+  claude: { device: 50, visitors: 500 },
   // Pictures: ENHANCE PHOTOS on Nano Banana 3, about 3.4 cents each
   // (convex/enhance.ts), and outfit pictures on Cloudflare (paused). So
-  // visitors cost about 10 cents a day at most.
-  image: { device: 2, visitors: 3 },
+  // visitors cost about $1.70 a day at most.
+  image: { device: 10, visitors: 50 },
 }
 
 /** What a device that's used its share of today's AI is told. */
