@@ -3,7 +3,7 @@ import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
 import type { PendingUpload } from "./PendingUploadsContext"
-import { categoryDisplayName, getImageScale, getSkeletonImageScale, maskStyle } from "./closetCatalog"
+import { categoryDisplayName, getImageScale, skeletonShape } from "./closetCatalog"
 
 // The closet grid's two kinds of tile: a piece, with its photo, name,
 // heart and ••• menu, and the loading tile that holds a new piece's place
@@ -111,12 +111,11 @@ export function ClosetTile({
           {photoUrl ? (
             <ViewTransition name={`item-image-${item._id}`}>
               <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
-                {/* Scaled by the same categoryImageScale used for this
-                    category's loading skeleton, so the real photo never
-                    visually "pops" bigger/smaller than the skeleton it
-                    replaces once it finishes loading. Only the image itself
-                    scales — the delete-affordance button below stays at full
-                    tile size so its click target doesn't shrink. Footwear
+                {/* Scaled by its category's categoryImageScale, so every
+                    category's photos fill their squares alike. Only the
+                    image itself scales — the delete-affordance button below
+                    stays at full tile size so its click target doesn't
+                    shrink. Footwear
                     additionally gets a horizontal flip (scaleX(-1)) when
                     needsFlip was set by the AI analysis, so every shoe in the
                     closet reads as pointing right regardless of which way it
@@ -216,16 +215,13 @@ export function ClosetTile({
    upload / Convex save) — swapped out for the real tile automatically once
    the upload finishes and the query updates. No fill background (matches
    the background-removed real photos); the shimmer sweep is masked to the
-   actual garment silhouette traced from a reference photo, filling the
-   tile the same way a real photo does via object-contain. The shimmer's
-   own animation-delay matches the tile's entrance delay, so it starts
-   right when the tile becomes visible instead of already being mid-cycle
-   from animating (invisibly) during the fade-in wait. The border shimmer
-   that used to run on the image wrapper (animate-shimmer-border, still in
-   globals.css) is gone: the border now belongs to the card frame that
-   wraps the whole tile, caption included, so sweeping it would animate the
-   entire tile outline rather than the picture's. The silhouette shimmer
-   inside carries the loading state on its own.
+   actual garment silhouette traced from a reference photo, drawn the same
+   size for every category and type (skeletonShape in closetCatalog.ts).
+   The card's outline sweeps too (shimmer-ring in globals.css), in the
+   same rhythm. Each shimmer's animation-delay matches the tile's entrance
+   delay, so it starts right when the tile becomes visible instead of
+   already being mid-cycle from animating (invisibly) during the fade-in
+   wait.
 
    Each pending upload's entrance delay (pending.revealDelayMs) is computed
    once, at creation time, in handleAddItem — not recomputed here from
@@ -236,10 +232,7 @@ export function ClosetTile({
    future render, including renders caused by this whole grid remounting
    when you switch category tabs or navigate away and back. */
 export function LoadingTile({ pending }: { pending: PendingUpload }) {
-  // Skeleton-specific lookup, NOT getImageScale — for most categories it
-  // returns the identical number, but PANTS is pinned to its pre-bump size
-  // so only the real photos scaled up (see skeletonImageScaleOverride).
-  const scale = getSkeletonImageScale(pending.category, pending.subcategory)
+  const shape = skeletonShape(pending.category, pending.subcategory)
   const shimmerDelay = pending.revealed ? "0ms" : `${pending.revealDelayMs}ms`
   return (
     <div
@@ -248,17 +241,10 @@ export function LoadingTile({ pending }: { pending: PendingUpload }) {
       }`}
       style={pending.revealed ? undefined : { animationDelay: `${pending.revealDelayMs}ms` }}
     >
-      <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
-        <div className="relative h-full w-full" style={{ transform: `scale(${scale})` }}>
-          <div
-            className="absolute inset-0 bg-neutral-200 dark:bg-neutral-700"
-            style={maskStyle(pending.category, pending.subcategory)}
-          />
-          <div
-            className="animate-shimmer absolute inset-0"
-            style={{ ...maskStyle(pending.category, pending.subcategory), animationDelay: shimmerDelay }}
-          />
-        </div>
+      <span aria-hidden className="shimmer-ring" style={{ animationDelay: shimmerDelay }} />
+      <div className="relative aspect-square w-full overflow-hidden">
+        <div className="bg-neutral-200 dark:bg-neutral-700" style={shape} />
+        <div className="animate-shimmer" style={{ ...shape, animationDelay: shimmerDelay }} />
       </div>
       {pending.name ? (
         <span className="mt-3 truncate text-xs tracking-widest uppercase text-black/40 dark:text-white/40">

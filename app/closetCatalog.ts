@@ -2,6 +2,8 @@
 // types, what each is called, and the template shapes and sizes their
 // photos and loading tiles are drawn at.
 
+import type { CSSProperties } from "react"
+
 export type Category = "SHIRTS" | "PANTS" | "SHOES" | "OUTERWEAR" | "ACCESSORIES"
 
 // In the order every menu lists them: outer layer first, then down the body
@@ -113,20 +115,15 @@ export const fallbackIconPaths: Partial<Record<Category, string[]>> = {
 }
 
 // Per-category size correction for the REAL uploaded photo (the grid
-// tile's img wrapper further down). By default the loading skeleton's
-// silhouette reads the very same number, so a photo can't visually "pop"
-// bigger or smaller than the skeleton it replaces — but that sharing is no
-// longer unconditional: skeletonImageScaleOverride below can pin the
-// skeleton to a different value per category, and PANTS now does exactly
-// that. Anything NOT listed there still shares these numbers with its
-// skeleton, so this stays the single knob for most categories.
+// tile's img wrapper further down). The loading tile's silhouettes don't
+// use it: they're sized by their drawn shape, one size for all (see
+// skeletonShape below).
 //
-// mask-size: contain (and, for real photos, object-contain) already fits
-// each silhouette/photo to the tile along its own constraining axis at
-// scale 1, so this scale number roughly doubles as "% of the tile's
-// usable area" — but only roughly: every source image (template PNG or
-// real photo) has its own amount of built-in empty margin around the
-// actual garment, so the same scale value doesn't read as the same
+// object-contain already fits each photo to the tile along its own
+// constraining axis at scale 1, so this scale number roughly doubles as
+// "% of the tile's usable area" — but only roughly: every photo has its
+// own amount of built-in empty margin around the actual garment, so the
+// same scale value doesn't read as the same
 // visual fullness across different shapes. These values are tuned to
 // approximately hit this target guide (given as a % of the tile's usable
 // area for the real garment photo):
@@ -141,8 +138,7 @@ export const fallbackIconPaths: Partial<Record<Category, string[]>> = {
 // as too small in their squares — OUTERWEAR, which had no entry and so
 // showed at 1, included. A photo's garment fills 80.6% of the picture
 // (cropToContent in app/photoProcessing.worker.ts pads 12% all round), so a
-// scale up to about 1.24 only crops away empty margin. The skeletons stay at
-// the old numbers (see skeletonImageScaleOverride below).
+// scale up to about 1.24 only crops away empty margin.
 export const categoryImageScale: Partial<Record<Category, number>> = {
   SHIRTS: 0.9,
   // Was 0.9, called the ceiling in the second pass; raised with the rest.
@@ -174,8 +170,7 @@ export const categoryImageScaleBySubcategory: Partial<Record<Category, Partial<R
 
 // Looks up the (category, subcategory) pair's scale, falling back to the
 // category-wide default, then to 1 (uncorrected) if the category has no
-// entry either. This is the REAL PHOTO scale — the skeleton goes through
-// getSkeletonImageScale below, which usually defers right back to this.
+// entry either. This is the REAL PHOTO scale.
 // `category: string` for the same reason as categoryDisplayName above: the
 // caller in the tile grid passes item.category from the database. The existing
 // `?? 1` is the right behaviour for an unrecognised category, so nothing about
@@ -185,57 +180,6 @@ export function getImageScale(category: string, subcategory?: string): number {
   const key = category as Category
   const override = subcategory ? categoryImageScaleBySubcategory[key]?.[subcategory] : undefined
   return override ?? categoryImageScale[key] ?? 1
-}
-
-// Skeleton-only scale overrides — the deliberate exception to the
-// "skeleton and photo always share one number" rule described above.
-//
-// PANTS' photo scale was raised (0.8 -> 0.9, and SHORTS 0.65 -> 0.73)
-// because the actual garment photos were reading too small in the tile.
-// The silhouette templates those skeletons are masked from don't have the
-// same problem — they're drawn with much less built-in empty margin than a
-// real photo has, so at 0.9 the skeleton looked oversized rather than
-// merely bigger. These entries hold the skeleton at the pre-bump values so
-// only the real images grew.
-//
-// Consequence worth knowing: for PANTS the skeleton and the photo now
-// render at different sizes on purpose, so a pants tile DOES visibly step
-// up in size the moment its photo finishes uploading. That's accepted here
-// rather than a bug to fix. Every category absent from these two maps still
-// shares one number with its skeleton and still can't pop.
-//
-// The third pass (see categoryImageScale) pinned every category's skeleton
-// at the number it had before, for the same reason: the photos have more
-// empty margin than the templates, so the bigger photos now land closer to
-// their skeletons' size, not further from it.
-export const skeletonImageScaleOverride: Partial<Record<Category, number>> = {
-  SHIRTS: 0.8,
-  PANTS: 0.8,
-  SHOES: 0.75,
-  OUTERWEAR: 1,
-  ACCESSORIES: 0.68,
-}
-
-export const skeletonImageScaleOverrideBySubcategory: Partial<
-  Record<Category, Partial<Record<string, number>>>
-> = {
-  PANTS: { SHORTS: 0.65 },
-}
-
-// Same specificity ladder as getImageScale — exact (category, subcategory)
-// first, then category-wide — except each rung looks in the skeleton
-// override maps. Only if BOTH miss does it fall through to the photo scale,
-// which is what keeps every un-overridden category sharing one number.
-export function getSkeletonImageScale(category: Category, subcategory?: string): number {
-  const subOverride = subcategory
-    ? skeletonImageScaleOverrideBySubcategory[category]?.[subcategory]
-    : undefined
-  if (subOverride !== undefined) return subOverride
-
-  const categoryOverride = skeletonImageScaleOverride[category]
-  if (categoryOverride !== undefined) return categoryOverride
-
-  return getImageScale(category, subcategory)
 }
 
 // Falls through three levels of specificity: the exact (category,
@@ -259,19 +203,85 @@ export function categoryIconMaskUrl(category: Category, subcategory?: string): s
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
-// Shared mask styling for both the solid base shape and the shimmer overlay
-// in the skeleton tile — kept as one helper so the two layers can never
-// drift out of sync with each other.
-export function maskStyle(category: Category, subcategory?: string): React.CSSProperties {
+// Where each silhouette is drawn inside its image: the box around its
+// opaque pixels (alpha over 64) as fractions of the image's width and
+// height, and the image's width over its height. Measured from the files
+// in public/ (and the fallback shape's paths, in its 100 x 100 box). A file
+// swapped for another needs measuring again; tests/closetCatalog.test.ts
+// checks that every silhouette has an entry.
+type SilhouetteBounds = { left: number; top: number; right: number; bottom: number; aspect: number }
+export const silhouetteBounds: Record<string, SilhouetteBounds> = {
+  "/category-icons/outerwear.png": { left: 0.003, top: 0.1, right: 0.997, bottom: 0.9, aspect: 1 },
+  "/category-icons/pants.png": { left: 0.099, top: 0, right: 0.901, bottom: 0.998, aspect: 0.731 },
+  "/category-icons/shirts.png": { left: 0.004, top: 0.1, right: 0.996, bottom: 0.9, aspect: 1.05 },
+  "/category-icons/shoes.png": { left: 0.037, top: 0.1, right: 0.954, bottom: 0.9, aspect: 1.505 },
+  "/subcategory-templates/accessories-bags.png": { left: 0.024, top: 0.013, right: 0.964, bottom: 0.983, aspect: 0.46 },
+  "/subcategory-templates/accessories-belts.png": { left: 0.009, top: 0.093, right: 0.991, bottom: 0.907, aspect: 2.035 },
+  "/subcategory-templates/accessories-fragrances.png": { left: 0.089, top: 0.014, right: 0.911, bottom: 0.989, aspect: 0.511 },
+  "/subcategory-templates/accessories-hats.png": { left: 0.095, top: 0.095, right: 0.905, bottom: 0.905, aspect: 1.062 },
+  "/subcategory-templates/accessories-jewelry.png": { left: 0.136, top: 0, right: 0.881, bottom: 0.86, aspect: 0.835 },
+  "/subcategory-templates/accessories-sunglasses.png": { left: 0.092, top: 0.092, right: 0.908, bottom: 0.908, aspect: 3.18 },
+  "/subcategory-templates/outerwear-coats.png": { left: 0.044, top: 0.007, right: 0.956, bottom: 0.959, aspect: 0.709 },
+  "/subcategory-templates/outerwear-hoodies.png": { left: 0.094, top: 0.083, right: 0.906, bottom: 0.914, aspect: 0.883 },
+  "/subcategory-templates/outerwear-vests.png": { left: 0.009, top: 0.036, right: 0.991, bottom: 0.993, aspect: 0.777 },
+  "/subcategory-templates/pants-shorts.png": { left: 0.009, top: 0.051, right: 0.991, bottom: 0.949, aspect: 1 },
+  "/subcategory-templates/shirts-button-up.png": { left: 0.016, top: 0.091, right: 0.984, bottom: 0.909, aspect: 0.914 },
+  "/subcategory-templates/shirts-long-sleeve.png": { left: 0.095, top: 0.091, right: 0.922, bottom: 0.882, aspect: 1.436 },
+  "/subcategory-templates/shoes-boots.png": { left: 0.096, top: 0.096, right: 0.904, bottom: 0.904, aspect: 1.025 },
+  "/subcategory-templates/shoes-sandals.png": { left: 0.009, top: 0.093, right: 0.991, bottom: 0.907, aspect: 2.035 },
+  "/subcategory-templates/shoes-slides.png": { left: 0.045, top: 0.089, right: 0.955, bottom: 0.911, aspect: 2.536 },
+  "/subcategory-templates/shoes-sneakers.png": { left: 0.126, top: 0.35, right: 0.874, bottom: 0.656, aspect: 1 },
+  "fallback:ACCESSORIES": { left: 0.04, top: 0.26, right: 0.96, bottom: 0.63, aspect: 1 },
+}
+
+/** The key a silhouette's bounds are under: its file, or its fallback shape. */
+export function silhouetteKey(category: Category, subcategory?: string): string {
+  const template = subcategory ? getSubcategoryTemplateImage(category, subcategory) : null
+  return template ?? categoryIconSrc[category] ?? `fallback:${category}`
+}
+
+// How big a loading tile's silhouette is drawn, as a fraction of the
+// tile's picture square: one size for every category, to the eye. Each is
+// fitted by its drawn shape, not by its image's margins (which differ from
+// file to file), and by area rather than by its longest side: a compact
+// shape (a hat, a hoodie, boots) has SILHOUETTE_AREA as the side of a
+// square of the same area, and a long one (a belt, sneakers, pants) grows
+// along its length to match, up to SILHOUETTE_LONGEST. Matching long sides
+// instead makes the compact shapes look much bigger than the long ones.
+export const SILHOUETTE_AREA = 0.62
+export const SILHOUETTE_LONGEST = 0.8
+
+/** The drawn shape's width and height on the tile, as fractions of it. */
+export function silhouetteSize(bounds: SilhouetteBounds): { width: number; height: number } {
+  const ratio = ((bounds.right - bounds.left) * bounds.aspect) / (bounds.bottom - bounds.top)
+  const [width, height] = ratio >= 1 ? [1, 1 / ratio] : [ratio, 1]
+  const longest = Math.min(SILHOUETTE_LONGEST, SILHOUETTE_AREA / Math.sqrt(width * height))
+  return { width: width * longest, height: height * longest }
+}
+
+// The loading tile's silhouette, for both its solid shape and the shimmer
+// over it, kept as one helper so the two layers can never drift apart: an
+// absolutely placed box the size of the whole image, set so the drawn
+// shape lands centred at its silhouetteSize. The image's empty margin
+// falls outside the shape's box, where the tile crops it.
+export function skeletonShape(category: Category, subcategory?: string): CSSProperties {
+  const bounds = silhouetteBounds[silhouetteKey(category, subcategory)] ?? { left: 0, top: 0, right: 1, bottom: 1, aspect: 1 }
+  const shape = silhouetteSize(bounds)
+  const width = shape.width / (bounds.right - bounds.left)
+  const height = shape.height / (bounds.bottom - bounds.top)
+  const percent = (fraction: number) => `${(fraction * 100).toFixed(2)}%`
   const url = categoryIconMaskUrl(category, subcategory)
   return {
+    position: "absolute",
+    left: percent((1 - shape.width) / 2 - bounds.left * width),
+    top: percent((1 - shape.height) / 2 - bounds.top * height),
+    width: percent(width),
+    height: percent(height),
     WebkitMaskImage: url,
     maskImage: url,
     WebkitMaskRepeat: "no-repeat",
     maskRepeat: "no-repeat",
-    WebkitMaskSize: "contain",
-    maskSize: "contain",
-    WebkitMaskPosition: "center",
-    maskPosition: "center",
+    WebkitMaskSize: "100% 100%",
+    maskSize: "100% 100%",
   }
 }

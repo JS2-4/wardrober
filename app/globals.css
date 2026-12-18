@@ -312,15 +312,11 @@ main {
   filter: brightness(0.8) drop-shadow(0 0 0.6px rgba(255, 255, 255, 0.4)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.7));
 }
 
-/* Shared by both the icon silhouette shimmer and the border shimmer below
+/* Shared by both the icon silhouette shimmer and the outline shimmer below
    — same keyframe, same duration/easing, same animation-delay applied at
-   the call site in app/page.tsx — so the two read as one cohesive sweep
-   moving left to right together instead of two independently-timed
-   effects. Only a single background-position value is set here on
-   purpose: when a class has more than one background layer (the border
-   class does — see below), the CSS spec repeats a too-short
-   background-position list across every layer, so this same keyframe
-   drives all of them without needing a border-specific variant.
+   the call site in app/closetTiles.tsx — so the two read as one cohesive
+   sweep moving left to right together instead of two independently-timed
+   effects.
 
    Direction note: with background-size wider than the element (250%),
    background-position works like a viewport sliding over an oversized
@@ -362,56 +358,50 @@ main {
   );
 }
 
-/* Left-to-right shimmer on the pending-upload skeleton tile's border,
-   grayscale/monochrome to match the silhouette shimmer above rather than
-   a colored effect. The technique: two stacked backgrounds on the same
-   element, one solid (clipped to the padding-box, i.e. only the inside)
-   and one a wide gradient (clipped to the border-box, i.e. including the
-   border itself). Since the two clip regions don't overlap, the
-   border-box gradient only ever shows through the border ring. Animating
-   that gradient layer's background-position — with the same shimmerSweep
-   keyframe, duration, and animation-delay as .animate-shimmer — makes the
-   two sweeps move in identical rhythm. border-color is set to transparent
-   so the real border-width shows the gradient layer instead of a flat
-   color. The solid inner layer uses --background, so its own position
-   shifting (harmless — repeating a solid color) doesn't show; only the
-   border-box gradient layer's motion is visible. This still replaces the
-   border-neutral-200/dark:border-neutral-800 utility classes also present
-   on the same element in app/page.tsx — background-clip layering fully
-   overrides plain border-color, so those classes are harmless to leave in
-   place. Unlike the old colored version, this needs an explicit .dark
-   variant since the shimmer tones themselves (not just alpha over
-   --background) need to flip for the dark border to read correctly. */
-.animate-shimmer-border {
-  border-color: transparent;
-  background-image:
-    linear-gradient(var(--background), var(--background)),
-    linear-gradient(
-      90deg,
-      #e5e5e5 0%,
-      #e5e5e5 35%,
-      #a3a3a3 50%,
-      #e5e5e5 65%,
-      #e5e5e5 100%
-    );
-  background-origin: padding-box, border-box;
-  background-clip: padding-box, border-box;
-  background-size: 100% 100%, 250% 100%;
-  background-position: 0 0, 150% 0;
+/* The loading tile's outline, sweeping in the same rhythm as the shape
+   inside it (same keyframe, duration and animation-delay as
+   .animate-shimmer). A ring laid over the card's own 1px border: the
+   gradient fills the whole box, and the two masks, one the box and one
+   its content box (inside the 1px padding), cancel out everywhere but the
+   ring. So the card keeps its own background (tile-spotlight is a
+   background-image) and border, and only a highlight band travels round
+   the outline. Its band is clear at the edges, so the card's border shows
+   as it is between sweeps. */
+.shimmer-ring {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background-image: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0) 35%,
+    rgba(0, 0, 0, 0.35) 50%,
+    rgba(0, 0, 0, 0) 65%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  background-size: 250% 100%;
   animation: shimmerSweep 2.6s ease-in-out infinite;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
 
-.dark .animate-shimmer-border {
-  background-image:
-    linear-gradient(var(--background), var(--background)),
-    linear-gradient(
-      90deg,
-      #262626 0%,
-      #262626 35%,
-      #525252 50%,
-      #262626 65%,
-      #262626 100%
-    );
+.dark .shimmer-ring {
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0) 35%,
+    rgba(255, 255, 255, 0.4) 50%,
+    rgba(255, 255, 255, 0) 65%,
+    rgba(255, 255, 255, 0) 100%
+  );
 }
 /* A dialog arriving. Scales up from its own centre rather than rising from
    below, which is what every other modal in this app does — the closet's ADD
