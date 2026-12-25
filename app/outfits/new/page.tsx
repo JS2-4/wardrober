@@ -16,6 +16,7 @@ import { HeaderActionButton, TickIcon } from "@/components/HeaderActionButton"
 import { ShuffleIcon, SlidersIcon } from "@/components/icons"
 import { storedSetting } from "@/contexts/storedSetting"
 import { GuidedShufflePanel } from "./GuidedShuffle"
+import { byRank, typeRank } from "../../closetSort"
 import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit, tagsOf, type ShufflePreferences } from "./shuffle"
 
 // BUILD OUTFIT. Every part of an outfit has its own slider, so there's no
@@ -146,6 +147,15 @@ const ROWS: Row[] = [
     multi: true,
   },
 ]
+
+// What a row's slider offers, by type in the order the closet's TYPE filter
+// lists them (LONG PANTS, then SHORTS; JACKETS, VESTS, COATS), and in the
+// order they were added within each, as the slider always had them.
+function choicesOf(row: Row, items: Item[]): Item[] {
+  return items
+    .filter(row.holds)
+    .sort((a, b) => byRank(typeRank(a.category, a.subcategory), typeRank(b.category, b.subcategory)))
+}
 
 // The row a part of the drawing belongs to.
 const rowOfPart = (part: ModelPart): RowKey => ROWS.find((row) => row.parts.includes(part))!.key
@@ -355,7 +365,7 @@ export default function NewOutfitPage() {
   }, [lit])
 
   const rows = ROWS.map((row) => {
-    const choices = (items ?? []).filter(row.holds)
+    const choices = choicesOf(row, items ?? [])
     const entries: SliderEntry[] = [
       {
         key: "none",
@@ -442,7 +452,7 @@ export default function NewOutfitPage() {
     if (result.accessories) {
       const ids = result.accessories as Id<"items">[]
       setAccessoryPicks(ids)
-      const choices = items.filter(ROWS.find((row) => row.key === "accessories")!.holds)
+      const choices = choicesOf(ROWS.find((row) => row.key === "accessories")!, items)
       setAccessoryFrame(ids.length > 0 ? 1 + choices.findIndex((item) => item._id === ids[0]) : 0)
     }
     setShuffled(result.shuffled as RowKey[])
