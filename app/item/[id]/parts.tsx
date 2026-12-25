@@ -168,10 +168,11 @@ export function PieceTile({ piece, named = false }: { piece: ClosetPiece; named?
 }
 
 // One line of a PIECE DETAILS list: what it is on the left, the value on
-// the right.
+// the right. All in capitals, like the lists' headings, a size smaller so
+// they don't shout.
 export function DetailRow({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-6 border-b border-black/10 py-3.5 text-[14px] lg:py-[15px] lg:text-[15px] dark:border-white/10">
+    <div className="flex items-baseline justify-between gap-6 border-b border-black/10 py-3.5 text-[13px] uppercase tracking-[0.08em] lg:py-[15px] lg:text-[14px] dark:border-white/10">
       <dt className="shrink-0 text-black/50 dark:text-white/50">{label}</dt>
       <dd className="min-w-0 text-right">{value}</dd>
     </div>
