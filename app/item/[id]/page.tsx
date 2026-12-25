@@ -14,6 +14,7 @@ import { isFragrance, WHEN_TO_APPLY_CATEGORIES, FragrancePanel } from "./fragran
 import { type PhotoSide, PhotoVersionControls, editField, editPillOn, editPillOff, EditSwitch, PieceTile, DetailRow, detailsHeading, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
 import { DETAILS_TABS, subscribeToHash, currentHash, showDetails, hideDetails } from "./detailsNav"
 import { Tips } from "@/components/Tips"
+import { AddIcon } from "@/components/icons"
 
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up — lives in app/photoPipeline.ts, shared with
@@ -42,6 +43,9 @@ const MAX_SCALE = 1
 const PAD_X = 55
 const PAD_Y = 24 + 64
 const GAP = 60
+// The photo card's share of the two columns' width, as the PIECE DETAILS
+// mockup has it: a little wider than the details beside it.
+const CARD_SHARE = 0.55
 
 function subscribeToResize(onChange: () => void): () => void {
   window.addEventListener("resize", onChange)
@@ -87,15 +91,15 @@ function ItemDetailPageContent() {
   )
   const canvasWidth = Math.min(DESIGN_WIDTH, width / scale)
   const canvasHeight = Math.max(DESIGN_HEIGHT - HEADER_HEIGHT, Math.floor((height - HEADER_HEIGHT) / scale))
-  // The photo card fills its column. Given more height than the design has,
-  // it's never much taller than wide; in a narrow window it keeps the
-  // design's height, for the details beside it, and is taller than wide.
+  // The photo card: square where the window allows, up to CARD_SHARE of
+  // the columns' width. Given more height than the design has, it grows to
+  // that width; in a narrow window it keeps the design's height, for the
+  // details beside it, and is taller than wide.
+  const columns = canvasWidth - 2 * PAD_X - GAP
   const cardHeight = Math.round(
-    Math.min(
-      canvasHeight - PAD_Y,
-      Math.max(((canvasWidth - 2 * PAD_X - GAP) / 2) * 1.06, DESIGN_HEIGHT - HEADER_HEIGHT - PAD_Y)
-    )
+    Math.min(canvasHeight - PAD_Y, Math.max(columns * CARD_SHARE, DESIGN_HEIGHT - HEADER_HEIGHT - PAD_Y))
   )
+  const cardWidth = Math.round(Math.min(cardHeight, columns * CARD_SHARE))
 
   // PIECE DETAILS, when open, and on which tab.
   const hash = useSyncExternalStore(subscribeToHash, currentHash, () => "")
@@ -215,9 +219,12 @@ function ItemDetailPageContent() {
 
   // The chips under the name: the silhouette, a phrase at a time, then the
   // material.
-  const chips = item
-    ? [...(item.silhouette ?? "").split(","), item.material ?? ""].map((part) => part.trim()).filter(Boolean)
-    : []
+  // The silhouette, a phrase at a time, and the material: chips on a phone.
+  // A wide screen has the material after the colour instead (see the
+  // mockup), so its chip is the last, and phone-only.
+  const silhouetteChips = item ? (item.silhouette ?? "").split(",").map((part) => part.trim()).filter(Boolean) : []
+  const material = item?.material?.trim() || null
+  const chips = material ? [...silhouetteChips, material] : silhouetteChips
 
   // STYLE WITH → From your wardrobe: the closet's other kinds of piece in any
   // of this one's complementary colours. The strongest pairings come first,
@@ -374,6 +381,32 @@ function ItemDetailPageContent() {
       setIsAnalyzing(false)
     }
   }
+
+  // The actions on a wide screen: BUILD OUTFIT and ANALYTICS side by side,
+  // under the name and colours, as the PIECE DETAILS mockup has them. A phone
+  // has them at the foot of the page.
+  const wideActions = item && (
+    <div className="hidden lg:mt-[24px] lg:grid lg:grid-cols-2 lg:gap-[15px]">
+      {inBuilder && (
+        <Link
+          href={`/outfits/new?with=${id}`}
+          aria-label="BUILD OUTFIT WITH THIS PIECE"
+          className="flex h-[48px] items-center justify-center gap-[10px] rounded-[7px] bg-black text-[13px] tracking-[0.26em] text-white transition-opacity hover:opacity-90 dark:bg-[#e9e8e3] dark:text-black"
+        >
+          <AddIcon className="h-[18px] w-[18px]" />
+          BUILD OUTFIT
+        </Link>
+      )}
+      <button
+        type="button"
+        onClick={() => showDetails("analytics")}
+        className="flex h-[48px] items-center justify-center gap-[10px] rounded-[7px] border border-black/20 text-[13px] tracking-[0.26em] transition-colors hover:border-black/45 dark:border-white/25 dark:hover:border-white/50"
+      >
+        <BarsIcon className="h-[17px] w-[17px]" />
+        ANALYTICS
+      </button>
+    </div>
+  )
 
   const analyzeErrorAt = (at: AnalyzeSpot) =>
     analyzeError?.at === at && (
@@ -534,6 +567,7 @@ function ItemDetailPageContent() {
           "--canvas-width": `${canvasWidth}px`,
           "--canvas-height": `${canvasHeight}px`,
           "--card-height": `${cardHeight}px`,
+          "--card-width": `${cardWidth}px`,
           "--scale": scale,
         } as CSSProperties
       }
@@ -644,7 +678,7 @@ function ItemDetailPageContent() {
               height above it and two thirds below, which reads as centred
               under the header without floating away from it. */}
           <div aria-hidden className="hidden lg:block lg:flex-1" />
-          <div className="lg:grid lg:grid-cols-2 lg:gap-x-[60px]">
+          <div className="lg:grid lg:grid-cols-[var(--card-width)_minmax(0,1fr)] lg:gap-x-[60px]">
             {/* The photos: front, and back when there is one (the other way
                 round if the back's been put first), one at a time.
                 The bars at the bottom switch between them, and so does a
@@ -673,21 +707,25 @@ function ItemDetailPageContent() {
                 photos.map((photo, index) => {
                   const image = (
                     <div
-                      className={`absolute inset-0 flex items-center justify-center px-[12%] pb-[12%] pt-[2%] transition-opacity duration-300 lg:p-[12%] ${
-                        index === shownPhoto ? "opacity-100" : "pointer-events-none opacity-0"
-                      }`}
+                      className={`absolute inset-0 flex items-center justify-center px-[12%] pb-[12%] pt-[2%] transition-opacity duration-300 lg:p-[3%] ${
+                        photos.length > 1 ? "lg:pb-[8%]" : ""
+                      } ${index === shownPhoto ? "opacity-100" : "pointer-events-none opacity-0"}`}
                     >
                       {/* Footwear gets a horizontal flip when needsFlip was set
                           by the AI analysis, so every shoe reads as pointing
                           right — the same flip as its closet tile. */}
-                      {/* 10% over the space it's given: only its own
-                          transparent margin (12% all round, from
-                          cropToContent) goes past it. */}
+                      {/* 10% over the space it's given on a phone, so only
+                          its own transparent margin (12% all round, from
+                          cropToContent) goes past it. On a wide screen 24%
+                          over (1 / 0.806), so the piece itself fills the
+                          card to within 3% of its edges, as big as the
+                          mockup has it, and stays above the bars when there
+                          are two photos. */}
                       <img
                         src={photo.url}
                         alt={`${item?.name ?? item?.code ?? "Item"}${photo.side === "back" ? " (back)" : ""}`}
                         draggable={false}
-                        className="h-full w-full scale-110 object-contain"
+                        className="h-full w-full scale-110 object-contain lg:scale-[1.24]"
                         style={photo.side === "front" && item?.needsFlip ? { transform: "scaleX(-1)" } : undefined}
                       />
                     </div>
@@ -764,7 +802,9 @@ function ItemDetailPageContent() {
                     // A fragrance's notes, performance and when to wear it, in
                     // place of the garment's chips and colours, none of which
                     // describe a scent.
-                    <div className="mt-7 lg:mt-[26px]">
+                    <div className="mt-7 lg:mt-0">
+                      {wideActions}
+                      <div className="lg:mt-[30px]" />
                       <FragrancePanel
                         notes={item.fragranceNotes}
                         projection={item.projection}
@@ -788,14 +828,21 @@ function ItemDetailPageContent() {
                       <>
                         {/* Silhouette, a phrase at a time, then material: "wide,
                             full length" and "denim" read WIDE · FULL LENGTH ·
-                            DENIM. Pills on a phone, as its mockup has them.
+                            DENIM. Pills on a phone, as its mockup has them; a
+                            wide screen has the material after the colour.
                             Until it's analyzed, the button to do that. */}
                         {chips.length > 0 ? (
-                          <div className="mt-5 flex flex-wrap gap-2 lg:mt-[22px] lg:gap-[12px]">
+                          <div
+                            className={`mt-5 flex flex-wrap gap-2 lg:mt-[22px] lg:gap-[12px] ${
+                              silhouetteChips.length === 0 ? "lg:hidden" : ""
+                            }`}
+                          >
                             {chips.map((chip, index) => (
                               <span
                                 key={index}
-                                className="rounded-full border border-black/20 px-3.5 py-[7px] text-[10.5px] uppercase tracking-[0.1em] text-black/80 lg:rounded-[8px] lg:border-black/15 lg:bg-black/[0.03] lg:px-[22px] lg:py-[10px] lg:text-[12px] lg:tracking-[0.12em] dark:border-white/25 dark:text-white/85 dark:lg:border-white/15 dark:lg:bg-white/[0.05]"
+                                className={`rounded-full border border-black/20 px-3.5 py-[7px] text-[10.5px] uppercase tracking-[0.1em] text-black/80 lg:rounded-[8px] lg:border-black/15 lg:bg-black/[0.03] lg:px-[22px] lg:py-[10px] lg:text-[12px] lg:tracking-[0.12em] dark:border-white/25 dark:text-white/85 dark:lg:border-white/15 dark:lg:bg-white/[0.05] ${
+                                  index >= silhouetteChips.length ? "lg:hidden" : ""
+                                }`}
                               >
                                 {chip}
                               </span>
@@ -843,8 +890,9 @@ function ItemDetailPageContent() {
                           </div>
                         )}
 
-                        {/* A wide screen's: the piece's colours in words. */}
-                        {displayColors.length > 0 && (
+                        {/* A wide screen's: the piece's colours in words, then
+                            its material: Black · Leather. */}
+                        {(displayColors.length > 0 || material) && (
                           <div className="hidden text-black/65 lg:mt-[16px] lg:flex lg:flex-wrap lg:items-center lg:gap-x-[18px] lg:gap-y-[8px] lg:text-[14px] dark:text-white/65">
                             {displayColors.map((color, index) => (
                               <span key={index} className="flex items-center gap-[9px]">
@@ -856,12 +904,16 @@ function ItemDetailPageContent() {
                                   }}
                                 />
                                 {colorWords(color.name, index === 0 ? item.colorShade : undefined)}
+                                {material && index === displayColors.length - 1 && ` · ${titleCase(material)}`}
                               </span>
                             ))}
+                            {material && displayColors.length === 0 && <span>{titleCase(material)}</span>}
                           </div>
                         )}
 
-                        <hr className="mt-7 border-black/10 lg:mt-[26px] dark:border-white/10" />
+                        {wideActions}
+
+                        <hr className="mt-7 border-black/10 lg:mt-[30px] dark:border-white/10" />
 
                         {/* What to wear it with: on a wide screen the colours
                             that suit it and then the pieces in the closet in
@@ -915,7 +967,7 @@ function ItemDetailPageContent() {
                                   {wardrobePairs.length > 0 ? (
                                     <div className="mt-4 grid grid-cols-4 gap-2.5 lg:mt-[12px] lg:gap-[15px]">
                                       {wardrobePairs.slice(0, 4).map((piece) => (
-                                        <PieceTile key={piece._id} piece={piece} />
+                                        <PieceTile key={piece._id} piece={piece} named="wide" />
                                       ))}
                                     </div>
                                   ) : (
@@ -936,31 +988,28 @@ function ItemDetailPageContent() {
                     )
                   )}
 
-                  {/* The actions: at the foot of the column on a wide screen,
-                      under the rest on a phone. */}
-                  <div className="mt-8 flex flex-col lg:mt-auto lg:pt-[28px]">
+                  {/* The actions, on a phone: under the rest. A wide screen has
+                      them under the name and colours (wideActions). */}
+                  <div className="mt-8 flex flex-col lg:hidden">
                     {item && inBuilder && (
                       <Link
                         href={`/outfits/new?with=${id}`}
                         aria-label="BUILD OUTFIT WITH THIS PIECE"
-                        className="relative flex h-12 w-full items-center justify-center rounded-full bg-black text-[12px] tracking-[0.25em] text-white transition-opacity hover:opacity-90 lg:h-[52px] lg:rounded-[7px] lg:text-[14px] lg:tracking-[0.28em] dark:bg-[#e9e8e3] dark:text-black"
+                        className="relative flex h-12 w-full items-center justify-center rounded-full bg-black text-[12px] tracking-[0.25em] text-white transition-opacity hover:opacity-90 dark:bg-[#e9e8e3] dark:text-black"
                       >
-                        <span className="lg:hidden">BUILD OUTFIT</span>
-                        <span className="hidden lg:inline">BUILD OUTFIT WITH THIS PIECE</span>
-                        <ChevronIcon direction="right" className="absolute right-5 h-4 w-4 lg:hidden" />
+                        BUILD OUTFIT
+                        <ChevronIcon direction="right" className="absolute right-5 h-4 w-4" />
                       </Link>
                     )}
                     <button
                       type="button"
                       onClick={() => showDetails("analytics")}
                       disabled={!item}
-                      className="mt-5 flex items-center justify-center gap-2 self-center text-[11px] tracking-[0.2em] text-black/50 transition-colors hover:text-black disabled:opacity-30 lg:mt-[20px] lg:gap-[9px] lg:text-[12px] dark:text-white/50 dark:hover:text-white"
+                      className="mt-5 flex items-center justify-center gap-2 self-center text-[11px] tracking-[0.2em] text-black/50 transition-colors hover:text-black disabled:opacity-30 dark:text-white/50 dark:hover:text-white"
                     >
-                      <BarsIcon className="h-4 w-4 lg:h-[16px] lg:w-[16px]" />
-                      <span>
-                        <span className="hidden lg:inline">VIEW </span>PIECE ANALYTICS
-                      </span>
-                      <ChevronIcon direction="right" className="h-3.5 w-3.5 lg:h-[14px] lg:w-[14px]" />
+                      <BarsIcon className="h-4 w-4" />
+                      PIECE ANALYTICS
+                      <ChevronIcon direction="right" className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>

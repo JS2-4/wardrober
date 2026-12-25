@@ -134,8 +134,8 @@ export function EditSwitch({
 export type ClosetPiece = FunctionReturnType<typeof api.items.getAllItems>[number]
 
 // A piece from the closet, as a tile that opens its page. `named` adds its
-// name under it.
-export function PieceTile({ piece, named = false }: { piece: ClosetPiece; named?: boolean }) {
+// name under it; "wide" only on a wide screen, centred.
+export function PieceTile({ piece, named = false }: { piece: ClosetPiece; named?: boolean | "wide" }) {
   const label = piece.name ?? piece.code
   // The photo its closet tile shows: the back, if it's been put first.
   const backFirst = piece.backFirst === true && !!piece.backImageUrl
@@ -154,7 +154,15 @@ export function PieceTile({ piece, named = false }: { piece: ClosetPiece; named?
           <span className="text-[10px] tracking-widest text-black/30 dark:text-white/30">{piece.code}</span>
         )}
       </span>
-      {named && <span className="truncate text-[11px] text-black/55 lg:text-[12px] dark:text-white/55">{label}</span>}
+      {named && (
+        <span
+          className={`truncate text-[11px] text-black/55 lg:text-[12px] dark:text-white/55 ${
+            named === "wide" ? "hidden text-center lg:block lg:text-[13px] lg:text-black/75 dark:lg:text-white/75" : ""
+          }`}
+        >
+          {label}
+        </span>
+      )}
     </Link>
   )
 }
