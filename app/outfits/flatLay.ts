@@ -20,7 +20,16 @@ export type FlatLayPiece = {
   // A shoe photographed pointing left, which the closet turns to point
   // right (items' needsFlip), as it is here.
   flip?: boolean | null
+  // Where the garment itself is in its photo (its opaque pixels, as
+  // fractions of the photo), and the photo's width over its height, when
+  // they've been measured (components/photoBounds.ts). Photos aren't all
+  // framed alike: some have far more empty margin than the 12% every new
+  // one gets, which made their garment look small beside the rest. With
+  // these, each is drawn as if framed the standard way.
+  bounds?: PhotoBounds | null
 }
+
+export type PhotoBounds = { left: number; top: number; right: number; bottom: number; aspect: number }
 
 export type Placed = {
   id: string
@@ -42,6 +51,11 @@ export type Placed = {
   flip: boolean
   // The far shoe of a pair, a shade darker, as it's further away.
   behind?: boolean
+  // With the garment's bounds known: where to draw the whole photo
+  // (percentages of the board, may reach past its edge with empty margin)
+  // so the garment fills the box above as a standard-framed photo would.
+  // Drawn as it is, not fitted. Without, the photo's fitted into the box.
+  image?: { left: number; top: number; width: number; height: number }
 }
 
 type Role = "hat" | "top" | "pants" | "shoes" | "layer" | "bag" | "small"
@@ -76,11 +90,16 @@ const TOP_INTO_PANTS = 8
 const PANTS_INTO_SHOES = 14
 const SHORTS_TO_SHOES = -4
 
-// The column beside: a second layer, a bag, then the smaller things.
-const SIDE_LAYER: Box = { w: 38, h: 36 }
+// The column beside: a second layer, a bag, then the smaller things. In
+// the same units as the worn column, and on the same scale as it, so each
+// is the right size beside the rest: a jacket about as big as the top, a
+// pair of sunglasses a third of its width. A second layer wider than the
+// column has room for shrinks the whole outfit to match, rather than being
+// drawn smaller than it is.
+const SIDE_LAYER: Box = { w: 48, h: 44 }
 const BAG: Box = { w: 30, h: 28 }
 const SMALL: Record<string, Box> = {
-  SUNGLASSES: { w: 20, h: 12 },
+  SUNGLASSES: { w: 18, h: 11 },
   JEWELRY: { w: 18, h: 18 },
   BELTS: { w: 22, h: 16 },
   FRAGRANCES: { w: 12, h: 18 },
@@ -92,12 +111,40 @@ const SIDE_GAP = 4
 
 // The worn column's middle, and the side column's span, when there's a side
 // column; the worn column is centred when there isn't.
-const WORN_CENTER_WITH_SIDE = 36
-const SIDE_LEFT = 62
+const WORN_CENTER_WITH_SIDE = 33
+const SIDE_LEFT = 58
 const SIDE_RIGHT = BOARD_W - EDGE
 // The side column starts a little way down, clear of the corner an outfit's
 // card has its ••• menu in.
 const SIDE_TOP = 12
+
+// A garment's photo in its box, by the garment's measured bounds: fitted as
+// a photo framed the standard way would be (the garment with a margin of
+// 12% of its size all round: cropToContent in app/photoProcessing.worker.ts),
+// placed by `position` as object-position places a photo, and given back
+// as where the whole photo goes.
+const MARGIN = 0.12
+function framed(
+  box: { x: number; y: number; w: number; h: number },
+  position: string,
+  bounds: PhotoBounds
+): { left: number; top: number; width: number; height: number } {
+  const gw = bounds.right - bounds.left
+  const gh = bounds.bottom - bounds.top
+  // The standard frame round the garment, in fractions of its photo.
+  const x0 = bounds.left - MARGIN * gw
+  const y0 = bounds.top - MARGIN * gh
+  const fw = gw * (1 + 2 * MARGIN)
+  const fh = gh * (1 + 2 * MARGIN)
+  const aspect = (bounds.aspect * fw) / fh
+  const [w, h] = aspect > box.w / box.h ? [box.w, box.w / aspect] : [box.h * aspect, box.h]
+  const [px, py] = position.split(" ").map((part) => parseFloat(part) / 100)
+  const left = box.x + (box.w - w) * px
+  const top = box.y + (box.h - h) * py
+  const width = w / fw
+  const height = h / fh
+  return { left: left - x0 * width, top: top - y0 * height, width, height }
+}
 
 function kindOf(piece: FlatLayPiece): "shirt" | "inner" | "outer" | "pants" | "shoes" | "accessory" {
   switch (piece.slot) {
@@ -179,11 +226,21 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   const center = side.length > 0 ? WORN_CENTER_WITH_SIDE : BOARD_W / 2
   const wornWidth = side.length > 0 ? 2 * (center - EDGE) + 6 : BOARD_W - 2 * EDGE
 
+  // The worn column's scale, which the column beside shares.
+  let wornScale = 1
   if (worn.length > 0) {
     const height = worn.reduce((sum, row) => sum + row.box.h - row.into, 0)
     const widest = Math.max(...worn.map((row) => row.box.w))
-    // As big as fits, but a few pieces aren't blown up to fill the board.
-    const scale = Math.min((BOARD_H - 2 * EDGE) / height, wornWidth / widest, 1.25)
+    // As big as fits, but a few pieces aren't blown up to fill the board,
+    // and small enough for a second layer beside it to be its own size.
+    const layerBeside = side.some((row) => row.role === "layer")
+    const scale = Math.min(
+      (BOARD_H - 2 * EDGE) / height,
+      wornWidth / widest,
+      1.25,
+      layerBeside ? (SIDE_RIGHT - SIDE_LEFT) / SIDE_LAYER.w : Infinity
+    )
+    wornScale = scale
     let y = (BOARD_H - height * scale) / 2
     worn.forEach((row, i) => {
       const w = row.box.w * scale
@@ -198,14 +255,16 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
         const sw = w * SHOE_OF_PAIR.w
         const sh = h * SHOE_OF_PAIR.h
         for (const near of [false, true]) {
+          const shoe = { x: near ? x : x + w - sw, y: near ? y + h - sh : y, w: sw, h: sh }
           placed.push({
             id: row.piece.id,
             url: row.piece.url,
             role: "shoes",
-            left: near ? x : x + w - sw,
-            top: near ? y + h - sh : y,
+            left: shoe.x,
+            top: shoe.y,
             width: sw,
             height: sh,
+            ...(row.piece.bounds ? { image: framed(shoe, "50% 50%", row.piece.bounds) } : {}),
             z: near ? 4 : 3,
             rotate: -3,
             position: "50% 50%",
@@ -224,6 +283,7 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
         top: y,
         width: w,
         height: h,
+        ...(row.piece.bounds ? { image: framed({ x, y, w, h }, row.position, row.piece.bounds) } : {}),
         // The shoes (above) over the pants' hems, the hat over the hood.
         z: { hat: 5, top: 2, pants: 1 }[row.role as "hat" | "top" | "pants"] ?? i,
         rotate: row.role === "hat" ? -6 : 0,
@@ -248,8 +308,9 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
     const scale = Math.min(
       room / (boxes + SIDE_GAP * (column.length - 1)),
       span / widest,
-      // Laid out on their own, they can be bigger.
-      side.length > 0 ? 1 : 2,
+      // Beside the worn column, on its scale (smaller only if they don't
+      // fit); laid out on their own, they can be bigger.
+      side.length > 0 ? wornScale : 2,
     )
     // What room's left is shared out between them and above and below, up
     // to a point, so two things aren't pushed to the corners.
@@ -260,14 +321,16 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
     column.forEach((row, i) => {
       const w = row.box.w * scale
       const h = row.box.h * scale
+      const x = left + (span - w) / 2
       placed.push({
         id: row.piece.id,
         url: row.piece.url,
         role: row.role,
-        left: left + (span - w) / 2,
+        left: x,
         top: y,
         width: w,
         height: h,
+        ...(row.piece.bounds ? { image: framed({ x, y, w, h }, "50% 50%", row.piece.bounds) } : {}),
         z: 2,
         // Alternately a touch one way and the other.
         rotate: row.role === "layer" ? 0 : i % 2 === 0 ? 4 : -4,
@@ -278,11 +341,11 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
     })
   }
 
-  return placed.map((piece) => ({
-    ...piece,
-    left: (piece.left / BOARD_W) * 100,
-    top: (piece.top / BOARD_H) * 100,
-    width: (piece.width / BOARD_W) * 100,
-    height: (piece.height / BOARD_H) * 100,
-  }))
+  const percent = (rect: { left: number; top: number; width: number; height: number }) => ({
+    left: (rect.left / BOARD_W) * 100,
+    top: (rect.top / BOARD_H) * 100,
+    width: (rect.width / BOARD_W) * 100,
+    height: (rect.height / BOARD_H) * 100,
+  })
+  return placed.map((piece) => ({ ...piece, ...percent(piece), ...(piece.image ? { image: percent(piece.image) } : {}) }))
 }

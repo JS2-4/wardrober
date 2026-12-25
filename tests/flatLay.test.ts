@@ -126,4 +126,45 @@ describe("laying an outfit out flat", () => {
   test("nothing with a photo, nothing laid out", () => {
     expect(arrangeFlatLay([])).toEqual([])
   })
+
+  test("each beside the rest at its own size: a jacket about as big as the top, sunglasses a third of it", () => {
+    const at = byId(arrangeFlatLay([shirt, pants, shoes, jacket, glasses]))
+    expect(at.jacket.width / at.shirt.width).toBeGreaterThan(0.75)
+    expect(at.jacket.width / at.shirt.width).toBeLessThan(0.9)
+    expect(at.glasses.width / at.shirt.width).toBeGreaterThan(0.25)
+    expect(at.glasses.width / at.shirt.width).toBeLessThan(0.35)
+    // With only small things beside, they aren't blown up past the worn
+    // column's scale either.
+    const small = byId(arrangeFlatLay([shirt, pants, glasses]))
+    expect(small.glasses.width / small.shirt.width).toBeLessThan(0.35)
+  })
+
+  test("a photo with a wide margin is drawn as if framed the standard way", () => {
+    // Its garment in the middle 40% of the photo, where a standard photo's
+    // is in the middle 80.6%.
+    const roomy = { ...jacket, bounds: { left: 0.3, top: 0.3, right: 0.7, bottom: 0.7, aspect: 1 } }
+    const standard = { ...jacket, bounds: { left: 0.12 / 1.24, top: 0.12 / 1.24, right: 1.12 / 1.24, bottom: 1.12 / 1.24, aspect: 1 } }
+    const a = byId(arrangeFlatLay([shirt, pants, roomy])).jacket
+    const b = byId(arrangeFlatLay([shirt, pants, standard])).jacket
+    // The same box for both, and their garments drawn the same size and place.
+    expect(a.left).toBeCloseTo(b.left)
+    expect(a.width).toBeCloseTo(b.width)
+    const garment = (p: typeof a, bounds: { left: number; right: number; top: number; bottom: number }) => ({
+      left: p.image!.left + bounds.left * p.image!.width,
+      width: (bounds.right - bounds.left) * p.image!.width,
+      top: p.image!.top + bounds.top * p.image!.height,
+      height: (bounds.bottom - bounds.top) * p.image!.height,
+    })
+    const ga = garment(a, roomy.bounds)
+    const gb = garment(b, standard.bounds)
+    for (const key of ["left", "width", "top", "height"] as const) expect(ga[key]).toBeCloseTo(gb[key], 5)
+    // The roomy photo itself is drawn bigger, its margin reaching past the box.
+    expect(a.image!.width).toBeGreaterThan(a.width)
+    // A standard photo is drawn just as it would be fitted: square, as big
+    // as its box allows (percentages of a 4:5 board, so a height is 1.25
+    // times the same length as a width).
+    expect(b.image!.width).toBeCloseTo(Math.min(b.width, b.height * 1.25), 5)
+    // Unmeasured, it's fitted into the box as before.
+    expect(byId(arrangeFlatLay([shirt, pants, jacket])).jacket.image).toBeUndefined()
+  })
 })

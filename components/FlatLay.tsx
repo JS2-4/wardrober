@@ -1,7 +1,7 @@
 "use client"
 
-import { useMemo } from "react"
 import { arrangeFlatLay } from "@/app/outfits/flatLay"
+import { usePhotoBounds } from "./photoBounds"
 
 // An outfit's picture for now: its pieces' own photos laid out flat, as if
 // worn (app/outfits/flatLay.ts arranges them). It fills its box, which is
@@ -12,6 +12,11 @@ import { arrangeFlatLay } from "@/app/outfits/flatLay"
 // the row being picked, which get a bright aura, and `moving`, which glides
 // each piece to its new place when the outfit changes (a hoodie added puts
 // it on top and the shirt beside) and fades a new piece in.
+//
+// Each piece is sized by the garment in its photo, measured in the browser
+// (./photoBounds.ts), since photos aren't all framed alike. A piece shows
+// once its photo's measured (straight away when it was before), so it
+// doesn't jump to its size.
 export type FlatLayInput = {
   _id: string
   frontImageUrl: string | null
@@ -32,25 +37,23 @@ export function FlatLay({
   lit?: ReadonlySet<string> | null
   moving?: boolean
 }) {
-  const placed = useMemo(
-    () =>
-      arrangeFlatLay(
-        pieces.flatMap((piece) =>
-          piece.frontImageUrl
-            ? [
-                {
-                  id: piece._id,
-                  url: piece.frontImageUrl,
-                  category: piece.category,
-                  subcategory: piece.subcategory,
-                  slot: piece.slot,
-                  flip: piece.needsFlip,
-                },
-              ]
-            : []
-        )
-      ),
-    [pieces]
+  const boundsOf = usePhotoBounds(pieces.flatMap((piece) => (piece.frontImageUrl ? [piece.frontImageUrl] : [])))
+  const placed = arrangeFlatLay(
+    pieces.flatMap((piece) =>
+      piece.frontImageUrl
+        ? [
+            {
+              id: piece._id,
+              url: piece.frontImageUrl,
+              category: piece.category,
+              subcategory: piece.subcategory,
+              slot: piece.slot,
+              flip: piece.needsFlip,
+              bounds: boundsOf(piece.frontImageUrl),
+            },
+          ]
+        : []
+    )
   )
   if (placed.length === 0) return null
 
@@ -61,7 +64,8 @@ export function FlatLay({
   return (
     // isolate: its pieces are stacked among themselves, under anything over it
     // (the ••• on an outfit's card).
-    <div role="img" aria-label={label} className="relative isolate h-full w-full">
+    // Clipped: a photo with a wide empty margin can reach past the edge.
+    <div role="img" aria-label={label} className="relative isolate h-full w-full overflow-hidden">
       {placed.map((piece) => {
         const copy = copies.get(piece.id) ?? 0
         copies.set(piece.id, copy + 1)
@@ -72,14 +76,16 @@ export function FlatLay({
             alt=""
             draggable={false}
             data-role={piece.role}
-            className={`flat-lay-piece absolute object-contain ${piece.behind ? "flat-lay-behind" : ""} ${
-              moving ? "flat-lay-moving" : ""
-            } ${lit?.has(piece.id) ? "flat-lay-lit" : ""}`}
+            className={`flat-lay-piece absolute transition-opacity duration-200 ${piece.image ? "object-fill" : "object-contain"} ${
+              piece.behind ? "flat-lay-behind" : ""
+            } ${moving ? "flat-lay-moving" : ""} ${lit?.has(piece.id) ? "flat-lay-lit" : ""} ${
+              boundsOf(piece.url) === undefined ? "opacity-0" : ""
+            }`}
             style={{
-              left: `${piece.left}%`,
-              top: `${piece.top}%`,
-              width: `${piece.width}%`,
-              height: `${piece.height}%`,
+              left: `${(piece.image ?? piece).left}%`,
+              top: `${(piece.image ?? piece).top}%`,
+              width: `${(piece.image ?? piece).width}%`,
+              height: `${(piece.image ?? piece).height}%`,
               zIndex: piece.z,
               objectPosition: piece.position,
               transform: [piece.rotate ? `rotate(${piece.rotate}deg)` : "", piece.flip ? "scaleX(-1)" : ""].join(" ").trim() || undefined,
