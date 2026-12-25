@@ -178,7 +178,8 @@ function OutfitCard({
 
         <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5 pt-4">
           <Link href={href} className="min-w-0">
-            <p className="truncate text-[14px] sm:text-[15px]">{name}</p>
+            {/* In capitals, as a piece's name is on its closet tile. */}
+            <p className="truncate text-[12px] uppercase tracking-[0.15em] sm:text-[13px]">{name}</p>
             <p className="mt-1.5 text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">{subtitle}</p>
           </Link>
           {/* The closet's heart: filled is a favourite. */}
