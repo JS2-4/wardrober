@@ -92,11 +92,12 @@ const SHORTS_TO_SHOES = -4
 
 // The column beside: a second layer, a bag, then the smaller things. In
 // the same units as the worn column, and on the same scale as it, so each
-// is the right size beside the rest: a jacket about as big as the top, a
-// pair of sunglasses a third of its width. A second layer wider than the
-// column has room for shrinks the whole outfit to match, rather than being
-// drawn smaller than it is.
-const SIDE_LAYER: Box = { w: 48, h: 44 }
+// is the right size beside the rest: a jacket about three quarters the
+// width of the top, a pair of sunglasses under a third of it. A second
+// layer wider than the column has room for shrinks the whole outfit to
+// match, rather than being drawn smaller than it is; the columns are set so
+// that's no more than about 7%.
+const SIDE_LAYER: Box = { w: 44, h: 40 }
 const BAG: Box = { w: 30, h: 28 }
 const SMALL: Record<string, Box> = {
   SUNGLASSES: { w: 18, h: 11 },
@@ -111,8 +112,8 @@ const SIDE_GAP = 4
 
 // The worn column's middle, and the side column's span, when there's a side
 // column; the worn column is centred when there isn't.
-const WORN_CENTER_WITH_SIDE = 33
-const SIDE_LEFT = 58
+const WORN_CENTER_WITH_SIDE = 31
+const SIDE_LEFT = 56
 const SIDE_RIGHT = BOARD_W - EDGE
 // The side column starts a little way down, clear of the corner an outfit's
 // card has its ••• menu in.

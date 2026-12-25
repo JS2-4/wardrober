@@ -127,16 +127,19 @@ describe("laying an outfit out flat", () => {
     expect(arrangeFlatLay([])).toEqual([])
   })
 
-  test("each beside the rest at its own size: a jacket about as big as the top, sunglasses a third of it", () => {
+  test("each beside the rest at its own size: a jacket three quarters of the top, sunglasses under a third", () => {
     const at = byId(arrangeFlatLay([shirt, pants, shoes, jacket, glasses]))
-    expect(at.jacket.width / at.shirt.width).toBeGreaterThan(0.75)
-    expect(at.jacket.width / at.shirt.width).toBeLessThan(0.9)
+    expect(at.jacket.width / at.shirt.width).toBeGreaterThan(0.68)
+    expect(at.jacket.width / at.shirt.width).toBeLessThan(0.8)
     expect(at.glasses.width / at.shirt.width).toBeGreaterThan(0.25)
     expect(at.glasses.width / at.shirt.width).toBeLessThan(0.35)
     // With only small things beside, they aren't blown up past the worn
     // column's scale either.
     const small = byId(arrangeFlatLay([shirt, pants, glasses]))
     expect(small.glasses.width / small.shirt.width).toBeLessThan(0.35)
+    // A jacket beside doesn't shrink the outfit much: the top's box at
+    // least 90% of the board's worn width it would have anyway.
+    expect(at.shirt.width).toBeGreaterThan(0.9 * 60 * 0.975)
   })
 
   test("a photo with a wide margin is drawn as if framed the standard way", () => {
