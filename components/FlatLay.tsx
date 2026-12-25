@@ -62,37 +62,45 @@ export function FlatLay({
   // changes around it, and can glide from where it was.
   const copies = new Map<string, number>()
   return (
-    // isolate: its pieces are stacked among themselves, under anything over it
-    // (the ••• on an outfit's card).
-    // Clipped: a photo with a wide empty margin can reach past the edge.
-    <div role="img" aria-label={label} className="relative isolate h-full w-full overflow-hidden">
-      {placed.map((piece) => {
-        const copy = copies.get(piece.id) ?? 0
-        copies.set(piece.id, copy + 1)
-        return (
-          <img
-            key={`${piece.id}-${copy}`}
-            src={piece.url}
-            alt=""
-            draggable={false}
-            data-role={piece.role}
-            className={`flat-lay-piece absolute transition-opacity duration-200 ${piece.image ? "object-fill" : "object-contain"} ${
-              piece.behind ? "flat-lay-behind" : ""
-            } ${moving ? "flat-lay-moving" : ""} ${lit?.has(piece.id) ? "flat-lay-lit" : ""} ${
-              boundsOf(piece.url) === undefined ? "opacity-0" : ""
-            }`}
-            style={{
-              left: `${(piece.image ?? piece).left}%`,
-              top: `${(piece.image ?? piece).top}%`,
-              width: `${(piece.image ?? piece).width}%`,
-              height: `${(piece.image ?? piece).height}%`,
-              zIndex: piece.z,
-              objectPosition: piece.position,
-              transform: [piece.rotate ? `rotate(${piece.rotate}deg)` : "", piece.flip ? "scaleX(-1)" : ""].join(" ").trim() || undefined,
-            }}
-          />
-        )
-      })}
+    // The layout's worked out for a 4:5 board, so it's drawn in one, as big
+    // as fits and centred, whatever shape its box is: an outfit's page has
+    // a wider one on a wide screen, and laid out across all of it the
+    // pieces came out stretched.
+    <div role="img" aria-label={label} className="flex h-full w-full items-center justify-center [container-type:size]">
+      {/* isolate: its pieces are stacked among themselves, under anything
+          over it (the ••• on an outfit's card). Clipped: a photo with a
+          wide empty margin can reach past the edge. */}
+      <div className="relative isolate h-[min(100cqh,125cqw)] w-[min(100cqw,80cqh)] shrink-0 overflow-hidden">
+        {placed.map((piece) => {
+          const copy = copies.get(piece.id) ?? 0
+          copies.set(piece.id, copy + 1)
+          return (
+            <img
+              key={`${piece.id}-${copy}`}
+              src={piece.url}
+              alt=""
+              draggable={false}
+              data-role={piece.role}
+              className={`flat-lay-piece absolute object-contain transition-opacity duration-200 ${
+                piece.behind ? "flat-lay-behind" : ""
+              } ${moving ? "flat-lay-moving" : ""} ${lit?.has(piece.id) ? "flat-lay-lit" : ""} ${
+                boundsOf(piece.url) === undefined ? "opacity-0" : ""
+              }`}
+              style={{
+                left: `${(piece.image ?? piece).left}%`,
+                top: `${(piece.image ?? piece).top}%`,
+                width: `${(piece.image ?? piece).width}%`,
+                height: `${(piece.image ?? piece).height}%`,
+                zIndex: piece.z,
+                // A photo drawn whole is its own shape already; fitting it
+                // too means it can never be stretched.
+                objectPosition: piece.image ? "50% 50%" : piece.position,
+                transform: [piece.rotate ? `rotate(${piece.rotate}deg)` : "", piece.flip ? "scaleX(-1)" : ""].join(" ").trim() || undefined,
+              }}
+            />
+          )
+        })}
+      </div>
     </div>
   )
 }
