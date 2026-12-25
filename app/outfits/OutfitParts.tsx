@@ -173,6 +173,22 @@ function PieceSlide({ piece, linked, children }: { piece: PieceView; linked: boo
   )
 }
 
+// A bar that shimmers in place of what's still being worked out while an
+// outfit's analysed (its name, description and rating), as a piece's
+// loading tile does in the closet (.animate-shimmer in app/globals.css).
+// Says so to a screen reader.
+export function LoadingBar({ className, label = "Analyzing" }: { className: string; label?: string }) {
+  return (
+    <span
+      role={label ? "status" : undefined}
+      aria-hidden={label ? undefined : true}
+      className={`animate-shimmer block rounded-md bg-neutral-200 dark:bg-neutral-800 ${className}`}
+    >
+      {label && <span className="sr-only">{label}</span>}
+    </span>
+  )
+}
+
 // SEASON, OCCASION and STYLE, from its rating.
 export function WhenFor({ outfit, analyzing, stacked = false }: { outfit: OutfitView; analyzing: boolean; stacked?: boolean }) {
   const cells = [
@@ -180,7 +196,7 @@ export function WhenFor({ outfit, analyzing, stacked = false }: { outfit: Outfit
     { name: "OCCASION", values: outfit.occasions },
     { name: "STYLE", values: outfit.styles },
   ]
-  const missing = analyzing ? "Analyzing…" : outfit.analyzedAt ? "Re-analyze to see" : "—"
+  const missing = outfit.analyzedAt ? "Re-analyze to see" : "—"
   return (
     <div
       className={
@@ -199,9 +215,13 @@ export function WhenFor({ outfit, analyzing, stacked = false }: { outfit: Outfit
           }
         >
           <span className={label}>{cell.name}</span>
-          <span className={`text-[15px] ${cell.values?.length ? "" : "text-black/40 dark:text-white/40"}`}>
-            {cell.values?.length ? cell.values.join(" · ") : missing}
-          </span>
+          {!cell.values?.length && analyzing ? (
+            <LoadingBar className="my-[3px] h-[16px] w-[min(100%,110px)]" />
+          ) : (
+            <span className={`text-[15px] ${cell.values?.length ? "" : "text-black/40 dark:text-white/40"}`}>
+              {cell.values?.length ? cell.values.join(" · ") : missing}
+            </span>
+          )}
         </div>
       ))}
     </div>

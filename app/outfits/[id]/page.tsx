@@ -10,7 +10,7 @@ import { Id } from "@/convex/_generated/dataModel"
 import { Tips } from "@/components/Tips"
 import { TagPicker } from "../TagPicker"
 import { MOST_TAGS } from "@/convex/outfitTags"
-import { PieceRow, ScoreCards, StyleNotes, TabBody, Tabs, Viewer, WhenFor, label, ratingText, type Tab } from "../OutfitParts"
+import { label, LoadingBar, PieceRow, ratingText, ScoreCards, StyleNotes, type Tab, TabBody, Tabs, Viewer, WhenFor } from "../OutfitParts"
 import {
   AddIcon,
   CheckIcon,
@@ -204,7 +204,15 @@ export default function OutfitDetailPage() {
           <div className="animate-fade-in-up relative z-20 flex flex-col gap-3 lg:max-w-[900px]">
             <p className={label}>OUTFIT</p>
             <div className="flex items-start justify-between gap-4">
-              <h1 className="text-[26px] leading-tight tracking-wide lg:text-[40px] lg:font-light">{title}</h1>
+              {/* Until its analysis names it, a bar where the name will be
+                  (with no name it's its pieces' codes). */}
+              <h1 className="min-w-0 flex-1 text-[26px] leading-tight tracking-wide lg:text-[40px] lg:font-light">
+                {analyzing && !outfit.name ? (
+                  <LoadingBar label="Naming it" className="mt-1 h-[30px] w-[min(100%,360px)] lg:mt-1.5 lg:h-[44px] lg:w-[min(100%,480px)]" />
+                ) : (
+                  title
+                )}
+              </h1>
               {/* The heart: FAVORITES on the outfits page, as on its card. */}
               <button
                 type="button"
@@ -219,7 +227,12 @@ export default function OutfitDetailPage() {
             {outfit.description ? (
               <p className="max-w-[720px] text-[15px] leading-relaxed text-black/60 dark:text-white/60">{outfit.description}</p>
             ) : (
-              analyzing && <p className="animate-pulse text-[13px] text-black/40 dark:text-white/40">Analyzing…</p>
+              analyzing && (
+                <div className="flex flex-col gap-2">
+                  <LoadingBar className="h-[14px] w-[min(100%,560px)]" />
+                  <LoadingBar className="h-[14px] w-[min(70%,380px)]" label="" />
+                </div>
+              )
             )}
             <Tags tags={outfit.tags ?? []} onChange={(tags) => setTags({ id, tags }).catch((error) => console.error(error))} />
             {wornLine && <p className="text-[10px] tracking-[0.2em] text-black/45 lg:hidden dark:text-white/45">{wornLine}</p>}
@@ -276,9 +289,11 @@ export default function OutfitDetailPage() {
                 <span className="text-[17px] text-black/50 dark:text-white/50">/ 10</span>
               </p>
             ) : (
-              <p className={`text-[13px] text-black/50 dark:text-white/50 ${analyzing ? "animate-pulse" : ""}`}>
-                {analyzing ? "Analyzing…" : "Not analyzed yet"}
-              </p>
+              analyzing ? (
+                <LoadingBar className="h-[44px] w-[132px]" label="Rating it" />
+              ) : (
+                <p className="text-[13px] text-black/50 dark:text-white/50">Not analyzed yet</p>
+              )
             )}
             {outfit.scores ? (
               <ScoreCards scores={outfit.scores} />
@@ -320,26 +335,33 @@ export default function OutfitDetailPage() {
                 </div>
                 {/* Rates it again: after the pieces' photos change, or for
                     what an older rating didn't give. */}
-                <button
-                  type="button"
-                  onClick={handleAnalyze}
-                  disabled={analyzing}
-                  className="self-start text-[10px] tracking-[0.2em] text-black/50 transition-colors hover:text-black disabled:opacity-50 dark:text-white/50 dark:hover:text-white"
-                >
-                  {analyzing ? "RE-ANALYZING..." : "RE-ANALYZE"}
-                </button>
+                {analyzing ? (
+                  <LoadingBar className="h-[12px] w-[104px]" label="Re-analyzing" />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleAnalyze}
+                    className="self-start text-[10px] tracking-[0.2em] text-black/50 transition-colors hover:text-black dark:text-white/50 dark:hover:text-white"
+                  >
+                    RE-ANALYZE
+                  </button>
+                )}
               </>
             ) : (
               // Saving an outfit rates it straight away, so this mostly says
               // that's under way; it's a button for when that didn't work out.
-              <button
-                type="button"
-                onClick={handleAnalyze}
-                disabled={analyzing}
-                className="self-start rounded-lg bg-black px-4 py-2 text-xs tracking-widest text-white disabled:opacity-50 dark:bg-neutral-200 dark:text-black"
-              >
-                {analyzing ? "ANALYZING..." : outfit.analysisError ? "TRY AGAIN" : "ANALYZE OUTFIT"}
-              </button>
+              // While it's under way, a bar in its place.
+              analyzing ? (
+                <LoadingBar className="h-8 w-[150px] rounded-lg" />
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleAnalyze}
+                  className="self-start rounded-lg bg-black px-4 py-2 text-xs tracking-widest text-white dark:bg-neutral-200 dark:text-black"
+                >
+                  {outfit.analysisError ? "TRY AGAIN" : "ANALYZE OUTFIT"}
+                </button>
+              )
             )}
             {/* Why the last rating didn't happen: no API key, no credit, a
                 reply that never checked out. */}
