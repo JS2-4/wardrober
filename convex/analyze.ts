@@ -1268,13 +1268,15 @@ export const analyzeItem = action({
   handler: async (ctx, args) => {
     // getItem only finds the piece for its own device.
     const item = await ctx.runQuery(api.items.getItem, { device: args.device, id: args.id })
+    // ConvexErrors, here and below, so the piece's page can say what went
+    // wrong.
     if (!item || !item.frontImageUrl) {
-      throw new Error("This item has no front photo to analyze")
+      throw new ConvexError("This item has no front photo to analyze")
     }
 
     const apiKey = process.env.ANTHROPIC_API_KEY
     if (!apiKey) {
-      throw new Error(
+      throw new ConvexError(
         "ANTHROPIC_API_KEY is not set. Run: npx convex env set ANTHROPIC_API_KEY sk-ant-..."
       )
     }
@@ -1768,9 +1770,8 @@ For the fragrance fields, follow the fragrance instructions above. Write "fragra
     }
 
     if (!parsed) {
-      throw new Error(
-        `Claude could not return a valid response after ${MAX_ATTEMPTS} attempts (last attempt: ${lastAttemptDescription}). Try again, or check the terminal for details.`
-      )
+      console.error(`Analysis gave up after ${MAX_ATTEMPTS} attempts. Last attempt: ${lastAttemptDescription}`)
+      throw new ConvexError(`Claude couldn't give a usable answer after ${MAX_ATTEMPTS} tries. Try again.`)
     }
 
     // Not part of the strict validation/retry gate above — a null/absent

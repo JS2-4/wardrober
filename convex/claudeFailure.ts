@@ -4,7 +4,10 @@
 // describeGeminiFailure in convex/enhance.ts. The ones that matter in
 // practice: credit that's run out, a key that's wrong, and being asked too
 // fast or while Claude is busy. The API's own reply still goes to the
-// Convex logs.
+// Convex logs. A ConvexError, so the words reach the page that asked, as
+// they are, on any deployment.
+
+import { ConvexError } from "convex/values"
 
 export const CLAUDE_CREDIT_USED =
   "The AI's Anthropic credit has run out. Top it up under Plans & Billing in the Anthropic Console."
@@ -30,8 +33,8 @@ export function describeClaudeFailure(status: number, text: string): string {
 }
 
 /** For a response that isn't ok: the error to throw, its reply logged. */
-export async function claudeFailure(response: Response): Promise<Error> {
+export async function claudeFailure(response: Response): Promise<ConvexError<string>> {
   const text = await response.text()
   console.error(`Claude API error (HTTP ${response.status}): ${text.slice(0, 2000)}`)
-  return new Error(describeClaudeFailure(response.status, text))
+  return new ConvexError(describeClaudeFailure(response.status, text))
 }

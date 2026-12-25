@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, ViewTransition, type CSSProperties } from "react"
 import Link from "next/link"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
+import { ConvexError } from "convex/values"
 import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
@@ -17,6 +18,10 @@ import { Tips } from "@/components/Tips"
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up — lives in app/photoPipeline.ts, shared with
 // the closet's Add Item form.
+
+// Where an ANALYZE WITH AI button is: under a fragrance's notes, where a
+// piece's chips will go, and in DETAILS.
+type AnalyzeSpot = "fragrance" | "chips" | "details"
 
 // ---- the window, for the wide layout --------------------------------------
 // From 1024px wide the page is laid out as the PIECE DETAILS mockup is: the
@@ -61,6 +66,9 @@ function ItemDetailPageContent() {
   const setEnhancedPhoto = useDeviceMutation(api.items.setEnhancedPhoto)
   const showPhotoVersion = useDeviceMutation(api.items.showPhotoVersion)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
+  // Why the last ANALYZE WITH AI didn't work, said under the button that
+  // asked (there can be two on show).
+  const [analyzeError, setAnalyzeError] = useState<{ at: AnalyzeSpot; message: string } | null>(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   // Which photo the card shows (front, then back), and a swipe across it.
@@ -349,17 +357,30 @@ function ItemDetailPageContent() {
     })
   }
 
-  async function handleAnalyze() {
+  async function handleAnalyze(at: AnalyzeSpot) {
     setIsAnalyzing(true)
+    setAnalyzeError(null)
     try {
       await analyzeItem({ id })
     } catch (err) {
-      console.error(err)
-      alert("Analysis failed — check the terminal running npx convex dev for details.")
+      // The server says why in words (convex/claudeFailure.ts): no credit
+      // left, today's AI used up, a key that's wrong.
+      if (!(err instanceof ConvexError)) console.error(err)
+      setAnalyzeError({
+        at,
+        message: err instanceof ConvexError && typeof err.data === "string" ? err.data : "The analysis didn't work. Try again.",
+      })
     } finally {
       setIsAnalyzing(false)
     }
   }
+
+  const analyzeErrorAt = (at: AnalyzeSpot) =>
+    analyzeError?.at === at && (
+      <p role="alert" className="mt-3 max-w-[420px] text-[12px] leading-relaxed text-red-500">
+        {analyzeError.message}
+      </p>
+    )
 
   async function handleDelete() {
     if (!item) return
@@ -753,13 +774,14 @@ function ItemDetailPageContent() {
                       />
                       {!item.analyzedAt && (
                         <button
-                          onClick={handleAnalyze}
+                          onClick={() => handleAnalyze("fragrance")}
                           disabled={isAnalyzing}
                           className="mt-6 rounded-full bg-black px-5 py-2.5 text-[10px] tracking-[0.2em] text-white disabled:opacity-50 lg:rounded-[6px] lg:px-[18px] lg:py-[11px] lg:text-[12px] dark:bg-white dark:text-black"
                         >
                           {isAnalyzing ? "ANALYZING..." : "ANALYZE WITH AI"}
                         </button>
                       )}
+                      {analyzeErrorAt("fragrance")}
                     </div>
                   ) : (
                     item && (
@@ -781,13 +803,16 @@ function ItemDetailPageContent() {
                           </div>
                         ) : (
                           !item.analyzedAt && (
-                            <button
-                              onClick={handleAnalyze}
-                              disabled={isAnalyzing}
-                              className="mt-5 self-start rounded-full bg-black px-5 py-2.5 text-[10px] tracking-[0.2em] text-white disabled:opacity-50 lg:mt-[22px] lg:rounded-[6px] lg:px-[18px] lg:py-[11px] lg:text-[12px] dark:bg-white dark:text-black"
-                            >
-                              {isAnalyzing ? "ANALYZING..." : "ANALYZE WITH AI"}
-                            </button>
+                            <>
+                              <button
+                                onClick={() => handleAnalyze("chips")}
+                                disabled={isAnalyzing}
+                                className="mt-5 self-start rounded-full bg-black px-5 py-2.5 text-[10px] tracking-[0.2em] text-white disabled:opacity-50 lg:mt-[22px] lg:rounded-[6px] lg:px-[18px] lg:py-[11px] lg:text-[12px] dark:bg-white dark:text-black"
+                              >
+                                {isAnalyzing ? "ANALYZING..." : "ANALYZE WITH AI"}
+                              </button>
+                              {analyzeErrorAt("chips")}
+                            </>
                           )
                         )}
 
@@ -1162,7 +1187,7 @@ function ItemDetailPageContent() {
                           {/* Runs analysis (again), e.g. after the prompt changes. */}
                           <button
                             type="button"
-                            onClick={handleAnalyze}
+                            onClick={() => handleAnalyze("details")}
                             disabled={isAnalyzing}
                             className="mt-6 h-11 w-full rounded-full border border-black/20 text-[11px] tracking-[0.2em] transition-colors hover:border-black/40 disabled:opacity-50 lg:mt-[24px] lg:h-[46px] lg:text-[12px] dark:border-white/20 dark:hover:border-white/40"
                           >
@@ -1174,6 +1199,7 @@ function ItemDetailPageContent() {
                                 ? "ANALYZING..."
                                 : "ANALYZE WITH AI"}
                           </button>
+                          {analyzeErrorAt("details")}
                         </>
                       )}
                     </div>
