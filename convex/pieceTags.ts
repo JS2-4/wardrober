@@ -3,6 +3,7 @@ import { ConvexError, v } from "convex/values"
 import { internal } from "./_generated/api"
 import { ownerOf, owns } from "./device"
 import { spendAi } from "./aiBudget"
+import { claudeFailure } from "./claudeFailure"
 import { OUTFIT_TAGS, scentTags } from "./outfitTags"
 
 // A piece's style tags: one to three of the outfits' own list (Streetwear,
@@ -163,7 +164,7 @@ Respond with ONLY valid JSON, no other text: an object from each piece's number 
           messages: [{ role: "user", content: correction + prompt }],
         }),
       })
-      if (!response.ok) throw new Error(`Claude API error: ${await response.text()}`)
+      if (!response.ok) throw await claudeFailure(response)
       const data = await response.json()
       const text = (Array.isArray(data?.content) ? data.content : [])
         .map((block: { type?: unknown; text?: unknown }) => (block.type === "text" && typeof block.text === "string" ? block.text : ""))

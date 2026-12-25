@@ -19,6 +19,7 @@ import type { GenericActionCtx } from "convex/server"
 import { internal } from "./_generated/api"
 import type { DataModel, Id } from "./_generated/dataModel"
 import { messageOf, spendAi } from "./aiBudget"
+import { claudeFailure } from "./claudeFailure"
 import {
   CANONICAL_MEASUREMENTS,
   DRIVER,
@@ -227,9 +228,7 @@ async function readChartInner(
       }),
     })
 
-    if (!response.ok) {
-      throw new Error(`Claude API error: ${await response.text()}`)
-    }
+    if (!response.ok) throw await claudeFailure(response)
 
     const data = await response.json()
 

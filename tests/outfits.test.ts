@@ -11,6 +11,7 @@ import { api, internal } from "../convex/_generated/api"
 import type { Id } from "../convex/_generated/dataModel"
 import { decodePng, encodePng } from "../convex/lookImages"
 import { LOOK_SEED } from "../convex/look"
+import { CLAUDE_CREDIT_USED } from "../convex/claudeFailure"
 
 const modules = import.meta.glob("../convex/**/*.*s")
 type T = ReturnType<typeof convexTest>
@@ -467,14 +468,12 @@ describe("rating an outfit", () => {
     expect(outfit?.analysisError).toBeUndefined()
   })
 
-  test("an API error is shown as the API's own message", async () => {
+  test("an API error is shown in words, saying what to do", async () => {
     answer()
     replies = [new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low." } }), { status: 400 })]
     const t = convexTest(schema, modules)
     const id = await layeredOutfit(t)
-    expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.analysisError).toBe(
-      "Claude API error (HTTP 400): Your credit balance is too low."
-    )
+    expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.analysisError).toBe(CLAUDE_CREDIT_USED)
   })
 
   test("rating an outfit from before the three scores again clears what that left", async () => {

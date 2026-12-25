@@ -5,6 +5,7 @@ import { ConvexError, v } from "convex/values"
 import { api, internal } from "./_generated/api"
 import { ownerOf } from "./device"
 import { spendAi } from "./aiBudget"
+import { claudeFailure } from "./claudeFailure"
 import { resolveStyleTags, styleTagGuidance } from "./pieceTags"
 import { scentTags } from "./outfitTags"
 
@@ -1122,7 +1123,7 @@ async function sortPiece(
         ],
       }),
     })
-    if (!response.ok) throw new Error(`Claude API error: ${await response.text()}`)
+    if (!response.ok) throw await claudeFailure(response)
     const data = await response.json()
     const blocks: { type?: unknown; text?: unknown }[] = Array.isArray(data?.content) ? data.content : []
     const text = blocks
@@ -1210,7 +1211,7 @@ Respond with ONLY valid JSON, no other text, in exactly this shape: {"evidence":
       ],
     }),
   })
-  if (!response.ok) throw new Error(`Claude API error: ${await response.text()}`)
+  if (!response.ok) throw await claudeFailure(response)
   const data = await response.json()
   let answer: { fragrance?: unknown; versions?: unknown; thisVersion?: unknown } | null = null
   try {
@@ -1542,10 +1543,7 @@ For the fragrance fields, follow the fragrance instructions above. Write "fragra
         }),
       })
 
-      if (!claudeResponse.ok) {
-        const errorText = await claudeResponse.text()
-        throw new Error(`Claude API error: ${errorText}`)
-      }
+      if (!claudeResponse.ok) throw await claudeFailure(claudeResponse)
 
       const claudeData = await claudeResponse.json()
 

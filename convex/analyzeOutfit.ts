@@ -5,6 +5,7 @@ import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { messageOf, spendAi } from "./aiBudget"
+import { claudeFailure } from "./claudeFailure"
 import { OUTFIT_TAGS } from "./outfitTags"
 
 // Rating an outfit is a matter of taste across several photos at once, which
@@ -499,18 +500,8 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
       // minutes Convex gives an action.
       signal: AbortSignal.timeout(120_000),
     })
-    if (!response.ok) {
-      // Shown on the outfit's page, so the API's own message rather than
-      // its whole JSON.
-      const text = await response.text()
-      let message = text.slice(0, 300)
-      try {
-        message = JSON.parse(text)?.error?.message ?? message
-      } catch {
-        // Not JSON: the text it is.
-      }
-      throw new Error(`Claude API error (HTTP ${response.status}): ${message}`)
-    }
+    // Shown on the outfit's page, so in words (convex/claudeFailure.ts).
+    if (!response.ok) throw await claudeFailure(response)
     const data = await response.json()
     const blocks: { type?: unknown; text?: unknown }[] = Array.isArray(data?.content) ? data.content : []
     const raw = blocks
