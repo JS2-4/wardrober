@@ -70,7 +70,7 @@ export default function SharedOutfitPage() {
         <section className="flex flex-col gap-7 px-5 pb-16 lg:no-scrollbar lg:flex-1 lg:overflow-y-auto lg:px-14 lg:pt-10 lg:pb-14">
           <div className="animate-fade-in-up flex flex-col gap-3 lg:max-w-[900px]">
             <p className={label}>SHARED OUTFIT</p>
-            <h1 className="text-[26px] leading-tight tracking-wide lg:text-[40px] lg:font-light">{title}</h1>
+            <h1 className="text-[26px] uppercase leading-tight tracking-wide lg:text-[40px] lg:font-light">{title}</h1>
             {outfit.description && (
               <p className="max-w-[720px] text-[15px] leading-relaxed text-black/60 dark:text-white/60">{outfit.description}</p>
             )}

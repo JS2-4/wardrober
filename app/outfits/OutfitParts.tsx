@@ -189,7 +189,8 @@ export function LoadingBar({ className, label = "Analyzing" }: { className: stri
   )
 }
 
-// SEASON, OCCASION and STYLE, from its rating.
+// SEASON, OCCASION and STYLE, from its rating, in capitals like their
+// labels.
 export function WhenFor({ outfit, analyzing, stacked = false }: { outfit: OutfitView; analyzing: boolean; stacked?: boolean }) {
   const cells = [
     { name: "SEASON", values: outfit.seasons },
@@ -218,7 +219,7 @@ export function WhenFor({ outfit, analyzing, stacked = false }: { outfit: Outfit
           {!cell.values?.length && analyzing ? (
             <LoadingBar className="my-[3px] h-[16px] w-[min(100%,110px)]" />
           ) : (
-            <span className={`text-[15px] ${cell.values?.length ? "" : "text-black/40 dark:text-white/40"}`}>
+            <span className={`text-[14px] uppercase tracking-[0.08em] ${cell.values?.length ? "" : "text-black/40 dark:text-white/40"}`}>
               {cell.values?.length ? cell.values.join(" · ") : missing}
             </span>
           )}

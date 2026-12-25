@@ -206,7 +206,7 @@ export default function OutfitDetailPage() {
             <div className="flex items-start justify-between gap-4">
               {/* Until its analysis names it, a bar where the name will be
                   (with no name it's its pieces' codes). */}
-              <h1 className="min-w-0 flex-1 text-[26px] leading-tight tracking-wide lg:text-[40px] lg:font-light">
+              <h1 className="min-w-0 flex-1 text-[26px] uppercase leading-tight tracking-wide lg:text-[40px] lg:font-light">
                 {analyzing && !outfit.name ? (
                   <LoadingBar label="Naming it" className="mt-1 h-[30px] w-[min(100%,360px)] lg:mt-1.5 lg:h-[44px] lg:w-[min(100%,480px)]" />
                 ) : (
