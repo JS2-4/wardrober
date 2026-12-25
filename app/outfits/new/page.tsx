@@ -9,6 +9,7 @@ import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/d
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
 import { OutfitModel, type ModelPart } from "@/components/OutfitModel"
+import { FlatLay } from "@/components/FlatLay"
 import { OutfitSlider, type SliderEntry } from "@/components/OutfitSlider"
 import { Tips } from "@/components/Tips"
 import { HeaderActionButton, TickIcon } from "@/components/HeaderActionButton"
@@ -29,9 +30,13 @@ import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit
 // their own (one hat to an outfit). See `multi` in components/OutfitSlider.tsx
 // for how picking several works.
 //
-// On a wide screen the rows are stacked on the left (they scroll) and the
-// model stands on the right. On a phone the model is on top and one row at a
-// time sits in a sheet below it, with tabs to switch rows.
+// On a wide screen the rows are stacked on the left (they scroll), and on the
+// right the outfit so far is laid out flat, as its card will show it, with
+// the piece of the row being picked given a bright aura; the model stands
+// small in the corner, lit the same way. A switch over it brings back the
+// big model instead (VIEW, kept in this browser). On a phone the model is on
+// top and one row at a time sits in a sheet below it, with tabs to switch
+// rows.
 //
 // Opened as /outfits/new?with=<piece>, it starts with that piece picked and
 // its row lit (BUILD OUTFIT WITH THIS PIECE on a piece's page). Opened as
@@ -156,6 +161,23 @@ const NEEDED: { slot: Slot; words: string }[] = [
 // string, read guardedly by parsePreferences).
 const useStoredPreferences = storedSetting<string>("guidedShuffle", "", (stored) => stored ?? "")
 
+// What the right of a wide screen shows: the outfit laid flat with the model
+// small in the corner, or the big model as it was. Kept in this browser.
+type BuilderView = "flatLay" | "model"
+const useBuilderView = storedSetting<BuilderView>("builderView", "flatLay", (stored) =>
+  stored === "model" ? "model" : "flatLay"
+)
+
+// What each one-piece row is worn as, for the flat lay (app/outfits/flatLay.ts).
+const WORN_AS: Record<Slot, string> = {
+  hoodie: "OUTERWEAR 1",
+  jacket: "OUTERWEAR 2",
+  shirt: "SHIRT",
+  pants: "PANTS",
+  shoes: "FOOTWEAR",
+  hat: "ACCESSORY",
+}
+
 // The window's size, for scaling the wide-screen layout to it. The server
 // has no window; it renders as a 1440x900 one, and the browser corrects that
 // as it takes over.
@@ -222,6 +244,7 @@ export default function NewOutfitPage() {
   const [tagging, setTagging] = useState(false)
   const taggingAsked = useRef(false)
   const [storedPreferences, storePreferences] = useStoredPreferences()
+  const [view, setView] = useBuilderView()
   const preferences = useMemo(() => parsePreferences(storedPreferences), [storedPreferences])
   const setPreferences = (next: ShufflePreferences) =>
     storePreferences(hasPreferences(next) ? JSON.stringify(next) : "")
@@ -461,6 +484,16 @@ export default function NewOutfitPage() {
         ? accessories.some((item) => item.subcategory === "BAGS")
         : picked(part) !== null
 
+  // The outfit so far, laid flat, and which of its pieces are the lit row's.
+  const layPieces = [
+    ...SLOTS.flatMap((slot) => {
+      const item = picked(slot)
+      return item ? [{ ...item, slot: WORN_AS[slot], row: slot as RowKey }] : []
+    }),
+    ...accessories.map((item) => ({ ...item, slot: "ACCESSORY", row: "accessories" as RowKey })),
+  ]
+  const litPieces = new Set(layPieces.filter((piece) => piece.row === lit).map((piece) => piece._id))
+
   const missing = NEEDED.filter(({ slot }) => !picked(slot))
   const canSave = missing.length === 0
 
@@ -675,19 +708,86 @@ export default function NewOutfitPage() {
           </div>
 
           <aside
-            className="flex min-w-0 flex-1 flex-col items-center justify-center border-l border-black/10 dark:border-white/10"
+            className="relative flex min-w-0 flex-1 flex-col items-center justify-center border-l border-black/10 dark:border-white/10"
             style={{ paddingLeft: px(32), gap: px(18) }}
           >
-            <OutfitModel
-              lit={litParts}
-              worn={worn}
-              label={modelLabel}
-              onPick={pickPart}
-              className="builder-draw-in shrink-0"
-              style={{ height: px(630) }}
-            />
-            {captionBlock}
-            {shuffleButtons(true)}
+            {/* VIEW: the outfit laid flat, or the big model as it was. */}
+            <div
+              role="group"
+              aria-label="View"
+              className="absolute right-0 top-0 z-10 flex rounded-lg border border-black/15 p-0.5 dark:border-white/15"
+            >
+              {(
+                [
+                  ["flatLay", "FLAT LAY"],
+                  ["model", "MODEL"],
+                ] as const
+              ).map(([key, words]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={view === key}
+                  onClick={() => setView(key)}
+                  className={`h-7 rounded-md px-3 text-[10px] tracking-[0.16em] transition-colors duration-150 ${
+                    view === key
+                      ? "bg-black text-white dark:bg-white dark:text-black"
+                      : "text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white"
+                  }`}
+                >
+                  {words}
+                </button>
+              ))}
+            </div>
+
+            {view === "flatLay" ? (
+              <>
+                {/* The outfit so far, as its card will show it. A piece moves
+                    to its place as others come and go, and the lit row's piece
+                    has an aura. */}
+                <div
+                  className="builder-draw-in relative shrink-0 overflow-hidden rounded-2xl border border-black/10 bg-black/[0.025] dark:border-white/10 dark:bg-white/[0.03]"
+                  style={{ height: px(560), width: px(448) }}
+                >
+                  {layPieces.some((piece) => piece.frontImageUrl) ? (
+                    <FlatLay
+                      pieces={layPieces}
+                      label={wornCount === 1 ? "The outfit so far: 1 piece, laid out" : `The outfit so far: ${wornCount} pieces, laid out`}
+                      lit={litPieces}
+                      moving
+                    />
+                  ) : (
+                    <p className="absolute inset-0 flex items-center justify-center px-10 text-center text-[10px] leading-relaxed tracking-[0.2em] text-black/35 dark:text-white/35">
+                      YOUR OUTFIT LAYS ITSELF OUT HERE AS YOU PICK
+                    </p>
+                  )}
+                </div>
+                {captionBlock}
+                {shuffleButtons(true)}
+                {/* The model, small in the corner: lit as it is in the big
+                    view, and a part clicked still brings up its row. */}
+                <OutfitModel
+                  lit={litParts}
+                  worn={worn}
+                  label={modelLabel}
+                  onPick={pickPart}
+                  className="builder-draw-in absolute bottom-0 right-0"
+                  style={{ height: px(150) }}
+                />
+              </>
+            ) : (
+              <>
+                <OutfitModel
+                  lit={litParts}
+                  worn={worn}
+                  label={modelLabel}
+                  onPick={pickPart}
+                  className="builder-draw-in shrink-0"
+                  style={{ height: px(630) }}
+                />
+                {captionBlock}
+                {shuffleButtons(true)}
+              </>
+            )}
           </aside>
         </div>
       </div>
