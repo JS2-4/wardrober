@@ -707,9 +707,9 @@ function ItemDetailPageContent() {
                 photos.map((photo, index) => {
                   const image = (
                     <div
-                      className={`absolute inset-0 flex items-center justify-center px-[12%] pb-[12%] pt-[2%] transition-opacity duration-300 lg:p-[3%] ${
-                        photos.length > 1 ? "lg:pb-[8%]" : ""
-                      } ${index === shownPhoto ? "opacity-100" : "pointer-events-none opacity-0"}`}
+                      className={`absolute inset-0 flex items-center justify-center px-[12%] pb-[12%] pt-[2%] transition-opacity duration-300 lg:p-[11%] ${
+                        index === shownPhoto ? "opacity-100" : "pointer-events-none opacity-0"
+                      }`}
                     >
                       {/* Footwear gets a horizontal flip when needsFlip was set
                           by the AI analysis, so every shoe reads as pointing
@@ -718,9 +718,8 @@ function ItemDetailPageContent() {
                           its own transparent margin (12% all round, from
                           cropToContent) goes past it. On a wide screen 24%
                           over (1 / 0.806), so the piece itself fills the
-                          card to within 3% of its edges, as big as the
-                          mockup has it, and stays above the bars when there
-                          are two photos. */}
+                          space inside the 11% padding: 78% of the card
+                          along its longer side, clear of the bars. */}
                       <img
                         src={photo.url}
                         alt={`${item?.name ?? item?.code ?? "Item"}${photo.side === "back" ? " (back)" : ""}`}
