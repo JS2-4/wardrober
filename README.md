@@ -61,8 +61,9 @@ Built with Next.js, Convex and the Anthropic API.
   and the part you're picking lights up on a line drawing of the model; click
   a part of the drawing to go to its slider. Parts you've picked something
   for show a shade lighter than the rest. Every slider takes one piece but
-  ACCESSORIES, which takes as many as you like of everything but hats:
-  jewelry, bags, belts, sunglasses, fragrances. An outfit needs at least a
+  ACCESSORIES, which takes several of everything but hats, though only one
+  belt, bag, pair of sunglasses and fragrance (a second swaps for the
+  first); jewelry and OTHER take as many as you like. An outfit needs at least a
   shirt, pants and footwear. Everywhere, categories go outerwear, shirts,
   pants, footwear, accessories.
 - **Shuffle.** Under the model, SHUFFLE puts an outfit together in the rows

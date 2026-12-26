@@ -26,9 +26,12 @@ import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit
 // that part and brings up its row. Parts with a piece picked stay a shade
 // lighter than the rest.
 //
-// Each row holds one piece, but for ACCESSORIES, which holds as many as you
-// like: everything in the closet's accessories but hats, which have a row of
-// their own (one hat to an outfit). See `multi` in components/OutfitSlider.tsx
+// Each row holds one piece, but for ACCESSORIES, which holds several:
+// everything in the closet's accessories but hats, which have a row of
+// their own (one hat to an outfit). Still one of each kind (one belt, one
+// bag, one pair of sunglasses, one fragrance): picking a second swaps it
+// for the first. Only jewelry, and the OTHER kind, which is anything, take
+// as many as you like. See `multi` in components/OutfitSlider.tsx
 // for how picking several works.
 //
 // On a wide screen the rows are stacked on the left (they scroll), and on the
@@ -155,6 +158,15 @@ function choicesOf(row: Row, items: Item[]): Item[] {
   return items
     .filter(row.holds)
     .sort((a, b) => byRank(typeRank(a.category, a.subcategory), typeRank(b.category, b.subcategory)))
+}
+
+// The kinds of accessory an outfit has one of, and how the note that a
+// second one swapped for the first names each.
+const ONE_OF: Record<string, string> = {
+  BELTS: "BELT",
+  SUNGLASSES: "PAIR OF SUNGLASSES",
+  BAGS: "BAG",
+  FRAGRANCES: "FRAGRANCE",
 }
 
 // The row a part of the drawing belongs to.
@@ -399,13 +411,19 @@ export default function NewOutfitPage() {
             const id = choices[index - 1]?._id
             return id === undefined ? inOutfit.size === 0 : inOutfit.has(id)
           },
-          // "nothing" takes them all out.
+          // "nothing" takes them all out. A second of a kind an outfit
+          // has one of (ONE_OF) takes the first's place.
           onToggle: (index: number) => {
-            const id = choices[index - 1]?._id
+            const piece = choices[index - 1]
             const ids = accessories.map((item) => item._id)
-            setAccessoryPicks(
-              id === undefined ? [] : inOutfit.has(id) ? ids.filter((other) => other !== id) : [...ids, id]
-            )
+            if (piece === undefined) setAccessoryPicks([])
+            else if (inOutfit.has(piece._id)) setAccessoryPicks(ids.filter((other) => other !== piece._id))
+            else {
+              const one = piece.subcategory ? ONE_OF[piece.subcategory] : undefined
+              const swapped = one ? accessories.filter((item) => item.subcategory === piece.subcategory) : []
+              setAccessoryPicks([...accessories.filter((item) => !swapped.includes(item)).map((item) => item._id), piece._id])
+              if (swapped.length > 0) showNote(`ONE ${one} TO AN OUTFIT · SWAPPED`)
+            }
             setShuffled((rows) => rows.filter((key) => key !== row.key))
             setLit(row.key)
           },
