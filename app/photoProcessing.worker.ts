@@ -34,11 +34,13 @@
 
 import { removeBackground } from "@imgly/background-removal"
 import {
+  AI_INPUT_FALLBACK_SIDE,
   AI_INPUT_MAX_SIDE,
   type Backdrop,
   applyWhiteBalance,
   chooseBackdrop,
   estimateWhiteBalance,
+  firmAlpha,
   fitWithin,
   unsharpMask,
 } from "./photoMath"
@@ -257,7 +259,9 @@ async function measure(blob: Blob): Promise<{ coverage: number; aspect: number }
 }
 
 // What the AI clean-up is sent: the finished cut-out on a plain backdrop,
-// up to AI_INPUT_MAX_SIDE on either side.
+// up to AI_INPUT_MAX_SIDE on either side, its see-through edges firmed up
+// first (firmAlpha in ./photoMath) so the AI isn't shown a pale stripe that
+// isn't there. The saved cut-out keeps its own edges.
 //
 // The backdrop is chosen against the piece (chooseBackdrop in ./photoMath),
 // because the picture that comes back has to go through background removal
@@ -269,24 +273,30 @@ async function makeAiInput(cutout: Blob): Promise<{ blob: Blob; backdrop: Backdr
   const pixels = await readPixels(cutout)
   const backdrop = chooseBackdrop(pixels.data)
   const light = backdrop === "GREY"
+  firmAlpha(pixels.data)
+  const firmed = new OffscreenCanvas(pixels.width, pixels.height)
+  ;(firmed.getContext("2d") as OffscreenCanvasRenderingContext2D).putImageData(pixels, 0, 0)
 
-  const { width, height } = fitWithin(pixels.width, pixels.height, AI_INPUT_MAX_SIDE)
-  const canvas = new OffscreenCanvas(width, height)
-  const ctx = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D
-  ctx.fillStyle = light ? "#8c8c8c" : "#ffffff"
-  ctx.fillRect(0, 0, width, height)
-  ctx.imageSmoothingQuality = "high"
-  const bitmap = await createImageBitmap(cutout)
-  ctx.drawImage(bitmap, 0, 0, width, height)
-  bitmap.close()
-  // JPEG: Convex byte arguments have to stay under 1MB. At this size a
-  // high-quality JPEG is usually a third of that; a very busy photo steps
-  // down in quality until it fits.
-  let blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 })
-  for (const quality of [0.85, 0.75, 0.6]) {
-    if (blob.size < 900_000) break
-    blob = await canvas.convertToBlob({ type: "image/jpeg", quality })
+  // JPEG: Convex byte arguments have to stay under 1MB. A high-quality JPEG
+  // usually fits easily; a very busy photo steps down in quality, and failing
+  // that goes smaller.
+  async function encode(maxSide: number): Promise<Blob> {
+    const { width, height } = fitWithin(pixels.width, pixels.height, maxSide)
+    const canvas = new OffscreenCanvas(width, height)
+    const ctx = canvas.getContext("2d") as OffscreenCanvasRenderingContext2D
+    ctx.fillStyle = light ? "#8c8c8c" : "#ffffff"
+    ctx.fillRect(0, 0, width, height)
+    ctx.imageSmoothingQuality = "high"
+    ctx.drawImage(firmed, 0, 0, width, height)
+    let blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 })
+    for (const quality of [0.85, 0.75, 0.6]) {
+      if (blob.size < 900_000) break
+      blob = await canvas.convertToBlob({ type: "image/jpeg", quality })
+    }
+    return blob
   }
+  let blob = await encode(AI_INPUT_MAX_SIDE)
+  if (blob.size >= 900_000) blob = await encode(AI_INPUT_FALLBACK_SIDE)
   return { blob, backdrop }
 }
 

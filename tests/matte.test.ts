@@ -5,7 +5,7 @@
 // photos where the model went wrong were.
 import { describe, expect, test } from "vitest"
 import { fillGaps, gapRuleFor, softenEdges, type Pixels } from "../app/matte"
-import { chooseBackdrop } from "../app/photoMath"
+import { chooseBackdrop, firmAlpha } from "../app/photoMath"
 
 type RGB = [number, number, number]
 const W = 60
@@ -182,5 +182,28 @@ describe("the backdrop a cut-out is cleaned up on", () => {
 
   test("is white for a mid-grey piece, which would vanish on the grey", () => {
     expect(chooseBackdrop(piece([[140, 140, 140], 100]))).toBe("WHITE")
+  })
+})
+
+// What the AI clean-up is sent (makeAiInput in app/photoProcessing.worker.ts):
+// see-through edges firmed up, so a wide soft edge isn't read as a stripe.
+describe("firming up see-through edges for the AI", () => {
+  const alphas = (...values: number[]) => {
+    const rgba = new Uint8ClampedArray(values.length * 4)
+    values.forEach((alpha, i) => rgba.set([20, 20, 20, alpha], i * 4))
+    return rgba
+  }
+  const after = (rgba: Uint8ClampedArray) => Array.from(rgba.filter((_, i) => i % 4 === 3))
+
+  test("mostly there is fully there, barely there is gone, a thin ramp between", () => {
+    const rgba = alphas(0, 20, 32, 56, 80, 128, 200, 255)
+    firmAlpha(rgba)
+    expect(after(rgba)).toEqual([0, 0, 0, 128, 255, 255, 255, 255])
+  })
+
+  test("leaves the colour alone", () => {
+    const rgba = alphas(100)
+    firmAlpha(rgba)
+    expect(Array.from(rgba)).toEqual([20, 20, 20, 255])
   })
 })

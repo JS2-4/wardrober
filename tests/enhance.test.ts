@@ -177,12 +177,12 @@ describe("the request", () => {
     expect(sent[0].body.contents[0].parts[0].text).toBe(buildPrompt("PANTS", "LONG PANTS", "WHITE", "FRONT"))
   })
 
-  test("takes a photo up to 1024px, and turns away a bigger one without asking", async () => {
+  test("takes a photo up to 1536px, and turns away a bigger one without asking", async () => {
     gemini()
     const t = convexTest(schema, modules)
-    await enhance(t, { image: photo(1024, 700) })
+    await enhance(t, { image: photo(1536, 960) })
     expect(sent).toHaveLength(1)
-    await expect(enhance(t, { image: photo(1025, 300) })).rejects.toThrow("it should be at most 1024px on each side")
+    await expect(enhance(t, { image: photo(1537, 300) })).rejects.toThrow("it should be at most 1536px on each side")
     expect(sent).toHaveLength(1)
   })
 

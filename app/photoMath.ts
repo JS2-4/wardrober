@@ -352,10 +352,30 @@ export function chooseBackdrop(rgba: Uint8ClampedArray): Backdrop {
 }
 
 /**
- * The most the AI clean-up is sent on either side (convex/enhance.ts): enough
- * for Nano Banana 3 to see a piece's prints, stitching and texture.
+ * What the AI clean-up is sent of a cut-out's see-through edges, firmed up
+ * (rgba in place). Background removal can be unsure of part of a piece, a
+ * dark sleeve lying across a light floor, say, and leave it partly
+ * see-through with a wide soft edge. On the plain backdrop the AI is sent,
+ * that edge reads as a pale stripe, and the AI, told to keep every detail,
+ * draws it as one. A pixel's colour there is the piece's own, so: mostly
+ * there (from `solid` up) is fully there, barely there (`gone` and under) is
+ * gone, and in between ramps, which keeps a thin soft outline.
  */
-export const AI_INPUT_MAX_SIDE = 1024
+export function firmAlpha(rgba: Uint8ClampedArray, gone = 32, solid = 80): void {
+  for (let i = 3; i < rgba.length; i += 4) {
+    const alpha = rgba[i]
+    rgba[i] = alpha <= gone ? 0 : alpha >= solid ? 255 : Math.round(((alpha - gone) / (solid - gone)) * 255)
+  }
+}
+
+/**
+ * The most the AI clean-up is sent on either side (convex/enhance.ts): enough
+ * for Nano Banana 3 to see a piece's prints, stitching and texture, and to
+ * read small lettering. A photo too busy to fit Convex's limit at this size
+ * goes at AI_INPUT_FALLBACK_SIDE instead.
+ */
+export const AI_INPUT_MAX_SIDE = 1536
+export const AI_INPUT_FALLBACK_SIDE = 1024
 
 /** Scales (width, height) down so the long side is at most `maxSide`; never enlarges. */
 export function fitWithin(

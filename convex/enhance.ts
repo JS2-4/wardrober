@@ -43,7 +43,7 @@ const RAW_OUTPUT_LIFETIME_MS = 10 * 60 * 1000
 
 // The most the browser sends on either side (AI_INPUT_MAX_SIDE in
 // app/photoMath.ts). Anything bigger is turned away here, before it costs.
-const MAX_INPUT_SIDE = 1024
+const MAX_INPUT_SIDE = 1536
 
 // What the piece is called in the prompt, by the closet's own subcategories
 // (app/page.tsx), falling back to the category. "Footwear" and the plural
