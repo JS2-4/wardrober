@@ -15,6 +15,7 @@ import type * as analyzeOutfit from "../analyzeOutfit.js";
 import type * as backup from "../backup.js";
 import type * as claudeFailure from "../claudeFailure.js";
 import type * as collections from "../collections.js";
+import type * as demoNumbers from "../demoNumbers.js";
 import type * as device from "../device.js";
 import type * as enhance from "../enhance.js";
 import type * as examples from "../examples.js";
@@ -50,6 +51,7 @@ declare const fullApi: ApiFromModules<{
   backup: typeof backup;
   claudeFailure: typeof claudeFailure;
   collections: typeof collections;
+  demoNumbers: typeof demoNumbers;
   device: typeof device;
   enhance: typeof enhance;
   examples: typeof examples;
