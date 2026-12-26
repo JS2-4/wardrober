@@ -30,6 +30,9 @@ Built with Next.js, Convex and the Anthropic API.
   give it 1 to 5 stars (one rating per browser, which they can change); only
   the outfit's own closet sees them, added up, in its SHARE window. STOP
   SHARING ends the link and keeps the stars.
+- **Share a piece.** The same from a piece's page (`/piece/…`): its photos,
+  name, brand and type, and what it cost only with INCLUDE PRICE in its SHARE
+  window, with stars that only its closet sees (`convex/pieceShare.ts`).
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. Where the model
   cuts a hole in the piece (a sneaker's white stripes, read as backdrop

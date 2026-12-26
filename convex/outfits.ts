@@ -502,7 +502,7 @@ export const deleteOutfit = mutation({
 // in the browser from its own random source, as a device's key is
 // (contexts/device.ts): 20 characters, a-z and 2-7. An outfit that's shared
 // already keeps its link.
-const SHARE_TOKEN = /^[a-z2-7]{20}$/
+export const SHARE_TOKEN = /^[a-z2-7]{20}$/
 
 export const shareOutfit = mutation({
   args: { device: v.string(), id: v.id("outfits"), token: v.string() },
@@ -545,7 +545,7 @@ async function outfitShared(ctx: QueryCtx, token: string) {
 
 // The browser looking, if it sent a key that is one. A visitor's key is
 // only ever used to tell its own stars apart, and never sent back.
-function viewerOf(device: string | undefined): string | null {
+export function viewerOf(device: string | undefined): string | null {
   if (device === undefined) return null
   try {
     return ownerOf(device)

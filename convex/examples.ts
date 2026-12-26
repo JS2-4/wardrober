@@ -4,6 +4,7 @@ import { v } from "convex/values"
 import { ownerOf } from "./device"
 import { deleteFiles } from "./files"
 import { pieceIdsOf, removeOutfit } from "./outfits"
+import { forgetPieceRatings } from "./pieceShare"
 
 // The example pieces a new device starts with: a copy of the sample closet
 // (convex/sample.ts), each marked `example`, so the outfit builder has
@@ -44,6 +45,7 @@ export async function removeExamples(ctx: MutationCtx, owner: string, category?:
       piece.backOriginalImageId,
       piece.backEnhancedImageId,
     ])
+    await forgetPieceRatings(ctx, piece._id)
     await ctx.db.delete(piece._id)
   }
   return pieces.length

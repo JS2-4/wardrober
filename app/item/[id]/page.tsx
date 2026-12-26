@@ -14,7 +14,8 @@ import { isFragrance, WHEN_TO_APPLY_CATEGORIES, FragrancePanel } from "./fragran
 import { type PhotoSide, PhotoVersionControls, editField, editPillOn, editPillOff, EditSwitch, PieceTile, DetailRow, detailsHeading, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
 import { DETAILS_TABS, subscribeToHash, currentHash, showDetails, hideDetails } from "./detailsNav"
 import { Tips } from "@/components/Tips"
-import { AddIcon } from "@/components/icons"
+import { AddIcon, ShareIcon } from "@/components/icons"
+import { PieceShareDialog } from "./PieceShareDialog"
 
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up — lives in app/photoPipeline.ts, shared with
@@ -74,6 +75,8 @@ function ItemDetailPageContent() {
   // asked (there can be two on show).
   const [analyzeError, setAnalyzeError] = useState<{ at: AnalyzeSpot; message: string } | null>(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  // SHARE: the window with the piece's link (./PieceShareDialog.tsx).
+  const [sharing, setSharing] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   // Which photo the card shows (front, then back), and a swipe across it.
   const [photoIndex, setPhotoIndex] = useState(0)
@@ -311,7 +314,9 @@ function ItemDetailPageContent() {
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape") return
-      if (showDeleteConfirm) {
+      if (sharing) {
+        setSharing(false)
+      } else if (showDeleteConfirm) {
         setShowDeleteConfirm(false)
       } else if (showEditForm) {
         setShowEditForm(false)
@@ -323,7 +328,7 @@ function ItemDetailPageContent() {
     }
     document.addEventListener("keydown", handleKeyDown)
     return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [showDeleteConfirm, showEditForm, detailsOpen, closeHref, router])
+  }, [sharing, showDeleteConfirm, showEditForm, detailsOpen, closeHref, router])
 
   function openEditForm() {
     if (!item) return
@@ -624,6 +629,18 @@ function ItemDetailPageContent() {
           </span>
 
           <div className="z-10 flex items-center lg:-mr-3 lg:gap-2">
+            {/* SHARE, as on an outfit's page; the dot says it's shared. */}
+            <button
+              type="button"
+              onClick={() => setSharing(true)}
+              disabled={!item}
+              aria-label={item?.shareToken ? "Shared: see its link" : "Share piece"}
+              title={item?.shareToken ? "Shared: anyone with its link can see it" : "Share a link to it"}
+              className="relative flex h-11 w-11 items-center justify-center text-black/70 hover:text-black disabled:opacity-30 dark:text-white/70 dark:hover:text-white"
+            >
+              <ShareIcon className="h-5 w-5" />
+              {item?.shareToken && <span aria-hidden className="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full bg-black dark:bg-white" />}
+            </button>
             <button
               onClick={openEditForm}
               disabled={!item}
@@ -1740,6 +1757,16 @@ function ItemDetailPageContent() {
             </div>
           </div>
         </div>
+      )}
+      {sharing && item && (
+        <PieceShareDialog
+          id={item._id}
+          title={item.name ?? item.code}
+          token={item.shareToken}
+          price={item.itemValue}
+          sharePrice={item.sharePrice === true}
+          onClose={() => setSharing(false)}
+        />
       )}
       {/* This page's small tutorial (components/Tips.tsx). */}
       <Tips page="piece" />

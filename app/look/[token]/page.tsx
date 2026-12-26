@@ -1,13 +1,11 @@
 "use client"
 
-import { useState } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { ConvexError } from "convex/values"
 import { api } from "@/convex/_generated/api"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { PieceRow, Viewer, label } from "../../outfits/OutfitParts"
-import { StarIcon } from "@/components/icons"
+import { RateStars } from "@/components/RateStars"
 
 // A shared outfit (SHARE on an outfit's page, convex/outfits.ts), for anyone
 // with the link, with no closet of their own needed: its picture, name and
@@ -24,6 +22,7 @@ const note = "text-[10px] leading-relaxed tracking-widest text-black/50 dark:tex
 export default function SharedOutfitPage() {
   const { token } = useParams<{ token: string }>()
   const outfit = useDeviceQuery(api.outfits.sharedOutfit, { token })
+  const rate = useDeviceMutation(api.outfits.rateShared)
 
   const header = (
     <header className="flex shrink-0 items-center justify-between px-5 py-3 lg:border-b lg:border-black/10 lg:px-6 dark:lg:border-white/10">
@@ -92,7 +91,7 @@ export default function SharedOutfitPage() {
                 <p className={note}>THE PEOPLE YOU SHARE IT WITH CAN GIVE IT STARS HERE. YOU SEE THEM IN ITS SHARE WINDOW.</p>
               </div>
             ) : (
-              <Stars token={token} given={outfit.yourStars} />
+              <RateStars noun="OUTFIT" given={outfit.yourStars} rate={(stars) => rate({ token, stars })} />
             )}
           </div>
 
@@ -115,65 +114,5 @@ export default function SharedOutfitPage() {
         </section>
       </div>
     </main>
-  )
-}
-
-// RATE THIS OUTFIT: one to five stars, which can be changed. Shown at once,
-// before the server has them; put back if they don't go through.
-function Stars({ token, given }: { token: string; given: number | null }) {
-  const rate = useDeviceMutation(api.outfits.rateShared)
-  const [picked, setPicked] = useState<number | null>(null)
-  const [hovered, setHovered] = useState<number | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const stars = picked ?? given
-  const lit = hovered ?? stars ?? 0
-
-  async function give(count: number) {
-    setPicked(count)
-    setError(null)
-    try {
-      await rate({ token, stars: count })
-    } catch (caught) {
-      if (!(caught instanceof ConvexError)) console.error(caught)
-      setPicked(null)
-      setError(caught instanceof ConvexError && typeof caught.data === "string" ? caught.data.toUpperCase() : "THAT DIDN'T GO THROUGH. TRY AGAIN")
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <p id="rate-label" className={label}>
-        {stars ? "YOUR RATING" : "RATE THIS OUTFIT"}
-      </p>
-      <div role="radiogroup" aria-labelledby="rate-label" className="-ml-2.5 flex" onPointerLeave={() => setHovered(null)}>
-        {[1, 2, 3, 4, 5].map((count) => (
-          <button
-            key={count}
-            type="button"
-            role="radio"
-            aria-checked={stars === count}
-            aria-label={count === 1 ? "1 star" : `${count} stars`}
-            onClick={() => give(count)}
-            onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(count)}
-            className="flex h-12 w-12 items-center justify-center transition-transform active:scale-90"
-          >
-            <StarIcon
-              filled={count <= lit}
-              className={`h-8 w-8 transition-colors ${count <= lit ? "text-black dark:text-white" : "text-black/30 dark:text-white/30"}`}
-            />
-          </button>
-        ))}
-      </div>
-      <p className={note} aria-live="polite">
-        {stars
-          ? `THANKS. YOU GAVE IT ${stars} ${stars === 1 ? "STAR" : "STARS"}. TAP ANOTHER TO CHANGE IT. ONLY WHOEVER SHARED IT SEES THE STARS.`
-          : "ONLY WHOEVER SHARED IT SEES THE STARS."}
-      </p>
-      {error && (
-        <p role="alert" className="text-[10px] tracking-widest text-red-500">
-          {error}
-        </p>
-      )}
-    </div>
   )
 }

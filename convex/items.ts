@@ -5,6 +5,7 @@ import { ConvexError, v } from "convex/values"
 import { checkRoom, ownerOf, owns } from "./device"
 import { deleteFiles } from "./files"
 import { removeExamples } from "./examples"
+import { forgetPieceRatings } from "./pieceShare"
 
 // Which version of a cleaned-up photo is on show, or null when the side has
 // never been cleaned up (so there's nothing to switch between).
@@ -355,6 +356,8 @@ export const deleteItem = mutation({
       item.backOriginalImageId,
       item.backEnhancedImageId,
     ])
+    // And the stars visitors gave it through its share link.
+    await forgetPieceRatings(ctx, item._id)
 
     await ctx.db.delete(args.id)
   },

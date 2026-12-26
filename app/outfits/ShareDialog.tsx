@@ -17,7 +17,7 @@ import type { Id } from "@/convex/_generated/dataModel"
 // 20 characters from the browser's own random source, as a device's key is
 // (contexts/device.ts): 100 bits, a-z and 2-7, nothing to mistype.
 const ALPHABET = "abcdefghijklmnopqrstuvwxyz234567"
-function newToken(): string {
+export function newToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(20)), (byte) => ALPHABET[byte % 32]).join("")
 }
 
@@ -148,7 +148,7 @@ export function ShareDialog({
 }
 
 // The stars people with the link gave it, added up. Only this closet sees them.
-function VisitorStars({ count, average }: { count: number; average: number | null }) {
+export function VisitorStars({ count, average }: { count: number; average: number | null }) {
   return (
     <div className="flex items-center justify-between gap-4 border-y border-black/10 py-3 dark:border-white/10">
       <span className="text-[10px] tracking-widest text-black/50 dark:text-white/50">STARS FROM THE LINK</span>

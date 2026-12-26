@@ -216,13 +216,23 @@ export default defineSchema({
     tone: v.optional(v.number()),
     toneOf: v.optional(v.string()),
 
+    // SHARE on its page: the link that shows the piece to anyone who has it,
+    // read-only (convex/pieceShare.ts, app/piece/[token]/page.tsx); unset when
+    // it isn't shared. Made in the browser, like an outfit's, and left out of
+    // backups and the sample closet. `sharePrice`: whether the link shows
+    // what it cost (INCLUDE PRICE in its SHARE window).
+    shareToken: v.optional(v.string()),
+    sharePrice: v.optional(v.boolean()),
+
     // The browser this piece belongs to: its private key (convex/device.ts).
     // Every function reads and writes only the caller's own documents, so
     // each device has a closet of its own. Optional because the closet from
     // before each device got its own has none: claimOldCloset hands it to a
     // device (convex/ai.ts). The same goes for every table below.
     owner: v.optional(v.string()),
-  }).index("by_owner", ["owner"]),
+  })
+    .index("by_owner", ["owner"])
+    .index("by_shareToken", ["shareToken"]),
 
   outfits: defineTable({
     shirtId: v.optional(v.id("items")),
@@ -333,6 +343,17 @@ export default defineSchema({
     stars: v.number(),
     ratedAt: v.number(),
   }).index("by_outfit_rater", ["outfitId", "rater"]),
+
+  // The stars (1-5) people who opened a piece's share link gave it
+  // (pieceShare.ratePiece), as visitorRatings is for outfits: one per
+  // browser, only its own closet sees them added up, and not part of a
+  // backup.
+  pieceRatings: defineTable({
+    itemId: v.id("items"),
+    rater: v.string(),
+    stars: v.number(),
+    ratedAt: v.number(),
+  }).index("by_item_rater", ["itemId", "rater"]),
 
   // A collection of outfits you've made and named yourself (+ OTHER under
   // COLLECTIONS on the outfits page; convex/collections.ts), listed below

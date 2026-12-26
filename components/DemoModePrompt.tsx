@@ -71,9 +71,10 @@ export function DemoModePrompt() {
   const pathname = usePathname()
   const onComputer = useOnComputer()
 
-  // Not over someone's shared outfit (app/look/[token]/page.tsx): that
-  // page isn't about this closet. TRY WARDROBER, from it, asks.
-  const watching = splashGone && current === "waiting" && !pathname.startsWith("/look/")
+  // Not over someone's shared outfit or piece (app/look/[token],
+  // app/piece/[token]): those pages aren't about this closet. TRY
+  // WARDROBER, from one, asks.
+  const watching = splashGone && current === "waiting" && !pathname.startsWith("/look/") && !pathname.startsWith("/piece/")
   const mode = useDeviceQuery(api.examples.demoMode, watching ? {} : "skip")
 
   useEffect(() => {

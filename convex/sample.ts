@@ -46,7 +46,7 @@ type SampleTable = (typeof TABLES)[number]
 // theirs, and a demo's pieces get made-up wears and prices instead
 // (convex/demoNumbers.ts).
 const LEFT_OUT: Record<SampleTable, Set<string>> = {
-  items: new Set(["timesWorn", "example", "itemValue", "size", "condition"]),
+  items: new Set(["timesWorn", "example", "itemValue", "size", "condition", "shareToken", "sharePrice"]),
   outfits: new Set(["lastWornAt", "previousWornAt", "timesWorn", "lookError", "lookFailedAt", "analysisError", "shareToken"]),
 }
 

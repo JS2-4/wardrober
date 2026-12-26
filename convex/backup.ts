@@ -27,9 +27,9 @@ import { forgetVisitorRatings } from "./outfits"
 // closet, so not part of a backup, and left as they are by a restore. Nor
 // are the day's AI use (convex/aiBudget.ts) or the sample closet's files
 // (convex/sample.ts), which belong to no closet, or the stars visitors gave
-// a shared outfit, which are other people's, or the analytics page's last
+// a shared outfit or piece, which are other people's, or the analytics page's last
 // RATE MY WARDROBE, which is worked out from the closet.
-const NOT_BACKED_UP = new Set(["backupStatus", "unlockedDevices", "aiUse", "sampleFiles", "visitorRatings", "wardrobeReviews"])
+const NOT_BACKED_UP = new Set(["backupStatus", "unlockedDevices", "aiUse", "sampleFiles", "visitorRatings", "pieceRatings", "wardrobeReviews"])
 
 // One device's documents in a table. Every backed-up table has a by_owner
 // index (schema.ts); the cast is only so one query can serve all of them.
