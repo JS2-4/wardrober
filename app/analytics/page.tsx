@@ -11,9 +11,9 @@ import { useDeviceAction, useDeviceQuery } from "@/contexts/device"
 import { storedSetting } from "@/contexts/storedSetting"
 import { categories, categoryDisplayName } from "../closetCatalog"
 import { LoadingBar } from "../outfits/OutfitParts"
-import { Bar, Card, CriterionRow, muted, PriceRow, scoreText, Stat, WornRow, WornTile } from "./parts"
+import { Bar, Card, cardTitle, CriterionRow, muted, PriceRow, scoreText, Stat, WornRow, WornTile } from "./parts"
 import { PricesDialog } from "./PricesDialog"
-import { breakdown, byPrice, CRITERIA, leastWorn, moneyText, mostWorn, purchaseCost, rateWardrobe, utilization, type CriterionKey } from "./wardrobeRating"
+import { breakdown, byPrice, CRITERIA, leastWorn, priceByCategory, moneyText, mostWorn, purchaseCost, rateWardrobe, utilization, type CriterionKey } from "./wardrobeRating"
 
 // ANALYTICS: the closet in numbers. The wardrobe rating, what it cost, how
 // much of it gets worn, what's worn most and least, and what it's made of.
@@ -58,6 +58,8 @@ export default function AnalyticsPage() {
   const pieces = items ?? []
   const cost = purchaseCost(pieces)
   const prices = byPrice(pieces)
+  const spend = priceByCategory(pieces, categories)
+  const mostSpent = Math.max(1, ...spend.map(({ total }) => total))
   const use = utilization(pieces)
   const counts = breakdown(pieces, categories)
   const most = Math.max(1, ...counts.map(({ count }) => count))
@@ -96,6 +98,12 @@ export default function AnalyticsPage() {
       </header>
 
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 pt-5 pb-14 sm:px-8 lg:gap-6 lg:pt-8">
+        {/* The demo's example pieces get invented numbers (convex/demoNumbers.ts). */}
+        {pieces.some((piece) => piece.example) && (
+          <p className="text-center text-[10px] leading-relaxed tracking-[0.15em] text-black/50 dark:text-white/50">
+            THE EXAMPLE PIECES&apos; WEARS AND PRICES ARE MADE UP, FOR THE DEMO
+          </p>
+        )}
         {/* The three numbers. On a phone the rating has the row to itself. */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-6">
           {loading ? (
@@ -189,13 +197,38 @@ export default function AnalyticsPage() {
           <Card title="WARDROBE BREAKDOWN" aside={<span className={muted}>{pieces.length} PIECES</span>}>
             <ul className="flex flex-col gap-3.5 lg:gap-4">
               {counts.map(({ category, count }) => (
-                <li key={category} className="grid grid-cols-[104px_minmax(0,1fr)_28px] items-center gap-3">
+                <li key={category} className="grid grid-cols-[104px_minmax(0,1fr)_64px] items-center gap-3">
                   <span className="truncate text-[10px] tracking-[0.15em] lg:text-[11px]">{categoryDisplayName(category)}</span>
                   <Bar value={count / most} thick />
                   <span className="text-right text-[12px] tabular-nums text-black/60 dark:text-white/60">{count}</span>
                 </li>
               ))}
             </ul>
+
+            {/* What each category cost, from the pieces with a price. */}
+            <div className="flex flex-col gap-3.5 border-t border-black/10 pt-4 lg:gap-4 lg:pt-5 dark:border-white/10">
+              <h3 className={cardTitle}>PRICE BY CATEGORY</h3>
+              {cost.counted === 0 ? (
+                <p className={muted}>Add prices to see what each category cost.</p>
+              ) : (
+                <ul className="flex flex-col gap-3.5 lg:gap-4">
+                  {spend.map(({ category, total, priced, average }) => (
+                    <li key={category} className="grid grid-cols-[104px_minmax(0,1fr)_64px] items-center gap-3">
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className="truncate text-[10px] tracking-[0.15em] lg:text-[11px]">{categoryDisplayName(category)}</span>
+                        <span className="truncate text-[9px] tracking-[0.12em] text-black/45 dark:text-white/45">
+                          {priced > 0 ? `AVG ${moneyText(average, cost.symbol)}` : "NONE PRICED"}
+                        </span>
+                      </span>
+                      <Bar value={total / mostSpent} thick />
+                      <span className="text-right text-[12px] tabular-nums text-black/60 dark:text-white/60">
+                        {priced > 0 ? moneyText(total, cost.symbol) : "—"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </Card>
         </div>
 

@@ -399,6 +399,22 @@ export function byPrice<T extends RatingPiece>(pieces: T[]): { piece: T; amount:
     .sort((a, b) => b.amount - a.amount || (a.piece.createdAt ?? 0) - (b.piece.createdAt ?? 0))
 }
 
+/** What each category's priced pieces cost all together, how many have a
+ *  price, and their average, in the closet's order. */
+export function priceByCategory(
+  pieces: RatingPiece[],
+  categories: readonly string[]
+): { category: string; total: number; priced: number; average: number }[] {
+  return categories.map((category) => {
+    const amounts = inCategory(pieces, category).flatMap((piece) => {
+      const value = parseValue(piece.itemValue)
+      return value ? [value.amount] : []
+    })
+    const total = amounts.reduce((sum, amount) => sum + amount, 0)
+    return { category, total, priced: amounts.length, average: amounts.length > 0 ? total / amounts.length : 0 }
+  })
+}
+
 /** An amount as the page shows it: "$2,480". */
 export function moneyText(amount: number, symbol: string): string {
   return `${symbol}${Math.round(amount).toLocaleString("en-US")}`

@@ -248,7 +248,9 @@ else's.
   To keep pieces out, name them by words of their names in `leaveOut`, e.g.
   `'{"code": "…", "leaveOut": ["dove", "wb-01"]}'`; the outfits made with
   them stay out too, the reply lists what was left out, and a name that
-  matches nothing publishes nothing. Copies share its photos rather than duplicating them, and those photos are
+  matches nothing publishes nothing. What you paid, label sizes, condition
+  and wears are never published: a demo's pieces get made-up wears and
+  prices instead (`convex/demoNumbers.ts`). Copies share its photos rather than duplicating them, and those photos are
   never deleted with anything (`convex/files.ts`). The pieces and their
   photos become public.
 - **The closet from before.** Documents from before each device had its own

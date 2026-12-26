@@ -6,6 +6,7 @@ import { isSampleFile } from "./files"
 import { jobFields, MissingLink, shapeOf, swapIds } from "./backup"
 import { pieceIdsOf } from "./outfits"
 import { removeExamples } from "./examples"
+import { demoNumbers } from "./demoNumbers"
 
 // LOAD SAMPLE CLOSET. A new visitor's closet is empty, which shows them
 // nothing of the app, so an empty closet can take a copy of a sample one:
@@ -33,16 +34,19 @@ import { removeExamples } from "./examples"
 
 // The sample's own documents belong to this. It isn't a key, so no device
 // can be it, read it or change it.
-const SAMPLE = "sample"
+export const SAMPLE = "sample"
 
 // What's in a sample: the pieces, then the outfits made of them.
 const TABLES = ["items", "outfits"] as const
 type SampleTable = (typeof TABLES)[number]
 
 // Not copied: a sample starts unworn, and without the errors the owner's
-// closet had (an outfit without a picture just has it made again).
+// closet had (an outfit without a picture just has it made again). Nor what
+// the owner paid for a piece, its size or the shape it's in: those stay
+// theirs, and a demo's pieces get made-up wears and prices instead
+// (convex/demoNumbers.ts).
 const LEFT_OUT: Record<SampleTable, Set<string>> = {
-  items: new Set(["timesWorn", "example"]),
+  items: new Set(["timesWorn", "example", "itemValue", "size", "condition"]),
   outfits: new Set(["lastWornAt", "previousWornAt", "timesWorn", "lookError", "lookFailedAt", "analysisError", "shareToken"]),
 }
 
@@ -100,8 +104,8 @@ async function copyCloset(
         throw error
       }
       // Loaded into a closet, the pieces are its example pieces
-      // (convex/examples.ts).
-      const marked = asExamples && table === "items" ? { example: true } : {}
+      // (convex/examples.ts), with made-up wears and prices.
+      const marked = asExamples && table === "items" ? { example: true, ...demoNumbers(doc as Doc<"items">) } : {}
       ids.set(doc._id, await ctx.db.insert(table, { ...(copy as object), ...marked, owner: to } as never))
       for (const file of files) await onFile(file)
       counts[table]++

@@ -15,6 +15,7 @@ import {
   mostWorn,
   overallOf,
   parseValue,
+  priceByCategory,
   priceText,
   purchaseCost,
   qualityOf,
@@ -287,6 +288,22 @@ describe("PRICES", () => {
       { piece: cheap, amount: 40, symbol: "$" },
     ])
     expect(byPrice([])).toEqual([])
+  })
+})
+
+describe("price by category", () => {
+  test("each category's total, how many are priced, and their average", () => {
+    const closet = [
+      piece("SHIRTS", "T-SHIRTS", { itemValue: "$40" }),
+      piece("SHIRTS", "BUTTON UP", { itemValue: "$80" }),
+      piece("SHIRTS", "T-SHIRTS"),
+      piece("SHOES", "BOOTS", { itemValue: "$1,100" }),
+    ]
+    expect(priceByCategory(closet, ["OUTERWEAR", "SHIRTS", "SHOES"])).toEqual([
+      { category: "OUTERWEAR", total: 0, priced: 0, average: 0 },
+      { category: "SHIRTS", total: 120, priced: 2, average: 60 },
+      { category: "SHOES", total: 1100, priced: 1, average: 1100 },
+    ])
   })
 })
 

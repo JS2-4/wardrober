@@ -27,7 +27,7 @@ async function closet(t: T, owner = A) {
   const look = await file(t, 4)
   const insert = (fields: Record<string, unknown>) =>
     t.run((ctx) => ctx.db.insert("items", { owner, createdAt: 1, timesWorn: 3, ...fields } as never))
-  const shirt = await insert({ category: "SHIRTS", subcategory: "T-SHIRTS", code: "SH-01", name: "White Tee", frontImageId: front, frontOriginalImageId: original, frontEnhancedImageId: front, backImageId: back, favorite: true })
+  const shirt = await insert({ category: "SHIRTS", subcategory: "T-SHIRTS", code: "SH-01", name: "White Tee", frontImageId: front, frontOriginalImageId: original, frontEnhancedImageId: front, backImageId: back, favorite: true, itemValue: "$437", size: "M", condition: "GOOD" })
   const pants = await insert({ category: "PANTS", subcategory: "LONG PANTS", code: "PT-01", frontImageId: await file(t, 5) })
   const shoes = await insert({ category: "SHOES", subcategory: "SNEAKERS", code: "SN-01", frontImageId: await file(t, 6) })
   const outfit = await t.run((ctx) =>
@@ -79,8 +79,14 @@ describe("the sample closet", () => {
     const shirt = pieces[0]
     expect(shirt).toMatchObject({ owner: B, name: "White Tee", favorite: true, frontImageId: a.files.front, backImageId: a.files.back })
     expect(shirt._id).not.toBe(a.shirt)
-    // Unworn, as a sample starts.
-    expect(shirt.timesWorn).toBeUndefined()
+    // Never the owner's wears, price, size or condition: made-up wears and
+    // prices instead (convex/demoNumbers.ts).
+    expect(typeof shirt.timesWorn).toBe("number")
+    expect(shirt.timesWorn).not.toBe(3)
+    expect(shirt.itemValue === undefined || /^\$\d+$/.test(shirt.itemValue)).toBe(true)
+    expect(shirt.itemValue).not.toBe("$437")
+    expect(shirt.size).toBeUndefined()
+    expect(shirt.condition).toBeUndefined()
 
     const [outfit] = await t.query(api.outfits.getAllOutfits, { device: B })
     expect(outfit).toMatchObject({ name: "Easy Sunday", rating: 7.5, lookImageId: a.files.look })
@@ -92,6 +98,20 @@ describe("the sample closet", () => {
 
     // A's closet is as it was.
     expect((await t.query(api.items.getAllItems, { device: A })).map((piece) => piece._id)).toEqual([a.shirt, a.pants, a.shoes])
+  })
+
+  test("is published without the owner's prices, sizes, conditions or wears", async () => {
+    const t = convexTest(schema, modules)
+    await closet(t)
+    await t.mutation(internal.sample.publish, { code: codeOf(A) })
+    const published = await t.run((ctx) => ctx.db.query("items").withIndex("by_owner", (q) => q.eq("owner", "sample")).collect())
+    expect(published).toHaveLength(3)
+    for (const piece of published) {
+      expect(piece).not.toHaveProperty("itemValue")
+      expect(piece).not.toHaveProperty("size")
+      expect(piece).not.toHaveProperty("condition")
+      expect(piece).not.toHaveProperty("timesWorn")
+    }
   })
 
   test("only goes into an empty closet", async () => {
@@ -223,5 +243,66 @@ describe("demo mode", () => {
     expect(await t.query(api.outfits.getAllOutfits, { device: B })).toEqual([])
     // And the sample is still there to load again.
     expect(await t.mutation(api.sample.loadSample, { device: B })).toEqual({ pieces: 3, outfits: 1 })
+  })
+})
+
+describe("made-up numbers for the demo", () => {
+  // The same numbers every time.
+  const seq = (...values: number[]) => {
+    let i = 0
+    return () => values[i++ % values.length]
+  }
+
+  test("wears and a price in a believable range for what the piece is", async () => {
+    const { demoNumbers } = await import("../convex/demoNumbers")
+    for (let i = 0; i < 200; i++) {
+      const boots = demoNumbers({ category: "SHOES", subcategory: "BOOTS" })
+      expect(boots.timesWorn).toBeGreaterThanOrEqual(0)
+      expect(boots.timesWorn).toBeLessThanOrEqual(24)
+      if (boots.itemValue) {
+        const amount = Number(boots.itemValue.slice(1))
+        expect(boots.itemValue).toMatch(/^\$\d+$/)
+        expect(amount % 5).toBe(0)
+        expect(amount).toBeGreaterThanOrEqual(120)
+        expect(amount).toBeLessThanOrEqual(320)
+      }
+    }
+    // Some unworn, some without a price.
+    expect(demoNumbers({ category: "SHIRTS", subcategory: "T-SHIRTS" }, seq(0.1, 0.5, 0.5))).toEqual({ timesWorn: 0, itemValue: "$40" })
+    expect(demoNumbers({ category: "PANTS" }, seq(0.9, 0.99, 0.05))).toEqual({ timesWorn: 24 })
+  })
+})
+
+describe("cleaning the owner's numbers out of demos loaded before", () => {
+  test("takes the sample's own price, size and condition off each demo copy, and keeps a visitor's own", async () => {
+    const t = convexTest(schema, modules)
+    const photo = await file(t, 9)
+    const other = await file(t, 10)
+    const insert = (fields: Record<string, unknown>) =>
+      t.run((ctx) => ctx.db.insert("items", { createdAt: 1, category: "SHIRTS", subcategory: "T-SHIRTS", code: "SH-01", ...fields } as never))
+    // The sample as it was, with the owner's numbers.
+    const original = await insert({ owner: "sample", frontImageId: photo, itemValue: "$437", size: "M", condition: "GOOD" })
+    // A demo that loaded it, one where the visitor typed their own price,
+    // and a real piece that happens to cost the same.
+    const copy = await insert({ owner: B, example: true, frontImageId: photo, itemValue: "$437", size: "M", condition: "GOOD", timesWorn: 2 })
+    const typed = await insert({ owner: C, example: true, frontImageId: photo, itemValue: "$20", size: "L" })
+    const own = await insert({ owner: A, frontImageId: other, itemValue: "$437", size: "M" })
+
+    expect(await t.mutation(internal.migrations.scrubDemoCopies, {})).toBe(
+      "Done: 1 demo piece cleaned, and the sample's own prices, sizes and conditions cleared."
+    )
+    const get = (id: Id<"items">) => t.run((ctx) => ctx.db.get(id))
+    const cleaned = await get(copy)
+    expect(cleaned?.itemValue).not.toBe("$437")
+    expect(cleaned?.size).toBeUndefined()
+    expect(cleaned?.condition).toBeUndefined()
+    expect(cleaned?.timesWorn).toBe(2)
+    expect(await get(typed)).toMatchObject({ itemValue: "$20" })
+    expect((await get(typed))?.size).toBe("L")
+    expect(await get(own)).toMatchObject({ itemValue: "$437", size: "M" })
+    const sample = await get(original)
+    expect(sample?.itemValue).toBeUndefined()
+    expect(sample?.size).toBeUndefined()
+    expect(sample?.condition).toBeUndefined()
   })
 })
