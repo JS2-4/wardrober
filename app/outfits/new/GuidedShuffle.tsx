@@ -48,6 +48,7 @@ function Section<T extends string>({
   value,
   onChange,
   note,
+  limit,
 }: {
   heading: string
   options: { key: T; label: string }[]
@@ -55,7 +56,15 @@ function Section<T extends string>({
   onChange: (value: T | null) => void
   // Beside the heading, smaller still.
   note?: string
+  // Shows this many (and the one chosen) until ALL is pressed: the phone's
+  // sheet, kept short.
+  limit?: number
 }) {
+  const [all, setAll] = useState(false)
+  const folded = limit !== undefined && !all && options.length > limit + 1
+  const shown = folded
+    ? options.filter((option, index) => index < limit || option.key === value)
+    : options
   return (
     <div role="group" aria-label={heading} className="flex flex-col gap-2.5">
       <span className={sectionHeading}>
@@ -64,7 +73,7 @@ function Section<T extends string>({
       </span>
       <div className="flex flex-wrap gap-2">
         {/* One at a time; pressed again, it's off. */}
-        {options.map((option) => (
+        {shown.map((option) => (
           <Chip
             key={option.key}
             label={option.label}
@@ -72,6 +81,15 @@ function Section<T extends string>({
             onClick={() => onChange(value === option.key ? null : option.key)}
           />
         ))}
+        {folded && (
+          <button
+            type="button"
+            onClick={() => setAll(true)}
+            className="h-8 rounded-full border border-dashed border-black/20 px-3 text-[11px] tracking-[0.12em] text-black/55 transition-colors hover:text-black dark:border-white/25 dark:text-white/55 dark:hover:text-white"
+          >
+            ALL {options.length}
+          </button>
+        )}
       </div>
     </div>
   )
@@ -193,6 +211,7 @@ export function GuidedShufflePanel({
           options={styles}
           value={preferences.style}
           onChange={(style) => onChange({ ...preferences, style })}
+          limit={place ? undefined : 8}
         />
         <Section
           heading="SILHOUETTE"
@@ -261,10 +280,12 @@ export function GuidedShufflePanel({
         </div>
 
         {/* On a phone it stays at the foot of the sheet as the choices
-            scroll under it. */}
+            scroll under it, its two buttons sharing the width. */}
         <div
-          className={`flex items-center justify-between gap-4 border-t border-black/10 pt-5 dark:border-white/10 ${
-            place ? "" : "sticky bottom-0 -mx-5 bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] dark:bg-neutral-900"
+          className={`border-t border-black/10 pt-5 dark:border-white/10 ${
+            place
+              ? "flex items-center justify-between gap-4"
+              : "sticky bottom-0 -mx-5 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2.5 bg-white px-5 pt-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] dark:bg-neutral-900"
           }`}
         >
           <button
@@ -273,14 +294,20 @@ export function GuidedShufflePanel({
               onChange(NO_PREFERENCES)
               setTag("")
             }}
-            className="text-[11px] tracking-[0.2em] text-black/55 underline underline-offset-4 transition-colors hover:text-black dark:text-white/55 dark:hover:text-white"
+            className={
+              place
+                ? "text-[11px] tracking-[0.2em] text-black/55 underline underline-offset-4 transition-colors hover:text-black dark:text-white/55 dark:hover:text-white"
+                : "h-[46px] rounded-xl border border-black/15 text-[10px] tracking-[0.2em] dark:border-white/20"
+            }
           >
             RESET
           </button>
           <button
             type="button"
             onClick={onGenerate}
-            className="flex h-11 items-center gap-2.5 rounded-lg bg-black px-5 text-[11px] tracking-[0.2em] text-white transition-opacity hover:opacity-85 dark:bg-neutral-200 dark:text-black"
+            className={`flex items-center gap-2.5 bg-black text-white transition-opacity hover:opacity-85 dark:bg-neutral-200 dark:text-black ${
+              place ? "h-11 rounded-lg px-5 text-[11px] tracking-[0.2em]" : "h-[46px] justify-center rounded-xl text-[10px] tracking-[0.2em]"
+            }`}
           >
             <ShuffleIcon className="h-4 w-4" />
             GENERATE OUTFIT

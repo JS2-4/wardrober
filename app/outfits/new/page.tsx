@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
@@ -16,6 +16,8 @@ import { HeaderActionButton, TickIcon } from "@/components/HeaderActionButton"
 import { ShuffleIcon, SlidersIcon } from "@/components/icons"
 import { storedSetting } from "@/contexts/storedSetting"
 import { GuidedShufflePanel } from "./GuidedShuffle"
+import { PieceGrid, PieceStrip, type TileRow } from "./PieceTiles"
+import { categoryIconSrc } from "../../closetCatalog"
 import { byRank, typeRank } from "../../closetSort"
 import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit, tagsOf, type ShufflePreferences } from "./shuffle"
 
@@ -38,9 +40,11 @@ import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit
 // right the outfit so far is laid out flat, as its card will show it, with
 // the piece of the row being picked given a bright aura; the model stands
 // small in the corner, lit the same way. A switch over it brings back the
-// big model instead (VIEW, kept in this browser). On a phone the model is on
-// top and one row at a time sits in a sheet below it, with tabs to switch
-// rows.
+// big model instead (VIEW, kept in this browser). On a phone the outfit is
+// laid flat on top too (or the model, by the same switch), with the model
+// small beside its caption, and one row at a time sits in a sheet below it,
+// with tabs to switch rows: its pieces in a strip, or, pulled up (or its tab
+// tapped again), all of them in a grid grouped by type.
 //
 // Opened as /outfits/new?with=<piece>, it starts with that piece picked and
 // its row lit (BUILD OUTFIT WITH THIS PIECE on a piece's page). Opened as
@@ -260,6 +264,10 @@ export default function NewOutfitPage() {
   // them afresh. A pick of your own in one takes it off.
   const [shuffled, setShuffled] = useState<RowKey[]>([])
   const [guidedOpen, setGuidedOpen] = useState(false)
+  // The phone's sheet, pulled up to show all of a row's pieces.
+  const [sheetOpen, setSheetOpen] = useState(false)
+  // Whether the last press on the sheet's top was a swipe (see swipeStart).
+  const swiped = useRef(false)
   const guidedButton = useRef<HTMLButtonElement | null>(null)
   const tagPieces = useDeviceAction(api.pieceTags.tagPieces)
   // Tagging the closet's untagged pieces: once a visit, when there are any.
@@ -308,7 +316,10 @@ export default function NewOutfitPage() {
   }
   const withItem = withId ? itemsById.get(withId as Id<"items">) : undefined
   const withRow = withItem ? ROWS.find((row) => row.holds(withItem))?.key : undefined
-  const lit = chosenLit !== undefined ? chosenLit : (withRow ?? ROWS[0].key)
+  // A wide screen starts on the first row; a phone on the shirt, where an
+  // outfit starts (its empty flat lay says so).
+  const startRow: RowKey = width < 1024 ? "shirt" : ROWS[0].key
+  const lit = chosenLit !== undefined ? chosenLit : (withRow ?? startRow)
 
   // A pick whose piece has since been deleted counts as nothing.
   const picked = (slot: Slot): Item | null => {
@@ -325,6 +336,17 @@ export default function NewOutfitPage() {
   useEffect(() => () => {
     if (noteTimer.current) clearTimeout(noteTimer.current)
   }, [])
+
+  // ESC folds the phone's sheet back down (the guided panel, over it, takes
+  // its own first).
+  useEffect(() => {
+    if (!sheetOpen) return
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented) setSheetOpen(false)
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [sheetOpen])
 
   // Pieces from before pieces had style tags, or whose analysis gave none
   // yet, are tagged now, all in one go (one of the day's AI uses), so the
@@ -393,6 +415,8 @@ export default function NewOutfitPage() {
       })),
     ]
     const swatchOf = (item: Item) => item.colors?.[0]?.hex ?? item.primaryColor?.hex ?? null
+    // Each entry's type, for the phone's grid of them (./PieceTiles.tsx).
+    const kinds = ["", ...choices.map((item) => item.subcategory ?? "")]
     if (row.multi) {
       const inOutfit = new Set<string>(accessories.map((item) => item._id))
       const startOn = withRow === row.key && withItem ? withItem._id : fromAccessories?.[0]
@@ -401,6 +425,7 @@ export default function NewOutfitPage() {
       return {
         row,
         entries,
+        kinds,
         // Pieces deleted from the end of the row leave it on the last one.
         index: Math.min(accessoryFrame ?? opened, choices.length),
         pieceName: accessories.length === 0 ? "Nothing picked" : only ? (only.name ?? only.code) : `${accessories.length} pieces`,
@@ -434,6 +459,7 @@ export default function NewOutfitPage() {
     return {
       row,
       entries,
+      kinds,
       index: piece ? 1 + choices.findIndex((item) => item._id === piece._id) : 0,
       pieceName: piece ? (piece.name ?? piece.code) : "Nothing picked",
       swatch: piece ? swatchOf(piece) : null,
@@ -596,13 +622,14 @@ export default function NewOutfitPage() {
 
   // SHUFFLE and GUIDED SHUFFLE, under the model's caption. GUIDED shows a
   // dot while it has choices made.
+  // On a phone the two share the width.
   const shuffleButton = (wide: boolean) =>
-    `flex items-center justify-center gap-2 rounded-lg border border-black/20 text-black/80 transition-colors duration-150 hover:border-black/45 hover:text-black disabled:opacity-40 dark:border-white/20 dark:text-white/80 dark:hover:border-white/45 dark:hover:text-white ${
-      wide ? "h-10 px-4 text-[11px] tracking-[0.18em]" : "h-9 px-3.5 text-[10px] tracking-[0.15em]"
+    `flex items-center justify-center gap-2 border border-black/20 text-black/80 transition-colors duration-150 hover:border-black/45 hover:text-black disabled:opacity-40 dark:border-white/20 dark:text-white/80 dark:hover:border-white/45 dark:hover:text-white ${
+      wide ? "h-10 rounded-lg px-4 text-[11px] tracking-[0.18em]" : "h-[42px] rounded-[10px] px-3 text-[10px] tracking-[0.18em]"
     }`
   const shuffleButtons = (wide: boolean) => (
     <div
-      className="builder-fade-in flex shrink-0 items-center justify-center gap-2.5"
+      className={`builder-fade-in shrink-0 ${wide ? "flex items-center justify-center gap-2.5" : "grid grid-cols-2 gap-2"}`}
       style={{ "--delay": "1000ms" } as CSSProperties}
     >
       <button
@@ -624,12 +651,126 @@ export default function NewOutfitPage() {
         className={`relative ${shuffleButton(wide)}`}
       >
         <SlidersIcon className="h-4 w-4" />
-        {wide ? "GUIDED SHUFFLE" : "GUIDED"}
+        GUIDED SHUFFLE
         {hasPreferences(preferences) && (
           <span aria-hidden className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-black dark:bg-white" />
         )}
       </button>
     </div>
+  )
+
+  // VIEW: the outfit laid flat, or the big model as it was. Over the right
+  // of a wide screen; over the outfit on a phone.
+  const viewSwitch = (className: string) => (
+    <div role="group" aria-label="View" className={`flex rounded-lg border border-black/15 p-0.5 dark:border-white/15 ${className}`}>
+      {(
+        [
+          ["flatLay", "FLAT LAY"],
+          ["model", "MODEL"],
+        ] as const
+      ).map(([key, words]) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={view === key}
+          onClick={() => setView(key)}
+          className={`h-7 rounded-md px-3 text-[10px] tracking-[0.16em] transition-colors duration-150 ${
+            view === key
+              ? "bg-black text-white dark:bg-white dark:text-black"
+              : "text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white"
+          }`}
+        >
+          {words}
+        </button>
+      ))}
+    </div>
+  )
+
+  // The phone's sheet: the lit row's pieces as tiles. A tap picks one (in
+  // ACCESSORIES, ticks it); the picked one tapped again is yours, as on a
+  // wide screen (see toggleLit), and the next shuffle keeps it.
+  const sheetTiles: TileRow = {
+    entries: sheet.entries,
+    kinds: sheet.kinds,
+    isPicked: (index) => (sheet.multi ? sheet.multi.isChecked(index) : index === sheet.index),
+    onTap: (index) => {
+      if (sheet.multi) {
+        sheet.pick(index)
+        sheet.multi.onToggle(index)
+      } else if (index === sheet.index) setShuffled((rows) => rows.filter((other) => other !== sheet.row.key))
+      else choose(sheet.row.key, sheet.pick, index)
+    },
+    emptyNote: items === undefined ? undefined : sheet.row.emptyNote,
+  }
+  // A swipe up the sheet's top pulls it up; down, folds it.
+  // A press on the sheet's top, then its lift anywhere (the window hears
+  // it): a swipe up pulls the sheet up, down folds it. A tap that doesn't
+  // move is an ordinary tap (DONE, the handle); the click a swipe ends in
+  // doesn't also toggle the handle.
+  const swipeStart = (event: ReactPointerEvent) => {
+    const from = { x: event.clientX, y: event.clientY }
+    swiped.current = false
+    const end = (lift: PointerEvent) => {
+      window.removeEventListener("pointerup", end)
+      window.removeEventListener("pointercancel", cancel)
+      const dy = lift.clientY - from.y
+      if (Math.abs(dy) < 24 || Math.abs(dy) < Math.abs(lift.clientX - from.x)) return
+      swiped.current = true
+      setSheetOpen(dy < 0)
+    }
+    const cancel = () => {
+      window.removeEventListener("pointerup", end)
+      window.removeEventListener("pointercancel", cancel)
+    }
+    window.addEventListener("pointerup", end)
+    window.addEventListener("pointercancel", cancel)
+  }
+
+  // The model, small, to tap for the big one: beside the caption on a phone,
+  // or in the corner of the outfit while the sheet's pulled up.
+  const modelTile = (className: string) => (
+    <button
+      type="button"
+      onClick={() => setView("model")}
+      aria-label="Show the model"
+      title="Show the model"
+      className={`flex shrink-0 items-center justify-center rounded-[10px] border border-black/10 bg-white p-1 dark:border-white/15 dark:bg-neutral-950 ${className}`}
+    >
+      <OutfitModel lit={litParts} worn={worn} label={modelLabel} className="h-full" />
+    </button>
+  )
+
+  // The outfit laid flat on a phone; before anything's picked, faint shapes
+  // of the three it needs, and where to start.
+  const phoneFlatLay = layPieces.some((piece) => piece.frontImageUrl) ? (
+    <div className="absolute inset-0">
+      <FlatLay
+        pieces={layPieces}
+        label={wornCount === 1 ? "The outfit so far: 1 piece, laid out" : `The outfit so far: ${wornCount} pieces, laid out`}
+        lit={litPieces}
+        moving
+      />
+    </div>
+  ) : wornCount === 0 ? (
+    <div className="absolute inset-0">
+      <div aria-hidden className="flex h-full w-full items-center justify-center [container-type:size]">
+        <div className="relative h-[min(100cqh,125cqw)] w-[min(100cqw,80cqh)] shrink-0 opacity-[0.07] dark:invert">
+          <img src={categoryIconSrc.SHIRTS} alt="" className="absolute left-[29%] top-[9%] h-[30%] w-[42%] object-contain" />
+          <img src={categoryIconSrc.PANTS} alt="" className="absolute left-[36%] top-[41%] h-[37%] w-[28%] object-contain" />
+          <img src={categoryIconSrc.SHOES} alt="" className="absolute left-[33%] top-[80%] h-[11%] w-[34%] object-contain" />
+        </div>
+      </div>
+      <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2 px-10 text-center">
+        <p className="text-[11px] tracking-[0.22em]">START WITH A SHIRT</p>
+        <p className="text-[12px] leading-normal text-black/55 dark:text-white/55">
+          Pick a shirt, pants and footwear below, or let SHUFFLE pick for you.
+        </p>
+      </div>
+    </div>
+  ) : (
+    <p className="absolute inset-0 flex items-center justify-center px-10 text-center text-[10px] leading-relaxed tracking-[0.2em] text-black/35 dark:text-white/35">
+      YOUR OUTFIT LAYS ITSELF OUT HERE AS YOU PICK
+    </p>
   )
 
   return (
@@ -740,32 +881,7 @@ export default function NewOutfitPage() {
             style={{ paddingLeft: px(32), gap: px(18) }}
           >
             {/* VIEW: the outfit laid flat, or the big model as it was. */}
-            <div
-              role="group"
-              aria-label="View"
-              className="absolute right-0 top-0 z-10 flex rounded-lg border border-black/15 p-0.5 dark:border-white/15"
-            >
-              {(
-                [
-                  ["flatLay", "FLAT LAY"],
-                  ["model", "MODEL"],
-                ] as const
-              ).map(([key, words]) => (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={view === key}
-                  onClick={() => setView(key)}
-                  className={`h-7 rounded-md px-3 text-[10px] tracking-[0.16em] transition-colors duration-150 ${
-                    view === key
-                      ? "bg-black text-white dark:bg-white dark:text-black"
-                      : "text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white"
-                  }`}
-                >
-                  {words}
-                </button>
-              ))}
-            </div>
+            {viewSwitch("absolute right-0 top-0 z-10")}
 
             {view === "flatLay" ? (
               <>
@@ -820,60 +936,126 @@ export default function NewOutfitPage() {
         </div>
       </div>
 
-      {/* Phones and narrow windows: the model on top, one row in the sheet. */}
+      {/* Phones and narrow windows: the outfit laid flat (or the model) on
+          top, and the lit row's pieces in the sheet under it, which pulls up
+          to show them all. */}
       <div className="flex min-h-0 flex-1 flex-col lg:hidden">
-        <div className="flex min-h-0 flex-1 flex-col items-center gap-3 px-4 pb-3 pt-4">
-          <div className="relative min-h-0 w-full flex-1">
-            <OutfitModel
-              lit={litParts}
-              worn={worn}
-              label={modelLabel}
-              onPick={pickPart}
-              className="builder-draw-in absolute inset-y-0 left-1/2 h-full -translate-x-1/2"
-            />
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5 px-4 pb-3 pt-2.5">
+          {!sheetOpen && <div className="flex shrink-0 justify-end">{viewSwitch("")}</div>}
+          <div className="builder-draw-in relative min-h-0 flex-1 overflow-hidden rounded-2xl border border-black/10 bg-black/[0.025] dark:border-white/10 dark:bg-white/[0.03]">
+            {view === "flatLay" ? (
+              phoneFlatLay
+            ) : (
+              <OutfitModel
+                lit={litParts}
+                worn={worn}
+                label={modelLabel}
+                onPick={pickPart}
+                className="absolute inset-y-3 left-1/2 -translate-x-1/2"
+              />
+            )}
+            {sheetOpen && view === "flatLay" && modelTile("absolute bottom-2.5 right-2.5 h-[60px] w-10")}
           </div>
-          {captionBlock}
-          {shuffleButtons(false)}
+          {!sheetOpen && (
+            <>
+              <div
+                className="builder-fade-in flex shrink-0 items-center justify-between gap-3"
+                style={{ "--delay": "900ms" } as CSSProperties}
+              >
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <span className="text-[10px] tracking-[0.22em] text-black/55 dark:text-white/55">{caption.label}</span>
+                  <span className="flex min-w-0 items-center gap-2 text-[16px]">
+                    {caption.swatch && (
+                      <span
+                        aria-hidden
+                        className="h-2 w-2 shrink-0 rounded-full border border-black/20 dark:border-white/25"
+                        style={{ background: caption.swatch }}
+                      />
+                    )}
+                    <span className="truncate">{caption.name}</span>
+                  </span>
+                </div>
+                {view === "flatLay" && modelTile("h-[70px] w-[46px]")}
+              </div>
+              {shuffleButtons(false)}
+            </>
+          )}
         </div>
 
-        <div className="builder-sheet-in shrink-0 rounded-t-[20px] border-t border-black/10 bg-neutral-50 pb-5 pt-2.5 dark:border-white/10 dark:bg-neutral-900">
-          <span aria-hidden className="mx-auto mb-3.5 block h-1 w-10 rounded-full bg-black/15 dark:bg-white/20" />
-          {/* Scrolls sideways only, like the closet's category tabs. */}
-          <div className="no-scrollbar flex touch-pan-x gap-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-3">
+        <div
+          className="builder-sheet-in flex shrink-0 flex-col overflow-hidden rounded-t-[20px] border-t border-black/10 bg-white shadow-[0_-10px_30px_rgba(0,0,0,0.06)] transition-[height] duration-300 ease-out dark:border-white/10 dark:bg-neutral-900"
+          style={{ height: sheetOpen ? "64dvh" : "calc(196px + env(safe-area-inset-bottom))" }}
+        >
+          <div className="shrink-0 touch-none" onPointerDown={swipeStart}>
+            <button
+              type="button"
+              onClick={() => {
+                if (swiped.current) swiped.current = false
+                else setSheetOpen(!sheetOpen)
+              }}
+              aria-expanded={sheetOpen}
+              aria-label={sheetOpen ? "Show fewer" : `Show all the ${sheet.row.noun}`}
+              className="mx-auto flex h-5 w-20 items-end justify-center"
+            >
+              <span aria-hidden className="block h-1 w-[38px] rounded-full bg-black/15 dark:bg-white/20" />
+            </button>
+            {sheetOpen && (
+              <div className="flex items-center justify-between gap-3 px-4 pt-2.5">
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <span className="text-[10px] tracking-[0.22em] text-black/55 dark:text-white/55">{sheet.row.caption}</span>
+                  <span className="truncate text-[16px]">{sheet.pieceName}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSheetOpen(false)}
+                  className="h-[34px] shrink-0 rounded-full border border-black/15 px-4 text-[10px] tracking-[0.18em] dark:border-white/20"
+                >
+                  DONE
+                </button>
+              </div>
+            )}
+          </div>
+          {/* Scrolls sideways only, like the closet's category tabs. A dot:
+              something's picked; a ring: needed before it can be saved.
+              The lit row's tab, tapped again, pulls the sheet up or down. */}
+          <div className="no-scrollbar flex shrink-0 touch-pan-x gap-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pt-3 [mask-image:linear-gradient(to_right,black_calc(100%_-_40px),transparent)]">
             {rows.map(({ row }) => {
               const on = sheet.row.key === row.key
+              const has = row.multi ? accessories.length > 0 : picked(row.key as Slot) !== null
+              const needed = !has && NEEDED.some((need) => need.slot === row.key)
               return (
                 <button
                   key={row.key}
                   type="button"
                   data-tab={row.key}
                   aria-pressed={on}
-                  onClick={() => setLit(row.key)}
-                  className={`h-10 min-w-[66px] shrink-0 rounded-lg border px-3 text-[10px] tracking-[0.08em] transition-colors duration-200 ${
+                  onClick={() => (on ? setSheetOpen(!sheetOpen) : setLit(row.key))}
+                  className={`relative flex h-[34px] shrink-0 items-center gap-1.5 rounded-[10px] border px-3 text-[10px] tracking-[0.14em] transition-colors duration-200 ${
                     on
-                      ? "border-black/45 bg-black/[0.07] text-black dark:border-white/55 dark:bg-white/[0.15] dark:text-white"
-                      : "border-black/15 text-black/55 dark:border-white/20 dark:text-white/55"
+                      ? "border-black bg-black text-white dark:border-white dark:bg-white dark:text-black"
+                      : "border-black/10 text-black/75 dark:border-white/15 dark:text-white/75"
                   }`}
                 >
                   {row.tab}
+                  {has && <span aria-hidden className={`h-[5px] w-[5px] rounded-full ${on ? "bg-white dark:bg-black" : "bg-black dark:bg-white"}`} />}
+                  {needed && (
+                    <span
+                      aria-hidden
+                      className={`h-[5px] w-[5px] rounded-full border ${on ? "border-white dark:border-black" : "border-black/50 dark:border-white/50"}`}
+                    />
+                  )}
+                  <span className="sr-only">{has ? ", picked" : needed ? ", needed" : ""}</span>
                 </button>
               )
             })}
           </div>
-          <OutfitSlider
-            key={sheet.row.key}
-            className={`mt-3.5 ${ready ? "builder-fade-in" : "builder-waiting"}`}
-            entries={sheet.entries}
-            index={sheet.index}
-            onPick={(next) => choose(sheet.row.key, sheet.pick, next)}
-            // A piece a shuffle put there, tapped: yours now (see toggleLit).
-            onPickedClick={() => setShuffled((rows) => rows.filter((other) => other !== sheet.row.key))}
-            multi={sheet.multi}
-            size={96}
-            label={rowLabel(sheet.row)}
-            emptyNote={items === undefined ? undefined : sheet.row.emptyNote}
-            tileClassName="border border-black/10 bg-white dark:border-white/15 dark:bg-neutral-800"
-          />
+          {sheetOpen ? (
+            <div key={sheet.row.key} className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">
+              <PieceGrid row={sheetTiles} />
+            </div>
+          ) : (
+            <PieceStrip key={sheet.row.key} row={sheetTiles} className={`mt-3.5 ${ready ? "builder-fade-in" : "builder-waiting"}`} />
+          )}
         </div>
       </div>
       {guidedOpen && (
