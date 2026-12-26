@@ -388,6 +388,17 @@ export function purchaseCost(pieces: RatingPiece[]): { total: number; symbol: st
   return { total, symbol, counted, of: pieces.length }
 }
 
+/** The pieces with a price, most expensive first (of two the same, the one
+ *  in the closet longest), with what each cost. */
+export function byPrice<T extends RatingPiece>(pieces: T[]): { piece: T; amount: number; symbol: string | null }[] {
+  return pieces
+    .flatMap((piece) => {
+      const value = parseValue(piece.itemValue)
+      return value ? [{ piece, amount: value.amount, symbol: value.symbol }] : []
+    })
+    .sort((a, b) => b.amount - a.amount || (a.piece.createdAt ?? 0) - (b.piece.createdAt ?? 0))
+}
+
 /** An amount as the page shows it: "$2,480". */
 export function moneyText(amount: number, symbol: string): string {
   return `${symbol}${Math.round(amount).toLocaleString("en-US")}`

@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest"
 import {
   balanceOf,
   breakdown,
+  byPrice,
   CRITERIA,
   cohesionOf,
   individualityOf,
@@ -269,6 +270,23 @@ describe("purchase cost", () => {
     expect(cost).toEqual({ total: 1260, symbol: "$", counted: 3, of: 4 })
     expect(moneyText(cost.total, cost.symbol)).toBe("$1,260")
     expect(purchaseCost([]).symbol).toBe("$")
+  })
+})
+
+describe("PRICES", () => {
+  test("the pieces with a price, most expensive first", () => {
+    const cheap = piece("SHIRTS", "T-SHIRTS", { itemValue: "$40" })
+    const dear = piece("OUTERWEAR", "COATS", { itemValue: "$1,100" })
+    const middle = piece("PANTS", "LONG PANTS", { itemValue: "€120" })
+    const alsoMiddle = piece("SHOES", "SNEAKERS", { itemValue: "120" })
+    const unpriced = piece("SHOES", "BOOTS", { itemValue: "gift" })
+    expect(byPrice([cheap, alsoMiddle, unpriced, dear, middle])).toEqual([
+      { piece: dear, amount: 1100, symbol: "$" },
+      { piece: middle, amount: 120, symbol: "€" },
+      { piece: alsoMiddle, amount: 120, symbol: null },
+      { piece: cheap, amount: 40, symbol: "$" },
+    ])
+    expect(byPrice([])).toEqual([])
   })
 })
 

@@ -154,6 +154,29 @@ export function WornRow({ piece }: { piece: ClosetItem }) {
   )
 }
 
+// PRICES' rows: a thumbnail, the name and price, what it is, and a bar
+// against the most expensive piece.
+export function PriceRow({ piece, price, share }: { piece: ClosetItem; price: string; share: number }) {
+  return (
+    <li>
+      <Link href={`/item/${piece._id}`} className="group flex items-center gap-3.5 border-b border-black/10 py-2.5 dark:border-white/10">
+        <PiecePhoto piece={piece} className="h-12 w-12 p-1" />
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="truncate text-[11px] tracking-widest uppercase lg:text-xs">{piece.name ?? piece.code}</span>
+            <span className="shrink-0 text-[12px] tabular-nums lg:text-[13px]">{price}</span>
+          </span>
+          <span className="truncate text-[10px] tracking-[0.15em] text-black/50 dark:text-white/50">
+            {categoryDisplayName(piece.category)}
+            {piece.subcategory ? ` · ${piece.subcategory}` : ""}
+          </span>
+          <Bar value={share} />
+        </span>
+      </Link>
+    </li>
+  )
+}
+
 // A criterion of the wardrobe rating: its name and weight, score and bar,
 // and why (shimmering while AI is at it). Marked AI, or ESTIMATE while it's
 // standing in for AI's read.

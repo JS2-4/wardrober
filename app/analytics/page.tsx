@@ -11,9 +11,9 @@ import { useDeviceAction, useDeviceQuery } from "@/contexts/device"
 import { storedSetting } from "@/contexts/storedSetting"
 import { categories, categoryDisplayName } from "../closetCatalog"
 import { LoadingBar } from "../outfits/OutfitParts"
-import { Bar, Card, CriterionRow, muted, scoreText, Stat, WornRow, WornTile } from "./parts"
+import { Bar, Card, CriterionRow, muted, PriceRow, scoreText, Stat, WornRow, WornTile } from "./parts"
 import { PricesDialog } from "./PricesDialog"
-import { breakdown, CRITERIA, leastWorn, moneyText, mostWorn, purchaseCost, rateWardrobe, utilization, type CriterionKey } from "./wardrobeRating"
+import { breakdown, byPrice, CRITERIA, leastWorn, moneyText, mostWorn, purchaseCost, rateWardrobe, utilization, type CriterionKey } from "./wardrobeRating"
 
 // ANALYTICS: the closet in numbers. The wardrobe rating, what it cost, how
 // much of it gets worn, what's worn most and least, and what it's made of.
@@ -27,6 +27,9 @@ const useDressFor = storedSetting<string>("dressFor", "", (stored) => stored ?? 
 
 // MOST WORN's tabs.
 const TABS = ["ALL", ...categories] as const
+
+// How many of the priced pieces PRICES shows until SHOW ALL.
+const PRICES_SHOWN = 5
 
 // The criteria AI has a say in, which shimmer while it's rating.
 const AI_PARTS: CriterionKey[] = ["cohesion", "quality", "individuality"]
@@ -43,6 +46,7 @@ export default function AnalyticsPage() {
   const [rating, setRating] = useState(false)
   const [rateError, setRateError] = useState<string | null>(null)
   const [showPrices, setShowPrices] = useState(false)
+  const [allPrices, setAllPrices] = useState(false)
 
   const dressFor = useMemo(() => storedDressFor.split(",").filter((occasion) => OUTFIT_OCCASIONS.includes(occasion)), [storedDressFor])
   const review = overview?.review ?? null
@@ -53,6 +57,7 @@ export default function AnalyticsPage() {
   const loading = items === undefined || overview === undefined
   const pieces = items ?? []
   const cost = purchaseCost(pieces)
+  const prices = byPrice(pieces)
   const use = utilization(pieces)
   const counts = breakdown(pieces, categories)
   const most = Math.max(1, ...counts.map(({ count }) => count))
@@ -270,24 +275,65 @@ export default function AnalyticsPage() {
             )}
           </Card>
 
-          <Card title="LEAST WORN">
-            {loading ? (
-              <LoadingBar label="" className="h-[300px] w-full rounded-lg" />
-            ) : pieces.length === 0 ? (
-              <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 text-center">
-                <p className="text-[11px] tracking-[0.15em]">NO PIECES YET</p>
-                <Link href="/" className={`${muted} underline-offset-2 hover:underline`}>
-                  Add some in CLOTHING
-                </Link>
-              </div>
-            ) : (
-              <ul className="flex flex-col">
-                {leastWorn(pieces, 5).map((piece) => (
-                  <WornRow key={piece._id} piece={piece} />
-                ))}
-              </ul>
-            )}
-          </Card>
+          {/* LEAST WORN, and the pieces by price under it, beside the rating. */}
+          <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
+            <Card title="LEAST WORN">
+              {loading ? (
+                <LoadingBar label="" className="h-[300px] w-full rounded-lg" />
+              ) : pieces.length === 0 ? (
+                <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 text-center">
+                  <p className="text-[11px] tracking-[0.15em]">NO PIECES YET</p>
+                  <Link href="/" className={`${muted} underline-offset-2 hover:underline`}>
+                    Add some in CLOTHING
+                  </Link>
+                </div>
+              ) : (
+                <ul className="flex flex-col">
+                  {leastWorn(pieces, 5).map((piece) => (
+                    <WornRow key={piece._id} piece={piece} />
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            {/* The priced pieces, most expensive first: five, then SHOW ALL. */}
+            <Card title="PRICES" aside={prices.length > 0 ? <span className={muted}>{prices.length} PRICED</span> : undefined}>
+              {loading ? (
+                <LoadingBar label="" className="h-[300px] w-full rounded-lg" />
+              ) : prices.length === 0 ? (
+                <div className="flex min-h-[140px] flex-col items-center justify-center gap-2 text-center">
+                  <p className="text-[11px] tracking-[0.15em]">NO PRICES YET</p>
+                  {pieces.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowPrices(true)}
+                      className={`${muted} underline-offset-2 hover:text-black hover:underline dark:hover:text-white`}
+                    >
+                      Add what you paid with ADD PRICES
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <ul className="-mb-2.5 flex flex-col [&>li:last-child>a]:border-b-0">
+                    {(allPrices ? prices : prices.slice(0, PRICES_SHOWN)).map(({ piece, amount, symbol }) => (
+                      <PriceRow key={piece._id} piece={piece} price={moneyText(amount, symbol ?? cost.symbol)} share={amount / prices[0].amount} />
+                    ))}
+                  </ul>
+                  {prices.length > PRICES_SHOWN && (
+                    <button
+                      type="button"
+                      onClick={() => setAllPrices(!allPrices)}
+                      aria-expanded={allPrices}
+                      className="self-start pt-1 text-[10px] tracking-[0.2em] text-black/50 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/50 dark:hover:text-white"
+                    >
+                      {allPrices ? "SHOW LESS" : `SHOW ALL ${prices.length}`}
+                    </button>
+                  )}
+                </>
+              )}
+            </Card>
+          </div>
         </div>
       </div>
 
