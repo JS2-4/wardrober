@@ -58,6 +58,7 @@ export function Stat({
   unit,
   bar,
   note,
+  action,
   className = "",
 }: {
   title: string
@@ -65,6 +66,8 @@ export function Stat({
   unit?: string
   bar?: number | null
   note: ReactNode
+  // A small link under the note, like ADD PRICES.
+  action?: { label: string; onClick: () => void }
   className?: string
 }) {
   return (
@@ -76,6 +79,15 @@ export function Stat({
       </span>
       {bar !== undefined && <Bar value={bar ?? 0} label={title} />}
       <span className={`${muted} line-clamp-2`}>{note}</span>
+      {action && (
+        <button
+          type="button"
+          onClick={action.onClick}
+          className="mt-auto self-start pt-0.5 text-[10px] tracking-[0.2em] text-black/50 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/50 dark:hover:text-white"
+        >
+          {action.label}
+        </button>
+      )}
     </div>
   )
 }

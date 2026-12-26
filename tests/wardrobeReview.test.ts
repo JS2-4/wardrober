@@ -2,7 +2,7 @@
 // convex/wardrobeReview.ts, convex/wardrobeSummary.ts): the closet in words,
 // without brands or prices; AI's reply, checked; the rating saved, and
 // marked out of date once the closet changes. And a piece's CONDITION, from
-// its edit menu (convex/items.ts).
+// its edit menu, and its PRICE from ADD PRICES (convex/items.ts).
 import { convexTest } from "convex-test"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import schema from "../convex/schema"
@@ -230,5 +230,25 @@ describe("a piece's condition", () => {
     expect(await stored()).toBe("WORN")
     await edit("")
     expect(await stored()).toBeUndefined()
+  })
+})
+
+describe("a piece's price", () => {
+  test("ADD PRICES sets it on its own, and clears it", async () => {
+    const t = convexTest(schema, modules)
+    const id = await t.run((ctx) => ctx.db.insert("items", { ...pants, owner: A, createdAt: 1, name: "Black Cargos" } as never))
+    const stored = async () => await t.run((ctx) => ctx.db.get(id))
+    await t.mutation(api.items.setPrice, { device: A, id, price: "  $67 " })
+    expect(await stored()).toMatchObject({ itemValue: "$67", name: "Black Cargos", category: "PANTS" })
+    await t.mutation(api.items.setPrice, { device: A, id, price: "" })
+    expect((await stored())?.itemValue).toBeUndefined()
+  })
+
+  test("only on your own pieces, and not too long", async () => {
+    const t = convexTest(schema, modules)
+    const id = await t.run((ctx) => ctx.db.insert("items", { ...pants, owner: A, createdAt: 1 } as never))
+    await expect(t.mutation(api.items.setPrice, { device: B, id, price: "$5" })).rejects.toThrow("isn't in your closet")
+    await expect(t.mutation(api.items.setPrice, { device: A, id, price: "$".repeat(21) })).rejects.toThrow("too long")
+    expect((await t.run((ctx) => ctx.db.get(id)))?.itemValue).toBeUndefined()
   })
 })

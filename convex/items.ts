@@ -1,7 +1,7 @@
 import { query, mutation, internalMutation } from "./_generated/server"
 import type { Doc, Id } from "./_generated/dataModel"
 import { internal } from "./_generated/api"
-import { v } from "convex/values"
+import { ConvexError, v } from "convex/values"
 import { checkRoom, ownerOf, owns } from "./device"
 import { deleteFiles } from "./files"
 import { removeExamples } from "./examples"
@@ -87,6 +87,25 @@ export const saveTone = internalMutation({
     const item = await ctx.db.get(args.id)
     if (!item || tilePhoto(item) !== args.photo) return null
     await ctx.db.patch(args.id, { tone: args.tone, toneOf: args.photo })
+    return null
+  },
+})
+
+// The longest a PRICE can be: "$1,299.99" with room to spare.
+export const LONGEST_PRICE = 20
+
+// A piece's PRICE on its own, from ADD PRICES on the analytics page
+// (app/analytics/PricesDialog.tsx): the same field as PRICE in its edit
+// menu (itemValue), kept as written, "$67". "" clears it.
+export const setPrice = mutation({
+  args: { device: v.string(), id: v.id("items"), price: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const item = await ctx.db.get(args.id)
+    if (!owns(item, ownerOf(args.device))) throw new ConvexError("That piece isn't in your closet any more")
+    const price = args.price.replace(/\s+/g, " ").trim()
+    if (price.length > LONGEST_PRICE) throw new ConvexError("That price is too long")
+    await ctx.db.patch(args.id, { itemValue: price || undefined })
     return null
   },
 })

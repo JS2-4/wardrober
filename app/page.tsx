@@ -1515,7 +1515,7 @@ function HomePageContent() {
                       .map((value) => value.trim())
                       .filter(Boolean)
                       .join(" · ")
-                      .toUpperCase() || "NAME, MATERIAL, SILHOUETTE AND VALUE"}
+                      .toUpperCase() || "NAME, MATERIAL, SILHOUETTE AND PRICE"}
                   </span>
                 </span>
                 <ChevronRightIcon
@@ -1571,7 +1571,7 @@ function HomePageContent() {
                     </div>
 
                     <label className="flex flex-col gap-1.5">
-                      VALUE
+                      PRICE
                       <input
                         value={itemValue}
                         onChange={(e) => setItemValue(e.target.value)}

@@ -393,6 +393,17 @@ export function moneyText(amount: number, symbol: string): string {
   return `${symbol}${Math.round(amount).toLocaleString("en-US")}`
 }
 
+/** A price as typed into ADD PRICES, as it's kept: a bare number gets the
+ *  closet's symbol ("1200" is "$1,200"); anything else stays as written. */
+export function priceText(typed: string, symbol: string): string {
+  const text = typed.replace(/\s+/g, " ").trim()
+  if (!/^\d[\d,]*(\.\d+)?$/.test(text)) return text
+  const amount = parseFloat(text.replace(/,/g, ""))
+  if (!Number.isFinite(amount)) return text
+  const cents = amount % 1 !== 0
+  return `${symbol}${amount.toLocaleString("en-US", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 })}`
+}
+
 // ——— Wear ———
 
 const wearsOf = (piece: RatingPiece) => piece.timesWorn ?? 0

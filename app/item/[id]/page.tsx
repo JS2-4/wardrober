@@ -107,7 +107,7 @@ function ItemDetailPageContent() {
   const detailsOpen = openTab !== null
 
   // EDIT menu state — mirrors the Add Item form's fields (CATEGORY, TYPE,
-  // NAME, PHOTOS, MATERIAL/SILHOUETTE/ITEM VALUE), plus COLOR(S) and
+  // NAME, PHOTOS, MATERIAL/SILHOUETTE/PRICE), plus COLOR(S) and
   // TONE (PRIMARY) which Add Item doesn't have. Pre-filled from the current
   // item each time the menu opens. editColors is ordered most-to-least
   // prominent — click order determines that order (see toggleEditColor
@@ -1234,7 +1234,7 @@ function ItemDetailPageContent() {
                           <dl className="mt-2 lg:mt-[6px]">
                             <DetailRow label="Date added" value={formatDate(item.createdAt)} />
                             <DetailRow label="Times worn" value={item.timesWorn ?? 0} />
-                            <DetailRow label="Item value" value={item.itemValue ?? "Not set"} />
+                            <DetailRow label="Price" value={item.itemValue ?? "Not set"} />
                             <DetailRow label="Last analyzed" value={item.analyzedAt ? formatDate(item.analyzedAt) : "Not yet"} />
                           </dl>
                           {/* Runs analysis (again), e.g. after the prompt changes. */}
@@ -1590,7 +1590,7 @@ function ItemDetailPageContent() {
                   in place. MATERIAL and SILHOUETTE are hints for the AI's
                   garment reading — "cotton", "oversized". Neither applies to
                   a scent, and the fragrance panel replaces both rows, so
-                  they'd only be dead inputs there. VALUE stays, since a
+                  they'd only be dead inputs there. PRICE stays, since a
                   bottle has a price like anything else. Same
                   prefilled-and-resubmitted behaviour as COLOR(S) above. */}
               <details className="group/info rounded-xl border border-black/10 transition-colors open:border-black/20 dark:border-white/10 dark:open:border-white/20">
@@ -1606,7 +1606,7 @@ function ItemDetailPageContent() {
                         .filter(Boolean)
                         .join(" · ")
                         .toUpperCase() ||
-                        (isFragrance(editCategory, editSubcategory) ? "VALUE" : "MATERIAL, SILHOUETTE AND VALUE")}
+                        (isFragrance(editCategory, editSubcategory) ? "PRICE" : "MATERIAL, SILHOUETTE AND PRICE")}
                     </span>
                   </span>
                   <svg
@@ -1648,7 +1648,7 @@ function ItemDetailPageContent() {
                   )}
 
                   <label className="flex flex-col gap-1.5">
-                    VALUE
+                    PRICE
                     <input
                       value={editItemValue}
                       onChange={(e) => setEditItemValue(e.target.value)}

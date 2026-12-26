@@ -12,6 +12,7 @@ import { storedSetting } from "@/contexts/storedSetting"
 import { categories, categoryDisplayName } from "../closetCatalog"
 import { LoadingBar } from "../outfits/OutfitParts"
 import { Bar, Card, CriterionRow, muted, scoreText, Stat, WornRow, WornTile } from "./parts"
+import { PricesDialog } from "./PricesDialog"
 import { breakdown, CRITERIA, leastWorn, moneyText, mostWorn, purchaseCost, rateWardrobe, utilization, type CriterionKey } from "./wardrobeRating"
 
 // ANALYTICS: the closet in numbers. The wardrobe rating, what it cost, how
@@ -41,6 +42,7 @@ export default function AnalyticsPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]>("ALL")
   const [rating, setRating] = useState(false)
   const [rateError, setRateError] = useState<string | null>(null)
+  const [showPrices, setShowPrices] = useState(false)
 
   const dressFor = useMemo(() => storedDressFor.split(",").filter((occasion) => OUTFIT_OCCASIONS.includes(occasion)), [storedDressFor])
   const review = overview?.review ?? null
@@ -112,10 +114,15 @@ export default function AnalyticsPage() {
                 value={cost.counted > 0 ? moneyText(cost.total, cost.symbol) : "—"}
                 note={
                   cost.counted === 0
-                    ? "Add a value in a piece's details"
+                    ? "What you paid, added up"
                     : cost.counted === cost.of
                       ? "Recorded purchase cost"
                       : `Recorded for ${cost.counted} of ${cost.of} pieces`
+                }
+                action={
+                  pieces.length > 0
+                    ? { label: cost.counted < cost.of ? "ADD PRICES" : "EDIT PRICES", onClick: () => setShowPrices(true) }
+                    : undefined
                 }
               />
               <Stat
@@ -283,6 +290,8 @@ export default function AnalyticsPage() {
           </Card>
         </div>
       </div>
+
+      {showPrices && <PricesDialog pieces={pieces} symbol={cost.symbol} onClose={() => setShowPrices(false)} />}
 
       {/* This page's small tutorial (components/Tips.tsx). */}
       <Tips page="analytics" />

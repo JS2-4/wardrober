@@ -29,7 +29,9 @@ export default defineSchema({
     materialHint: v.optional(v.string()),
     silhouetteHint: v.optional(v.string()),
     // Also from "ADDITIONAL INFO", but unlike the hints above this is saved
-    // and shown as-is (e.g. "$67") — it isn't fed to the AI prompt.
+    // and shown as-is (e.g. "$67") — it isn't fed to the AI prompt. Shown as
+    // PRICE; also set from ADD PRICES on the analytics page (items.setPrice),
+    // and added up there as PURCHASE COST.
     itemValue: v.optional(v.string()),
     // Legacy single-color field. Kept for backward compatibility with items
     // analyzed/edited before multi-color support was added — the UI falls

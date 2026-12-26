@@ -14,6 +14,7 @@ import {
   mostWorn,
   overallOf,
   parseValue,
+  priceText,
   purchaseCost,
   qualityOf,
   rateWardrobe,
@@ -268,6 +269,19 @@ describe("purchase cost", () => {
     expect(cost).toEqual({ total: 1260, symbol: "$", counted: 3, of: 4 })
     expect(moneyText(cost.total, cost.symbol)).toBe("$1,260")
     expect(purchaseCost([]).symbol).toBe("$")
+  })
+})
+
+describe("ADD PRICES", () => {
+  test("a bare number gets the closet's symbol; anything else stays as written", () => {
+    expect(priceText("67", "$")).toBe("$67")
+    expect(priceText(" 1200 ", "$")).toBe("$1,200")
+    expect(priceText("1,200", "€")).toBe("€1,200")
+    expect(priceText("49.5", "$")).toBe("$49.50")
+    expect(priceText("£80", "$")).toBe("£80")
+    expect(priceText("gift", "$")).toBe("gift")
+    expect(priceText("  ", "$")).toBe("")
+    expect(parseValue(priceText("1200", "$"))).toEqual({ amount: 1200, symbol: "$" })
   })
 })
 
