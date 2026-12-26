@@ -128,6 +128,8 @@ function ItemDetailPageContent() {
   const [editItemValue, setEditItemValue] = useState("")
   const [editBrand, setEditBrand] = useState("")
   const [editSize, setEditSize] = useState("")
+  // CONDITION in ADDITIONAL DETAILS: "" for not said (convex/schema.ts).
+  const [editCondition, setEditCondition] = useState<"" | "NEW" | "GOOD" | "WORN">("")
   // Manual override for the AI's footwear orientation guess (needsFlip) —
   // only ever meaningful while editCategory is SHOES (FOOTWEAR), gated in
   // the JSX below. AI left/right detection is never going to be perfectly
@@ -341,6 +343,7 @@ function ItemDetailPageContent() {
     setEditItemValue(item.itemValue ?? "")
     setEditBrand(item.brand ?? "")
     setEditSize(item.size ?? "")
+    setEditCondition(item.condition ?? "")
     setEditNeedsFlip(item.needsFlip ?? false)
     setEditBackFirst(item.backFirst === true && !!item.backImageUrl)
     setEditNotesTop((item.fragranceNotes?.top ?? []).join(", "))
@@ -528,6 +531,7 @@ function ItemDetailPageContent() {
         // Always sent, so emptying the field clears it.
         brand: editBrand,
         size: editSize,
+        condition: editCondition,
         needsFlip: editCategory === "SHOES" ? editNeedsFlip : undefined,
         // The back can only go first when there is one.
         backFirst: editBackFirst && (back !== undefined || item?.backImageUrl != null),
@@ -1077,6 +1081,7 @@ function ItemDetailPageContent() {
                             />
                             {item.brand && <DetailRow label="Brand" value={item.brand} />}
                             {item.size && <DetailRow label="Size" value={item.size} />}
+                            {item.condition && <DetailRow label="Condition" value={item.condition} />}
                             {fragrance ? (
                               <>
                                 {item.projection && <DetailRow label="Projection" value={titleCase(item.projection)} />}
@@ -1595,7 +1600,7 @@ function ItemDetailPageContent() {
                     <span className="mt-1 block truncate text-black/40 dark:text-white/40">
                       {(isFragrance(editCategory, editSubcategory)
                         ? [editItemValue]
-                        : [editMaterialHint, editSilhouetteHint, editItemValue]
+                        : [editMaterialHint, editSilhouetteHint, editItemValue, editCondition]
                       )
                         .map((value) => value.trim())
                         .filter(Boolean)
@@ -1651,6 +1656,31 @@ function ItemDetailPageContent() {
                       className={editField}
                     />
                   </label>
+
+                  {/* What shape it's in, for the analytics page's PIECE
+                      QUALITY. Pressing the chosen one again leaves it
+                      unsaid. A scent's bottle has no wear to speak of. */}
+                  {!isFragrance(editCategory, editSubcategory) && (
+                    <div className="flex items-center justify-between gap-3">
+                      <span id="condition-label">CONDITION</span>
+                      <div role="radiogroup" aria-labelledby="condition-label" className="flex gap-1.5">
+                        {(["NEW", "GOOD", "WORN"] as const).map((condition) => (
+                          <button
+                            key={condition}
+                            type="button"
+                            role="radio"
+                            aria-checked={editCondition === condition}
+                            onClick={() => setEditCondition(editCondition === condition ? "" : condition)}
+                            className={`rounded-full border px-3 py-1 transition-colors duration-150 ${
+                              editCondition === condition ? editPillOn : editPillOff
+                            }`}
+                          >
+                            {condition}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </details>
             </div>

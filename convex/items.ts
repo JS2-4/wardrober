@@ -232,6 +232,9 @@ export const updateItem = mutation({
     // on (see wantsBrand in convex/analyze.ts).
     brand: v.optional(v.string()),
     size: v.optional(v.string()),
+    // CONDITION from the edit menu: "" clears it. Left out (an older page),
+    // it stays as it is.
+    condition: v.optional(v.union(v.literal("NEW"), v.literal("GOOD"), v.literal("WORN"), v.literal(""))),
     // Hand-written note pyramid from the EDIT menu, for fragrances. Exists
     // because the pyramid is a factual claim the AI can get wrong or honestly
     // decline (see FRAGRANCE_GUIDANCE in convex/analyze.ts), and there needs
@@ -310,6 +313,7 @@ export const updateItem = mutation({
       ...(args.backFirst !== undefined ? { backFirst: args.backFirst || undefined } : {}),
       ...(args.brand !== undefined ? { brand: args.brand.trim() || undefined } : {}),
       ...(args.size !== undefined ? { size: args.size.trim() || undefined } : {}),
+      ...(args.condition !== undefined ? { condition: args.condition || undefined } : {}),
       ...(args.fragranceNotes !== undefined
         ? { fragranceNotes: args.fragranceNotes ?? undefined }
         : {}),

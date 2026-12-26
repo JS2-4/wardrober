@@ -108,6 +108,10 @@ export default defineSchema({
     // The size on the piece's label — "M", "32x30", "10.5", "100 ML". Typed
     // in from the edit menu; nothing else sets it.
     size: v.optional(v.string()),
+    // What shape it's in: CONDITION in the edit menu, typed in by hand and
+    // set by nothing else. Unset is unknown. The analytics page's PIECE
+    // QUALITY takes it into account (convex/wardrobeReview.ts).
+    condition: v.optional(v.union(v.literal("NEW"), v.literal("GOOD"), v.literal("WORN"))),
     // A sentence or two about the piece, written by analysis: the fabric, the
     // details in the photo (a graphic, embroidery, hardware) and the cut, or
     // for a fragrance, how it reads. ABOUT on the piece's page. Every
@@ -496,6 +500,25 @@ export default defineSchema({
     kind: v.union(v.literal("claude"), v.literal("image")),
     count: v.number(),
   }).index("by_day_owner_kind", ["day", "owner", "kind"]),
+
+  // A closet's latest RATE MY WARDROBE on the analytics page: what AI made
+  // of the parts of its rating that take taste (convex/wardrobeReview.ts,
+  // convex/rateWardrobe.ts), one row per device. `fingerprint` is of the
+  // closet as it was sent, so the page can say when it has changed since.
+  // Not part of a backup: it's worked out from the closet, and rated again
+  // in a moment.
+  wardrobeReviews: defineTable({
+    owner: v.string(),
+    reviewedAt: v.number(),
+    fingerprint: v.string(),
+    pieces: v.number(),
+    // The pieces' design, construction and condition: the average of the
+    // ones AI could judge, and how many that was. Unset if it couldn't
+    // judge any.
+    quality: v.optional(v.object({ score: v.number(), rated: v.number(), why: v.string() })),
+    individuality: v.object({ score: v.number(), why: v.string() }),
+    materials: v.object({ score: v.number(), why: v.string() }),
+  }).index("by_owner", ["owner"]),
 
   // Every file the sample closet uses (convex/sample.ts). A closet that
   // loaded the sample shares them, so they're never deleted with a piece,

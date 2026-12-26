@@ -1,0 +1,291 @@
+"use client"
+
+import { useMemo, useState } from "react"
+import Link from "next/link"
+import { ConvexError } from "convex/values"
+import { api } from "@/convex/_generated/api"
+import { OUTFIT_OCCASIONS } from "@/convex/outfitTags"
+import { MenuPanel } from "@/components/MenuPanel"
+import { Tips } from "@/components/Tips"
+import { useDeviceAction, useDeviceQuery } from "@/contexts/device"
+import { storedSetting } from "@/contexts/storedSetting"
+import { categories, categoryDisplayName } from "../closetCatalog"
+import { LoadingBar } from "../outfits/OutfitParts"
+import { Bar, Card, CriterionRow, muted, scoreText, Stat, WornRow, WornTile } from "./parts"
+import { breakdown, CRITERIA, leastWorn, moneyText, mostWorn, purchaseCost, rateWardrobe, utilization, type CriterionKey } from "./wardrobeRating"
+
+// ANALYTICS: the closet in numbers. The wardrobe rating, what it cost, how
+// much of it gets worn, what's worn most and least, and what it's made of.
+// Everything but RATE MY WARDROBE is worked out here, from the closet as it
+// is (./wardrobeRating.ts); that asks AI for the parts that take taste
+// (convex/rateWardrobe.ts), and is kept until it's asked again.
+
+// I DRESS FOR: the occasions the saved outfits should cover (BALANCE), kept
+// in this browser, comma-separated.
+const useDressFor = storedSetting<string>("dressFor", "", (stored) => stored ?? "")
+
+// MOST WORN's tabs.
+const TABS = ["ALL", ...categories] as const
+
+// The criteria AI has a say in, which shimmer while it's rating.
+const AI_PARTS: CriterionKey[] = ["cohesion", "quality", "individuality"]
+
+const pillOn = "border-black bg-black text-white dark:border-neutral-200 dark:bg-neutral-200 dark:text-black"
+const pillOff = "border-black/10 text-black/50 hover:text-black dark:border-white/10 dark:text-white/50 dark:hover:text-white"
+
+export default function AnalyticsPage() {
+  const items = useDeviceQuery(api.items.getAllItems)
+  const overview = useDeviceQuery(api.wardrobeReview.overview)
+  const rate = useDeviceAction(api.rateWardrobe.rateWardrobe)
+  const [storedDressFor, setStoredDressFor] = useDressFor()
+  const [tab, setTab] = useState<(typeof TABS)[number]>("ALL")
+  const [rating, setRating] = useState(false)
+  const [rateError, setRateError] = useState<string | null>(null)
+
+  const dressFor = useMemo(() => storedDressFor.split(",").filter((occasion) => OUTFIT_OCCASIONS.includes(occasion)), [storedDressFor])
+  const review = overview?.review ?? null
+  const result = useMemo(
+    () => (items ? rateWardrobe(items, { outfits: overview?.outfits ?? [], dressFor, review }) : null),
+    [items, overview, dressFor, review]
+  )
+  const loading = items === undefined || overview === undefined
+  const pieces = items ?? []
+  const cost = purchaseCost(pieces)
+  const use = utilization(pieces)
+  const counts = breakdown(pieces, categories)
+  const most = Math.max(1, ...counts.map(({ count }) => count))
+
+  function toggleDressFor(occasion: string) {
+    const next = dressFor.includes(occasion) ? dressFor.filter((chosen) => chosen !== occasion) : [...dressFor, occasion]
+    setStoredDressFor(OUTFIT_OCCASIONS.filter((option) => next.includes(option)).join(","))
+  }
+
+  async function handleRate() {
+    setRating(true)
+    setRateError(null)
+    try {
+      await rate()
+    } catch (error) {
+      if (!(error instanceof ConvexError)) console.error(error)
+      setRateError(error instanceof ConvexError && typeof error.data === "string" ? error.data : "That didn't go through. Try again.")
+    } finally {
+      setRating(false)
+    }
+  }
+
+  const ratedNote = review?.quality
+    ? `Based on ${review.quality.rated} rated ${review.quality.rated === 1 ? "piece" : "pieces"}`
+    : pieces.length > 0
+      ? `Estimated from ${pieces.length} ${pieces.length === 1 ? "piece" : "pieces"}`
+      : "Add pieces to rate your wardrobe"
+
+  return (
+    <main className="min-h-screen bg-white text-black dark:bg-neutral-950 dark:text-white">
+      {/* The pinned 72px the other pages have, so the menu button doesn't
+          move between them. */}
+      <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-black/10 bg-white px-5 sm:px-8 dark:border-white/10 dark:bg-neutral-950">
+        <MenuPanel />
+        <h1 className="pointer-events-none absolute inset-x-0 text-center text-xs tracking-widest">ANALYTICS</h1>
+      </header>
+
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 pt-5 pb-14 sm:px-8 lg:gap-6 lg:pt-8">
+        {/* The three numbers. On a phone the rating has the row to itself. */}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-6">
+          {loading ? (
+            [0, 1, 2].map((key) => <LoadingBar key={key} label="" className={`h-[124px] rounded-xl lg:h-[150px] ${key === 0 ? "col-span-2 sm:col-span-1" : ""}`} />)
+          ) : (
+            <>
+              <Stat
+                title="WARDROBE RATING"
+                value={scoreText(result?.overall ?? null)}
+                unit="/10"
+                bar={(result?.overall ?? 0) / 10}
+                note={
+                  <a href="#rating" className="transition-colors hover:text-black dark:hover:text-white">
+                    {ratedNote}
+                  </a>
+                }
+                className="col-span-2 sm:col-span-1"
+              />
+              <Stat
+                title="PURCHASE COST"
+                value={cost.counted > 0 ? moneyText(cost.total, cost.symbol) : "—"}
+                note={
+                  cost.counted === 0
+                    ? "Add a value in a piece's details"
+                    : cost.counted === cost.of
+                      ? "Recorded purchase cost"
+                      : `Recorded for ${cost.counted} of ${cost.of} pieces`
+                }
+              />
+              <Stat
+                title="UTILIZATION"
+                value={`${use.percent}%`}
+                bar={use.percent / 100}
+                note={`${use.worn} of ${use.of} ${use.of === 1 ? "piece" : "pieces"} worn`}
+              />
+            </>
+          )}
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-6">
+          <Card title="MOST WORN">
+            {/* Underlined like the outfit page's tabs; a phone scrolls them. */}
+            <div role="tablist" className="-mx-1 flex gap-5 overflow-x-auto px-1 [scrollbar-width:none] lg:gap-7 [&::-webkit-scrollbar]:hidden">
+              {TABS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === key}
+                  onClick={() => setTab(key)}
+                  className={`relative shrink-0 pb-2.5 text-[10px] tracking-[0.15em] whitespace-nowrap transition-colors duration-200 lg:text-[11px] ${
+                    tab === key ? "text-black dark:text-white" : "text-black/45 hover:text-black/70 dark:text-white/50 dark:hover:text-white/75"
+                  }`}
+                >
+                  {key === "ALL" ? "ALL" : categoryDisplayName(key)}
+                  <span
+                    aria-hidden
+                    className={`absolute inset-x-0 bottom-0 h-[2px] origin-center bg-black transition-transform duration-300 dark:bg-white ${
+                      tab === key ? "scale-x-100" : "scale-x-0"
+                    }`}
+                  />
+                </button>
+              ))}
+            </div>
+            {(() => {
+              const worn = mostWorn(pieces, tab, 3)
+              if (loading) return <LoadingBar label="" className="aspect-[3/1.35] w-full rounded-lg" />
+              if (worn.length === 0) {
+                return (
+                  <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 text-center">
+                    <p className="text-[11px] tracking-[0.15em]">NOTHING WORN YET</p>
+                    <p className={`${muted} max-w-[280px]`}>WORE IT TODAY on an outfit&apos;s page counts a wear for each of its pieces.</p>
+                  </div>
+                )
+              }
+              return (
+                <div key={tab} className="animate-fade-in grid grid-cols-3 gap-3 lg:gap-5">
+                  {worn.map((piece) => (
+                    <WornTile key={piece._id} piece={piece} />
+                  ))}
+                </div>
+              )
+            })()}
+          </Card>
+
+          <Card title="WARDROBE BREAKDOWN" aside={<span className={muted}>{pieces.length} PIECES</span>}>
+            <ul className="flex flex-col gap-3.5 lg:gap-4">
+              {counts.map(({ category, count }) => (
+                <li key={category} className="grid grid-cols-[104px_minmax(0,1fr)_28px] items-center gap-3">
+                  <span className="truncate text-[10px] tracking-[0.15em] lg:text-[11px]">{categoryDisplayName(category)}</span>
+                  <Bar value={count / most} thick />
+                  <span className="text-right text-[12px] tabular-nums text-black/60 dark:text-white/60">{count}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-6">
+          <Card
+            title="WARDROBE RATING"
+            aside={
+              <span className="flex items-baseline gap-0.5">
+                <span className="text-[15px] tabular-nums">{scoreText(result?.overall ?? null)}</span>
+                <span className="text-[11px] text-black/50 dark:text-white/50">/10</span>
+              </span>
+            }
+            id="rating"
+            className="scroll-mt-24"
+          >
+            {result ? (
+              <ul className="flex flex-col">
+                {CRITERIA.map(({ key, label, weight }) => (
+                  <CriterionRow key={key} label={label} weight={weight} part={result.parts[key]} analyzing={rating && AI_PARTS.includes(key)} />
+                ))}
+              </ul>
+            ) : (
+              <LoadingBar label="" className="h-[320px] w-full rounded-lg" />
+            )}
+
+            {/* What the saved outfits should cover, for BALANCE. */}
+            <div className="flex flex-col gap-2.5 border-t border-black/10 pt-4 dark:border-white/10">
+              <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <span id="dress-for-label" className="text-[10px] tracking-[0.15em]">
+                  I DRESS FOR
+                </span>
+                <span className={muted}>Balance checks your saved outfits cover these.</span>
+              </span>
+              <div role="group" aria-labelledby="dress-for-label" className="flex flex-wrap gap-1.5">
+                {OUTFIT_OCCASIONS.map((occasion) => (
+                  <button
+                    key={occasion}
+                    type="button"
+                    aria-pressed={dressFor.includes(occasion)}
+                    onClick={() => toggleDressFor(occasion)}
+                    className={`rounded-full border px-3 py-1 text-[10px] tracking-widest uppercase transition-colors duration-150 ${
+                      dressFor.includes(occasion) ? pillOn : pillOff
+                    }`}
+                  >
+                    {occasion}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* AI's read of piece quality, individuality and materials. */}
+            <div className="flex flex-col gap-2.5 border-t border-black/10 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
+              <p className={`${muted} sm:max-w-[60%]`}>
+                {review
+                  ? `Rated by AI ${new Date(review.reviewedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}${
+                      review.stale ? ". The closet has changed since: rate again to bring it up to date." : "."
+                    }`
+                  : "AI judges piece quality, individuality and how the materials go together, from each piece's analysis, never its brand or price. It uses one of today's AI uses."}
+              </p>
+              {rating ? (
+                <LoadingBar label="Rating" className="h-9 w-full rounded-lg sm:w-[190px]" />
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleRate}
+                  disabled={loading || pieces.length === 0}
+                  className="shrink-0 rounded-lg bg-black px-4 py-2.5 text-xs tracking-widest text-white disabled:opacity-40 sm:w-[190px] dark:bg-neutral-200 dark:text-black"
+                >
+                  {review ? "RATE AGAIN" : "RATE MY WARDROBE"}
+                </button>
+              )}
+            </div>
+            {rateError && (
+              <p role="alert" className={muted}>
+                {rateError}
+              </p>
+            )}
+          </Card>
+
+          <Card title="LEAST WORN">
+            {loading ? (
+              <LoadingBar label="" className="h-[300px] w-full rounded-lg" />
+            ) : pieces.length === 0 ? (
+              <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 text-center">
+                <p className="text-[11px] tracking-[0.15em]">NO PIECES YET</p>
+                <Link href="/" className={`${muted} underline-offset-2 hover:underline`}>
+                  Add some in CLOTHING
+                </Link>
+              </div>
+            ) : (
+              <ul className="flex flex-col">
+                {leastWorn(pieces, 5).map((piece) => (
+                  <WornRow key={piece._id} piece={piece} />
+                ))}
+              </ul>
+            )}
+          </Card>
+        </div>
+      </div>
+
+      {/* This page's small tutorial (components/Tips.tsx). */}
+      <Tips page="analytics" />
+    </main>
+  )
+}

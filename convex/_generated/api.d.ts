@@ -28,10 +28,13 @@ import type * as outfitModel from "../outfitModel.js";
 import type * as outfitTags from "../outfitTags.js";
 import type * as outfits from "../outfits.js";
 import type * as pieceTags from "../pieceTags.js";
+import type * as rateWardrobe from "../rateWardrobe.js";
 import type * as sample from "../sample.js";
 import type * as sizing from "../sizing.js";
 import type * as sizingRead from "../sizingRead.js";
 import type * as tone from "../tone.js";
+import type * as wardrobeReview from "../wardrobeReview.js";
+import type * as wardrobeSummary from "../wardrobeSummary.js";
 
 import type {
   ApiFromModules,
@@ -60,10 +63,13 @@ declare const fullApi: ApiFromModules<{
   outfitTags: typeof outfitTags;
   outfits: typeof outfits;
   pieceTags: typeof pieceTags;
+  rateWardrobe: typeof rateWardrobe;
   sample: typeof sample;
   sizing: typeof sizing;
   sizingRead: typeof sizingRead;
   tone: typeof tone;
+  wardrobeReview: typeof wardrobeReview;
+  wardrobeSummary: typeof wardrobeSummary;
 }>;
 
 /**

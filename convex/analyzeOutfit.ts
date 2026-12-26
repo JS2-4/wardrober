@@ -6,7 +6,7 @@ import { internal } from "./_generated/api"
 import type { Id } from "./_generated/dataModel"
 import { messageOf, spendAi } from "./aiBudget"
 import { claudeFailure } from "./claudeFailure"
-import { OUTFIT_TAGS } from "./outfitTags"
+import { OUTFIT_OCCASIONS, OUTFIT_SEASONS, OUTFIT_TAGS } from "./outfitTags"
 
 // Rating an outfit is a matter of taste across several photos at once, which
 // is where a bigger model earns its keep, and outfits are rated far less often
@@ -73,8 +73,8 @@ const KINDS = [
 ]
 
 // The outfit page's SEASON, OCCASION and STYLE, picked from these.
-const SEASONS = ["Spring", "Summer", "Fall", "Winter"]
-const OCCASIONS = ["Daily", "School", "Work", "Date", "Going Out", "Formal", "Party", "Outdoor", "Travel"]
+const SEASONS = OUTFIT_SEASONS
+const OCCASIONS = OUTFIT_OCCASIONS
 const STYLES = [
   "Minimal",
   "Utility",

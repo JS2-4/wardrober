@@ -25,6 +25,12 @@ export const OUTFIT_TAGS = [
   "Retro",
 ]
 
+// The seasons and occasions an outfit's analysis picks from, for its page's
+// SEASON and OCCASION (convex/analyzeOutfit.ts). The analytics page's I DRESS
+// FOR offers the occasions, to check the saved outfits cover them.
+export const OUTFIT_SEASONS = ["Spring", "Summer", "Fall", "Winter"]
+export const OUTFIT_OCCASIONS = ["Daily", "School", "Work", "Date", "Going Out", "Formal", "Party", "Outdoor", "Travel"]
+
 // How many tags an outfit can have, and how long one can be (setTags).
 export const MOST_TAGS = 8
 export const LONGEST_TAG = 20

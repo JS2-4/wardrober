@@ -11,7 +11,7 @@ import { storedSetting, useHydrated } from "@/contexts/storedSetting"
 // are kept in this browser, so a new device starts with them showing. On the
 // closet, with example pieces in it, the card also offers to remove them.
 
-export type TipsPage = "closet" | "outfits" | "builder" | "outfit" | "piece" | "sizing"
+export type TipsPage = "closet" | "outfits" | "builder" | "outfit" | "piece" | "sizing" | "analytics"
 
 // On unless switched off.
 export const useTutorials = storedSetting<boolean>("tutorials", true, (stored) => stored !== "false")
@@ -44,6 +44,10 @@ const TIPS: Record<TipsPage, string[]> = {
   sizing: [
     "FILL IN YOUR STATS ONCE. TAPE MEASUREMENTS ARE OPTIONAL, AND MORE ACCURATE THAN AN ESTIMATE.",
     "ADD CHART (+) READS A PHOTO OR SCREENSHOT OF A BRAND'S SIZE CHART AND PICKS YOUR SIZE.",
+  ],
+  analytics: [
+    "THE RATING IS WORKED OUT FROM YOUR PIECES. RATE MY WARDROBE HAS AI JUDGE THEIR QUALITY, STYLE AND MATERIALS.",
+    "WORE IT TODAY ON AN OUTFIT COUNTS ITS PIECES' WEARS. PURCHASE COST ADDS UP EACH PIECE'S VALUE.",
   ],
 }
 

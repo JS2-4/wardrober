@@ -429,6 +429,19 @@ function sense(item: ShuffleItem, worn: ShuffleItem[]): number {
   return score
 }
 
+// ——— For the analytics page's rating (app/analytics/wardrobeRating.ts) ———
+
+/** How well a piece goes with others, 0..1: colour, sense and style, as a
+ *  shuffle judges the next piece it puts in. */
+export function goesWith(item: ShuffleItem, worn: ShuffleItem[]): number {
+  return colorFit(item, worn) * sense(item, worn) * 0.7 + styleTogether(item, worn) * 0.3
+}
+
+/** How well two pieces pair, 0..1, in colour and in style, apart. */
+export function pairing(a: ShuffleItem, b: ShuffleItem): { color: number; style: number } {
+  return { color: colorFit(a, [b]), style: styleTogether(a, [b]) }
+}
+
 // ——— Putting it together ———
 
 // The rows a shirt, pants and footwear go in: always filled. The rest are
