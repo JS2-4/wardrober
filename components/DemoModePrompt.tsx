@@ -4,10 +4,11 @@ import { useEffect, useState, useSyncExternalStore } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
 import { api } from "@/convex/_generated/api"
-import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { parseRecoveryCode, switchDevice, useDevice, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { storedSetting } from "@/contexts/storedSetting"
 import { useSplashGone } from "./SplashScreen"
 import { PhoneQr, useOnComputer } from "./PhoneQr"
+import { BackupControls } from "./BackupControls"
 
 // DEMO MODE. A new device starts with a copy of the sample closet, real
 // pieces and outfits marked as examples (convex/sample.ts, convex/examples.ts),
@@ -16,6 +17,11 @@ import { PhoneQr, useOnComputer } from "./PhoneQr"
 // and offers the way out: START MY OWN CLOSET takes the example pieces away,
 // and the outfits made with them, leaving an empty closet that can load the
 // sample again.
+//
+// LOG BACK IN is for someone who already has a closet, on a device that's
+// new to them: its recovery code (SETTINGS → RECOVERY CODE where they use it)
+// opens it here, as USE ANOTHER CODE in SETTINGS does, or a backup they
+// exported puts it in place of the demo, as IMPORT there does.
 //
 // Once per visit, like the splash. A closet with pieces of its own isn't in
 // demo mode, so it's never asked; nor is one that loads the sample later in
@@ -66,6 +72,11 @@ export function DemoModePrompt() {
   const current = usePhase()
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // The first screen, or LOG BACK IN, and the recovery code typed there.
+  const [loggingIn, setLoggingIn] = useState(false)
+  const [code, setCode] = useState("")
+  const [codeError, setCodeError] = useState<string | null>(null)
+  const device = useDevice()
   const removeExamples = useDeviceMutation(api.examples.removeExamplePieces)
   const router = useRouter()
   const pathname = usePathname()
@@ -111,6 +122,99 @@ export function DemoModePrompt() {
     }
   }
 
+  function openCloset(event: React.FormEvent) {
+    event.preventDefault()
+    const key = parseRecoveryCode(code)
+    if (!key) return setCodeError("THAT ISN'T A RECOVERY CODE")
+    if (key === device) return setCodeError("THAT'S THIS DEVICE'S CODE. USE THE ONE FROM YOUR OTHER DEVICE")
+    try {
+      switchDevice(key)
+    } catch {
+      return setCodeError("THIS BROWSER WON'T KEEP IT. TRY OUTSIDE PRIVATE BROWSING")
+    }
+    // A full reload onto the closet's front page, as SETTINGS does, so
+    // nothing of the demo carries over.
+    window.location.assign(window.location.origin)
+  }
+
+  // A backup's in place of the demo: the closet is the restored one now.
+  function restored() {
+    moveTo("done")
+    if (pathname !== "/") router.push("/")
+  }
+
+  const field =
+    "h-11 min-w-0 rounded-lg border border-black/15 bg-transparent px-3 font-mono text-xs tracking-wider text-black outline-none placeholder:text-black/30 focus:border-black/40 dark:border-white/15 dark:text-white dark:placeholder:text-white/30 dark:focus:border-white/40"
+
+  if (loggingIn) {
+    return (
+      <div className="animate-fade-in fixed inset-0 z-[60] flex items-center justify-center bg-black/20 p-4" onClick={() => moveTo("done")}>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="log-back-in-title"
+          aria-describedby="log-back-in-detail"
+          onClick={(event) => event.stopPropagation()}
+          className="flex w-[360px] max-w-full flex-col gap-5 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
+        >
+          <div className="flex flex-col gap-2">
+            <h2 id="log-back-in-title" className="text-xs tracking-widest">
+              LOG BACK IN
+            </h2>
+            <p id="log-back-in-detail" className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
+              OPEN YOUR CLOSET HERE WITH ITS RECOVERY CODE, FROM SETTINGS → RECOVERY CODE WHERE YOU USE IT,
+              OR BRING IT BACK FROM A BACKUP YOU EXPORTED.
+            </p>
+          </div>
+          <form onSubmit={openCloset} className="flex flex-col gap-2">
+            <input
+              aria-label="Recovery code"
+              placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+              value={code}
+              onChange={(event) => {
+                setCode(event.target.value)
+                setCodeError(null)
+              }}
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              autoFocus
+              className={field}
+            />
+            {codeError && (
+              <p role="alert" className="text-[10px] tracking-widest text-red-500">
+                {codeError}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={!code.trim()}
+              className="min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
+            >
+              OPEN MY CLOSET
+            </button>
+          </form>
+          <div aria-hidden className="flex items-center gap-3 text-[10px] tracking-widest text-black/40 dark:text-white/40">
+            <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+            OR
+            <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+          </div>
+          <BackupControls open restoreOnly onRestored={restored} />
+          <button
+            type="button"
+            onClick={() => {
+              setLoggingIn(false)
+              setCodeError(null)
+            }}
+            className="-mt-1 min-h-11 text-[10px] tracking-widest text-black/50 transition-colors hover:text-black dark:text-white/50 dark:hover:text-white"
+          >
+            BACK
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div
       className="animate-fade-in fixed inset-0 z-[60] flex items-center justify-center bg-black/20 p-4"
@@ -153,6 +257,15 @@ export function DemoModePrompt() {
             className="min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 disabled:opacity-40 dark:border-white/10 dark:hover:border-white/30"
           >
             {leaving ? "CLEARING…" : "START MY OWN CLOSET"}
+          </button>
+          {/* For someone with a closet already, on a device new to them. */}
+          <button
+            type="button"
+            disabled={leaving}
+            onClick={() => setLoggingIn(true)}
+            className="min-h-11 text-[10px] tracking-widest text-black/55 underline-offset-4 transition-colors hover:text-black hover:underline disabled:opacity-40 dark:text-white/55 dark:hover:text-white"
+          >
+            ALREADY HAVE A CLOSET? LOG BACK IN
           </button>
         </div>
         {error && (

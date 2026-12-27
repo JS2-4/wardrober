@@ -94,8 +94,20 @@ async function saveFile(file: File): Promise<boolean> {
  * tap because gathering takes a moment, and phones only let a page save a
  * file straight after a tap. IMPORT replaces everything with a backup's
  * contents, after a summary and a confirm tick. See app/backup.ts.
+ *
+ * `restoreOnly`: just the way to bring a backup back, as one button, for
+ * LOG BACK IN on the demo's first screen (components/DemoModePrompt.tsx),
+ * which `onRestored` tells once it's done.
  */
-export function BackupControls({ open }: { open: boolean }) {
+export function BackupControls({
+  open,
+  restoreOnly = false,
+  onRestored,
+}: {
+  open: boolean
+  restoreOnly?: boolean
+  onRestored?: () => void
+}) {
   const convex = useConvex()
   // The backup is of this device's closet (convex/backup.ts).
   const device = useDevice()
@@ -111,7 +123,7 @@ export function BackupControls({ open }: { open: boolean }) {
   // Asked each time it's opened rather than kept live, so a page that never
   // opens it never asks.
   useEffect(() => {
-    if (!open || !device) return
+    if (!open || !device || restoreOnly) return
     let current = true
     convex.query(api.backup.backupInfo, { device }).then(
       (info) => {
@@ -124,7 +136,7 @@ export function BackupControls({ open }: { open: boolean }) {
     return () => {
       current = false
     }
-  }, [open, convex, device])
+  }, [open, convex, device, restoreOnly])
 
   // ESC closes the restore summary before it reaches the menu's own handler,
   // which would otherwise close SETTINGS underneath and leave this open.
@@ -260,6 +272,7 @@ export function BackupControls({ open }: { open: boolean }) {
       )
       setPending(null)
       setNote({ text: restoredText(result), error: false })
+      onRestored?.()
     } catch (error) {
       setNote({ text: errorText(error, "RESTORE FAILED. NOTHING WAS CHANGED"), error: true })
     }
@@ -268,7 +281,9 @@ export function BackupControls({ open }: { open: boolean }) {
 
   const status = work
     ? { text: work, error: false }
-    : note ??
+    : restoreOnly
+      ? note
+      : note ??
       (ready
         ? { text: `BACKUP READY · ${sizeText(ready.file.size)}`, error: false }
         : lastExportedAt === undefined
@@ -279,20 +294,22 @@ export function BackupControls({ open }: { open: boolean }) {
 
   return (
     <div>
-      <p className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
-        A COPY OF YOUR CLOSET, PHOTOS AND ALL, SAVED AS A FILE. IMPORTING ONE PUTS IT BACK IN PLACE
-        OF EVERYTHING HERE.
-      </p>
+      {!restoreOnly && (
+        <p className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
+          A COPY OF YOUR CLOSET, PHOTOS AND ALL, SAVED AS A FILE. IMPORTING ONE PUTS IT BACK IN PLACE
+          OF EVERYTHING HERE.
+        </p>
+      )}
       <p
         aria-live="polite"
-        className={`mt-3 min-h-4 text-[10px] leading-4 tracking-widest ${
+        className={`text-[10px] leading-4 tracking-widest ${restoreOnly ? (status ? "mb-2" : "") : "mt-3 min-h-4"} ${
           status?.error ? "text-red-500" : "text-black/50 dark:text-white/50"
         }`}
       >
         {status?.text}
       </p>
-      <div className="mt-3 flex gap-2">
-        {ready ? (
+      <div className={`flex gap-2 ${restoreOnly ? "" : "mt-3"}`}>
+        {restoreOnly ? null : ready ? (
           <button type="button" onClick={saveNow} disabled={busy} className={filledButton}>
             SAVE
           </button>
@@ -301,8 +318,13 @@ export function BackupControls({ open }: { open: boolean }) {
             EXPORT
           </button>
         )}
-        <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} className={button}>
-          IMPORT
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={busy}
+          className={restoreOnly ? `${button} min-h-11` : button}
+        >
+          {restoreOnly ? "RESTORE A BACKUP" : "IMPORT"}
         </button>
       </div>
       <input
@@ -360,9 +382,12 @@ export function BackupControls({ open }: { open: boolean }) {
                 </div>
               </div>
 
-              <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
-                TIP: EXPORT FIRST IF YOU MIGHT WANT TODAY&apos;S CLOSET BACK.
-              </p>
+              {/* Not for the demo's closet, which is only examples. */}
+              {!restoreOnly && (
+                <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
+                  TIP: EXPORT FIRST IF YOU MIGHT WANT TODAY&apos;S CLOSET BACK.
+                </p>
+              )}
 
               <label className="flex items-start gap-2 text-[10px] leading-relaxed tracking-widest text-black/70 dark:text-white/70">
                 <input
