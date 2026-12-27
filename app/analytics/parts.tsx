@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import { categoryDisplayName, getImageScale } from "../closetCatalog"
 import type { ClosetItem } from "../closetTiles"
 import type { Part } from "./wardrobeRating"
+import { pieceHref } from "../pieceHref"
 
 // The analytics page's pieces (./page.tsx): its cards, bars and piece tiles,
 // in the outfit page's ScoreCards style.
@@ -24,7 +25,7 @@ export function Card({
   className?: string
 }) {
   return (
-    <section id={id} className={`flex min-w-0 flex-col gap-4 rounded-xl border border-black/10 p-4 lg:gap-5 lg:p-6 dark:border-white/10 ${className}`}>
+    <section id={id} className={`flex min-w-0 scroll-mt-[88px] flex-col gap-4 rounded-xl border border-black/10 p-4 lg:gap-5 lg:p-6 dark:border-white/10 ${className}`}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className={cardTitle}>{title}</h2>
         {aside}
@@ -120,10 +121,12 @@ export function PiecePhoto({ piece, className }: { piece: ClosetItem; className:
   )
 }
 
-// MOST WORN's tiles: the photo, and under it the name and wears.
-export function WornTile({ piece }: { piece: ClosetItem }) {
+// MOST WORN's tiles: the photo, and under it the name and wears. `from`,
+// here and below: the address of this page to come back to from the piece's
+// (../pieceHref.ts).
+export function WornTile({ piece, from }: { piece: ClosetItem; from: string }) {
   return (
-    <Link href={`/item/${piece._id}`} className="group flex min-w-0 flex-col gap-2.5">
+    <Link href={pieceHref(piece._id, from)} className="group flex min-w-0 flex-col gap-2.5">
       <PiecePhoto piece={piece} className="aspect-square w-full p-[10%] transition-transform duration-150 group-hover:scale-[1.02]" />
       <span className="flex min-w-0 flex-col gap-1">
         {/* Two lines on a phone, as on a closet tile; one from there up. */}
@@ -136,11 +139,11 @@ export function WornTile({ piece }: { piece: ClosetItem }) {
 
 // LEAST WORN's rows: a thumbnail, the name, what it is and since when, and
 // its wears.
-export function WornRow({ piece }: { piece: ClosetItem }) {
+export function WornRow({ piece, from }: { piece: ClosetItem; from: string }) {
   const since = new Date(piece.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" }).toUpperCase()
   return (
     <li>
-      <Link href={`/item/${piece._id}`} className="group flex items-center gap-3.5 border-b border-black/10 py-2.5 last:border-b-0 dark:border-white/10">
+      <Link href={pieceHref(piece._id, from)} className="group flex items-center gap-3.5 border-b border-black/10 py-2.5 last:border-b-0 dark:border-white/10">
         <PiecePhoto piece={piece} className="h-12 w-12 p-1" />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="truncate text-[11px] tracking-widest uppercase lg:text-xs">{piece.name ?? piece.code}</span>
@@ -156,10 +159,10 @@ export function WornRow({ piece }: { piece: ClosetItem }) {
 
 // PRICES' rows: a thumbnail, the name and price, what it is, and a bar
 // against the most expensive piece.
-export function PriceRow({ piece, price, share }: { piece: ClosetItem; price: string; share: number }) {
+export function PriceRow({ piece, price, share, from }: { piece: ClosetItem; price: string; share: number; from: string }) {
   return (
     <li>
-      <Link href={`/item/${piece._id}`} className="group flex items-center gap-3.5 border-b border-black/10 py-2.5 dark:border-white/10">
+      <Link href={pieceHref(piece._id, from)} className="group flex items-center gap-3.5 border-b border-black/10 py-2.5 dark:border-white/10">
         <PiecePhoto piece={piece} className="h-12 w-12 p-1" />
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="flex items-baseline justify-between gap-3">

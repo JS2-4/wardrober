@@ -4,6 +4,7 @@ import { useRef, useState } from "react"
 import Link from "next/link"
 import { FlatLay } from "@/components/FlatLay"
 import { AddIcon, ChevronRightIcon, MinusIcon } from "@/components/icons"
+import { pieceHref } from "../pieceHref"
 
 // The parts of an outfit's page that show it, shared by its own page
 // (app/outfits/[id]/page.tsx) and the page a shared link opens, read-only
@@ -71,7 +72,7 @@ export const label = "text-[11px] tracking-[0.2em] text-black/50 dark:text-white
 // through on a phone, or picked by the dots or the pieces below it. On the
 // page's own colours, like the closet's tiles. Each piece's picture opens
 // its page, unless `linked` is false (a shared outfit's page).
-export function Viewer({ outfit, title, linked = true }: { outfit: OutfitView; title: string; linked?: boolean }) {
+export function Viewer({ outfit, title, linked = true, from }: { outfit: OutfitView; title: string; linked?: boolean; from?: string }) {
   const strip = useRef<HTMLDivElement>(null)
   const [slide, setSlide] = useState(0)
   const slides = 1 + outfit.pieces.length
@@ -103,7 +104,7 @@ export function Viewer({ outfit, title, linked = true }: { outfit: OutfitView; t
           )}
         </div>
         {outfit.pieces.map((piece) => (
-          <PieceSlide key={piece._id} piece={piece} linked={linked}>
+          <PieceSlide key={piece._id} piece={piece} linked={linked} from={from}>
             {piece.frontImageUrl ? (
               <img src={piece.frontImageUrl} alt={piece.name ?? piece.code} className="h-full w-full object-contain" />
             ) : (
@@ -162,10 +163,12 @@ export function Viewer({ outfit, title, linked = true }: { outfit: OutfitView; t
 
 
 // One piece's picture in the viewer: a link to its page, or just the picture.
-function PieceSlide({ piece, linked, children }: { piece: PieceView; linked: boolean; children: React.ReactNode }) {
+// `from`, here and in PieceRow: the page to come back to from the piece's
+// (../pieceHref.ts).
+function PieceSlide({ piece, linked, from, children }: { piece: PieceView; linked: boolean; from?: string; children: React.ReactNode }) {
   const className = "relative flex h-full w-full shrink-0 snap-center items-center justify-center p-10"
   return linked ? (
-    <Link href={`/item/${piece._id}`} aria-label={`Open ${piece.name ?? piece.code}`} className={className}>
+    <Link href={pieceHref(piece._id, from)} aria-label={`Open ${piece.name ?? piece.code}`} className={className}>
       {children}
     </Link>
   ) : (
@@ -232,7 +235,7 @@ export function WhenFor({ outfit, analyzing, stacked = false }: { outfit: Outfit
 
 // A row of PIECES: its photo, name and brand (or what it is), to its page,
 // unless `linked` is false (a shared outfit's page).
-export function PieceRow({ piece, linked = true }: { piece: PieceView; linked?: boolean }) {
+export function PieceRow({ piece, linked = true, from }: { piece: PieceView; linked?: boolean; from?: string }) {
   const row = "group flex items-center gap-4 border-b border-black/10 py-2.5 dark:border-white/10"
   const body = (
     <>
@@ -253,7 +256,7 @@ export function PieceRow({ piece, linked = true }: { piece: PieceView; linked?: 
   return (
     <li>
       {linked ? (
-        <Link href={`/item/${piece._id}`} className={row}>
+        <Link href={pieceHref(piece._id, from)} className={row}>
           {body}
         </Link>
       ) : (

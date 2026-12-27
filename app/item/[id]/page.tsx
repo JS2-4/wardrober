@@ -16,6 +16,7 @@ import { DETAILS_TABS, subscribeToHash, currentHash, showDetails, hideDetails } 
 import { Tips } from "@/components/Tips"
 import { AddIcon, ShareIcon } from "@/components/icons"
 import { PieceShareDialog } from "./PieceShareDialog"
+import { backPath } from "../../pieceHref"
 
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up — lives in app/photoPipeline.ts, shared with
@@ -184,7 +185,11 @@ function ItemDetailPageContent() {
       )
     : null
 
-  const closeHref = item ? `/?category=${item.category}&back=${backHint}` : "/"
+  // Where the back button (and Escape) goes: the page that opened this piece,
+  // when its link said (Analytics, an outfit: ../../pieceHref.ts), or else
+  // the closet, on the piece's tab.
+  const backTo = backPath(searchParams.get("from"))
+  const closeHref = backTo ?? (item ? `/?category=${item.category}&back=${backHint}` : "/")
 
   // What color(s) currently determine every colors displayed — a legacy
   // single-color item just shows that one color. Falls back to the old
@@ -428,7 +433,7 @@ function ItemDetailPageContent() {
     setIsDeleting(true)
     try {
       await deleteItem({ id })
-      router.push(`/?category=${item.category}`)
+      router.push(backTo ?? `/?category=${item.category}`)
     } catch (err) {
       console.error(err)
       alert("Delete failed — check the terminal running npx convex dev for details.")

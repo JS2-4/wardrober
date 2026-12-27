@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { ConvexError } from "convex/values"
 import { api } from "@/convex/_generated/api"
@@ -47,6 +47,29 @@ export default function AnalyticsPage() {
   const [rateError, setRateError] = useState<string | null>(null)
   const [showPrices, setShowPrices] = useState(false)
   const [allPrices, setAllPrices] = useState(false)
+
+  // A piece opened here comes back here: its link carries this page's
+  // address (./parts.tsx), naming the card it was in and MOST WORN's tab or
+  // SHOW ALL if they were on, and the piece page's back button returns to it.
+  // Back here, once the closet has loaded, those are put back and the card
+  // scrolled into view, so it's as it was left. (In a frame, not straight
+  // away, so the page has drawn the closet first.)
+  const wornFrom = `/analytics${tab === "ALL" ? "" : `?tab=${tab}`}#most-worn`
+  const pricesFrom = `/analytics${allPrices ? "?prices=all" : ""}#prices`
+  const closetLoaded = items !== undefined
+  useEffect(() => {
+    if (!closetLoaded) return
+    const url = new URL(window.location.href)
+    const card = url.hash.slice(1)
+    if (!card) return
+    const frame = requestAnimationFrame(() => {
+      const worn = TABS.find((key) => key === url.searchParams.get("tab"))
+      if (worn) setTab(worn)
+      if (url.searchParams.get("prices") === "all") setAllPrices(true)
+      requestAnimationFrame(() => document.getElementById(card)?.scrollIntoView({ block: "start" }))
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [closetLoaded])
 
   const dressFor = useMemo(() => storedDressFor.split(",").filter((occasion) => OUTFIT_OCCASIONS.includes(occasion)), [storedDressFor])
   const review = overview?.review ?? null
@@ -149,7 +172,7 @@ export default function AnalyticsPage() {
         </div>
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-6">
-          <Card title="MOST WORN">
+          <Card title="MOST WORN" id="most-worn">
             {/* Underlined like the outfit page's tabs; a phone scrolls them. */}
             <div role="tablist" className="-mx-1 flex gap-5 overflow-x-auto px-1 [scrollbar-width:none] lg:gap-7 [&::-webkit-scrollbar]:hidden">
               {TABS.map((key) => (
@@ -187,7 +210,7 @@ export default function AnalyticsPage() {
               return (
                 <div key={tab} className="animate-fade-in grid grid-cols-3 gap-3 lg:gap-5">
                   {worn.map((piece) => (
-                    <WornTile key={piece._id} piece={piece} />
+                    <WornTile key={piece._id} piece={piece} from={wornFrom} />
                   ))}
                 </div>
               )
@@ -310,7 +333,7 @@ export default function AnalyticsPage() {
 
           {/* LEAST WORN, and the pieces by price under it, beside the rating. */}
           <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
-            <Card title="LEAST WORN">
+            <Card title="LEAST WORN" id="least-worn">
               {loading ? (
                 <LoadingBar label="" className="h-[300px] w-full rounded-lg" />
               ) : pieces.length === 0 ? (
@@ -323,14 +346,14 @@ export default function AnalyticsPage() {
               ) : (
                 <ul className="flex flex-col">
                   {leastWorn(pieces, 5).map((piece) => (
-                    <WornRow key={piece._id} piece={piece} />
+                    <WornRow key={piece._id} piece={piece} from="/analytics#least-worn" />
                   ))}
                 </ul>
               )}
             </Card>
 
             {/* The priced pieces, most expensive first: five, then SHOW ALL. */}
-            <Card title="PRICES" aside={prices.length > 0 ? <span className={muted}>{prices.length} PRICED</span> : undefined}>
+            <Card title="PRICES" id="prices" aside={prices.length > 0 ? <span className={muted}>{prices.length} PRICED</span> : undefined}>
               {loading ? (
                 <LoadingBar label="" className="h-[300px] w-full rounded-lg" />
               ) : prices.length === 0 ? (
@@ -350,7 +373,7 @@ export default function AnalyticsPage() {
                 <>
                   <ul className="-mb-2.5 flex flex-col [&>li:last-child>a]:border-b-0">
                     {(allPrices ? prices : prices.slice(0, PRICES_SHOWN)).map(({ piece, amount, symbol }) => (
-                      <PriceRow key={piece._id} piece={piece} price={moneyText(amount, symbol ?? cost.symbol)} share={amount / prices[0].amount} />
+                      <PriceRow key={piece._id} piece={piece} price={moneyText(amount, symbol ?? cost.symbol)} share={amount / prices[0].amount} from={pricesFrom} />
                     ))}
                   </ul>
                   {prices.length > PRICES_SHOWN && (
