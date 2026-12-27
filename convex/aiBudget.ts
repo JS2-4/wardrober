@@ -25,9 +25,8 @@ export const AI_DAILY: Record<AiKind, { device: number; visitors: number }> = {
   // visitors cost about $20 a day at the very most, if every use were a
   // rating.
   claude: { device: 50, visitors: 500 },
-  // Pictures: ENHANCE PHOTOS on Nano Banana 3, about 3.4 cents each
-  // (convex/enhance.ts), and outfit pictures on Cloudflare (paused). So
-  // visitors cost about $1.70 a day at most.
+  // Pictures: outfit pictures on Cloudflare (paused). ENHANCE PHOTOS
+  // (convex/enhance.ts) isn't counted here: it has no limit, by choice.
   image: { device: 10, visitors: 50 },
 }
 

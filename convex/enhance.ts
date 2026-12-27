@@ -2,7 +2,6 @@ import { action, internalMutation } from "./_generated/server"
 import { internal } from "./_generated/api"
 import { v } from "convex/values"
 import { ownerOf } from "./device"
-import { spendAi } from "./aiBudget"
 
 // The AI half of ENHANCE PHOTOS: turns a cut-out of a piece into a clean
 // product photo with Google's Nano Banana 3, on the Gemini API. The rest of
@@ -383,7 +382,8 @@ export const enhancePhoto = action({
   },
   returns: v.object({ url: v.string() }),
   handler: async (ctx, args): Promise<{ url: string }> => {
-    const owner = ownerOf(args.device)
+    // Only a device's own key may ask (ownerOf throws for anything else).
+    ownerOf(args.device)
     const key = process.env.GEMINI_API_KEY
     if (!key) {
       throw new Error("Photo clean-up isn't set up yet. Make an API key in Google AI Studio, then run: npx convex env set GEMINI_API_KEY <key>")
@@ -396,9 +396,10 @@ export const enhancePhoto = action({
       throw new Error(`The photo sent for clean-up is ${size.width}×${size.height}; it should be at most ${MAX_INPUT_SIDE}px on each side`)
     }
 
-    // One of this device's pictures for the day (convex/aiBudget.ts). Over
-    // it, the piece keeps its plain cut-out, as for any failed clean-up.
-    await spendAi(ctx, owner, "image")
+    // No daily limit, by choice: unlike the rest of the AI, ENHANCE PHOTOS
+    // isn't rationed (convex/aiBudget.ts), for visitors or anyone, so every
+    // photo can be cleaned up. Each costs about 3.4 cents on the owner's
+    // Google account, where a budget alert is the backstop.
 
     const prompt = buildPrompt(args.category, args.subcategory, args.backdrop, args.side ?? "FRONT")
     const ask = async (withImageConfig: boolean) => {

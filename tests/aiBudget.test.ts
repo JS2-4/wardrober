@@ -115,14 +115,17 @@ describe("what a visitor sees once it's used up", () => {
     return asked
   }
 
-  test("ENHANCE PHOTOS is refused, saying why, without asking Google", async () => {
+  test("but ENHANCE PHOTOS has no limit: past the day's pictures, it still asks Google", async () => {
     const asked = services()
     const t = convexTest(schema, modules)
-    for (let i = 0; i < AI_DAILY.image.device; i++) await spend(t, V, "image")
-    await expect(
-      t.action(api.enhance.enhancePhoto, { device: V, image: tinyPng(), backdrop: "WHITE", category: "SHIRTS", side: "FRONT" })
-    ).rejects.toThrow(DEVICE_LIMIT_REACHED)
-    expect(asked).toEqual([])
+    for (let i = 0; i < AI_DAILY.image.visitors; i++) await spend(t, `${"V".repeat(24)}${i % 10}`, "image")
+    for (let i = 0; i < AI_DAILY.image.device; i++) await spend(t, V, "image").catch(() => {})
+    const failure = await t
+      .action(api.enhance.enhancePhoto, { device: V, image: tinyPng(), backdrop: "WHITE", category: "SHIRTS", side: "FRONT" })
+      .catch((error: unknown) => String(error))
+    expect(failure).not.toContain(DEVICE_LIMIT_REACHED)
+    expect(failure).not.toContain(DEMO_LIMIT_REACHED)
+    expect(asked.some((url) => url.startsWith("https://generativelanguage.googleapis.com/"))).toBe(true)
   })
 
   test("the Add Item form's category check just has no answer", async () => {
