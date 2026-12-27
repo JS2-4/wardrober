@@ -556,9 +556,8 @@ export default function OutfitsPage() {
         </div>
       </header>
 
-      {outfits === undefined || (outfits.length === 0 && closetPieces === undefined) ? (
-        <p className="px-8 pt-4 text-sm text-black/40 dark:text-white/40">Loading...</p>
-      ) : outfits.length === 0 ? (
+      {/* Nothing while the outfits load: they fade in when they're here. */}
+      {outfits === undefined || (outfits.length === 0 && closetPieces === undefined) ? null : outfits.length === 0 ? (
         <div className={`no-scrollbar flex-1 overflow-y-auto px-8 ${clearsFloatingAdd}`}>
           <EmptyOutfits closetEmpty={closetPieces?.length === 0} />
         </div>
