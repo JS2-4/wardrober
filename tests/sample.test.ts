@@ -25,8 +25,10 @@ async function closet(t: T, owner = A) {
   const original = await file(t, 2)
   const back = await file(t, 3)
   const look = await file(t, 4)
+  // 99 wears: more than any made-up count (0 to 24, convex/demoNumbers.ts),
+  // so a copy can't keep the owner's by chance and still pass for made up.
   const insert = (fields: Record<string, unknown>) =>
-    t.run((ctx) => ctx.db.insert("items", { owner, createdAt: 1, timesWorn: 3, ...fields } as never))
+    t.run((ctx) => ctx.db.insert("items", { owner, createdAt: 1, timesWorn: 99, ...fields } as never))
   const shirt = await insert({ category: "SHIRTS", subcategory: "T-SHIRTS", code: "SH-01", name: "White Tee", frontImageId: front, frontOriginalImageId: original, frontEnhancedImageId: front, backImageId: back, favorite: true, itemValue: "$437", size: "M", condition: "GOOD" })
   const pants = await insert({ category: "PANTS", subcategory: "LONG PANTS", code: "PT-01", frontImageId: await file(t, 5) })
   const shoes = await insert({ category: "SHOES", subcategory: "SNEAKERS", code: "SN-01", frontImageId: await file(t, 6) })
@@ -82,7 +84,7 @@ describe("the sample closet", () => {
     // Never the owner's wears, price, size or condition: made-up wears and
     // prices instead (convex/demoNumbers.ts).
     expect(typeof shirt.timesWorn).toBe("number")
-    expect(shirt.timesWorn).not.toBe(3)
+    expect(shirt.timesWorn).not.toBe(99)
     expect(shirt.itemValue === undefined || /^\$\d+$/.test(shirt.itemValue)).toBe(true)
     expect(shirt.itemValue).not.toBe("$437")
     expect(shirt.size).toBeUndefined()
