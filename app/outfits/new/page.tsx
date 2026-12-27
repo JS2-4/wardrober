@@ -177,10 +177,10 @@ const ONE_OF: Record<string, string> = {
 const rowOfPart = (part: ModelPart): RowKey => ROWS.find((row) => row.parts.includes(part))!.key
 
 // What an outfit can't be saved without, and how the reminder names each.
-const NEEDED: { slot: Slot; words: string }[] = [
-  { slot: "shirt", words: "A SHIRT" },
-  { slot: "pants", words: "PANTS" },
-  { slot: "shoes", words: "FOOTWEAR" },
+const NEEDED: { slot: Slot; words: string; name: string }[] = [
+  { slot: "shirt", words: "A SHIRT", name: "SHIRT" },
+  { slot: "pants", words: "PANTS", name: "PANTS" },
+  { slot: "shoes", words: "FOOTWEAR", name: "FOOTWEAR" },
 ]
 
 // GUIDED SHUFFLE's choices, kept in this browser for next time (a JSON
@@ -550,6 +550,20 @@ export default function NewOutfitPage() {
 
   const missing = NEEDED.filter(({ slot }) => !picked(slot))
   const canSave = missing.length === 0
+
+  // Under a phone's SHUFFLE: where the three an outfit needs are at.
+  // "SHIRT, PANTS AND FOOTWEAR SELECTED", or what's still to pick:
+  // "SHIRT SELECTED · PANTS AND FOOTWEAR NEEDED".
+  const listed = (names: string[]) =>
+    names.length > 1 ? `${names.slice(0, -1).join(", ")} AND ${names[names.length - 1]}` : (names[0] ?? "")
+  const chosenNames = NEEDED.filter(({ slot }) => picked(slot)).map(({ name }) => name)
+  const missingNames = missing.map(({ name }) => name)
+  const neededLine =
+    missingNames.length === 0
+      ? `${listed(chosenNames)} SELECTED`
+      : chosenNames.length === 0
+        ? `${listed(missingNames)} NEEDED`
+        : `${listed(chosenNames)} SELECTED · ${listed(missingNames)} NEEDED`
 
   async function handleSave() {
     if (isSaving) return
@@ -978,13 +992,20 @@ export default function NewOutfitPage() {
                 {view === "flatLay" && modelTile("h-[70px] w-[46px]")}
               </div>
               {shuffleButtons(false)}
+              <p
+                aria-live="polite"
+                className="builder-fade-in -mt-0.5 shrink-0 truncate text-[10px] tracking-[0.2em] text-black/50 dark:text-white/50"
+                style={{ "--delay": "1050ms" } as CSSProperties}
+              >
+                {neededLine}
+              </p>
             </>
           )}
         </div>
 
         <div
           className="builder-sheet-in flex shrink-0 flex-col overflow-hidden rounded-t-[20px] border-t border-black/10 bg-white shadow-[0_-10px_30px_rgba(0,0,0,0.06)] transition-[height] duration-300 ease-out dark:border-white/10 dark:bg-neutral-900"
-          style={{ height: sheetOpen ? "64dvh" : "calc(196px + env(safe-area-inset-bottom))" }}
+          style={{ height: sheetOpen ? "64dvh" : "calc(224px + env(safe-area-inset-bottom))" }}
         >
           <div className="shrink-0 touch-none" onPointerDown={swipeStart}>
             <button

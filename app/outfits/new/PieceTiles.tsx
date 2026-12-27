@@ -25,7 +25,21 @@ const tileBase = "relative flex items-center justify-center overflow-hidden roun
 const unpicked = "border border-black/10 bg-black/[0.025] dark:border-white/12 dark:bg-white/[0.04]"
 const pickedEdge = "border-[1.5px] border-black bg-black/[0.025] dark:border-white dark:bg-white/[0.06]"
 
-function Tile({ entry, picked, onTap, className }: { entry: SliderEntry; picked: boolean; onTap: () => void; className: string }) {
+// `labelled`: its name along the bottom, inside it, as the folded strip
+// has them (the grid has them under each tile instead).
+function Tile({
+  entry,
+  picked,
+  onTap,
+  className,
+  labelled = false,
+}: {
+  entry: SliderEntry
+  picked: boolean
+  onTap: () => void
+  className: string
+  labelled?: boolean
+}) {
   if (entry.empty) {
     return (
       <button
@@ -50,9 +64,28 @@ function Tile({ entry, picked, onTap, className }: { entry: SliderEntry; picked:
       aria-label={entry.label}
       onClick={onTap}
       data-picked={picked || undefined}
-      className={`${tileBase} ${className} ${picked ? pickedEdge : unpicked}`}
+      className={`${tileBase} ${className} ${picked ? pickedEdge : unpicked} ${labelled && entry.img ? "flex-col" : ""}`}
     >
-      {entry.img ? (
+      {entry.img && labelled ? (
+        <>
+          <span className="flex min-h-0 w-full flex-1 items-center justify-center px-2.5 pt-2.5">
+            <img
+              src={entry.img}
+              alt=""
+              draggable={false}
+              className="h-full w-full object-contain"
+              style={entry.flip ? { transform: "scaleX(-1)" } : undefined}
+            />
+          </span>
+          <span
+            className={`line-clamp-2 w-full shrink-0 px-2 pt-1.5 pb-2 text-left text-[9px] leading-[1.35] tracking-[0.14em] break-words uppercase ${
+              picked ? "text-black dark:text-white" : "text-black/60 dark:text-white/60"
+            }`}
+          >
+            {entry.label}
+          </span>
+        </>
+      ) : entry.img ? (
         <img
           src={entry.img}
           alt=""
@@ -77,8 +110,8 @@ function Tile({ entry, picked, onTap, className }: { entry: SliderEntry; picked:
   )
 }
 
-/** Folded down: the row's pieces in a strip that scrolls sideways, kept with
- *  the picked one in view. */
+/** Folded down: the row's pieces in a strip that scrolls sideways, each with
+ *  its name along its bottom, kept with the picked one in view. */
 export function PieceStrip({ row, className = "" }: { row: TileRow; className?: string }) {
   const strip = useRef<HTMLDivElement | null>(null)
   const pickedAt = row.entries.findIndex((_, index) => row.isPicked(index))
@@ -106,7 +139,8 @@ export function PieceStrip({ row, className = "" }: { row: TileRow; className?: 
           entry={entry}
           picked={row.isPicked(index)}
           onTap={() => row.onTap(index)}
-          className={`h-24 w-[84px] shrink-0 ${entry.empty ? "" : "p-2.5"}`}
+          labelled
+          className={`h-[124px] w-[104px] shrink-0 ${entry.empty || entry.img ? "" : "p-2.5"}`}
         />
       ))}
       {row.entries.length === 1 && row.emptyNote && (
