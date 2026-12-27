@@ -221,6 +221,43 @@ describe("publishing the sample without some pieces", () => {
     ).rejects.toThrow('no piece is named "nylon track jacket", "wb-01"')
     expect(await t.query(api.sample.sampleInfo, { device: B })).toEqual({ pieces: 5, outfits: 2 })
   })
+
+  test("names a piece by its brand and type too, singular or plural, grey or gray", async () => {
+    const t = convexTest(schema, modules)
+    await withExtras(t)
+    const insert = (fields: Record<string, unknown>) =>
+      t.run((ctx) => ctx.db.insert("items", { owner: A, createdAt: 5, ...fields } as never))
+    await insert({ category: "OUTERWEAR", subcategory: "HOODIES", code: "HD-02", name: "Shrunken Zip-Up", brand: "YEEZY", frontImageId: await file(t, 9) })
+    await insert({ category: "OUTERWEAR", subcategory: "JACKETS", code: "JK-01", name: "Grey Herald Tribune Jacket", frontImageId: await file(t, 10) })
+    const published = await t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["yeezy shrunken hoodie", "gray herald tribune"] })
+    expect(published.leftOut).toEqual(["Shrunken Zip-Up", "Grey Herald Tribune Jacket"])
+  })
+
+  test("says which pieces come closest to a name that matches none", async () => {
+    const t = convexTest(schema, modules)
+    await withExtras(t)
+    await expect(t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["dove deodorant"] })).rejects.toThrow(
+      'no piece is named "dove deodorant" (closest: "Dove Body Spray")'
+    )
+  })
+
+  test("a dry run says what it would publish and leave out, and changes nothing", async () => {
+    const t = convexTest(schema, modules)
+    await withExtras(t)
+    await t.mutation(internal.sample.publish, { code: codeOf(A) })
+    expect(await t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["shmg hoodie"], dryRun: true })).toEqual({
+      pieces: 4,
+      outfits: 1,
+      leftOut: ["SHMG Zip Hoodie"],
+      outfitsLeftOut: 1,
+      wouldPublish: ["White Tee", "PT-01", "SN-01", "Dove Body Spray"],
+    })
+    // The last sample is as it was.
+    expect(await t.query(api.sample.sampleInfo, { device: B })).toEqual({ pieces: 5, outfits: 2 })
+    await expect(
+      t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["nylon"], dryRun: true })
+    ).rejects.toThrow('Checked, nothing changed: no piece is named "nylon"')
+  })
 })
 
 describe("demo mode", () => {

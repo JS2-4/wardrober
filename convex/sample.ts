@@ -20,11 +20,14 @@ import { demoNumbers } from "./demoNumbers"
 //   npx convex run sample:publish '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'
 //
 // Pieces that shouldn't be in it are named in leaveOut, each by words of its
-// name (or code), any order, any case; the outfits made with them stay out
-// too. A name that matches nothing stops the publish, so a typo can't let a
-// piece through:
+// name, brand, type or code, any order, any case; the outfits made with them
+// stay out too. A name that matches nothing stops the publish, so a typo
+// can't let a piece through, and says which pieces come closest:
 //
 //   npx convex run sample:publish '{"code": "…", "leaveOut": ["dove", "wb-01"]}'
+//
+// With "dryRun": true it changes nothing, and says what it would publish and
+// leave out, to check first.
 //
 // A copy has its own documents but shares the files, photos and outfit
 // pictures alike, rather than duplicating them for everyone who looks.
@@ -117,34 +120,51 @@ async function copyCloset(
 const counts = v.object({ pieces: v.number(), outfits: v.number() })
 
 // Words of a piece's name, or of a name in leaveOut: lowercase letters and
-// digits, so "WB-01" is "wb 01" and "Yeezy WB-01" has both.
-const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
+// digits, so "WB-01" is "wb 01" and "Yeezy WB-01" has both. A plural is its
+// singular ("hoodies" is "hoodie"), and "grey" is "gray".
+const wordsOf = (text: string) =>
+  text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => (word === "grey" ? "gray" : word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word))
+
+// What a piece can be named by: its name, brand, type and code.
+const pieceWords = (piece: Doc<"items">) =>
+  new Set(wordsOf(`${piece.name ?? ""} ${piece.brand ?? ""} ${piece.subcategory ?? ""} ${piece.code}`))
+
+const nameOf = (piece: Doc<"items">) => piece.name ?? piece.code
 
 /**
- * The pieces of `owner`'s closet that leaveOut names: each entry names every
- * piece whose name (or code) has all its words. Throws for an entry that
- * names nothing.
+ * The pieces that leaveOut names: each entry names every
+ * piece whose name, brand, type or code has all its words. Throws for an
+ * entry that names nothing, with the pieces that come closest.
  */
-async function piecesNamed(ctx: MutationCtx, owner: string, leaveOut: string[]): Promise<Doc<"items">[]> {
-  const pieces = await ctx.db
-    .query("items")
-    .withIndex("by_owner", (q) => q.eq("owner", owner))
-    .collect()
+function piecesNamed(pieces: Doc<"items">[], leaveOut: string[], published: boolean): Doc<"items">[] {
   const named = new Map<string, Doc<"items">>()
   const unmatched: string[] = []
   for (const entry of leaveOut) {
     const wanted = wordsOf(entry)
     const hits = pieces.filter((piece) => {
-      const words = new Set(wordsOf(`${piece.name ?? ""} ${piece.code}`))
+      const words = pieceWords(piece)
       return wanted.length > 0 && wanted.every((word) => words.has(word))
     })
-    if (hits.length === 0) unmatched.push(entry)
+    if (hits.length === 0) {
+      // Up to three pieces with the most of its words.
+      const close = pieces
+        .map((piece) => ({ piece, shared: wanted.filter((word) => pieceWords(piece).has(word)).length }))
+        .filter(({ shared }) => shared > 0)
+        .sort((a, b) => b.shared - a.shared)
+        .slice(0, 3)
+        .map(({ piece }) => `"${nameOf(piece)}"`)
+      unmatched.push(`"${entry}"${close.length > 0 ? ` (closest: ${close.join(", ")})` : ""}`)
+    }
     for (const hit of hits) named.set(hit._id, hit)
   }
   if (unmatched.length > 0) {
     throw new ConvexError(
-      `Nothing was published: no piece is named ${unmatched.map((entry) => `"${entry}"`).join(", ")}. ` +
-        "Use words from the piece's name as the closet shows it."
+      `${published ? "Nothing was published" : "Checked, nothing changed"}: no piece is named ${unmatched.join(", ")}. ` +
+        "Use words from the piece's name, brand or code as the closet shows them."
     )
   }
   return [...named.values()]
@@ -157,20 +177,44 @@ async function piecesNamed(ctx: MutationCtx, owner: string, leaveOut: string[]):
  * still show them.
  */
 export const publish = internalMutation({
-  args: { code: v.string(), leaveOut: v.optional(v.array(v.string())) },
+  args: { code: v.string(), leaveOut: v.optional(v.array(v.string())), dryRun: v.optional(v.boolean()) },
   returns: v.object({
     pieces: v.number(),
     outfits: v.number(),
     // What leaveOut kept out, by name, to check it's what was meant.
     leftOut: v.optional(v.array(v.string())),
     outfitsLeftOut: v.optional(v.number()),
+    // A dry run's: the pieces it would publish, by name.
+    wouldPublish: v.optional(v.array(v.string())),
   }),
   handler: async (ctx, args) => {
     const from = keyFromCode(args.code)
     if (!from) throw new ConvexError("That isn't a recovery code. Copy it from SETTINGS → RECOVERY CODE.")
+    const pieces = await ctx.db
+      .query("items")
+      .withIndex("by_owner", (q) => q.eq("owner", from))
+      .collect()
     // Checked before the last sample goes, so a bad name leaves it in place.
-    const leftOut = args.leaveOut ? await piecesNamed(ctx, from, args.leaveOut) : []
+    const leftOut = args.leaveOut ? piecesNamed(pieces, args.leaveOut, !args.dryRun) : []
     const skip = new Set<string>(leftOut.map((piece) => piece._id))
+    if (args.dryRun) {
+      // What copyCloset would copy: every piece not left out, and every
+      // outfit all of whose pieces are copied.
+      const kept = pieces.filter((piece) => !skip.has(piece._id))
+      const keptIds = new Set<string>(kept.map((piece) => piece._id))
+      const outfits = await ctx.db
+        .query("outfits")
+        .withIndex("by_owner", (q) => q.eq("owner", from))
+        .collect()
+      const whole = outfits.filter((outfit) => pieceIdsOf(outfit).every((id) => keptIds.has(id)))
+      return {
+        pieces: kept.length,
+        outfits: whole.length,
+        leftOut: leftOut.map(nameOf),
+        outfitsLeftOut: outfits.filter((outfit) => pieceIdsOf(outfit).some((id) => skip.has(id))).length,
+        wouldPublish: kept.map(nameOf),
+      }
+    }
     for (const table of TABLES) {
       const old = await ctx.db
         .query(table)
@@ -197,7 +241,7 @@ export const publish = internalMutation({
     return {
       pieces: copied.items,
       outfits: copied.outfits,
-      leftOut: leftOut.map((piece) => piece.name ?? piece.code),
+      leftOut: leftOut.map(nameOf),
       outfitsLeftOut: outfits.filter((outfit) => pieceIdsOf(outfit).some((id) => skip.has(id))).length,
     }
   },

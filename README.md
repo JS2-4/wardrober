@@ -250,10 +250,12 @@ else's.
   empty closet can load again. Publish yours, and again whenever it should
   change, with its recovery code:
   `npx convex run sample:publish '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'`.
-  To keep pieces out, name them by words of their names in `leaveOut`, e.g.
-  `'{"code": "…", "leaveOut": ["dove", "wb-01"]}'`; the outfits made with
-  them stay out too, the reply lists what was left out, and a name that
-  matches nothing publishes nothing. What you paid, label sizes, condition
+  To keep pieces out, name them by words of their names, brands, types or
+  codes in `leaveOut`, e.g. `'{"code": "…", "leaveOut": ["dove", "wb-01"]}'`;
+  the outfits made with them stay out too, the reply lists what was left out,
+  and a name that matches nothing publishes nothing and says which pieces
+  come closest. Add `"dryRun": true` to see what it would publish and leave
+  out without changing anything. What you paid, label sizes, condition
   and wears are never published: a demo's pieces get made-up wears and
   prices instead (`convex/demoNumbers.ts`). Copies share its photos rather than duplicating them, and those photos are
   never deleted with anything (`convex/files.ts`). The pieces and their
