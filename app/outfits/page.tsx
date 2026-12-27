@@ -7,6 +7,7 @@ import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import MenuPanel from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
+import { clearsFloatingAdd, FloatingAddButton } from "@/components/FloatingAddButton"
 import { OutfitModel } from "@/components/OutfitModel"
 import { FlatLay } from "@/components/FlatLay"
 import { useToday, wornWhen } from "./wear"
@@ -430,7 +431,7 @@ export default function OutfitsPage() {
           </div>
         </aside>
 
-        <section aria-label={current?.name} className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-8 pb-14 pt-6 lg:px-10 lg:pt-8">
+        <section aria-label={current?.name} className={`no-scrollbar min-h-0 flex-1 overflow-y-auto px-8 pt-6 lg:px-10 lg:pt-8 ${clearsFloatingAdd}`}>
           {current && (
             <>
               <div className="mb-6 flex items-center justify-between gap-4">
@@ -546,8 +547,9 @@ export default function OutfitsPage() {
         <h1 className="text-center text-xs tracking-[0.2em]">OUTFITS</h1>
 
         {/* The add action, matching the closet's ADD ITEM. An outfit's
-            DELETE is in its card's ••• menu. */}
-        <div className="flex items-center justify-end gap-3">
+            DELETE is in its card's ••• menu. A phone's is the floating button
+            at the bottom (FloatingAddButton); the title keeps the middle. */}
+        <div className="hidden items-center justify-end gap-3 sm:flex">
           <HeaderActionButton label="NEW OUTFIT" href="/outfits/new">
             <PlusIcon />
           </HeaderActionButton>
@@ -557,7 +559,7 @@ export default function OutfitsPage() {
       {outfits === undefined || (outfits.length === 0 && closetPieces === undefined) ? (
         <p className="px-8 pt-4 text-sm text-black/40 dark:text-white/40">Loading...</p>
       ) : outfits.length === 0 ? (
-        <div className="no-scrollbar flex-1 overflow-y-auto px-8 pb-14">
+        <div className={`no-scrollbar flex-1 overflow-y-auto px-8 ${clearsFloatingAdd}`}>
           <EmptyOutfits closetEmpty={closetPieces?.length === 0} />
         </div>
       ) : (
@@ -595,7 +597,7 @@ export default function OutfitsPage() {
           {tab === "COLLECTIONS" ? (
             collectionsView()
           ) : (
-            <div className="no-scrollbar flex-1 overflow-y-auto px-8 pb-14 pt-8">
+            <div className={`no-scrollbar flex-1 overflow-y-auto px-8 pt-8 ${clearsFloatingAdd}`}>
               <div key={tab} className="animate-fade-in">
                 {content()}
               </div>
@@ -603,6 +605,8 @@ export default function OutfitsPage() {
           )}
         </>
       )}
+
+      <FloatingAddButton label="NEW OUTFIT" href="/outfits/new" />
 
       {outfitPendingDelete && (
         <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">

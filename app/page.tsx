@@ -9,6 +9,7 @@ import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { api } from "@/convex/_generated/api"
 import { MenuPanel } from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
+import { clearsFloatingAdd, FloatingAddButton } from "@/components/FloatingAddButton"
 import { CameraIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, PencilIcon, TagIcon } from "@/components/icons"
 import { usePendingUploads } from "./PendingUploadsContext"
 import { ENHANCE_ENABLED, processPhoto, smallJpeg } from "./photoPipeline"
@@ -1037,7 +1038,10 @@ function HomePageContent() {
             {sortControl("left")}
           </div>
 
-          <div className="sm:hidden">{addItemButton}</div>
+          {/* A phone's ADD ITEM is the floating button at the bottom
+              (FloatingAddButton). This holds its place, so WARDROBE stays in
+              the middle. */}
+          <span aria-hidden className="block h-9 w-9 sm:hidden" />
         </div>
 
         {/* The negative margin lets the scroll area run to the screen edges
@@ -1173,7 +1177,7 @@ function HomePageContent() {
           keeps that scrolling invisible instead of drawing a track. */}
       <div className="no-scrollbar flex-1 overflow-y-auto">
         {closetEmpty && !examplesPending && (
-          <div className="animate-fade-in-up mx-auto flex max-w-md flex-col items-center gap-5 px-6 pt-20 pb-14 text-center sm:pt-28">
+          <div className={`animate-fade-in-up mx-auto flex max-w-md flex-col items-center gap-5 px-6 pt-20 text-center sm:pt-28 ${clearsFloatingAdd}`}>
             <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">YOUR CLOSET IS EMPTY</p>
             <p className="text-[11px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
               {sample
@@ -1231,7 +1235,7 @@ function HomePageContent() {
              the cap, so the layout it had is the layout it keeps. */
           /* Closer under the TYPE row while it's open (it has room of its
              own below it), easing with it as it opens and closes. */
-          className={`mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-4 px-5 pb-14 transition-[padding-top] duration-300 ease-out sm:grid-cols-3 sm:gap-[22px] sm:px-8 md:grid-cols-5 ${
+          className={`mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-4 px-5 ${clearsFloatingAdd} transition-[padding-top] duration-300 ease-out sm:grid-cols-3 sm:gap-[22px] sm:px-8 md:grid-cols-5 ${
             showSubcategoryMenu ? "pt-1 sm:pt-2" : "pt-4 sm:pt-6"
           } ${closetEmpty ? "hidden" : ""}`}
         >
@@ -1309,6 +1313,8 @@ function HomePageContent() {
         })}
         </section>
       </div>
+
+      <FloatingAddButton label="ADD ITEM" onClick={openAddForm} />
 
       {/* Add item modal, laid out like the finance app's ADD TRANSACTION: what
           the piece is goes in the header pill, then a row for the photo and a
