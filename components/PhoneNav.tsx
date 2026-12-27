@@ -73,17 +73,29 @@ const GEAR = icon(
 
 // One spot in the bar: its icon, and its name under it, shown only for the
 // page you're on (it's there, unseen, for the rest, so every icon sits at the
-// same height and a screen reader still reads each one's name).
-function Spot({ on, label, children }: { on: boolean; label: string; children: React.ReactNode }) {
+// same height and a screen reader still reads each one's name). `arriving`:
+// the name animates in, rising into place as its letters close up
+// (.nav-label-in, app/globals.css), for a page you've just come to from
+// another in the bar, or SETTINGS as it opens.
+function Spot({ on, arriving = false, label, children }: { on: boolean; arriving?: boolean; label: string; children: React.ReactNode }) {
   return (
     <>
       {children}
-      <span className={`text-[9px] leading-none tracking-[0.18em] transition-opacity duration-150 ${on ? "opacity-100" : "opacity-0"}`}>
+      <span
+        className={`text-[9px] leading-none tracking-[0.18em] transition-opacity duration-150 ${
+          on ? (arriving ? "nav-label-in" : "opacity-100") : "opacity-0"
+        }`}
+      >
         {label}
       </span>
     </>
   )
 }
+
+// The page the bar was last shown on this visit. Coming to another page with
+// the bar from it, the new page's name animates in; not on the first page of
+// a visit, nor coming back to the same one (from a piece or an outfit, say).
+let shownOn: NavPage | null = null
 
 const spotClass = (on: boolean) =>
   `flex h-full w-full flex-col items-center justify-center gap-1.5 transition-colors duration-150 ${
@@ -99,6 +111,10 @@ export function PhoneNav({
   add?: { label: string; href?: string; onClick?: () => void }
 }) {
   const [settings, setSettings] = useState(false)
+  const [arrived] = useState(() => shownOn !== null && shownOn !== current)
+  useEffect(() => {
+    shownOn = current
+  }, [current])
 
   // ESC closes SETTINGS, as it does opened from the menu (MenuPanel).
   useEffect(() => {
@@ -115,7 +131,7 @@ export function PhoneNav({
     return (
       <li key={page}>
         <Link href={href} aria-current={on ? "page" : undefined} className={spotClass(on)}>
-          <Spot on={on} label={label}>
+          <Spot on={on} arriving={on && arrived} label={label}>
             {icon}
           </Spot>
         </Link>
@@ -147,7 +163,7 @@ export function PhoneNav({
               aria-current={current === "settings" ? "page" : undefined}
               className={spotClass(onSettings)}
             >
-              <Spot on={onSettings} label="SETTINGS">
+              <Spot on={onSettings} arriving={settings || (current === "settings" && arrived)} label="SETTINGS">
                 {GEAR}
               </Spot>
             </button>

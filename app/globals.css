@@ -617,3 +617,29 @@ main {
     transform: none;
   }
 }
+
+/* The name under the phone bar's page as you arrive on it, and under
+   SETTINGS as it opens (components/PhoneNav.tsx): it rises into place as its
+   letters close up to the bar's tracking. */
+@keyframes navLabelIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+    letter-spacing: 0.42em;
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    letter-spacing: 0.18em;
+  }
+}
+
+.nav-label-in {
+  animation: navLabelIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-label-in {
+    animation: none;
+  }
+}
