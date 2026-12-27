@@ -300,6 +300,32 @@ describe("rating an outfit", () => {
     expect(rated?.analysisError).toBeUndefined()
   })
 
+  test("the outfits list says it's being named until its analysis names it", async () => {
+    answer()
+    const t = convexTest(schema, modules)
+    const c = await closet(t)
+    await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
+    const [saved] = await t.query(api.outfits.getAllOutfits, { device: A })
+    expect(saved).toMatchObject({ naming: true })
+    expect(saved.name).toBeUndefined()
+
+    await runScheduled(t)
+    const [named] = await t.query(api.outfits.getAllOutfits, { device: A })
+    expect(named).toMatchObject({ naming: false, name: "Layered Grey" })
+  })
+
+  test("one whose analysis couldn't name it isn't still being named", async () => {
+    answer()
+    replies = [new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low." } }), { status: 400 })]
+    const t = convexTest(schema, modules)
+    const c = await closet(t)
+    await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
+    await runScheduled(t)
+    const [failed] = await t.query(api.outfits.getAllOutfits, { device: A })
+    expect(failed).toMatchObject({ naming: false })
+    expect(failed.name).toBeUndefined()
+  })
+
   test("says what layer each piece is: the shirt the base, one outerwear over the other", async () => {
     answer()
     const t = convexTest(schema, modules)

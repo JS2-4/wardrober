@@ -106,6 +106,10 @@ export const getAllOutfits = query({
         return {
           ...outfit,
           pieces,
+          // An outfit with no name yet whose analysis is still going is being
+          // named: its card shows that rather than "Untitled outfit". Only
+          // asked of unnamed ones, which are few.
+          naming: !outfit.name && (await running(ctx, outfit.analysisJob)),
           shirtImageUrl: photoOf("SHIRT"),
           pantsImageUrl: photoOf("PANTS"),
           shoesImageUrl: photoOf("FOOTWEAR"),

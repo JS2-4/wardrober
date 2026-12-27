@@ -15,6 +15,7 @@ import { Tips } from "@/components/Tips"
 import { AddIcon, CheckIcon, HeartIcon } from "@/components/icons"
 import { AddToCollection, CollectionEditor, DeleteCollection, type Collection } from "./CollectionDialogs"
 import { collectionTabs, sortOutfits, SORTS, type OutfitSort } from "./collections"
+import { LoadingBar } from "./OutfitParts"
 
 // The outfits page: the outfits as cards, each its picture (its pieces laid
 // out flat, components/FlatLay.tsx) over its name and how many pieces it has,
@@ -179,8 +180,14 @@ function OutfitCard({
 
         <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5 pt-4">
           <Link href={href} className="min-w-0">
-            {/* In capitals, as a piece's name is on its closet tile. */}
-            <p className="truncate text-[12px] uppercase tracking-[0.15em] sm:text-[13px]">{name}</p>
+            {/* In capitals, as a piece's name is on its closet tile. While
+                its analysis is still deciding the name, a shimmering bar in
+                its place, as the outfit's own page has. */}
+            {outfit.naming ? (
+              <LoadingBar label="Naming it" className="my-[3px] h-3 w-28 sm:h-[13px] sm:w-32" />
+            ) : (
+              <p className="truncate text-[12px] uppercase tracking-[0.15em] sm:text-[13px]">{name}</p>
+            )}
             <p className="mt-1.5 text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">{subtitle}</p>
           </Link>
           {/* The closet's heart: filled is a favourite. */}
