@@ -98,6 +98,9 @@ export function HeaderActionButton({
 // (components/icons.tsx), so they hold their own on the solid square.
 
 /** The plus carried by every "add" action in a header. */
+// A touch softer than the button's own white (or black, in DARK MODE), so
+// the plus doesn't glare. The floating add button's matches it
+// (FloatingAddButton).
 export function PlusIcon() {
   return (
     <svg
@@ -106,7 +109,7 @@ export function PlusIcon() {
       fill="none"
       stroke="currentColor"
       strokeWidth="2.1"
-      className="h-4 w-4"
+      className="h-4 w-4 opacity-85"
       aria-hidden="true"
     >
       <path strokeLinecap="round" d="M12 5v14M5 12h14" />

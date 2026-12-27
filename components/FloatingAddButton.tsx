@@ -13,7 +13,9 @@ export function FloatingAddButton({ label, href, onClick }: { label: string; hre
   const className =
     "fixed bottom-[calc(env(safe-area-inset-bottom,0px)+24px)] left-1/2 z-20 flex h-[54px] w-[84px] -translate-x-1/2 items-center justify-center rounded-[14px] bg-black text-white transition-transform duration-150 active:scale-[0.97] sm:hidden dark:bg-white dark:text-black"
   const plus = (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" className="h-6 w-6" aria-hidden="true">
+    // A touch softer than the button's white (black in DARK MODE), as the
+    // header's plus is (PlusIcon).
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" className="h-6 w-6 opacity-85" aria-hidden="true">
       <path strokeLinecap="round" d="M12 5v14M5 12h14" />
     </svg>
   )
