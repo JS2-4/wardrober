@@ -17,10 +17,10 @@ import { SettingsModal } from "./SettingsModal"
 
 export type NavPage = "wardrobe" | "outfits" | "analytics" | "settings"
 
-// The bar's 64px, the 8px the add button rises over it, 24px more so the last
+// The bar's 76px, the 8px the add button rises over it, 24px more so the last
 // row isn't tight against it, and the safe area under the bar. Wider screens
 // keep their pb-14.
-export const clearsPhoneNav = "pb-[calc(6rem+env(safe-area-inset-bottom,0px))] sm:pb-14"
+export const clearsPhoneNav = "pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))] sm:pb-14"
 
 const icon = (paths: React.ReactNode) => (
   <svg
@@ -82,7 +82,7 @@ function Spot({ on, arriving = false, label, children }: { on: boolean; arriving
     <>
       {children}
       <span
-        className={`text-[9px] leading-none tracking-[0.18em] transition-opacity duration-150 ${
+        className={`text-[10px] leading-none tracking-[0.14em] whitespace-nowrap max-[359px]:tracking-[0.04em] transition-opacity duration-150 ${
           on ? (arriving ? "nav-label-in" : "opacity-100") : "opacity-0"
         }`}
       >
@@ -98,7 +98,7 @@ function Spot({ on, arriving = false, label, children }: { on: boolean; arriving
 let shownOn: NavPage | null = null
 
 const spotClass = (on: boolean) =>
-  `flex h-full w-full flex-col items-center justify-center gap-1.5 transition-colors duration-150 ${
+  `flex h-full w-full flex-col items-center justify-center gap-2 pt-0.5 transition-colors duration-150 ${
     on ? "text-black dark:text-white" : "text-black/40 hover:text-black/70 dark:text-white/45 dark:hover:text-white/75"
   }`
 
@@ -146,7 +146,9 @@ export function PhoneNav({
         aria-label="Sections"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white pb-[env(safe-area-inset-bottom,0px)] sm:hidden dark:border-white/10 dark:bg-neutral-950"
       >
-        <ul className="grid h-16 grid-cols-5">
+        {/* Tall enough that a page's name reads comfortably under its icon,
+            clear of the screen's edge. */}
+        <ul className="grid h-[76px] grid-cols-5">
           {PAGES.slice(0, 2).map(spot)}
           {/* The add button, raised 8px over the bar's top edge. */}
           <li className="flex items-start justify-center">

@@ -620,17 +620,17 @@ main {
 
 /* The name under the phone bar's page as you arrive on it, and under
    SETTINGS as it opens (components/PhoneNav.tsx): it rises into place as its
-   letters close up to the bar's tracking. */
+   letters close up to the bar's tracking (whatever the label's own is: a
+   narrow phone's is tighter, so it's left out of "to"). */
 @keyframes navLabelIn {
   from {
     opacity: 0;
     transform: translateY(5px);
-    letter-spacing: 0.42em;
+    letter-spacing: 0.36em;
   }
   to {
     opacity: 1;
     transform: translateY(0);
-    letter-spacing: 0.18em;
   }
 }
 
