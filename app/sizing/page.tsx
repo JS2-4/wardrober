@@ -5,6 +5,7 @@ import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/d
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { MenuPanel } from "@/components/MenuPanel"
+import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { GARMENT_OPTIONS, describeProfile, INPUT_CLASS, FIELD_CLASS } from "./shared"
 import { StatsPanel } from "./StatsPanel"
@@ -327,7 +328,12 @@ export default function SizingPage() {
           positioned because the two side groups have different widths and a
           flex-centred title would sit off-centre. */}
       <header className="relative flex h-[72px] items-center justify-between border-b border-black/10 px-5 dark:border-white/10 sm:px-8">
-        <MenuPanel />
+        {/* On a phone, the bar along the bottom (PhoneNav) is the way
+            between sections instead, and this keeps ADD CHART on the right. */}
+        <div className="hidden sm:block">
+          <MenuPanel />
+        </div>
+        <span aria-hidden className="sm:hidden" />
         <h1 className="pointer-events-none absolute inset-x-0 text-center text-xs tracking-widest">
           SIZING HELP
         </h1>
@@ -339,7 +345,7 @@ export default function SizingPage() {
       {/* min-h-0 is what lets the two panes scroll independently: without it a
           flex child refuses to shrink below its content, the whole row grows
           past the viewport, and the inner overflow-y-auto never engages. */}
-      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pt-5 pb-14 sm:px-8 lg:flex-row lg:gap-10 lg:pt-8 lg:overflow-hidden">
+      <div className={`flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pt-5 sm:px-8 lg:flex-row lg:gap-10 lg:pt-8 lg:overflow-hidden ${clearsPhoneNav}`}>
         {/* The stats form takes a 320px column it can have on a laptop and
             can't on a phone, where it would push the recommendation — the
             thing you opened the page for — below the fold. So a phone gets a
@@ -649,6 +655,10 @@ export default function SizingPage() {
         </button>
       )}
       {/* This page's small tutorial (components/Tips.tsx). */}
+      {/* SIZING HELP is opened from SETTINGS on a phone, so that's lit; and
+          its add button is dimmed (ADD CHART is in the header). */}
+      <PhoneNav current="settings" />
+
       <Tips page="sizing" />
     </main>
   )

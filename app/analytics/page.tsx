@@ -6,6 +6,7 @@ import { ConvexError } from "convex/values"
 import { api } from "@/convex/_generated/api"
 import { OUTFIT_OCCASIONS } from "@/convex/outfitTags"
 import { MenuPanel } from "@/components/MenuPanel"
+import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { Tips } from "@/components/Tips"
 import { useDeviceAction, useDeviceQuery } from "@/contexts/device"
 import { storedSetting } from "@/contexts/storedSetting"
@@ -127,11 +128,15 @@ export default function AnalyticsPage() {
       {/* The pinned 72px the other pages have, so the menu button doesn't
           move between them. */}
       <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-black/10 bg-white px-5 sm:px-8 dark:border-white/10 dark:bg-neutral-950">
-        <MenuPanel />
+        {/* On a phone, the bar along the bottom (PhoneNav) is the way
+            between sections instead. */}
+        <div className="hidden sm:block">
+          <MenuPanel />
+        </div>
         <h1 className="pointer-events-none absolute inset-x-0 text-center text-xs tracking-widest">ANALYTICS</h1>
       </header>
 
-      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 pt-5 pb-14 sm:px-8 lg:gap-6 lg:pt-8">
+      <div className={`mx-auto flex max-w-6xl flex-col gap-4 px-5 pt-5 sm:px-8 lg:gap-6 lg:pt-8 ${clearsPhoneNav}`}>
         {/* The demo's example pieces get invented numbers (convex/demoNumbers.ts). */}
         {pieces.some((piece) => piece.example) && (
           <p className="text-center text-[10px] leading-relaxed tracking-[0.15em] text-black/50 dark:text-white/50">
@@ -433,6 +438,9 @@ export default function AnalyticsPage() {
       </div>
 
       {showPrices && <PricesDialog pieces={pieces} symbol={cost.symbol} onClose={() => setShowPrices(false)} />}
+
+      {/* Nothing to add from here, so its add button is dimmed. */}
+      <PhoneNav current="analytics" />
 
       {/* This page's small tutorial (components/Tips.tsx). */}
       <Tips page="analytics" />

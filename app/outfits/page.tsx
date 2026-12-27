@@ -7,7 +7,7 @@ import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import MenuPanel from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
-import { clearsFloatingAdd, FloatingAddButton } from "@/components/FloatingAddButton"
+import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { OutfitModel } from "@/components/OutfitModel"
 import { FlatLay } from "@/components/FlatLay"
 import { useToday, wornWhen } from "./wear"
@@ -439,7 +439,7 @@ export default function OutfitsPage() {
           </div>
         </aside>
 
-        <section aria-label={current?.name} className={`no-scrollbar min-h-0 flex-1 overflow-y-auto px-8 pt-6 lg:px-10 lg:pt-8 ${clearsFloatingAdd}`}>
+        <section aria-label={current?.name} className={`no-scrollbar min-h-0 flex-1 overflow-y-auto px-8 pt-6 lg:px-10 lg:pt-8 ${clearsPhoneNav}`}>
           {current && (
             <>
               <div className="mb-6 flex items-center justify-between gap-4">
@@ -550,13 +550,17 @@ export default function OutfitsPage() {
           NEW OUTFIT. */}
       <header className="grid h-[72px] shrink-0 grid-cols-[1fr_auto_1fr] items-center px-8">
         <div className="flex items-center">
-          <MenuPanel />
+          {/* On a phone, the bar along the bottom (PhoneNav) is the way
+              between sections instead. */}
+          <div className="hidden sm:block">
+            <MenuPanel />
+          </div>
         </div>
         <h1 className="text-center text-xs tracking-[0.2em]">OUTFITS</h1>
 
         {/* The add action, matching the closet's ADD ITEM. An outfit's
-            DELETE is in its card's ••• menu. A phone's is the floating button
-            at the bottom (FloatingAddButton); the title keeps the middle. */}
+            DELETE is in its card's ••• menu. A phone's floats above the bar
+            at the bottom (PhoneNav); the title keeps the middle. */}
         <div className="hidden items-center justify-end gap-3 sm:flex">
           <HeaderActionButton label="NEW OUTFIT" href="/outfits/new">
             <PlusIcon />
@@ -566,7 +570,7 @@ export default function OutfitsPage() {
 
       {/* Nothing while the outfits load: they fade in when they're here. */}
       {outfits === undefined || (outfits.length === 0 && closetPieces === undefined) ? null : outfits.length === 0 ? (
-        <div className={`no-scrollbar flex-1 overflow-y-auto px-8 ${clearsFloatingAdd}`}>
+        <div className={`no-scrollbar flex-1 overflow-y-auto px-8 ${clearsPhoneNav}`}>
           <EmptyOutfits closetEmpty={closetPieces?.length === 0} />
         </div>
       ) : (
@@ -604,7 +608,7 @@ export default function OutfitsPage() {
           {tab === "COLLECTIONS" ? (
             collectionsView()
           ) : (
-            <div className={`no-scrollbar flex-1 overflow-y-auto px-8 pt-8 ${clearsFloatingAdd}`}>
+            <div className={`no-scrollbar flex-1 overflow-y-auto px-8 pt-8 ${clearsPhoneNav}`}>
               <div key={tab} className="animate-fade-in">
                 {content()}
               </div>
@@ -613,7 +617,7 @@ export default function OutfitsPage() {
         </>
       )}
 
-      <FloatingAddButton label="NEW OUTFIT" href="/outfits/new" />
+      <PhoneNav current="outfits" add={{ label: "NEW OUTFIT", href: "/outfits/new" }} />
 
       {outfitPendingDelete && (
         <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">

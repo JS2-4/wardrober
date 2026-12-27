@@ -2,16 +2,30 @@
 
 import Link from "next/link"
 
-// On a phone, the add action of the closet and the outfits page: a wide
-// rounded button at the bottom centre, in reach of a thumb, that stays put
-// while the page scrolls, 24px above the bottom safe area. It stands in for
-// the header's add button (HeaderActionButton), which wider screens keep,
-// in the same colours: black with a white plus, white with a black one in
-// DARK MODE. Each page pads its scrolling content at the bottom on a phone
-// so the last row of cards clears it.
-export function FloatingAddButton({ label, href, onClick }: { label: string; href?: string; onClick?: () => void }) {
-  const className =
-    "fixed bottom-[calc(env(safe-area-inset-bottom,0px)+24px)] left-1/2 z-20 flex h-[54px] w-[84px] -translate-x-1/2 items-center justify-center rounded-[14px] bg-black text-white transition-transform duration-150 active:scale-[0.97] sm:hidden dark:bg-white dark:text-black"
+// On a phone, the add button: a wide rounded button in the middle of the bar
+// along the bottom (PhoneNav, which places it), raised a little over the
+// bar's top edge, in reach of a thumb. It stands in for the header's add
+// button (HeaderActionButton), which wider screens keep, in the same colours:
+// black with a white plus, white with a black one in DARK MODE. `dimmed` on a
+// page with nothing to add from it: there, it's faded and does nothing.
+export function FloatingAddButton({
+  label,
+  href,
+  onClick,
+  dimmed = false,
+}: {
+  label: string
+  href?: string
+  onClick?: () => void
+  dimmed?: boolean
+}) {
+  // Dimmed with a solid grey, halfway to the page's colour, rather than see-
+  // through, so nothing behind it shows.
+  const className = `flex h-[54px] w-[84px] shrink-0 items-center justify-center rounded-[14px] transition-transform duration-150 ${
+    dimmed
+      ? "cursor-default bg-[#8c8c8c] text-white dark:bg-[#7a7a7a] dark:text-black"
+      : "bg-black text-white active:scale-[0.97] dark:bg-white dark:text-black"
+  }`
   const plus = (
     // A touch softer than the button's white (black in DARK MODE), as the
     // header's plus is (PlusIcon).
@@ -19,6 +33,13 @@ export function FloatingAddButton({ label, href, onClick }: { label: string; hre
       <path strokeLinecap="round" d="M12 5v14M5 12h14" />
     </svg>
   )
+  if (dimmed) {
+    return (
+      <button type="button" disabled aria-label={`${label} (nothing to add on this page)`} className={className}>
+        {plus}
+      </button>
+    )
+  }
   return href ? (
     <Link href={href} aria-label={label} className={className}>
       {plus}
@@ -29,8 +50,3 @@ export function FloatingAddButton({ label, href, onClick }: { label: string; hre
     </button>
   )
 }
-
-// What a page's scrolling content keeps clear at the bottom on a phone: the
-// button's 54px, its 24px above the safe area, and 18px between it and the
-// last row, plus the safe area itself. Wider screens keep their pb-14.
-export const clearsFloatingAdd = "pb-[calc(6rem+env(safe-area-inset-bottom,0px))] sm:pb-14"

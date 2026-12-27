@@ -1,6 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
+import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
 import { useTheme } from "@/contexts/ThemeContext"
@@ -388,6 +389,29 @@ function SettingsModal({
             ×
           </button>
         </div>
+
+        {/* On a phone, SIZING HELP is here: the bar along the bottom
+            (components/PhoneNav.tsx) has no spot for it. Wider screens have it
+            in the menu. */}
+        <Link
+          href="/sizing"
+          onClick={onClose}
+          className="group -my-1 flex min-h-11 items-center justify-between rounded-lg border border-black/10 px-4 transition-colors hover:border-black/30 sm:hidden dark:border-white/10 dark:hover:border-white/30"
+        >
+          <span className={settingName}>SIZING HELP</span>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="h-4 w-4 text-black/40 transition-transform group-hover:translate-x-0.5 dark:text-white/40"
+          >
+            <path d="m9 6 6 6-6 6" />
+          </svg>
+        </Link>
 
         <div className="flex items-center justify-between">
           {/* Dark is the default, so the switch is for light: off (left)

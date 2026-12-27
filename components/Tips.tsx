@@ -51,6 +51,9 @@ const TIPS: Record<TipsPage, string[]> = {
   ],
 }
 
+// The pages with the phone's bar along the bottom (components/PhoneNav.tsx).
+const ABOVE_PHONE_NAV: TipsPage[] = ["closet", "outfits", "analytics", "sizing"]
+
 const EXAMPLES_TIP =
   "PIECES MARKED EXAMPLE ARE HERE TO TRY THINGS WITH. EACH KIND GOES WHEN YOU ADD YOUR OWN: YOUR FIRST SHIRT REPLACES THE EXAMPLE SHIRTS."
 
@@ -88,7 +91,11 @@ export function Tips({ page }: { page: TipsPage }) {
   return (
     <aside
       aria-label="Tips"
-      className="animate-fade-in-up fixed right-4 bottom-4 z-40 flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-4 rounded-2xl border border-black/10 bg-white p-5 shadow-lg dark:border-white/10 dark:bg-neutral-900"
+      className={`animate-fade-in-up fixed right-4 z-40 flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-4 rounded-2xl border border-black/10 bg-white p-5 shadow-lg dark:border-white/10 dark:bg-neutral-900 ${
+        // Over the bar along the bottom on a phone (components/PhoneNav.tsx),
+        // on the pages that have it, rather than on top of it.
+        ABOVE_PHONE_NAV.includes(page) ? "bottom-[calc(env(safe-area-inset-bottom,0px)+5.5rem)] sm:bottom-4" : "bottom-4"
+      }`}
       style={{ animationDelay: "600ms" }}
     >
       <h2 className="text-[11px] tracking-[0.25em]">TIPS</h2>
