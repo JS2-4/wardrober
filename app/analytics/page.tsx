@@ -126,14 +126,14 @@ export default function AnalyticsPage() {
   return (
     <main className="min-h-screen bg-white text-black dark:bg-neutral-950 dark:text-white">
       {/* The pinned 72px the other pages have, so the menu button doesn't
-          move between them. */}
-      <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-black/10 bg-white px-5 sm:px-8 dark:border-white/10 dark:bg-neutral-950">
+          move between them; on a phone, the 60px every page's is. */}
+      <header className="sticky top-0 z-30 flex h-[60px] items-center sm:h-[72px] justify-between border-b border-black/10 bg-white px-5 sm:px-8 dark:border-white/10 dark:bg-neutral-950">
         {/* On a phone, the bar along the bottom (PhoneNav) is the way
             between sections instead. */}
         <div className="hidden sm:block">
           <MenuPanel />
         </div>
-        <h1 className="pointer-events-none absolute inset-x-0 text-center text-xs tracking-widest">ANALYTICS</h1>
+        <h1 className="pointer-events-none absolute inset-x-0 text-center text-sm tracking-[0.2em] sm:text-xs sm:tracking-widest">ANALYTICS</h1>
       </header>
 
       <div className={`mx-auto flex max-w-6xl flex-col gap-4 px-5 pt-5 sm:px-8 lg:gap-6 lg:pt-8 ${clearsPhoneNav}`}>

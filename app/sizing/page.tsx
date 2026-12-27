@@ -327,14 +327,14 @@ export default function SizingPage() {
           doesn't shift when you navigate between them. The title is absolutely
           positioned because the two side groups have different widths and a
           flex-centred title would sit off-centre. */}
-      <header className="relative flex h-[72px] items-center justify-between border-b border-black/10 px-5 dark:border-white/10 sm:px-8">
+      <header className="relative flex h-[60px] items-center justify-between border-b border-black/10 px-5 dark:border-white/10 sm:h-[72px] sm:px-8">
         {/* On a phone, the bar along the bottom (PhoneNav) is the way
             between sections instead, and this keeps ADD CHART on the right. */}
         <div className="hidden sm:block">
           <MenuPanel />
         </div>
         <span aria-hidden className="sm:hidden" />
-        <h1 className="pointer-events-none absolute inset-x-0 text-center text-xs tracking-widest">
+        <h1 className="pointer-events-none absolute inset-x-0 text-center text-sm tracking-[0.2em] sm:text-xs sm:tracking-widest">
           SIZING HELP
         </h1>
         <HeaderActionButton label="ADD CHART" onClick={() => setShowAdd(true)}>

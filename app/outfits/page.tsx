@@ -401,7 +401,7 @@ export default function OutfitsPage() {
           <div
             role="tablist"
             aria-label="Collections"
-            className="no-scrollbar flex gap-2 overflow-x-auto px-8 pt-5 lg:flex-col lg:gap-1.5 lg:overflow-visible lg:px-0 lg:pt-0"
+            className="no-scrollbar flex gap-2 overflow-x-auto px-5 pt-5 sm:px-8 lg:flex-col lg:gap-1.5 lg:overflow-visible lg:px-0 lg:pt-0"
           >
             {tabs.map((t) => {
               const on = t.key === current?.key
@@ -439,7 +439,7 @@ export default function OutfitsPage() {
           </div>
         </aside>
 
-        <section aria-label={current?.name} className={`no-scrollbar min-h-0 flex-1 overflow-y-auto px-8 pt-6 lg:px-10 lg:pt-8 ${clearsPhoneNav}`}>
+        <section aria-label={current?.name} className={`no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pt-6 sm:px-8 lg:px-10 lg:pt-8 ${clearsPhoneNav}`}>
           {current && (
             <>
               <div className="mb-6 flex items-center justify-between gap-4">
@@ -544,11 +544,13 @@ export default function OutfitsPage() {
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-white text-black dark:bg-neutral-950 dark:text-white">
       {/* Pinned to the same 72px as the closet, item and Sizing Help headers,
-          so the menu button doesn't move when you switch tabs. */}
+          so the menu button doesn't move when you switch tabs; on a phone,
+          the same 60px and 20px sides as every page's, and its title the
+          same size. */}
       {/* Three columns, as the closet's header: the menu, the title in the
           middle of the page (the outer two are as wide as each other), and
           NEW OUTFIT. */}
-      <header className="grid h-[72px] shrink-0 grid-cols-[1fr_auto_1fr] items-center px-8">
+      <header className="grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center px-5 sm:h-[72px] sm:px-8">
         <div className="flex items-center">
           {/* On a phone, the bar along the bottom (PhoneNav) is the way
               between sections instead. */}
@@ -556,7 +558,7 @@ export default function OutfitsPage() {
             <MenuPanel />
           </div>
         </div>
-        <h1 className="text-center text-xs tracking-[0.2em]">OUTFITS</h1>
+        <h1 className="text-center text-sm tracking-[0.2em] sm:text-xs">OUTFITS</h1>
 
         {/* The add action, matching the closet's ADD ITEM. An outfit's
             DELETE is in its card's ••• menu. A phone's floats above the bar
@@ -570,7 +572,7 @@ export default function OutfitsPage() {
 
       {/* Nothing while the outfits load: they fade in when they're here. */}
       {outfits === undefined || (outfits.length === 0 && closetPieces === undefined) ? null : outfits.length === 0 ? (
-        <div className={`no-scrollbar flex-1 overflow-y-auto px-8 ${clearsPhoneNav}`}>
+        <div className={`no-scrollbar flex-1 overflow-y-auto px-5 sm:px-8 ${clearsPhoneNav}`}>
           <EmptyOutfits closetEmpty={closetPieces?.length === 0} />
         </div>
       ) : (
@@ -579,7 +581,7 @@ export default function OutfitsPage() {
               and like them, the one shown is underlined just under its name. */}
           <nav
             aria-label="Outfits"
-            className="no-scrollbar mx-8 flex shrink-0 justify-start gap-8 overflow-x-auto overflow-y-hidden border-b border-black/10 sm:justify-center sm:gap-16 dark:border-white/10"
+            className="no-scrollbar mx-5 flex shrink-0 justify-start gap-8 overflow-x-auto overflow-y-hidden border-b border-black/10 sm:mx-8 sm:justify-center sm:gap-16 dark:border-white/10"
           >
             {TABS.map(({ key, label }) => (
               <button
@@ -587,7 +589,7 @@ export default function OutfitsPage() {
                 type="button"
                 onClick={() => setTab(key)}
                 aria-pressed={tab === key}
-                className={`shrink-0 whitespace-nowrap pb-4 pt-3 text-xs tracking-widest transition-colors duration-200 ${
+                className={`shrink-0 whitespace-nowrap pb-4 text-xs tracking-widest transition-colors duration-200 sm:pt-3 ${
                   tab === key
                     ? "font-medium text-black dark:text-white"
                     : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
@@ -608,7 +610,7 @@ export default function OutfitsPage() {
           {tab === "COLLECTIONS" ? (
             collectionsView()
           ) : (
-            <div className={`no-scrollbar flex-1 overflow-y-auto px-8 pt-8 ${clearsPhoneNav}`}>
+            <div className={`no-scrollbar flex-1 overflow-y-auto px-5 pt-6 sm:px-8 sm:pt-8 ${clearsPhoneNav}`}>
               <div key={tab} className="animate-fade-in">
                 {content()}
               </div>
