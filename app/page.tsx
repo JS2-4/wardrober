@@ -160,6 +160,10 @@ function HomePageContent() {
   const [searchQuery, setSearchQuery] = useState("")
   const searchContainerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+  // A phone has no room for the box to grow beside the types, so it opens
+  // its own full-width box on a line below them instead.
+  const phoneSearchRef = useRef<HTMLDivElement>(null)
+  const phoneSearchInputRef = useRef<HTMLInputElement>(null)
   // SORT BY button + dropdown. Lives in the header next to the menu button
   // (see the JSX below) rather than inside the collapsible subcategory row —
   // that row uses overflow-hidden for its open/close animation, which was
@@ -210,9 +214,11 @@ function HomePageContent() {
 
   // Focuses the search input the moment it expands, so pressing the search
   // icon lands you straight into typing.
+  // Whichever box this screen shows: the hidden one has no offsetParent.
   useEffect(() => {
     if (showSearchInput) {
-      searchInputRef.current?.focus()
+      const shown = [phoneSearchInputRef.current, searchInputRef.current].find((input) => input?.offsetParent)
+      shown?.focus()
     }
   }, [showSearchInput])
 
@@ -223,9 +229,9 @@ function HomePageContent() {
     if (!showSearchInput) return
     function handleClickOutside(e: MouseEvent) {
       if (searchQuery !== "") return
-      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
-        setShowSearchInput(false)
-      }
+      const target = e.target as Node
+      if (searchContainerRef.current?.contains(target) || phoneSearchRef.current?.contains(target)) return
+      setShowSearchInput(false)
     }
     document.addEventListener("mousedown", handleClickOutside)
     return () => document.removeEventListener("mousedown", handleClickOutside)
@@ -1144,7 +1150,8 @@ function HomePageContent() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="SEARCH"
-                className={`border-b border-black/20 bg-transparent text-xs tracking-widest text-black outline-none transition-all duration-300 ease-out placeholder:text-black/30 dark:border-white/20 dark:text-white dark:placeholder:text-white/30 ${
+                aria-label="Search by name"
+                className={`hidden border-b border-black/20 bg-transparent text-xs tracking-widest text-black outline-none transition-all duration-300 ease-out placeholder:text-black/30 sm:block dark:border-white/20 dark:text-white dark:placeholder:text-white/30 ${
                   showSearchInput ? "w-32 opacity-100" : "w-0 opacity-0"
                 }`}
               />
@@ -1152,6 +1159,7 @@ function HomePageContent() {
                 type="button"
                 onClick={() => setShowSearchInput(true)}
                 aria-label="Search by name"
+                aria-expanded={showSearchInput}
                 className={`shrink-0 transition-colors duration-200 ${
                   showSearchInput || searchQuery
                     ? "text-black dark:text-white"
@@ -1172,6 +1180,58 @@ function HomePageContent() {
               </button>
             </div>
           </nav>
+
+          {/* A phone's search box: on its own line under the types, the full
+              width of the page, sliding open as the row above does. × empties
+              it and folds it away. */}
+          <div
+            ref={phoneSearchRef}
+            className={`grid transition-[grid-template-rows] duration-300 ease-out sm:hidden ${
+              showSearchInput ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
+            }`}
+          >
+            <div className="overflow-hidden">
+              <div className="mx-5 mb-3 flex h-10 items-center gap-2.5 rounded-lg border border-black/15 px-3 dark:border-white/20">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  aria-hidden
+                  className="h-4 w-4 shrink-0 text-black/40 dark:text-white/40"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path strokeLinecap="round" d="M21 21l-4.35-4.35" />
+                </svg>
+                <input
+                  ref={phoneSearchInputRef}
+                  type="search"
+                  enterKeyHint="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="SEARCH BY NAME"
+                  aria-label="Search by name"
+                  tabIndex={showSearchInput ? 0 : -1}
+                  className="min-w-0 flex-1 bg-transparent text-base tracking-wide text-black outline-none placeholder:text-xs placeholder:tracking-widest placeholder:text-black/35 dark:text-white dark:placeholder:text-white/35 [&::-webkit-search-cancel-button]:hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("")
+                    setShowSearchInput(false)
+                  }}
+                  tabIndex={showSearchInput ? 0 : -1}
+                  aria-label="Close search"
+                  className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center text-black/45 transition-colors hover:text-black dark:text-white/45 dark:hover:text-white"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden className="h-4 w-4">
+                    <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
