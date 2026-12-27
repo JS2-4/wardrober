@@ -10,14 +10,14 @@ import { api } from "@/convex/_generated/api"
 import { MenuPanel } from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
-import { CameraIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, PencilIcon, TagIcon } from "@/components/icons"
+import { CameraIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, PencilIcon, TagIcon } from "@/components/icons"
 import { usePendingUploads } from "./PendingUploadsContext"
 import { ENHANCE_ENABLED, processPhoto, smallJpeg } from "./photoPipeline"
 import { useObjectUrl } from "./useObjectUrl"
 import { type Category, categories, categoryPrefix, categoryDisplayName, subcategoryOptions, getSubcategoryTemplateImage, getImageScale } from "./closetCatalog"
 import { ClosetTile, LoadingTile } from "./closetTiles"
 import { sortOptions, useSortMode, typeRank, typeHeading, byRank, colorSortRank, lighterFirst } from "./closetSort"
-import { choiceIconBox, detailField, ChoiceRow, SwitchRow } from "./addItemParts"
+import { addSheetClass, detailField, PhotoTile, SheetGrabber, SwitchRow, useSheetDrag } from "./addItemParts"
 import { Tips, useTutorials } from "@/components/Tips"
 import { FirstPhotoTutorial } from "./FirstPhotoTutorial"
 import { hasOwnPiece } from "./firstPiece"
@@ -539,6 +539,10 @@ function HomePageContent() {
     setSaveAfterAnswer(false)
     setFragranceQuestion(null)
   }
+  // A phone's sheet closes when dragged down by its top.
+  const addSheetDrag = useSheetDrag(closeAddForm)
+  // ADD ITEM is grey until there's something to save: a photo, or a name.
+  const canSaveNewItem = frontImageFile !== null || newItemName.trim() !== ""
 
   // TYPE options are category-specific, so a type from the old category
   // can't carry over. It falls back to the type last used for the new one
@@ -1381,10 +1385,13 @@ function HomePageContent() {
 
       <PhoneNav current="wardrobe" add={{ label: "ADD ITEM", onClick: openAddForm }} />
 
-      {/* Add item modal, laid out like the finance app's ADD TRANSACTION: what
-          the piece is goes in the header pill, then a row for the photo and a
-          row for everything else, which folds open in place. Always mounted
-          (rather than conditionally rendered) so it can play an exit
+      {/* ADD ITEM. On a phone, a sheet that rises from the bottom edge, with
+          a grabber to drag it back down by; on a wider screen, a card in the
+          middle. Under its title (× closes it): CATEGORY, which opens the
+          picker; a dashed box for the photo, which becomes the front and back
+          once there's one; ADDITIONAL DETAILS, which folds open in place;
+          and ADD ITEM, grey until there's a photo or a name to save. Always
+          mounted (rather than conditionally rendered) so it can play an exit
           animation instead of just vanishing; it's invisible and
           non-interactive when closed. Clicking the backdrop closes it, and
           the form stops that click from bubbling up, so a click inside never
@@ -1392,7 +1399,7 @@ function HomePageContent() {
       <div
         aria-hidden={!showAddForm}
         onClick={closeAddForm}
-        className={`fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4 transition-opacity duration-200 ${
+        className={`fixed inset-0 z-40 flex items-end justify-center bg-black/30 transition-opacity duration-200 sm:items-center sm:p-4 ${
           showAddForm ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
@@ -1404,6 +1411,7 @@ function HomePageContent() {
               frontPhotoInput.current?.click()
             }}
             onSkip={() => setPastPhotoTutorial(true)}
+            onClose={closeAddForm}
           />
         )}
         {/* Hidden, not taken away, while the tutorial stands in for it, so its
@@ -1414,39 +1422,48 @@ function HomePageContent() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-item-title"
-          className={`${photoTutorial ? "hidden" : "flex"} max-h-full w-[520px] max-w-full flex-col gap-5 overflow-y-auto rounded-2xl bg-white p-5 shadow-lg transition-all duration-200 ease-out sm:gap-6 sm:p-8 dark:bg-neutral-900 ${
-            showAddForm ? "scale-100 opacity-100" : "scale-95 opacity-0"
-          }`}
+          style={addSheetDrag.style}
+          className={`${photoTutorial ? "hidden" : "flex"} ${addSheetClass(showAddForm)}`}
         >
-          <div className="flex min-h-7 items-center justify-between gap-4">
-            <h2 id="add-item-title" className="shrink-0 text-xs tracking-widest">
-              ADD ITEM
-            </h2>
+          {/* The top, which a phone's sheet is dragged down by. */}
+          <div {...addSheetDrag.handle} className="-mx-5 -mt-2.5 flex touch-none flex-col gap-3 px-5 pt-2.5 select-none sm:m-0 sm:touch-auto sm:p-0 sm:select-auto">
+            <SheetGrabber />
+            <div className="relative flex min-h-9 items-center justify-center">
+              <h2 id="add-item-title" className="text-sm tracking-[0.2em]">
+                ADD ITEM
+              </h2>
+              <button
+                type="button"
+                onClick={closeAddForm}
+                aria-label="Close"
+                className="absolute -right-2 flex h-10 w-10 items-center justify-center rounded-full text-black/80 transition-colors hover:bg-black/5 hover:text-black dark:text-white/80 dark:hover:bg-white/10 dark:hover:text-white"
+              >
+                <CloseIcon className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
 
-            {/* What the piece is; tapping it opens the picker below. It starts
-                on the tab you're on with the type you last added there (see
-                openAddForm), and AI checks the photo against it (see
-                startCategoryCheck). */}
-            <button
-              type="button"
-              onClick={() => setAddPickerOpen((open) => !open)}
-              aria-expanded={addPickerOpen}
-              aria-controls="add-item-picker"
-              className={`flex min-w-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[10px] tracking-widest transition-colors duration-150 ${
-                addPickerOpen
-                  ? "border-black bg-black text-white dark:border-neutral-200 dark:bg-neutral-200 dark:text-black"
-                  : "border-black/10 text-black/60 hover:text-black dark:border-white/10 dark:text-white/60 dark:hover:text-white"
-              }`}
-            >
-              <TagIcon className="h-3 w-3 shrink-0" />
+          {/* What the piece is; tapping it opens the picker below. It starts
+              on the tab you're on with the type you last added there (see
+              openAddForm), and AI checks the photo against it (see
+              startCategoryCheck). */}
+          <button
+            type="button"
+            onClick={() => setAddPickerOpen((open) => !open)}
+            aria-expanded={addPickerOpen}
+            aria-controls="add-item-picker"
+            className="flex min-h-11 items-center justify-between gap-4 border-b border-black/10 text-left dark:border-white/10"
+          >
+            <span className="shrink-0 text-[11px] tracking-[0.16em] text-black/55 dark:text-white/55">CATEGORY</span>
+            <span className="flex min-w-0 items-center gap-2.5 text-[11px] tracking-[0.16em]">
               <span className="truncate">
-                {categoryDisplayName(newItemCategory)} · {newItemSubcategory}
+                {categoryDisplayName(newItemCategory)} / {newItemSubcategory}
               </span>
               <ChevronDownIcon
-                className={`h-3 w-3 shrink-0 transition-transform duration-200 ${addPickerOpen ? "rotate-180" : ""}`}
+                className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${addPickerOpen ? "rotate-180" : ""}`}
               />
-            </button>
-          </div>
+            </span>
+          </button>
 
           {addPickerOpen && (
             <div
@@ -1550,89 +1567,77 @@ function HomePageContent() {
             }}
           />
 
-          <div className="flex flex-col gap-3">
-            <ChoiceRow
-              icon={
-                frontPreviewUrl ? (
-                  <img src={frontPreviewUrl} alt="Front preview" className="h-full w-full object-cover" />
-                ) : (
-                  <CameraIcon className="h-5 w-5" />
-                )
-              }
-              title={frontImageFile ? "FRONT PHOTO" : "ADD A PHOTO"}
-              sub={frontImageFile ? "ADDED · TAP TO CHANGE" : "THE FRONT, TAKEN OR FROM YOUR PHOTOS"}
-              onClick={() => frontPhotoInput.current?.click()}
-            />
-
-            {/* The back only once there's a front, so the first screen is the
-                two rows of the finance app's version. */}
-            {frontImageFile && (
-              <ChoiceRow
-                icon={
-                  backPreviewUrl ? (
-                    <img src={backPreviewUrl} alt="Back preview" className="h-full w-full object-cover" />
-                  ) : (
-                    <CameraIcon className="h-5 w-5" />
-                  )
-                }
-                title="BACK PHOTO"
-                sub={backImageFile ? "ADDED · TAP TO CHANGE" : "OPTIONAL"}
+          {/* The photo: a dashed box to take or pick one, then the front and
+              the back, which is optional, side by side. */}
+          {frontImageFile ? (
+            <div className="grid grid-cols-2 gap-3">
+              <PhotoTile
+                label="FRONT"
+                preview={frontPreviewUrl}
+                sub="Tap to change"
+                onClick={() => frontPhotoInput.current?.click()}
+              />
+              <PhotoTile
+                label="BACK"
+                preview={backPreviewUrl}
+                sub={backImageFile ? "Tap to change" : "Optional"}
                 onClick={() => backPhotoInput.current?.click()}
                 onRemove={backImageFile ? () => setBackImageFile(null) : undefined}
                 removeLabel="Remove back photo"
               />
-            )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => frontPhotoInput.current?.click()}
+              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-black/25 px-4 py-8 text-center transition-colors duration-150 hover:border-black/45 hover:bg-black/[0.02] dark:border-white/25 dark:hover:border-white/45 dark:hover:bg-white/[0.03]"
+            >
+              <CameraIcon className="mb-2 h-7 w-7 text-black/75 dark:text-white/75" />
+              <span className="text-[13px] font-medium tracking-[0.2em]">ADD A PHOTO</span>
+              <span className="text-xs tracking-wide text-black/55 dark:text-white/55">Take a photo or choose from your library</span>
+            </button>
+          )}
 
-            {/* The finance app's ENTER MANUALLY row, except that it folds open
-                right here instead of leading to a second step: everything in
-                it is optional, and a photo alone is enough to save. */}
+          {/* Everything else, all optional, folding open right here: a photo
+              alone is enough to save. */}
+          <div className="border-y border-black/10 dark:border-white/10">
+            <button
+              type="button"
+              onClick={() => setAddDetailsOpen((open) => !open)}
+              aria-expanded={addDetailsOpen}
+              aria-controls="add-item-details"
+              className="group flex min-h-[72px] w-full items-center gap-4 py-4 text-left"
+            >
+              <PencilIcon className="h-5 w-5 shrink-0 text-black/75 dark:text-white/75" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] tracking-[0.16em]">ADDITIONAL DETAILS</span>
+                {/* What's been filled in so far, so it shows even folded. */}
+                <span className="mt-1 line-clamp-2 text-xs tracking-wide break-words text-black/50 dark:text-white/50">
+                  {[newItemName, materialHint, silhouetteHint, itemValue]
+                    .map((value) => value.trim())
+                    .filter(Boolean)
+                    .join(" · ") || "Name, material, fit and price"}
+                </span>
+              </span>
+              <ChevronRightIcon
+                className={`h-4 w-4 shrink-0 text-black/45 transition-transform duration-200 dark:text-white/45 ${
+                  addDetailsOpen ? "rotate-90" : "group-hover:translate-x-0.5"
+                }`}
+              />
+            </button>
+
+            {/* Folds with a grid-rows transition, like the TYPE row above
+                the grid. `inert` while folded, so tabbing skips the hidden
+                fields. */}
             <div
-              className={`rounded-xl border transition-colors duration-150 ${
-                addDetailsOpen
-                  ? "border-black/20 dark:border-white/20"
-                  : "border-black/10 hover:border-black/30 hover:bg-black/[0.02] dark:border-white/10 dark:hover:border-white/30 dark:hover:bg-white/[0.03]"
+              id="add-item-details"
+              inert={!addDetailsOpen}
+              className={`grid transition-[grid-template-rows] duration-300 ease-out ${
+                addDetailsOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
               }`}
             >
-              <button
-                type="button"
-                onClick={() => setAddDetailsOpen((open) => !open)}
-                aria-expanded={addDetailsOpen}
-                aria-controls="add-item-details"
-                className="group flex w-full items-center gap-4 rounded-xl p-4 text-left"
-              >
-                <span className={choiceIconBox}>
-                  <PencilIcon className="h-5 w-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs tracking-widest">ADDITIONAL DETAILS</span>
-                  {/* What's been filled in so far, so it shows even folded. */}
-                  <span className="mt-1 line-clamp-2 text-[10px] tracking-widest break-words text-black/40 dark:text-white/40">
-                    {[newItemName, materialHint, silhouetteHint, itemValue]
-                      .map((value) => value.trim())
-                      .filter(Boolean)
-                      .join(" · ")
-                      .toUpperCase() || "NAME, MATERIAL, SILHOUETTE AND PRICE"}
-                  </span>
-                </span>
-                <ChevronRightIcon
-                  className={`h-4 w-4 shrink-0 text-black/30 transition-transform duration-200 dark:text-white/30 ${
-                    addDetailsOpen ? "rotate-90" : "group-hover:translate-x-0.5"
-                  }`}
-                />
-              </button>
-
-              {/* Folds with a grid-rows transition, like the TYPE row above
-                  the grid. `inert` while folded, so tabbing skips the hidden
-                  fields. */}
-              <div
-                id="add-item-details"
-                inert={!addDetailsOpen}
-                className={`grid transition-[grid-template-rows] duration-300 ease-out ${
-                  addDetailsOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-                }`}
-              >
-                <div className="overflow-hidden">
-                  <div className="flex flex-col gap-4 border-t border-black/10 p-4 text-[10px] tracking-widest text-black/60 dark:border-white/10 dark:text-white/60">
+              <div className="overflow-hidden">
+                  <div className="flex flex-col gap-4 pb-5 text-[10px] tracking-widest text-black/60 dark:text-white/60">
                     <label className="flex flex-col gap-1.5">
                       NAME
                       <input
@@ -1685,31 +1690,23 @@ function HomePageContent() {
                       </div>
                     )}
                   </div>
-                </div>
               </div>
             </div>
           </div>
 
-          {/* SAVE joins CANCEL once there's something to save: a photo, or at
-              least a name. */}
-          <div className="flex gap-3">
-            {(frontImageFile !== null || newItemName.trim() !== "") && (
-              <button
-                type="submit"
-                disabled={isSubmitting || checkingBeforeSave}
-                className="animate-fade-in flex-1 rounded-lg bg-black py-2 text-xs tracking-widest text-white disabled:opacity-50 dark:bg-neutral-200 dark:text-black"
-              >
-                {isSubmitting ? "UPLOADING..." : checkingBeforeSave ? "CHECKING…" : "SAVE"}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={closeAddForm}
-              className="flex-1 rounded-lg border border-black/10 py-2 text-xs tracking-widest dark:border-white/10"
-            >
-              CANCEL
-            </button>
-          </div>
+          {/* Grey until there's something to save: a photo, or at least a
+              name. */}
+          <button
+            type="submit"
+            disabled={!canSaveNewItem || isSubmitting || checkingBeforeSave}
+            className={`min-h-12 rounded-xl text-xs tracking-[0.2em] transition-colors duration-150 ${
+              canSaveNewItem
+                ? "bg-black text-white disabled:opacity-60 dark:bg-neutral-200 dark:text-black"
+                : "bg-[#8c8c8c] text-white dark:bg-[#7a7a7a] dark:text-black"
+            }`}
+          >
+            {isSubmitting ? "UPLOADING..." : checkingBeforeSave ? "CHECKING…" : "ADD ITEM"}
+          </button>
         </form>
       </div>
 
@@ -1942,8 +1939,9 @@ function HomePageContent() {
           </div>
         </div>
       )}
-      {/* This page's small tutorial (components/Tips.tsx). */}
-      <Tips page="closet" />
+      {/* This page's small tutorial (components/Tips.tsx), out of the way
+          while ADD ITEM's sheet is up. */}
+      {!showAddForm && <Tips page="closet" />}
     </main>
   )
 }

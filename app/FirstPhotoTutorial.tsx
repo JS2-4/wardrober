@@ -2,6 +2,7 @@
 
 import { useId } from "react"
 import { CameraIcon } from "@/components/icons"
+import { addSheetClass, SheetGrabber, useSheetDrag } from "./addItemParts"
 
 // ADD ITEM's first page, until the closet has a piece of its own (see
 // hasOwnPiece in ./firstPiece.ts): how to photograph a piece, under an
@@ -50,26 +51,32 @@ export function FirstPhotoTutorial({
   open,
   onTakePhoto,
   onSkip,
+  onClose,
 }: {
   // Whether ADD ITEM is open: the page eases in and out with it, as the form does.
   open: boolean
   onTakePhoto: () => void
   onSkip: () => void
+  // Dragged down by its top on a phone, as the form's sheet is.
+  onClose: () => void
 }) {
   const titleId = useId()
+  const drag = useSheetDrag(onClose)
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={(e) => e.stopPropagation()}
-      className={`flex max-h-full w-[520px] max-w-full flex-col gap-5 overflow-y-auto rounded-2xl bg-white p-5 shadow-lg transition-all duration-200 ease-out sm:gap-6 sm:p-8 dark:bg-neutral-900 ${
-        open ? "scale-100 opacity-100" : "scale-95 opacity-0"
-      }`}
+      style={drag.style}
+      className={`flex ${addSheetClass(open)}`}
     >
-      <div className="flex min-h-7 items-center justify-between gap-4">
-        <h2 className="text-xs tracking-widest">ADD ITEM</h2>
-        <span className="text-[10px] tracking-[0.2em] text-black/55 dark:text-white/55">YOUR FIRST PIECE</span>
+      <div {...drag.handle} className="-mx-5 -mt-2.5 flex touch-none flex-col gap-3 px-5 pt-2.5 select-none sm:m-0 sm:touch-auto sm:p-0 sm:select-auto">
+        <SheetGrabber />
+        <div className="flex min-h-9 items-center justify-between gap-4">
+          <h2 className="text-sm tracking-[0.2em]">ADD ITEM</h2>
+          <span className="text-[10px] tracking-[0.2em] text-black/55 dark:text-white/55">YOUR FIRST PIECE</span>
+        </div>
       </div>
 
       <PhoneCamera className="mx-auto h-[212px] w-auto shrink-0 sm:h-[236px]" />
