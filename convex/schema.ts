@@ -263,9 +263,13 @@ export default defineSchema({
     // and the three scores are worked out from.
     criteria: v.optional(v.object({ silhouette: v.number(), color: v.number(), aesthetic: v.number(), balance: v.number(), texture: v.number(), footwear: v.number(), finishing: v.number() })),
     criteriaNotes: v.optional(v.object({ silhouette: v.string(), color: v.string(), aesthetic: v.string(), balance: v.string(), texture: v.string(), footwear: v.string(), finishing: v.string() })),
-    // How its fragrance's scent suits it, when it has one (never part of the
-    // rating).
+    // From before a fragrance was weighed into whenToWear: how its scent
+    // suited the outfit. Nothing shows it; rating the outfit again clears it.
     fragranceNote: v.optional(v.string()),
+    // The impression the outfit gives of whoever wears it: a sentence or two,
+    // and 3-4 words or short phrases for it (OVERVIEW on its page).
+    vibe: v.optional(v.string()),
+    vibes: v.optional(v.array(v.string())),
     // From before the three scores: five sub-scores, and the three "biggest"
     // lines below, which nothing showed. Rating an outfit again clears them.
     ratingBreakdown: v.optional(

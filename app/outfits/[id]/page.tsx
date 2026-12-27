@@ -10,7 +10,7 @@ import { Id } from "@/convex/_generated/dataModel"
 import { Tips } from "@/components/Tips"
 import { TagPicker } from "../TagPicker"
 import { MOST_TAGS } from "@/convex/outfitTags"
-import { label, LoadingBar, PieceRow, ratingText, ScoreCards, StyleNotes, type Tab, TabBody, Tabs, Viewer, WhenFor } from "../OutfitParts"
+import { label, LoadingBar, PieceRow, ratingText, ScoreCards, StyleNotes, type Tab, TabBody, Tabs, Vibe, Viewer, WhenFor } from "../OutfitParts"
 import {
   AddIcon,
   CheckIcon,
@@ -259,6 +259,7 @@ export default function OutfitDetailPage() {
               </ul>
             </div>
             <div className="flex flex-col gap-8 border-l border-black/10 pl-10 dark:border-white/10">
+              <Vibe outfit={outfit} wide />
               <StyleNotes outfit={outfit} />
               {outfit.strengths && outfit.strengths.length > 0 && (
                 <div className="flex flex-col gap-3">
@@ -307,8 +308,9 @@ export default function OutfitDetailPage() {
 
             {outfit.analyzedAt ? (
               <>
-                {/* A phone has the strengths and style notes here; a wide
-                    screen has them above, so its first tab is what's left. */}
+                {/* A phone has the vibe, the pieces, the strengths and the
+                    style notes here; a wide screen has them above, so its
+                    first tab is what's left. */}
                 <div className="lg:hidden">
                   <Tabs
                     tabs={[
@@ -319,7 +321,7 @@ export default function OutfitDetailPage() {
                     active={phoneTab}
                     onChange={setPhoneTab}
                   />
-                  <TabBody tab={phoneTab} outfit={outfit} analyzing={analyzing} />
+                  <TabBody tab={phoneTab} outfit={outfit} analyzing={analyzing} from={`/outfits/${id}`} />
                 </div>
                 <div className="hidden lg:block">
                   <Tabs

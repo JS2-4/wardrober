@@ -243,6 +243,8 @@ describe("rating an outfit", () => {
     tags: ["streetwear", "Utility", "layered", "Minimalist", "Retro"],
     name: "Layered Grey",
     description: "A relaxed layered look.",
+    vibe: "Someone easygoing who still thinks about what they put on.",
+    vibes: ["Laid-back", "put-together", "low-key", "laid-back"],
   }
 
   function answer() {
@@ -441,7 +443,7 @@ describe("rating an outfit", () => {
         whenToApply: { timeOfDay: ["Evening"], season: ["Fall", "Winter"], temperature: ["Cool"], setting: ["Going Out"], outfit: ["Streetwear", "Dark / Edgy"] },
       })
     )
-    replies = [reply, { ...reply, fragrance: "Its dry cedar and smoke suit the dark layered look on a cool evening." }]
+    replies = [{ ...reply, whenToWear: "Cool evenings out, where its dry cedar and smoke suit the dark layers." }]
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [perfume] })
     await runScheduled(t)
     // The bottle isn't sent: three photos, for the shirt, pants and shoes.
@@ -449,19 +451,48 @@ describe("rating an outfit", () => {
     const scent = requests[0].texts.find((text) => text.startsWith("The outfit also has a fragrance"))!
     expect(scent).toContain('"Cedar Eau de Parfum"')
     expect(scent).toContain("only its scent matters, never its bottle")
+    // Weighed into when to wear it, not given a note of its own.
+    expect(scent).toContain('weigh it into "whenToWear"')
     expect(scent).toContain("Its scent: A dry, woody scent with a soft smoky edge.")
     expect(scent).toContain("Notes: top Bergamot; heart Cedar; base Vetiver, Smoke.")
     expect(scent).toContain("Best worn: evening; fall, winter; cool; going out; streetwear, dark / edgy.")
-    // Without a note on it, asked again.
-    expect(requests).toHaveLength(2)
-    expect(requests[1].texts.at(-1)).toContain(`"fragrance" was missing`)
+    expect(requests).toHaveLength(1)
     const outfit = await t.query(api.outfits.getOutfit, { device: A, id })
-    expect(outfit).toMatchObject({ rating: 7.3, fragranceNote: "Its dry cedar and smoke suit the dark layered look on a cool evening." })
+    expect(outfit).toMatchObject({ rating: 7.3, whenToWear: "Cool evenings out, where its dry cedar and smoke suit the dark layers." })
+    expect(outfit?.fragranceNote).toBeUndefined()
+  })
 
-    // Rated again without it, the note goes.
-    await t.mutation(api.outfits.updateOutfit, { device: A, id, ...basics(c), accessoryIds: [] })
+  test("a fragrance note from an older rating goes when it's rated again", async () => {
+    answer()
+    const t = convexTest(schema, modules)
+    const id = await layeredOutfit(t)
+    await t.run((ctx) => ctx.db.patch(id, { fragranceNote: "Its cedar suits the layers." }))
+    await t.mutation(api.outfits.requestAnalysis, { device: A, id })
     await runScheduled(t)
     expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.fragranceNote).toBeUndefined()
+  })
+
+  test("says what impression it gives of whoever wears it, in a sentence and a few words", async () => {
+    answer()
+    const t = convexTest(schema, modules)
+    const id = await layeredOutfit(t)
+    const outfit = await t.query(api.outfits.getOutfit, { device: A, id })
+    // In lowercase, each once.
+    expect(outfit).toMatchObject({
+      vibe: "Someone easygoing who still thinks about what they put on.",
+      vibes: ["laid-back", "put-together", "low-key"],
+    })
+  })
+
+  test("a reply without the impression it gives is asked again", async () => {
+    answer()
+    const { vibe: _vibe, ...noVibe } = reply
+    void _vibe
+    replies = [noVibe, reply]
+    const t = convexTest(schema, modules)
+    await layeredOutfit(t)
+    expect(requests).toHaveLength(2)
+    expect(requests[1].texts.at(-1)).toContain(`"vibe" was missing`)
   })
 
   test("gives up after three replies that don't check out, saving nothing but why", async () => {

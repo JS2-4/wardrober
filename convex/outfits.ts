@@ -751,8 +751,6 @@ export const saveOutfitAnalysis = internalMutation({
     scoreNotes: v.object({ cohesion: v.string(), silhouette: v.string(), style: v.string() }),
     criteria: v.object({ silhouette: v.number(), color: v.number(), aesthetic: v.number(), balance: v.number(), texture: v.number(), footwear: v.number(), finishing: v.number() }),
     criteriaNotes: v.object({ silhouette: v.string(), color: v.string(), aesthetic: v.string(), balance: v.string(), texture: v.string(), footwear: v.string(), finishing: v.string() }),
-    // Only when it has a fragrance; a rating without one clears an old note.
-    fragranceNote: v.optional(v.string()),
     strengths: v.array(v.string()),
     weaknesses: v.array(v.string()),
     suggestions: v.array(v.string()),
@@ -761,16 +759,22 @@ export const saveOutfitAnalysis = internalMutation({
     occasions: v.array(v.string()),
     styles: v.array(v.string()),
     tags: v.array(v.string()),
+    // The impression it gives of whoever wears it: a sentence or two, and a
+    // few words for it (OVERVIEW on its page).
+    vibe: v.string(),
+    vibes: v.array(v.string()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { id, tags, fragranceNote, ...analysis } = args
+    const { id, tags, ...analysis } = args
     const outfit = await ctx.db.get(id)
     // Deleted while it was being rated.
     if (!outfit) return null
     await ctx.db.patch("outfits", id, {
       ...analysis,
-      fragranceNote,
+      // A fragrance is weighed into whenToWear now; an older rating's note
+      // on it goes.
+      fragranceNote: undefined,
       // Tags changed on its page are yours, and stay.
       ...(outfit.tagsEdited ? {} : { tags }),
       // What a rating from before the three scores left behind.

@@ -190,7 +190,7 @@ Judge whether accessories (necklaces, bracelets, rings, hats, belts, bags, sungl
 ==================================================
 13. FRAGRANCE
 ==================================================
-A fragrance is judged by its SCENT, never its bottle: it isn't in the photos, and its bottle's look, color and shape mean nothing here. It never raises or lowers any score, and an outfit without one is not penalized. When there is one, say in "fragrance" whether its character (its notes, family, weight, and when it's best worn) suits the outfit's aesthetic, occasion, season, temperature, formality and time of day. Use only the scent information given: if none is given, say its scent isn't known rather than inventing one.
+A fragrance is judged by its SCENT, never its bottle: it isn't in the photos, and its bottle's look, color and shape mean nothing here. It never raises or lowers any score, and an outfit without one is not penalized. When there is one, weigh its character (its notes, family, weight, and when it's best worn) into "whenToWear", the one answer on when and where to wear the whole outfit: a heavy, warm evening scent pulls it toward cool evenings out, a light fresh one toward warm days. Don't write about the fragrance on its own. Use only the scent information given: if none is given, leave the scent out of it rather than inventing one.
 
 ==================================================
 14. OCCASION, SEASON AND PRACTICALITY
@@ -224,17 +224,18 @@ ${CRITERIA.map(({ key, label }) => `    "${key}": { "why": "one or two sentences
   "strengths": ["what works, why, and how it serves the whole"],
   "weaknesses": ["the issue, why it matters, how much, and whether it depends on fit or styling"],
   "suggestions": ["what to change, why, the problem it solves, and the tradeoff"],
-  "fragrance": "only with a fragrance: one or two sentences on how its scent suits the outfit and setting",
-  "whenToWear": "one sentence on the best occasion or setting for it",
+  "whenToWear": "one or two sentences on the best occasion or setting for it, with its fragrance's scent weighed in when it has one",
   "seasons": ["the seasons it suits best, from: ${SEASONS.join(", ")}"],
   "occasions": ["the occasions it suits best, from: ${OCCASIONS.join(", ")}"],
   "styles": ["its style, from: ${STYLES.join(", ")}"],
   "tags": ["the tags someone would file it under, from: ${OUTFIT_TAGS.join(", ")}"],
   "name": "a short, catchy 2-4 word name for the outfit",
-  "description": "one sentence on the overall look"
+  "description": "one sentence on the overall look",
+  "vibe": "one or two sentences on the impression it gives of the person wearing it: what it says about them",
+  "vibes": ["a few words or short phrases for that impression"]
 }
 
-Write "aesthetic" and "roles" first and judge from them. Write each criterion's "why" before its "score", and let the score follow from it: a number from 1 to 10, with at most one decimal place. The three "notes" summarize the criteria behind each of the app's scores and agree with them. "kind" is exactly one of the listed words. "strengths" has 2-3 items; "weaknesses" 1-3 (one saying there are none of significance, if so); "suggestions" 1-3, most useful first (one saying to keep it as it is, if so). Leave "fragrance" out when the outfit has none. "seasons" has 1-3 and "occasions" and "styles" 1-2 each, best first, each spelled exactly as in its list; only what it genuinely suits best, not everything it could be worn for. "tags" has 1-3 from its list, best first, spelled exactly as listed: only the ones that clearly describe it.`
+Write "aesthetic" and "roles" first and judge from them. Write each criterion's "why" before its "score", and let the score follow from it: a number from 1 to 10, with at most one decimal place. The three "notes" summarize the criteria behind each of the app's scores and agree with them. "kind" is exactly one of the listed words. "strengths" has 2-3 items; "weaknesses" 1-3 (one saying there are none of significance, if so); "suggestions" 1-3, most useful first (one saying to keep it as it is, if so). "vibe" and "vibes" are about the wearer as the outfit presents them (laid-back, put-together, creative, low-key, confident...), kind and specific to this outfit, never about their body or looks; "vibes" has 3-4 items of one to three words each, in lowercase. "seasons" has 1-3 and "occasions" and "styles" 1-2 each, best first, each spelled exactly as in its list; only what it genuinely suits best, not everything it could be worn for. "tags" has 1-3 from its list, best first, spelled exactly as listed: only the ones that clearly describe it.`
 
 type Reading = {
   criteria: Record<CriterionKey, number>
@@ -244,7 +245,6 @@ type Reading = {
   strengths: string[]
   weaknesses: string[]
   suggestions: string[]
-  fragranceNote?: string
   whenToWear: string
   seasons: string[]
   occasions: string[]
@@ -252,6 +252,8 @@ type Reading = {
   tags: string[]
   name: string
   description: string
+  vibe: string
+  vibes: string[]
 }
 
 // What's saved when the reply finds nothing significant to fault.
@@ -260,8 +262,9 @@ export const NO_WEAKNESSES = "No significant weaknesses."
 // The reply, checked: what's to be saved, or what's wrong with it, to ask
 // again with. Every criterion has a score from 1 to 10 and its reason, each
 // of the three notes is there, and the kind is one the outfits page can
-// filter by. `hasFragrance`: whether the outfit has one to comment on.
-export function readReply(candidate: unknown, hasFragrance = false): { reading: Reading } | { problems: string[] } {
+// filter by. A fragrance has no answer of its own: it's weighed into
+// whenToWear.
+export function readReply(candidate: unknown): { reading: Reading } | { problems: string[] } {
   const reply = (candidate ?? {}) as Record<string, unknown>
   const problems: string[] = []
   const text = (value: unknown) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "")
@@ -299,9 +302,6 @@ export function readReply(candidate: unknown, hasFragrance = false): { reading: 
   if (strengths.length === 0) problems.push(`"strengths" was empty`)
   if (suggestions.length === 0) problems.push(`"suggestions" was empty: if the outfit is at its best, say to keep it as it is`)
 
-  const fragranceNote = hasFragrance ? text(reply.fragrance) : ""
-  if (hasFragrance && fragranceNote.length < 15) problems.push(`"fragrance" was missing: the outfit has a fragrance, so say how its scent suits it`)
-
   // Each kept only as spelled in its list, in the order given.
   const pick = (value: unknown, options: string[], most: number) =>
     list(value, 10)
@@ -324,6 +324,13 @@ export function readReply(candidate: unknown, hasFragrance = false): { reading: 
   for (const [field, value] of [["whenToWear", whenToWear], ["name", name], ["description", description]]) {
     if (!value) problems.push(`"${field}" was empty`)
   }
+  // The impression it gives of whoever wears it, for OVERVIEW.
+  const vibe = text(reply.vibe)
+  if (vibe.length < 15) problems.push(`"vibe" was missing or too short: say what impression it gives of the person wearing it`)
+  const vibes = list(reply.vibes, 4)
+    .map((entry) => entry.toLowerCase().slice(0, 30))
+    .filter((entry, i, all) => all.indexOf(entry) === i)
+  if (vibes.length < 2) problems.push(`"vibes" needs 3-4 short words or phrases for that impression`)
 
   if (problems.length > 0) return { problems }
   return {
@@ -335,7 +342,6 @@ export function readReply(candidate: unknown, hasFragrance = false): { reading: 
       strengths,
       weaknesses: weaknesses.length > 0 ? weaknesses : [NO_WEAKNESSES],
       suggestions,
-      ...(fragranceNote ? { fragranceNote } : {}),
       whenToWear,
       seasons,
       occasions,
@@ -343,6 +349,8 @@ export function readReply(candidate: unknown, hasFragrance = false): { reading: 
       tags,
       name,
       description,
+      vibe,
+      vibes,
     },
   }
 }
@@ -412,8 +420,8 @@ export function fragranceText(piece: AiPiece): string {
         .filter(Boolean)
         .join("; ")}.`,
   ].filter(Boolean)
-  return `The outfit also has a fragrance${piece.name ? `, "${piece.name}"` : ""}. It isn't in the photos, and only its scent matters, never its bottle. ${
-    facts.length > 0 ? facts.join(" ") : "Its scent isn't known: say so rather than guessing at one."
+  return `The outfit also has a fragrance${piece.name ? `, "${piece.name}"` : ""}. It isn't in the photos, and only its scent matters, never its bottle: weigh it into "whenToWear". ${
+    facts.length > 0 ? facts.join(" ") : "Its scent isn't known: leave it out rather than guessing at one."
   }`
 }
 
@@ -513,7 +521,7 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
     } catch {
       candidate = null
     }
-    const result = candidate ? readReply(candidate, fragrances.length > 0) : { problems: ["the reply wasn't valid JSON"] }
+    const result = candidate ? readReply(candidate) : { problems: ["the reply wasn't valid JSON"] }
     if ("reading" in result) {
       reading = result.reading
     } else {

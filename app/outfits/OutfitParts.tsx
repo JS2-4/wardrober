@@ -35,7 +35,8 @@ export type OutfitView = {
   weaknesses?: string[]
   suggestions?: string[]
   whenToWear?: string
-  fragranceNote?: string
+  vibe?: string
+  vibes?: string[]
   seasons?: string[]
   occasions?: string[]
   styles?: string[]
@@ -320,7 +321,45 @@ export function Tabs({
 }
 
 
-export function TabBody({ tab, outfit, analyzing }: { tab: Tab; outfit: OutfitView; analyzing: boolean }) {
+// What the outfit says about whoever wears it (convex/analyzeOutfit.ts): a
+// sentence or two, and a few words for it. `wide`: headed as the wide
+// screen's other sections are. An outfit rated before it was asked for says
+// to rate it again.
+export function Vibe({ outfit, wide = false }: { outfit: OutfitView; wide?: boolean }) {
+  const heading = wide ? "text-[13px] tracking-[0.15em]" : label
+  if (!outfit.vibe) {
+    return outfit.analyzedAt ? (
+      <div className="flex flex-col gap-2.5">
+        <p className={heading}>THE VIBE</p>
+        <p className="text-[10px] leading-relaxed tracking-widest text-black/45 dark:text-white/45">
+          RE-ANALYZE TO SEE THE VIBE IT GIVES OFF.
+        </p>
+      </div>
+    ) : null
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      {wide ? <h2 className={heading}>THE VIBE</h2> : <p className={heading}>THE VIBE</p>}
+      <p className={wide ? "text-[14px] leading-relaxed text-black/75 dark:text-white/75" : "text-[15px] leading-relaxed"}>{outfit.vibe}</p>
+      {outfit.vibes && outfit.vibes.length > 0 && (
+        <ul aria-label="Its vibe, in a few words" className="flex flex-wrap gap-1.5">
+          {outfit.vibes.map((vibe) => (
+            <li
+              key={vibe}
+              className="rounded-full border border-black/15 px-3 py-1.5 text-[10px] tracking-[0.15em] text-black/70 uppercase dark:border-white/20 dark:text-white/75"
+            >
+              {vibe}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+// A tab's contents. `from`: the outfit's page, for its pieces' back buttons
+// (app/pieceHref.ts).
+export function TabBody({ tab, outfit, analyzing, from }: { tab: Tab; outfit: OutfitView; analyzing: boolean; from?: string }) {
   const list = (title: string, items: string[] | undefined, mark: "plus" | "minus") =>
     items && items.length > 0 ? (
       <div className="flex flex-col gap-2.5">
@@ -338,8 +377,19 @@ export function TabBody({ tab, outfit, analyzing }: { tab: Tab; outfit: OutfitVi
 
   return (
     <div key={tab} className="animate-fade-in flex flex-col gap-6 pt-5">
+      {/* On a phone: the vibe it gives off, what's in it, then what works
+          and what doesn't, and the notes behind its scores. */}
       {tab === "overview" && (
         <>
+          <Vibe outfit={outfit} />
+          <div className="flex flex-col gap-1">
+            <p className={label}>PIECES ({outfit.pieces.length})</p>
+            <ul className="flex flex-col">
+              {outfit.pieces.map((piece) => (
+                <PieceRow key={piece._id} piece={piece} from={from} />
+              ))}
+            </ul>
+          </div>
           {list("STRENGTHS", outfit.strengths, "plus")}
           <div className="border-t border-black/10 dark:border-white/10" />
           {list("WEAKNESSES", outfit.weaknesses, "minus")}
@@ -359,14 +409,8 @@ export function TabBody({ tab, outfit, analyzing }: { tab: Tab; outfit: OutfitVi
       )}
       {tab === "whenToWear" && (
         <>
+          {/* A fragrance's scent is weighed into this, not given apart. */}
           {outfit.whenToWear && <p className="text-[15px] leading-relaxed">{outfit.whenToWear}</p>}
-          {/* How its fragrance's scent suits it: never part of the rating. */}
-          {outfit.fragranceNote && (
-            <div className="flex flex-col gap-2.5">
-              <p className={label}>FRAGRANCE</p>
-              <p className="text-[15px] leading-relaxed">{outfit.fragranceNote}</p>
-            </div>
-          )}
           <div className="lg:hidden">
             <WhenFor outfit={outfit} analyzing={analyzing} stacked />
           </div>
