@@ -66,6 +66,13 @@ function usePhase(): Phase {
   )
 }
 
+// Whether DEMO MODE is through for this page load (answered, not needed, or
+// asked already this visit), for what comes after it: the install
+// instructions (components/InstallPrompt.tsx).
+export function useDemoPromptDone(): boolean {
+  return usePhase() === "done"
+}
+
 export function DemoModePrompt() {
   const splashGone = useSplashGone()
   const [examplesGiven] = useExamplesGiven()

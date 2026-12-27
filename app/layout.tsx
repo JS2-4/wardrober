@@ -6,6 +6,7 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { PendingUploadsProvider } from "./PendingUploadsContext";
 import { SplashScreen } from "@/components/SplashScreen";
 import { DemoModePrompt } from "@/components/DemoModePrompt";
+import { InstallPrompt } from "@/components/InstallPrompt";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -89,6 +90,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {/* DEMO MODE's way out, on whichever page the app opens on,
                 once the splash screen has gone. */}
             <DemoModePrompt />
+            {/* Then, on a phone in its browser, how to add it to the home
+                screen. */}
+            <InstallPrompt />
           </ThemeProvider>
         </ConvexClientProvider>
       </body>
