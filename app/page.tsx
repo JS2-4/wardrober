@@ -17,7 +17,9 @@ import { type Category, categories, categoryPrefix, categoryDisplayName, subcate
 import { ClosetTile, LoadingTile } from "./closetTiles"
 import { sortOptions, useSortMode, typeRank, typeHeading, byRank, colorSortRank, lighterFirst } from "./closetSort"
 import { choiceIconBox, detailField, ChoiceRow, SwitchRow } from "./addItemParts"
-import { Tips } from "@/components/Tips"
+import { Tips, useTutorials } from "@/components/Tips"
+import { FirstPhotoTutorial } from "./FirstPhotoTutorial"
+import { hasOwnPiece } from "./firstPiece"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
 
 // Whether this browser has been given the example pieces yet (see the
@@ -318,6 +320,16 @@ function HomePageContent() {
   // empty closet's panel stays hidden, so it doesn't flash up first.
   const hydrated = useHydrated()
   const [examplesGiven, setExamplesGiven] = useExamplesGiven()
+
+  // Until the closet has a piece of its own, ADD ITEM opens on how to
+  // photograph one (./FirstPhotoTutorial.tsx) rather than the form, unless
+  // tutorials are off (SETTINGS → TUTORIALS). TAKE FIRST PHOTO or SKIP moves
+  // on to the form for as long as it's open; it's back the next time ADD ITEM
+  // opens, until a piece of your own is in.
+  const [tutorials] = useTutorials()
+  const [pastPhotoTutorial, setPastPhotoTutorial] = useState(false)
+  const photoTutorial =
+    hydrated && tutorials && !pastPhotoTutorial && items !== undefined && !hasOwnPiece(items, pendingUploads.length)
   const givingExamples = useRef(false)
   const examplesPending = hydrated && !examplesGiven && closetEmpty && sample !== null
   useEffect(() => {
@@ -505,6 +517,7 @@ function HomePageContent() {
   // added there, from the header's ADD ITEM button (and the empty closet's
   // ADD A PIECE). Anything already typed or picked in the form stays.
   function openAddForm() {
+    setPastPhotoTutorial(false)
     setNewItemCategory(activeCategory)
     setNewItemSubcategory(lastSubcategoryByCategory[activeCategory] ?? subcategoryOptions[activeCategory][0])
     setShowAddForm(true)
@@ -1312,13 +1325,25 @@ function HomePageContent() {
           showAddForm ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
+        {photoTutorial && (
+          <FirstPhotoTutorial
+            open={showAddForm}
+            onTakePhoto={() => {
+              setPastPhotoTutorial(true)
+              frontPhotoInput.current?.click()
+            }}
+            onSkip={() => setPastPhotoTutorial(true)}
+          />
+        )}
+        {/* Hidden, not taken away, while the tutorial stands in for it, so its
+            photo input is there for TAKE FIRST PHOTO to open. */}
         <form
           onSubmit={handleAddItem}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
           aria-modal="true"
           aria-labelledby="add-item-title"
-          className={`flex max-h-full w-[520px] max-w-full flex-col gap-5 overflow-y-auto rounded-2xl bg-white p-5 shadow-lg transition-all duration-200 ease-out sm:gap-6 sm:p-8 dark:bg-neutral-900 ${
+          className={`${photoTutorial ? "hidden" : "flex"} max-h-full w-[520px] max-w-full flex-col gap-5 overflow-y-auto rounded-2xl bg-white p-5 shadow-lg transition-all duration-200 ease-out sm:gap-6 sm:p-8 dark:bg-neutral-900 ${
             showAddForm ? "scale-100 opacity-100" : "scale-95 opacity-0"
           }`}
         >
