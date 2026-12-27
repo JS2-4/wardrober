@@ -16,6 +16,7 @@ import { AddIcon, CheckIcon, HeartIcon } from "@/components/icons"
 import { AddToCollection, CollectionEditor, DeleteCollection, type Collection } from "./CollectionDialogs"
 import { collectionTabs, sortOutfits, SORTS, type OutfitSort } from "./collections"
 import { LoadingBar } from "./OutfitParts"
+import { OutfitOptions } from "./OutfitOptions"
 
 // The outfits page: the outfits as cards, each its picture (its pieces laid
 // out flat, components/FlatLay.tsx) over its name and how many pieces it has,
@@ -45,9 +46,11 @@ function EmptyTab({ title, hint }: { title: string; hint: string }) {
 }
 
 // An outfit's card, made like a closet tile (app/closetTiles.tsx): its
-// picture, with its ••• menu (EDIT, COPY, ADD TO COLLECTION, DELETE) at the
-// top right, and its
-// name, how many pieces it has (or when it was worn) and its heart below.
+// picture, with its ••• at the top right, and its name (on two lines if it
+// needs them), how many pieces it has (or when it was worn) and its heart
+// below. The ••• opens OUTFIT OPTIONS (./OutfitOptions.tsx) on a phone, and
+// on a wider screen this menu by it: EDIT OUTFIT, DUPLICATE, ADD TO
+// COLLECTION, DELETE OUTFIT.
 // A <div> with Links inside rather than one Link, so the ••• and the heart
 // are buttons beside the links and not inside one.
 function OutfitCard({
@@ -113,16 +116,17 @@ function OutfitCard({
               tabIndex={-1}
               aria-hidden
               onClick={() => onMenu(false)}
-              className="fixed inset-0 z-30 cursor-default"
+              className="fixed inset-0 z-30 cursor-default max-sm:hidden"
             />
-            <div className="absolute right-4 top-12 z-40 w-52 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
-              {/* EDIT changes its pieces in the builder; COPY makes a new
-                  outfit from them; as the pencil and copy on its page. */}
+            <div className="absolute right-4 top-12 z-40 w-52 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg max-sm:hidden dark:border-white/10 dark:bg-neutral-900">
+              {/* EDIT OUTFIT changes its pieces in the builder; DUPLICATE
+                  makes a new outfit from them; as the pencil and copy on its
+                  page. */}
               <Link href={`/outfits/new?edit=${outfit._id}`} onClick={() => onMenu(false)} className={menuItem}>
-                EDIT
+                EDIT OUTFIT
               </Link>
               <Link href={`/outfits/new?copy=${outfit._id}`} onClick={() => onMenu(false)} className={menuItem}>
-                COPY
+                DUPLICATE
               </Link>
               <button
                 type="button"
@@ -154,7 +158,7 @@ function OutfitCard({
                 }}
                 className="block w-full px-3 py-2 text-left text-xs tracking-widest text-red-500 hover:bg-red-500/10"
               >
-                DELETE
+                DELETE OUTFIT
               </button>
             </div>
           </>
@@ -178,7 +182,7 @@ function OutfitCard({
           )}
         </Link>
 
-        <div className="flex items-center justify-between gap-2 px-1.5 pb-1.5 pt-4">
+        <div className="flex items-start justify-between gap-2 px-1.5 pb-1.5 pt-4">
           <Link href={href} className="min-w-0">
             {/* In capitals, as a piece's name is on its closet tile. While
                 its analysis is still deciding the name, a shimmering bar in
@@ -186,7 +190,7 @@ function OutfitCard({
             {outfit.naming ? (
               <LoadingBar label="Naming it" className="my-[3px] h-3 w-28 sm:h-[13px] sm:w-32" />
             ) : (
-              <p className="truncate text-[12px] uppercase tracking-[0.15em] sm:text-[13px]">{name}</p>
+              <p className="line-clamp-2 text-[12px] leading-snug break-words uppercase tracking-[0.15em] sm:text-[13px]">{name}</p>
             )}
             <p className="mt-1.5 text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">{subtitle}</p>
           </Link>
@@ -196,7 +200,7 @@ function OutfitCard({
             onClick={onFavorite}
             aria-label={outfit.favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
             aria-pressed={outfit.favorite === true}
-            className={`shrink-0 transition-colors duration-150 ${
+            className={`mt-px shrink-0 transition-colors duration-150 ${
               outfit.favorite
                 ? "text-black dark:text-white"
                 : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
@@ -214,7 +218,7 @@ function OutfitCard({
           type="button"
           aria-label="Close menu"
           onClick={() => onMenu(false)}
-          className="fixed inset-0 z-30 cursor-default"
+          className="fixed inset-0 z-30 cursor-default max-sm:hidden"
         />
       )}
     </>
@@ -303,8 +307,10 @@ export default function OutfitsPage() {
   const [tab, setTab] = useState<Tab>("ALL")
   // The outfit whose DELETE (in its ••• menu) is waiting on the confirm.
   const [outfitPendingDelete, setOutfitPendingDelete] = useState<Outfit | null>(null)
-  // The card whose ••• menu is open, if any: one at a time.
+  // The card whose ••• menu is open, if any: one at a time. On a phone it's
+  // OUTFIT OPTIONS, which keeps the last one while it slides away.
   const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [options, setOptions] = useState<{ outfit: Outfit; inCollection?: Collection } | null>(null)
   const [isDeletingOutfit, setIsDeletingOutfit] = useState(false)
 
   // COLLECTIONS: the side tab shown (the first, until one's picked), how
@@ -350,7 +356,10 @@ export default function OutfitsPage() {
           index={i}
           subtitle={subtitle(outfit)}
           menuOpen={menuFor === outfit._id}
-          onMenu={(open) => setMenuFor(open ? outfit._id : null)}
+          onMenu={(open) => {
+            setMenuFor(open ? outfit._id : null)
+            if (open) setOptions({ outfit, inCollection })
+          }}
           onDelete={() => setOutfitPendingDelete(outfit)}
           onFavorite={() => toggleFavorite({ id: outfit._id }).catch((error) => console.error(error))}
           onAddToCollection={() => setAddingTo(outfit)}
@@ -620,6 +629,26 @@ export default function OutfitsPage() {
       )}
 
       <PhoneNav current="outfits" add={{ label: "NEW OUTFIT", href: "/outfits/new" }} />
+
+      {/* A card's ••• on a phone. */}
+      <OutfitOptions
+        open={menuFor !== null && options?.outfit._id === menuFor}
+        outfit={
+          options && {
+            id: options.outfit._id,
+            name: options.outfit.name ?? "Untitled outfit",
+            onRemoveFromCollection: options.inCollection
+              ? () =>
+                  setInCollection({ id: options.inCollection!._id, outfitId: options.outfit._id, inIt: false }).catch((error) =>
+                    console.error(error)
+                  )
+              : undefined,
+          }
+        }
+        onClose={() => setMenuFor(null)}
+        onAddToCollection={() => options && setAddingTo(options.outfit)}
+        onDelete={() => options && setOutfitPendingDelete(options.outfit)}
+      />
 
       {outfitPendingDelete && (
         <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">

@@ -94,6 +94,22 @@ export const TrashIcon = (p: IconProps) => (
   </Svg>
 )
 
+// An outfit's OUTFIT OPTIONS (app/outfits/page.tsx): into a collection, or
+// out of the one it's shown in.
+export const FolderPlusIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
+    <path d="M12 11.5v5M9.5 14h5" />
+  </Svg>
+)
+
+export const FolderMinusIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
+    <path d="M9.5 14h5" />
+  </Svg>
+)
+
 export const BookmarkIcon = ({ filled = false, ...p }: IconProps & { filled?: boolean }) => (
   <Svg {...p}>
     <path d="M6.5 3.5h11v17L12 16.2l-5.5 4.3v-17z" fill={filled ? "currentColor" : "none"} />

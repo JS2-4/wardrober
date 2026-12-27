@@ -1,11 +1,12 @@
 "use client"
 
-import { useRef, useState } from "react"
 import { CameraIcon, CloseIcon } from "@/components/icons"
 
 // The Add Item form's box and rows: a sheet that rises from the bottom of a
-// phone (a card in the middle of a wider screen), its grabber, a photo
-// tile, and an on/off switch.
+// phone (a card in the middle of a wider screen; its grabber and drag are
+// components/BottomSheet.tsx's), a photo tile, and an on/off switch.
+
+export { SheetGrabber, useSheetDrag } from "@/components/BottomSheet"
 
 export const detailField =
   "w-full min-w-0 rounded-lg border border-black/10 bg-white px-3 py-2 text-sm tracking-normal text-black dark:border-white/10 dark:bg-neutral-900 dark:text-white"
@@ -20,55 +21,6 @@ export function addSheetClass(open: boolean): string {
   return `max-h-[92dvh] w-full flex-col gap-5 overflow-y-auto overscroll-contain rounded-t-[28px] bg-white px-5 pt-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] shadow-lg transition-[translate,scale,opacity] duration-300 ease-out sm:max-h-full sm:w-[520px] sm:max-w-full sm:gap-6 sm:rounded-2xl sm:p-8 sm:duration-200 dark:bg-neutral-900 ${
     open ? "sm:scale-100 sm:opacity-100" : "max-sm:translate-y-full sm:scale-95 sm:opacity-0"
   }`
-}
-
-/**
- * Dragging a phone's sheet down by its top closes it: past a third of the
- * way to the 120px it takes, or flicked down. It follows the finger while
- * held, and springs back if let go short. Not from a button in the top
- * (the ×), so a tap there is still a tap; not on a wider screen, where it's
- * a card.
- */
-export function useSheetDrag(onClose: () => void) {
-  const [offset, setOffset] = useState(0)
-  const start = useRef<{ y: number; at: number } | null>(null)
-  const end = (y: number) => {
-    const from = start.current
-    start.current = null
-    setOffset(0)
-    if (!from) return
-    const moved = y - from.y
-    const flicked = moved > 24 && moved / Math.max(1, performance.now() - from.at) > 0.6
-    if (moved > 120 || flicked) onClose()
-  }
-  return {
-    // On the sheet itself: where it's been dragged to.
-    style: offset > 0 ? { translate: `0 ${offset}px`, transition: "none" } : undefined,
-    // On its top.
-    handle: {
-      onPointerDown(event: React.PointerEvent<HTMLElement>) {
-        if (window.matchMedia("(min-width: 640px)").matches) return
-        if ((event.target as Element).closest("button, a, input")) return
-        start.current = { y: event.clientY, at: performance.now() }
-        event.currentTarget.setPointerCapture(event.pointerId)
-      },
-      onPointerMove(event: React.PointerEvent<HTMLElement>) {
-        if (start.current) setOffset(Math.max(0, event.clientY - start.current.y))
-      },
-      onPointerUp(event: React.PointerEvent<HTMLElement>) {
-        end(event.clientY)
-      },
-      onPointerCancel() {
-        start.current = null
-        setOffset(0)
-      },
-    },
-  }
-}
-
-/** The bar across the top of a phone's sheet, saying it can be dragged. */
-export function SheetGrabber() {
-  return <span aria-hidden className="mx-auto block h-[5px] w-10 shrink-0 rounded-full bg-black/15 sm:hidden dark:bg-white/20" />
 }
 
 /**
