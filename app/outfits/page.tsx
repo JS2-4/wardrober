@@ -414,7 +414,8 @@ export default function OutfitsPage() {
                       : "border-black/10 text-black/75 hover:border-black/30 hover:bg-black/[0.04] hover:text-black lg:border-transparent dark:border-white/10 dark:text-white/75 dark:hover:border-white/30 dark:hover:bg-white/[0.06] dark:hover:text-white lg:dark:border-transparent"
                   }`}
                 >
-                  <span className="truncate">{t.name}</span>
+                  {/* In capitals, as the tabs above them are. */}
+                  <span className="truncate uppercase tracking-[0.14em]">{t.name}</span>
                   <span className="text-[12px] text-black/45 dark:text-white/45">{t.outfitIds.length}</span>
                 </button>
               )
@@ -426,7 +427,7 @@ export default function OutfitsPage() {
               className="flex shrink-0 items-center gap-2.5 rounded-xl border border-black/15 px-4 py-2.5 text-[14px] text-black/70 transition-colors hover:border-black/40 hover:text-black lg:mt-3 lg:px-5 lg:py-3.5 lg:text-[15px] dark:border-white/15 dark:text-white/70 dark:hover:border-white/40 dark:hover:text-white"
             >
               <AddIcon className="h-4 w-4" />
-              Other
+              <span className="uppercase tracking-[0.14em]">Other</span>
             </button>
           </div>
         </aside>
@@ -436,7 +437,7 @@ export default function OutfitsPage() {
             <>
               <div className="mb-6 flex items-center justify-between gap-4">
                 <div className="flex min-w-0 items-baseline gap-4">
-                  <h2 className="truncate text-[26px] font-light leading-tight lg:text-[32px]">{current.name}</h2>
+                  <h2 className="truncate text-[26px] font-light uppercase leading-tight tracking-[0.06em] lg:text-[32px]">{current.name}</h2>
                   <span className="shrink-0 text-[11px] tracking-[0.2em] text-black/50 dark:text-white/50">
                     {shown.length === 1 ? "1 OUTFIT" : `${shown.length} OUTFITS`}
                   </span>
