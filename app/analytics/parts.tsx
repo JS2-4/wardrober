@@ -1,8 +1,8 @@
 import Link from "next/link"
-import type { ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { categoryDisplayName, getImageScale } from "../closetCatalog"
 import type { ClosetItem } from "../closetTiles"
-import type { Part } from "./wardrobeRating"
+import { moneyText, type Part } from "./wardrobeRating"
 import { pieceHref } from "../pieceHref"
 
 // The analytics page's pieces (./page.tsx): its cards, bars and piece tiles,
@@ -17,15 +17,22 @@ export function Card({
   children,
   id,
   className = "",
+  enter,
 }: {
   title: string
   aside?: ReactNode
   children: ReactNode
   id?: string
   className?: string
+  // Rises in this many ms after the page opens (see riseIn).
+  enter?: number
 }) {
   return (
-    <section id={id} className={`flex min-w-0 scroll-mt-[88px] flex-col gap-4 rounded-xl border border-black/10 p-4 lg:gap-5 lg:p-6 dark:border-white/10 ${className}`}>
+    <section
+      id={id}
+      className={`flex min-w-0 scroll-mt-[88px] flex-col gap-4 rounded-xl border border-black/10 p-4 lg:gap-5 lg:p-6 dark:border-white/10 ${enter === undefined ? "" : riseIn} ${className}`}
+      style={enter === undefined ? undefined : { animationDelay: `${enter}ms` }}
+    >
       <div className="flex items-baseline justify-between gap-3">
         <h2 className={cardTitle}>{title}</h2>
         {aside}
@@ -35,9 +42,82 @@ export function Card({
   )
 }
 
-// A thin bar, `value` of the way along (0..1).
-export function Bar({ value, label, thick = false }: { value: number; label?: string; thick?: boolean }) {
-  const width = `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%`
+// Opening the page, its cards rise in one after another (each Card's
+// `enter`, and the row of three numbers), and once the closet's in, the
+// numbers count up from nothing (CountUp) as the bars grow out (Bar), row by
+// row. Each is given a delay in ms from when it first shows (./page.tsx works
+// them out). Reduce Motion shows everything as it is, at once.
+// (The fade-in-up of the closet's tiles, app/globals.css, written here as a
+// utility so motion-reduce can turn it off.)
+export const riseIn = "animate-[fadeInUp_0.4s_ease-out_both] motion-reduce:animate-none"
+
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+// How long a number takes to count up, and a bar to grow.
+const COUNT_MS = 900
+
+// A number that counts up from 0 when it first shows, starting `delay` ms
+// later, then eases to any new value it's given (a fresh rating, the closet
+// arriving). A score reads as scoreText has it once it lands ("8", "7.6"),
+// money as moneyText, and a count whole, with any `suffix` ("46%").
+export function CountUp({
+  value,
+  kind,
+  symbol = "",
+  suffix = "",
+  delay = 0,
+}: {
+  value: number
+  kind: "score" | "money" | "count"
+  symbol?: string
+  suffix?: string
+  delay?: number
+}) {
+  // From 0, or at its value already with Reduce Motion on. (On the server,
+  // where there's no closet yet, every value is 0 anyway.)
+  const [shown, setShown] = useState(() => (typeof window !== "undefined" && reducedMotion() ? value : 0))
+  // What's showing now, which a new value counts on from, and when this first
+  // showed, which `delay` counts from.
+  const showing = useRef(shown)
+  const shownAt = useRef<number | null>(null)
+  useEffect(() => {
+    const now = performance.now()
+    shownAt.current ??= now
+    const from = showing.current
+    const reduce = reducedMotion()
+    const begin = reduce ? now : Math.max(now, shownAt.current + delay)
+    let frame = 0
+    const tick = (time: number) => {
+      const t = reduce ? 1 : Math.min(1, Math.max(0, (time - begin) / COUNT_MS))
+      // Fast, then settling: an ease-out cubic.
+      const next = t === 1 ? value : from + (value - from) * (1 - (1 - t) ** 3)
+      showing.current = next
+      setShown(next)
+      if (t < 1) frame = requestAnimationFrame(tick)
+    }
+    frame = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(frame)
+  }, [value, delay])
+  const landed = shown === value
+  const text =
+    kind === "score" ? (landed ? scoreText(value) : shown.toFixed(1)) : kind === "money" ? moneyText(shown, symbol) : `${Math.round(shown)}`
+  return (
+    <>
+      {text}
+      {suffix}
+    </>
+  )
+}
+
+// A thin bar, `value` of the way along (0..1). It grows out from the left
+// `delay` ms after it first shows, and eases to any new value.
+export function Bar({ value, label, thick = false, delay = 0 }: { value: number; label?: string; thick?: boolean; delay?: number }) {
+  const [grown, setGrown] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setGrown(true), reducedMotion() ? 0 : delay)
+    return () => clearTimeout(timer)
+  }, [delay])
+  const width = grown ? `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%` : "0%"
   return (
     <div
       role={label ? "meter" : undefined}
@@ -47,7 +127,10 @@ export function Bar({ value, label, thick = false }: { value: number; label?: st
       aria-valuenow={label ? Math.round(value * 100) : undefined}
       className={`${thick ? "h-1.5" : "h-[3px]"} overflow-hidden rounded-full bg-black/10 dark:bg-white/15`}
     >
-      <div className="h-full rounded-full bg-black transition-[width] duration-500 dark:bg-white" style={{ width }} />
+      <div
+        className="h-full rounded-full bg-black transition-[width] duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none dark:bg-white"
+        style={{ width }}
+      />
     </div>
   )
 }
@@ -61,11 +144,14 @@ export function Stat({
   note,
   action,
   className = "",
+  delay = 0,
 }: {
   title: string
-  value: string
+  value: ReactNode
   unit?: string
   bar?: number | null
+  // When its bar grows (see Bar).
+  delay?: number
   note: ReactNode
   // A small link under the note, like ADD PRICES.
   action?: { label: string; onClick: () => void }
@@ -78,7 +164,7 @@ export function Stat({
         <span className="text-[26px] leading-none tabular-nums lg:text-[34px]">{value}</span>
         {unit && <span className="text-[12px] text-black/50 dark:text-white/50">{unit}</span>}
       </span>
-      {bar !== undefined && <Bar value={bar ?? 0} label={title} />}
+      {bar !== undefined && <Bar value={bar ?? 0} label={title} delay={delay} />}
       <span className={`${muted} line-clamp-2`}>{note}</span>
       {action && (
         <button
@@ -159,7 +245,7 @@ export function WornRow({ piece, from }: { piece: ClosetItem; from: string }) {
 
 // PRICES' rows: a thumbnail, the name and price, what it is, and a bar
 // against the most expensive piece.
-export function PriceRow({ piece, price, share, from }: { piece: ClosetItem; price: string; share: number; from: string }) {
+export function PriceRow({ piece, price, share, from, delay = 0 }: { piece: ClosetItem; price: string; share: number; from: string; delay?: number }) {
   return (
     <li>
       <Link href={pieceHref(piece._id, from)} className="group flex items-center gap-3.5 border-b border-black/10 py-2.5 dark:border-white/10">
@@ -173,7 +259,7 @@ export function PriceRow({ piece, price, share, from }: { piece: ClosetItem; pri
             {categoryDisplayName(piece.category)}
             {piece.subcategory ? ` · ${piece.subcategory}` : ""}
           </span>
-          <Bar value={share} />
+          <Bar value={share} delay={delay} />
         </span>
       </Link>
     </li>
@@ -183,7 +269,20 @@ export function PriceRow({ piece, price, share, from }: { piece: ClosetItem; pri
 // A criterion of the wardrobe rating: its name and weight, score and bar,
 // and why (shimmering while AI is at it). Marked AI, or ESTIMATE while it's
 // standing in for AI's read.
-export function CriterionRow({ label, weight, part, analyzing }: { label: string; weight: number; part: Part; analyzing: boolean }) {
+export function CriterionRow({
+  label,
+  weight,
+  part,
+  analyzing,
+  delay = 0,
+}: {
+  label: string
+  weight: number
+  part: Part
+  analyzing: boolean
+  // When its score counts up and its bar grows.
+  delay?: number
+}) {
   const badge = part.estimate ? "ESTIMATE" : part.ai && part.score !== null ? "AI" : null
   return (
     <li className="flex flex-col gap-2 border-b border-black/10 py-3.5 first:pt-0 last:border-b-0 last:pb-0 dark:border-white/10">
@@ -198,11 +297,11 @@ export function CriterionRow({ label, weight, part, analyzing }: { label: string
           )}
         </span>
         <span className="flex shrink-0 items-baseline gap-0.5">
-          <span className="text-[15px] tabular-nums">{scoreText(part.score)}</span>
+          <span className="text-[15px] tabular-nums">{part.score === null ? scoreText(null) : <CountUp value={part.score} kind="score" delay={delay} />}</span>
           <span className="text-[11px] text-black/50 dark:text-white/50">/10</span>
         </span>
       </div>
-      <Bar value={(part.score ?? 0) / 10} label={label} />
+      <Bar value={(part.score ?? 0) / 10} label={label} delay={delay} />
       {analyzing ? (
         <span className="flex flex-col gap-1.5 pt-0.5">
           <span className="animate-shimmer block h-2.5 w-11/12 rounded bg-neutral-200 dark:bg-neutral-800" />

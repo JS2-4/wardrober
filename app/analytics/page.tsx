@@ -11,7 +11,7 @@ import { useDeviceAction, useDeviceQuery } from "@/contexts/device"
 import { storedSetting } from "@/contexts/storedSetting"
 import { categories, categoryDisplayName } from "../closetCatalog"
 import { LoadingBar } from "../outfits/OutfitParts"
-import { Bar, Card, cardTitle, CriterionRow, muted, PriceRow, scoreText, Stat, WornRow, WornTile } from "./parts"
+import { Bar, Card, cardTitle, CountUp, CriterionRow, muted, PriceRow, riseIn, scoreText, Stat, WornRow, WornTile } from "./parts"
 import { PricesDialog } from "./PricesDialog"
 import { breakdown, byPrice, CRITERIA, leastWorn, priceByCategory, moneyText, mostWorn, purchaseCost, rateWardrobe, utilization, type CriterionKey } from "./wardrobeRating"
 
@@ -30,6 +30,9 @@ const TABS = ["ALL", ...categories] as const
 
 // How many of the priced pieces PRICES shows until SHOW ALL.
 const PRICES_SHOWN = 5
+
+// When each card rises in, in ms from the page opening.
+const ENTER = { numbers: 0, mostWorn: 70, breakdown: 140, rating: 210, leastWorn: 280, prices: 350 }
 
 // The criteria AI has a say in, which shimmer while it's rating.
 const AI_PARTS: CriterionKey[] = ["cohesion", "quality", "individuality"]
@@ -78,6 +81,14 @@ export default function AnalyticsPage() {
     [items, overview, dressFor, review]
   )
   const loading = items === undefined || overview === undefined
+
+  // Opening the page, the cards rise in one after another, ENTER ms apart
+  // (./parts.tsx, riseIn). Once the closet's in, each card's numbers count up
+  // and its bars grow, row by row: just after its card has risen when the
+  // closet was there from the start, or straight away, in the same order,
+  // when it arrives later.
+  const [inAtOpen] = useState(!loading)
+  const settle = (enter: number, step = 0) => (inAtOpen ? enter + 300 : 0) + step
   const pieces = items ?? []
   const cost = purchaseCost(pieces)
   const prices = byPrice(pieces)
@@ -128,16 +139,19 @@ export default function AnalyticsPage() {
           </p>
         )}
         {/* The three numbers. On a phone the rating has the row to itself. */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-6">
+        <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-6 ${riseIn}`}>
           {loading ? (
             [0, 1, 2].map((key) => <LoadingBar key={key} label="" className={`h-[124px] rounded-xl lg:h-[150px] ${key === 0 ? "col-span-2 sm:col-span-1" : ""}`} />)
           ) : (
             <>
               <Stat
                 title="WARDROBE RATING"
-                value={scoreText(result?.overall ?? null)}
+                value={
+                  result?.overall == null ? scoreText(null) : <CountUp value={result.overall} kind="score" delay={settle(ENTER.numbers)} />
+                }
                 unit="/10"
                 bar={(result?.overall ?? 0) / 10}
+                delay={settle(ENTER.numbers)}
                 note={
                   <a href="#rating" className="transition-colors hover:text-black dark:hover:text-white">
                     {ratedNote}
@@ -147,7 +161,7 @@ export default function AnalyticsPage() {
               />
               <Stat
                 title="PURCHASE COST"
-                value={cost.counted > 0 ? moneyText(cost.total, cost.symbol) : "—"}
+                value={cost.counted > 0 ? <CountUp value={cost.total} kind="money" symbol={cost.symbol} delay={settle(ENTER.numbers, 80)} /> : "—"}
                 note={
                   cost.counted === 0
                     ? "What you paid, added up"
@@ -163,8 +177,9 @@ export default function AnalyticsPage() {
               />
               <Stat
                 title="UTILIZATION"
-                value={`${use.percent}%`}
+                value={<CountUp value={use.percent} kind="count" suffix="%" delay={settle(ENTER.numbers, 160)} />}
                 bar={use.percent / 100}
+                delay={settle(ENTER.numbers, 160)}
                 note={`${use.worn} of ${use.of} ${use.of === 1 ? "piece" : "pieces"} worn`}
               />
             </>
@@ -172,7 +187,7 @@ export default function AnalyticsPage() {
         </div>
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-6">
-          <Card title="MOST WORN" id="most-worn">
+          <Card title="MOST WORN" id="most-worn" enter={ENTER.mostWorn}>
             {/* Underlined like the outfit page's tabs; a phone scrolls them. */}
             <div role="tablist" className="-mx-1 flex gap-5 overflow-x-auto px-1 [scrollbar-width:none] lg:gap-7 [&::-webkit-scrollbar]:hidden">
               {TABS.map((key) => (
@@ -217,13 +232,15 @@ export default function AnalyticsPage() {
             })()}
           </Card>
 
-          <Card title="WARDROBE BREAKDOWN" aside={<span className={muted}>{pieces.length} PIECES</span>}>
+          <Card title="WARDROBE BREAKDOWN" aside={<span className={muted}>{pieces.length} PIECES</span>} enter={ENTER.breakdown}>
             <ul className="flex flex-col gap-3.5 lg:gap-4">
-              {counts.map(({ category, count }) => (
+              {counts.map(({ category, count }, index) => (
                 <li key={category} className="grid grid-cols-[104px_minmax(0,1fr)_64px] items-center gap-3">
                   <span className="truncate text-[10px] tracking-[0.15em] lg:text-[11px]">{categoryDisplayName(category)}</span>
-                  <Bar value={count / most} thick />
-                  <span className="text-right text-[12px] tabular-nums text-black/60 dark:text-white/60">{count}</span>
+                  <Bar value={count / most} thick delay={settle(ENTER.breakdown, index * 50)} />
+                  <span className="text-right text-[12px] tabular-nums text-black/60 dark:text-white/60">
+                    <CountUp value={count} kind="count" delay={settle(ENTER.breakdown, index * 50)} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -235,7 +252,7 @@ export default function AnalyticsPage() {
                 <p className={muted}>Add prices to see what each category cost.</p>
               ) : (
                 <ul className="flex flex-col gap-3.5 lg:gap-4">
-                  {spend.map(({ category, total, priced, average }) => (
+                  {spend.map(({ category, total, priced, average }, index) => (
                     <li key={category} className="grid grid-cols-[104px_minmax(0,1fr)_64px] items-center gap-3">
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span className="truncate text-[10px] tracking-[0.15em] lg:text-[11px]">{categoryDisplayName(category)}</span>
@@ -243,9 +260,9 @@ export default function AnalyticsPage() {
                           {priced > 0 ? `AVG ${moneyText(average, cost.symbol)}` : "NONE PRICED"}
                         </span>
                       </span>
-                      <Bar value={total / mostSpent} thick />
+                      <Bar value={total / mostSpent} thick delay={settle(ENTER.breakdown, 250 + index * 50)} />
                       <span className="text-right text-[12px] tabular-nums text-black/60 dark:text-white/60">
-                        {priced > 0 ? moneyText(total, cost.symbol) : "—"}
+                        {priced > 0 ? <CountUp value={total} kind="money" symbol={cost.symbol} delay={settle(ENTER.breakdown, 250 + index * 50)} /> : "—"}
                       </span>
                     </li>
                   ))}
@@ -260,17 +277,27 @@ export default function AnalyticsPage() {
             title="WARDROBE RATING"
             aside={
               <span className="flex items-baseline gap-0.5">
-                <span className="text-[15px] tabular-nums">{scoreText(result?.overall ?? null)}</span>
+                <span className="text-[15px] tabular-nums">
+                  {result?.overall == null ? scoreText(null) : <CountUp value={result.overall} kind="score" delay={settle(ENTER.rating)} />}
+                </span>
                 <span className="text-[11px] text-black/50 dark:text-white/50">/10</span>
               </span>
             }
             id="rating"
             className="scroll-mt-24"
+            enter={ENTER.rating}
           >
             {result ? (
               <ul className="flex flex-col">
-                {CRITERIA.map(({ key, label, weight }) => (
-                  <CriterionRow key={key} label={label} weight={weight} part={result.parts[key]} analyzing={rating && AI_PARTS.includes(key)} />
+                {CRITERIA.map(({ key, label, weight }, index) => (
+                  <CriterionRow
+                    key={key}
+                    label={label}
+                    weight={weight}
+                    part={result.parts[key]}
+                    analyzing={rating && AI_PARTS.includes(key)}
+                    delay={settle(ENTER.rating, index * 70)}
+                  />
                 ))}
               </ul>
             ) : (
@@ -333,7 +360,7 @@ export default function AnalyticsPage() {
 
           {/* LEAST WORN, and the pieces by price under it, beside the rating. */}
           <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
-            <Card title="LEAST WORN" id="least-worn">
+            <Card title="LEAST WORN" id="least-worn" enter={ENTER.leastWorn}>
               {loading ? (
                 <LoadingBar label="" className="h-[300px] w-full rounded-lg" />
               ) : pieces.length === 0 ? (
@@ -353,7 +380,12 @@ export default function AnalyticsPage() {
             </Card>
 
             {/* The priced pieces, most expensive first: five, then SHOW ALL. */}
-            <Card title="PRICES" id="prices" aside={prices.length > 0 ? <span className={muted}>{prices.length} PRICED</span> : undefined}>
+            <Card
+              title="PRICES"
+              id="prices"
+              aside={prices.length > 0 ? <span className={muted}>{prices.length} PRICED</span> : undefined}
+              enter={ENTER.prices}
+            >
               {loading ? (
                 <LoadingBar label="" className="h-[300px] w-full rounded-lg" />
               ) : prices.length === 0 ? (
@@ -372,8 +404,15 @@ export default function AnalyticsPage() {
               ) : (
                 <>
                   <ul className="-mb-2.5 flex flex-col [&>li:last-child>a]:border-b-0">
-                    {(allPrices ? prices : prices.slice(0, PRICES_SHOWN)).map(({ piece, amount, symbol }) => (
-                      <PriceRow key={piece._id} piece={piece} price={moneyText(amount, symbol ?? cost.symbol)} share={amount / prices[0].amount} from={pricesFrom} />
+                    {(allPrices ? prices : prices.slice(0, PRICES_SHOWN)).map(({ piece, amount, symbol }, index) => (
+                      <PriceRow
+                        key={piece._id}
+                        piece={piece}
+                        price={moneyText(amount, symbol ?? cost.symbol)}
+                        share={amount / prices[0].amount}
+                        from={pricesFrom}
+                        delay={settle(ENTER.prices, Math.min(index, PRICES_SHOWN) * 50)}
+                      />
                     ))}
                   </ul>
                   {prices.length > PRICES_SHOWN && (
