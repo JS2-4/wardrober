@@ -132,8 +132,6 @@ function ItemDetailPageContent() {
   const [editItemValue, setEditItemValue] = useState("")
   const [editBrand, setEditBrand] = useState("")
   const [editSize, setEditSize] = useState("")
-  // CONDITION in ADDITIONAL DETAILS: "" for not said (convex/schema.ts).
-  const [editCondition, setEditCondition] = useState<"" | "NEW" | "GOOD" | "WORN">("")
   // Manual override for the AI's footwear orientation guess (needsFlip) —
   // only ever meaningful while editCategory is SHOES (FOOTWEAR), gated in
   // the JSX below. AI left/right detection is never going to be perfectly
@@ -353,7 +351,6 @@ function ItemDetailPageContent() {
     setEditItemValue(item.itemValue ?? "")
     setEditBrand(item.brand ?? "")
     setEditSize(item.size ?? "")
-    setEditCondition(item.condition ?? "")
     setEditNeedsFlip(item.needsFlip ?? false)
     setEditBackFirst(item.backFirst === true && !!item.backImageUrl)
     setEditNotesTop((item.fragranceNotes?.top ?? []).join(", "))
@@ -541,7 +538,6 @@ function ItemDetailPageContent() {
         // Always sent, so emptying the field clears it.
         brand: editBrand,
         size: editSize,
-        condition: editCondition,
         needsFlip: editCategory === "SHOES" ? editNeedsFlip : undefined,
         // The back can only go first when there is one.
         backFirst: editBackFirst && (back !== undefined || item?.backImageUrl != null),
@@ -1103,7 +1099,6 @@ function ItemDetailPageContent() {
                             />
                             {item.brand && <DetailRow label="Brand" value={item.brand} />}
                             {item.size && <DetailRow label="Size" value={item.size} />}
-                            {item.condition && <DetailRow label="Condition" value={item.condition} />}
                             {fragrance ? (
                               <>
                                 {item.projection && <DetailRow label="Projection" value={titleCase(item.projection)} />}
@@ -1402,42 +1397,70 @@ function ItemDetailPageContent() {
                   press the first of them (-) when its own text is clicked. */}
               {!isFragrance(editCategory, editSubcategory) && (
                 <>
+                  {/* A list that scrolls, each colour beside its name. Tapped
+                      in order, most prominent first: each picked one shows
+                      its place, and the picked ones show in that order
+                      beside COLOR(S), with CLEAR to start again. */}
                   <div role="group" aria-labelledby="edit-colors" className="flex flex-col gap-1.5">
-                    <span id="edit-colors">COLOR(S)</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setEditColors([])}
-                        aria-pressed={editColors.length === 0}
-                        aria-label="No colors"
-                        className={`rounded-full border px-2.5 py-1 transition-colors duration-150 ${
-                          editColors.length === 0 ? editPillOn : editPillOff
-                        }`}
-                      >
-                        -
-                      </button>
-                      {editColorOptions.map((color) => {
-                        const selectedIndex = editColors.findIndex((c) => c.name === color.name)
-                        const isSelected = selectedIndex !== -1
-                        return (
+                    <div className="flex min-h-5 items-center justify-between gap-3">
+                      <span id="edit-colors">COLOR(S)</span>
+                      {editColors.length > 0 && (
+                        <span className="flex items-center gap-2.5">
+                          <span aria-hidden className="flex -space-x-1">
+                            {editColors.map((color) => (
+                              <span
+                                key={color.name}
+                                className="h-3.5 w-3.5 rounded-full border border-black/15 ring-2 ring-white dark:border-white/20 dark:ring-neutral-900"
+                                style={{ backgroundColor: color.hex }}
+                              />
+                            ))}
+                          </span>
                           <button
-                            key={color.name}
                             type="button"
-                            onClick={() => toggleEditColor(color)}
-                            aria-pressed={isSelected}
-                            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 transition-colors duration-150 ${
-                              isSelected ? editPillOn : editPillOff
-                            }`}
+                            onClick={() => setEditColors([])}
+                            className="text-black/45 transition-colors hover:text-black dark:text-white/45 dark:hover:text-white"
                           >
-                            <span
-                              className="h-2.5 w-2.5 rounded-full border border-black/10 dark:border-white/10"
-                              style={{ backgroundColor: color.hex }}
-                            />
-                            {color.name}
-                            {isSelected && <span className="opacity-70">{selectedIndex + 1}</span>}
+                            CLEAR
                           </button>
-                        )
-                      })}
+                        </span>
+                      )}
+                    </div>
+                    {/* The border outside the fade, so it stays whole. */}
+                    <div className="overflow-hidden rounded-lg border border-black/10 dark:border-white/10">
+                    <div ref={fadeWhenMoreBelow} className="fade-more max-h-[204px] overflow-y-auto overscroll-contain">
+                      <ul className="flex flex-col py-1">
+                        {editColorOptions.map((color) => {
+                          const selectedIndex = editColors.findIndex((c) => c.name === color.name)
+                          const isSelected = selectedIndex !== -1
+                          return (
+                            <li key={color.name}>
+                              <button
+                                type="button"
+                                onClick={() => toggleEditColor(color)}
+                                aria-pressed={isSelected}
+                                className={`flex h-9 w-full items-center gap-3 px-3 text-left transition-colors duration-150 ${
+                                  isSelected
+                                    ? "bg-black/[0.05] text-black dark:bg-white/[0.08] dark:text-white"
+                                    : "text-black/60 hover:bg-black/[0.03] hover:text-black dark:text-white/60 dark:hover:bg-white/[0.04] dark:hover:text-white"
+                                }`}
+                              >
+                                <span
+                                  aria-hidden
+                                  className="h-5 w-5 shrink-0 rounded-full border border-black/15 dark:border-white/20"
+                                  style={{ backgroundColor: color.hex }}
+                                />
+                                <span className="min-w-0 flex-1 truncate">{color.name}</span>
+                                {isSelected && (
+                                  <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-black px-1.5 tracking-normal text-white dark:bg-neutral-200 dark:text-black">
+                                    {selectedIndex + 1}
+                                  </span>
+                                )}
+                              </button>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </div>
                     </div>
                   </div>
 
@@ -1622,7 +1645,7 @@ function ItemDetailPageContent() {
                     <span className="mt-1 block truncate text-black/40 dark:text-white/40">
                       {(isFragrance(editCategory, editSubcategory)
                         ? [editItemValue]
-                        : [editMaterialHint, editSilhouetteHint, editItemValue, editCondition]
+                        : [editMaterialHint, editSilhouetteHint, editItemValue]
                       )
                         .map((value) => value.trim())
                         .filter(Boolean)
@@ -1678,31 +1701,6 @@ function ItemDetailPageContent() {
                       className={editField}
                     />
                   </label>
-
-                  {/* What shape it's in, for the analytics page's PIECE
-                      QUALITY. Pressing the chosen one again leaves it
-                      unsaid. A scent's bottle has no wear to speak of. */}
-                  {!isFragrance(editCategory, editSubcategory) && (
-                    <div className="flex items-center justify-between gap-3">
-                      <span id="condition-label">CONDITION</span>
-                      <div role="radiogroup" aria-labelledby="condition-label" className="flex gap-1.5">
-                        {(["NEW", "GOOD", "WORN"] as const).map((condition) => (
-                          <button
-                            key={condition}
-                            type="button"
-                            role="radio"
-                            aria-checked={editCondition === condition}
-                            onClick={() => setEditCondition(editCondition === condition ? "" : condition)}
-                            className={`rounded-full border px-3 py-1 transition-colors duration-150 ${
-                              editCondition === condition ? editPillOn : editPillOff
-                            }`}
-                          >
-                            {condition}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
               </details>
             </div>
