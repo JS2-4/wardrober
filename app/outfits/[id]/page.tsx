@@ -10,7 +10,7 @@ import { Id } from "@/convex/_generated/dataModel"
 import { Tips } from "@/components/Tips"
 import { TagPicker } from "../TagPicker"
 import { MOST_TAGS } from "@/convex/outfitTags"
-import { label, LoadingBar, PieceRow, ratingText, ScoreCards, StyleNotes, type Tab, TabBody, Tabs, Vibe, Viewer, WhenFor } from "../OutfitParts"
+import { label, LoadingBar, PieceRow, ratingText, ScoreCards, type Tab, TabBody, Tabs, Vibe, Viewer, WhenFor } from "../OutfitParts"
 import {
   AddIcon,
   CheckIcon,
@@ -25,8 +25,8 @@ import {
 import { ShareDialog } from "../ShareDialog"
 
 // An outfit's page. On a wide screen: the picture (its pieces laid out flat,
-// components/FlatLay.tsx) and its pieces on the left, and on the right its name, tags, when it's for, its pieces, style
-// notes and strengths, then its rating. On a phone: one column, the picture
+// components/FlatLay.tsx) and its pieces on the left, and on the right its name, tags, when it's for, its pieces and
+// the vibe it gives off, then its rating. On a phone: one column, the picture
 // on top, the rating with OVERVIEW / SUGGESTIONS / WHEN TO WEAR below, and
 // WORE IT TODAY held at the bottom. SHARE makes a link that shows it to
 // anyone (app/outfits/ShareDialog.tsx), the pencil changes its pieces in the
@@ -57,7 +57,7 @@ export default function OutfitDetailPage() {
   const [settingWorn, setSettingWorn] = useState(false)
   const [askedToAnalyze, setAskedToAnalyze] = useState(false)
   const [phoneTab, setPhoneTab] = useState<Tab>("overview")
-  const [wideTab, setWideTab] = useState<Tab>("weaknesses")
+  const [wideTab, setWideTab] = useState<Tab>("suggestions")
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [sharing, setSharing] = useState(false)
@@ -248,7 +248,7 @@ export default function OutfitDetailPage() {
             <WhenFor outfit={outfit} analyzing={analyzing} />
           </div>
 
-          {/* Its pieces, and what makes it work. */}
+          {/* Its pieces, and the vibe it gives off. */}
           <div className="hidden gap-10 lg:grid lg:max-w-[900px] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
             <div className="flex flex-col gap-3">
               <h2 className="text-[13px] tracking-[0.15em]">PIECES ({outfit.pieces.length})</h2>
@@ -260,20 +260,6 @@ export default function OutfitDetailPage() {
             </div>
             <div className="flex flex-col gap-8 border-l border-black/10 pl-10 dark:border-white/10">
               <Vibe outfit={outfit} wide />
-              <StyleNotes outfit={outfit} />
-              {outfit.strengths && outfit.strengths.length > 0 && (
-                <div className="flex flex-col gap-3">
-                  <h2 className="text-[13px] tracking-[0.15em]">STRENGTHS</h2>
-                  <ul className="flex flex-col gap-2.5">
-                    {outfit.strengths.map((strength, i) => (
-                      <li key={i} className="flex gap-3 text-[14px] leading-snug text-black/75 dark:text-white/75">
-                        <CheckIcon className="mt-0.5 h-4 w-4 shrink-0" />
-                        {strength}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
             </div>
           </div>
 
@@ -308,9 +294,8 @@ export default function OutfitDetailPage() {
 
             {outfit.analyzedAt ? (
               <>
-                {/* A phone has the vibe, the pieces, the strengths and the
-                    style notes here; a wide screen has them above, so its
-                    first tab is what's left. */}
+                {/* A phone has the vibe and the pieces here; a wide
+                    screen has them above, so its tabs are what's left. */}
                 <div className="lg:hidden">
                   <Tabs
                     tabs={[
@@ -326,7 +311,6 @@ export default function OutfitDetailPage() {
                 <div className="hidden lg:block">
                   <Tabs
                     tabs={[
-                      { key: "weaknesses", label: "WEAKNESSES" },
                       { key: "suggestions", label: "SUGGESTIONS" },
                       { key: "whenToWear", label: "WHEN TO WEAR" },
                     ]}

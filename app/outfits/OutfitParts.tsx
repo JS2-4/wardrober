@@ -3,7 +3,7 @@
 import { useRef, useState } from "react"
 import Link from "next/link"
 import { FlatLay } from "@/components/FlatLay"
-import { AddIcon, ChevronRightIcon, MinusIcon } from "@/components/icons"
+import { ChevronRightIcon } from "@/components/icons"
 import { pieceHref } from "../pieceHref"
 
 // The parts of an outfit's page that show it, shared by its own page
@@ -30,9 +30,6 @@ export type OutfitView = {
   kind?: string
   rating?: number
   scores?: { cohesion: number; silhouette: number; style: number }
-  scoreNotes?: { cohesion: string; silhouette: string; style: string }
-  strengths?: string[]
-  weaknesses?: string[]
   suggestions?: string[]
   whenToWear?: string
   vibe?: string
@@ -65,7 +62,7 @@ export function ratingText(rating: number): string {
   return rating.toFixed(1)
 }
 
-export type Tab = "overview" | "weaknesses" | "suggestions" | "whenToWear"
+export type Tab = "overview" | "suggestions" | "whenToWear"
 
 export const label = "text-[11px] tracking-[0.2em] text-black/50 dark:text-white/50"
 
@@ -268,22 +265,6 @@ export function PieceRow({ piece, linked = true, from }: { piece: PieceView; lin
 }
 
 
-// What its three scores say about it, as notes.
-export function StyleNotes({ outfit }: { outfit: OutfitView }) {
-  if (!outfit.scoreNotes) return null
-  return (
-    <div className="flex flex-col gap-3">
-      <h2 className="text-[13px] tracking-[0.15em]">STYLE NOTES</h2>
-      <ul className="flex list-disc flex-col gap-2.5 pl-5 text-[14px] leading-snug text-black/75 marker:text-black/40 dark:text-white/75 dark:marker:text-white/40">
-        {SCORES.map(({ key }) => (
-          <li key={key}>{outfit.scoreNotes![key]}</li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
-
 export function Tabs({
   tabs,
   active,
@@ -360,25 +341,9 @@ export function Vibe({ outfit, wide = false }: { outfit: OutfitView; wide?: bool
 // A tab's contents. `from`: the outfit's page, for its pieces' back buttons
 // (app/pieceHref.ts).
 export function TabBody({ tab, outfit, analyzing, from }: { tab: Tab; outfit: OutfitView; analyzing: boolean; from?: string }) {
-  const list = (title: string, items: string[] | undefined, mark: "plus" | "minus") =>
-    items && items.length > 0 ? (
-      <div className="flex flex-col gap-2.5">
-        <p className={label}>{title}</p>
-        <ul className="flex flex-col gap-2.5">
-          {items.map((item, i) => (
-            <li key={i} className="flex gap-3 text-[15px] leading-snug">
-              {mark === "plus" ? <AddIcon className="mt-0.5 h-4 w-4 shrink-0" /> : <MinusIcon className="mt-0.5 h-4 w-4 shrink-0" />}
-              {item}
-            </li>
-          ))}
-        </ul>
-      </div>
-    ) : null
-
   return (
     <div key={tab} className="animate-fade-in flex flex-col gap-6 pt-5">
-      {/* On a phone: the vibe it gives off, what's in it, then what works
-          and what doesn't, and the notes behind its scores. */}
+      {/* On a phone: the vibe it gives off, and what's in it. */}
       {tab === "overview" && (
         <>
           <Vibe outfit={outfit} />
@@ -390,13 +355,8 @@ export function TabBody({ tab, outfit, analyzing, from }: { tab: Tab; outfit: Ou
               ))}
             </ul>
           </div>
-          {list("STRENGTHS", outfit.strengths, "plus")}
-          <div className="border-t border-black/10 dark:border-white/10" />
-          {list("WEAKNESSES", outfit.weaknesses, "minus")}
-          <StyleNotes outfit={outfit} />
         </>
       )}
-      {tab === "weaknesses" && list("WEAKNESSES", outfit.weaknesses, "minus")}
       {tab === "suggestions" && (
         <ol className="flex flex-col gap-3 text-[15px] leading-snug">
           {outfit.suggestions?.map((suggestion, i) => (
