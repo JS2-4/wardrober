@@ -39,8 +39,8 @@ Built with Next.js, Convex and the Anthropic API.
   showing through), the hole is put back from the photo unless it's the
   backdrop's colour, and the edge gets the piece's colour rather than a
   backdrop fringe (`app/matte.ts`). AI checks the photo
-  against them, and asks "did you mean ...?" when it looks like something
-  else. ENHANCE PHOTOS turns the front photo, and the back one if there is
+  against them, and when it looks like something else, switches to that and
+  says so, with REVERT to put back what was picked. ENHANCE PHOTOS turns the front photo, and the back one if there is
   one, into the product photo a store would show of that side: clothes laid
   flat and squared up, shoes side on, bags and hats upright. The original is
   kept, to switch back to. A piece with a back photo can show its back first,

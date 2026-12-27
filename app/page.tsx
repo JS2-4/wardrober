@@ -94,16 +94,25 @@ function HomePageContent() {
   const [addDetailsOpen, setAddDetailsOpen] = useState(false)
   // AI's look at the front photo, checking the category picked for it (see
   // startCategoryCheck). `guess` is undefined while it looks, null when it
-  // couldn't say. `answered` once you've said yes or no to its suggestion,
-  // which isn't asked again for the same photo.
+  // couldn't say. `switchedFrom` is what the pill said before AI switched it
+  // to what it saw; `answered` once the alert saying so has had OK or
+  // REVERT, and a photo is only switched once.
   const [categoryCheck, setCategoryCheck] = useState<{
     file: File
     guess: { category: Category; subcategory: string } | null | undefined
+    switchedFrom?: { category: Category; subcategory: string }
     answered: boolean
   } | null>(null)
   const categoryCheckRun = useRef<Promise<{ category: Category; subcategory: string } | null> | null>(null)
-  // SAVE was pressed while the check still had to finish (the button says
-  // CHECKING…), or while its question was open; answering it then saves.
+  // What the form says now, for the check when it comes back: the photo it's
+  // still for, and the pill it may switch.
+  const addFormNow = useRef<{ file: File | null; category: Category; subcategory: string }>({
+    file: null,
+    category: "SHIRTS",
+    subcategory: "",
+  })
+  // ADD ITEM was pressed while the check still had to finish (the button
+  // says CHECKING…), or while its alert was open; OK or REVERT then saves.
   const [checkingBeforeSave, setCheckingBeforeSave] = useState(false)
   const [saveAfterAnswer, setSaveAfterAnswer] = useState(false)
   // IS THIS ...? for a fragrance saved without a name (see continueSave):
@@ -195,7 +204,7 @@ function HomePageContent() {
 
   // Lets ESC close whichever overlay is on top: the Add Item modal's type
   // picker first, then the modal itself, then the SORT BY dropdown. (The
-  // DID YOU MEAN question handles ESC itself, as a no.)
+  // SWITCHED TO alert handles ESC itself, as an OK.)
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape" || e.defaultPrevented) return
@@ -557,9 +566,13 @@ function HomePageContent() {
   // As soon as a front photo is picked, AI looks at a small copy of it
   // (checkCategory in convex/analyze.ts). When what it sees isn't the
   // category and type in the pill — a jacket set to go under HOODIES, say —
-  // the form asks DID YOU MEAN ...? (the dialog after the modal below): yes
-  // switches the pill to it, no keeps your pick. The piece goes where you say
-  // either way, and one photo is only asked about once.
+  // the pill switches to what it saw, and an alert says so (after the modal
+  // below): OK keeps the switch, REVERT puts back what it said. One photo is
+  // only switched once.
+  useEffect(() => {
+    addFormNow.current = { file: frontImageFile, category: newItemCategory, subcategory: newItemSubcategory }
+  })
+
   function startCategoryCheck(file: File) {
     setCategoryCheck({ file, guess: undefined, answered: false })
     const run = (async () => {
@@ -576,42 +589,48 @@ function HomePageContent() {
       }
     })()
     categoryCheckRun.current = run
-    void run.then((guess) =>
-      setCategoryCheck((current) => (current && current.file === file ? { ...current, guess } : current))
-    )
+    void run.then((guess) => {
+      // A photo changed since, or taken out, has its own check.
+      if (addFormNow.current.file !== file) return
+      const pill = { category: addFormNow.current.category, subcategory: addFormNow.current.subcategory }
+      const switches = guess !== null && disagreesWith(guess, pill)
+      if (switches) {
+        setNewItemCategory(guess.category)
+        setNewItemSubcategory(guess.subcategory)
+      }
+      setCategoryCheck((current) =>
+        current && current.file === file ? { ...current, guess, ...(switches ? { switchedFrom: pill } : {}) } : current
+      )
+    })
   }
 
   // Whether what AI saw isn't what the pill says: another category, or
   // another type in the same one. AI answering OTHER means none of the types
-  // fit, which says nothing against the one picked, so that isn't asked about.
-  const disagreesWithPill = (guess: { category: Category; subcategory: string }) =>
-    guess.category !== newItemCategory ||
-    (guess.subcategory !== newItemSubcategory && guess.subcategory !== "OTHER")
+  // fit, which says nothing against the one picked, so that doesn't switch.
+  const disagreesWith = (
+    guess: { category: Category; subcategory: string },
+    pill: { category: Category; subcategory: string }
+  ) => guess.category !== pill.category || (guess.subcategory !== pill.subcategory && guess.subcategory !== "OTHER")
 
-  // AI's suggestion for the photo in the form, while it disagrees with the
-  // pill and hasn't been answered.
-  const categorySuggestion =
-    categoryCheck &&
-    categoryCheck.file === frontImageFile &&
-    categoryCheck.guess &&
-    !categoryCheck.answered &&
-    disagreesWithPill(categoryCheck.guess)
-      ? categoryCheck.guess
+  // The switch AI made for the photo in the form, until its alert has had
+  // OK or REVERT.
+  const categorySwitch =
+    categoryCheck && categoryCheck.file === frontImageFile && categoryCheck.switchedFrom && !categoryCheck.answered
+      ? { from: categoryCheck.switchedFrom, to: { category: newItemCategory, subcategory: newItemSubcategory } }
       : null
 
-  // What the question offers and what no keeps: the categories when those
-  // differ, otherwise the types ("DID YOU MEAN JACKETS?").
-  const suggestionWords = categorySuggestion
-    ? categorySuggestion.category === newItemCategory
-      ? { offer: categorySuggestion.subcategory, keep: newItemSubcategory }
-      : { offer: categoryDisplayName(categorySuggestion.category), keep: categoryDisplayName(newItemCategory) }
+  // What REVERT puts back, in a word: the category when that changed,
+  // otherwise the type (REVERT TO HOODIES).
+  const revertWord = categorySwitch
+    ? categorySwitch.from.category === categorySwitch.to.category
+      ? categorySwitch.from.subcategory
+      : categoryDisplayName(categorySwitch.from.category)
     : null
 
-  function answerCategorySuggestion(accept: boolean) {
-    if (!categorySuggestion) return
-    const category = accept ? categorySuggestion.category : newItemCategory
-    const subcategory = accept ? categorySuggestion.subcategory : newItemSubcategory
-    if (accept) {
+  function answerCategorySwitch(revert: boolean) {
+    if (!categorySwitch) return
+    const { category, subcategory } = revert ? categorySwitch.from : categorySwitch.to
+    if (revert) {
       setNewItemCategory(category)
       setNewItemSubcategory(subcategory)
     }
@@ -649,8 +668,8 @@ function HomePageContent() {
     if (isSubmitting || checkingBeforeSave) return
     let guess = categoryCheck && categoryCheck.file === frontImageFile ? categoryCheck.guess : null
     // A check still under way for this photo gets a few seconds to finish
-    // (the button says CHECKING…), so its question comes before the piece
-    // is filed rather than after.
+    // (the button says CHECKING…), so its switch comes before the piece is
+    // filed rather than after.
     if (guess === undefined && categoryCheckRun.current) {
       setCheckingBeforeSave(true)
       guess = await Promise.race([
@@ -659,8 +678,10 @@ function HomePageContent() {
       ])
       setCheckingBeforeSave(false)
     }
-    if (guess && !categoryCheck?.answered && disagreesWithPill(guess)) {
-      // The question shows (categorySuggestion), and answering it saves.
+    // Switched, by the check that just finished or one before: its alert
+    // shows (categorySwitch), and OK or REVERT saves.
+    const pill = { category: newItemCategory, subcategory: newItemSubcategory }
+    if ((guess && !categoryCheck?.switchedFrom && disagreesWith(guess, pill)) || categorySwitch) {
       setSaveAfterAnswer(true)
       return
     }
@@ -702,7 +723,7 @@ function HomePageContent() {
   }
 
   // Files the piece under the category and type given, which are the pill's
-  // unless the DID YOU MEAN question has just changed them.
+  // unless the SWITCHED TO alert has just put them back.
   async function saveItem(categoryForUpload: Category, subcategoryForUpload: string, nameGiven?: string | null) {
     setIsSubmitting(true)
 
@@ -1710,12 +1731,12 @@ function HomePageContent() {
         </form>
       </div>
 
-      {/* DID YOU MEAN ...?, over the Add Item modal, when AI sees a different
-          category or type in the front photo than the pill says (see
-          startCategoryCheck). It has to be answered: yes moves the pill to
-          what AI saw, no keeps it, and ESC is a no. Clicking around it does
-          nothing, so the form can't be saved past it by accident. */}
-      {showAddForm && categorySuggestion && suggestionWords && (
+      {/* SWITCHED TO ..., over the Add Item modal, when AI saw a different
+          category or type in the front photo than the pill said, and switched
+          it (see startCategoryCheck). OK keeps the switch, and so does ESC;
+          REVERT puts back what it said. Clicking around it does nothing, so
+          the form can't be saved past it by accident. */}
+      {showAddForm && categorySwitch && revertWord && (
         <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
           <div
             role="alertdialog"
@@ -1725,39 +1746,39 @@ function HomePageContent() {
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 e.preventDefault()
-                answerCategorySuggestion(false)
+                answerCategorySwitch(false)
               }
             }}
             className="flex w-[360px] max-w-full flex-col gap-5 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
           >
             <div className="flex flex-col gap-2">
               <h3 id="category-check-title" className="text-xs tracking-widest">
-                DID YOU MEAN {suggestionWords.offer}?
+                SWITCHED TO {categoryDisplayName(categorySwitch.to.category)} / {categorySwitch.to.subcategory}
               </h3>
               <p
                 id="category-check-detail"
                 className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
               >
-                THE PHOTO LOOKS LIKE {categoryDisplayName(categorySuggestion.category)} ·{" "}
-                {categorySuggestion.subcategory}, BUT IT&apos;S SET TO GO UNDER{" "}
-                {categoryDisplayName(newItemCategory)} · {newItemSubcategory}.
+                THE PHOTO LOOKS LIKE {categoryDisplayName(categorySwitch.to.category)} · {categorySwitch.to.subcategory},
+                SO IT&apos;S GOING THERE INSTEAD OF {categoryDisplayName(categorySwitch.from.category)} ·{" "}
+                {categorySwitch.from.subcategory}.
               </p>
             </div>
             <div className="flex gap-3">
               <button
                 type="button"
                 autoFocus
-                onClick={() => answerCategorySuggestion(true)}
+                onClick={() => answerCategorySwitch(false)}
                 className="flex-1 rounded-lg bg-black py-2 text-xs tracking-widest text-white dark:bg-neutral-200 dark:text-black"
               >
-                YES, {suggestionWords.offer}
+                OK
               </button>
               <button
                 type="button"
-                onClick={() => answerCategorySuggestion(false)}
+                onClick={() => answerCategorySwitch(true)}
                 className="flex-1 rounded-lg border border-black/10 py-2 text-xs tracking-widest dark:border-white/10"
               >
-                NO, KEEP {suggestionWords.keep}
+                REVERT TO {revertWord}
               </button>
             </div>
           </div>
@@ -1906,7 +1927,7 @@ function HomePageContent() {
 
       {/* Delete-item confirmation, triggered by the delete button on a
           grid tile. The same dialog as the item detail page's, both in the
-          DID YOU MEAN dialog's rounded style. */}
+          SWITCHED TO alert's rounded style. */}
       {itemPendingDelete && (
         <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
           <div

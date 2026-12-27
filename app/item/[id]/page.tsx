@@ -1725,7 +1725,7 @@ function ItemDetailPageContent() {
         </form>
       </div>
 
-      {/* Delete confirmation, in the closet's DID YOU MEAN dialog's style. */}
+      {/* Delete confirmation, in the closet's SWITCHED TO alert's style. */}
       {showDeleteConfirm && item && (
         <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
           <div
