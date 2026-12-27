@@ -414,12 +414,12 @@ function SettingsModal({
         </Link>
 
         <div className="flex items-center justify-between">
-          {/* Dark is the default, so the switch is for light: off (left)
-              is dark. */}
-          <span id="light-mode-label" className={settingName}>
-            LIGHT MODE
+          {/* Light is the default, so the switch is for dark: off (left)
+              is light. */}
+          <span id="dark-mode-label" className={settingName}>
+            DARK MODE
           </span>
-          <SettingSwitch checked={!darkMode} onChange={() => toggleDarkMode()} labelledBy="light-mode-label" />
+          <SettingSwitch checked={darkMode} onChange={() => toggleDarkMode()} labelledBy="dark-mode-label" />
         </div>
 
         {/* The closet grouped by type (contexts/typeHeadings.ts). */}

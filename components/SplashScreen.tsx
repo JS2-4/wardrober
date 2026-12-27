@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react"
 
 // The screen the app opens on: the Wardrober app icon, black with its white
 // hanger, as it is on a home screen, alone in the middle of the page's own
-// colour (white in LIGHT MODE, near-black otherwise), like a phone app's
+// colour (white, or near-black in DARK MODE), like a phone app's
 // launch screen. It's in the root layout (app/layout.tsx), so it's there in
 // the very first paint, before any script has run, and it isn't drawn again
 // when moving between pages, which keep the layout.

@@ -34,22 +34,22 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // suppressHydrationWarning because the script below changes this very
-    // element before React hydrates it: "dark" off the class. Without it,
-    // every load with LIGHT MODE on reports a hydration mismatch (the "1
+    // element before React hydrates it: "dark" onto the class. Without it,
+    // every load with DARK MODE on reports a hydration mismatch (the "1
     // Issue" in the dev overlay). It covers this element's own attributes
     // only, nothing inside it.
     <html
       lang="en"
       suppressHydrationWarning
-      // Dark unless LIGHT MODE is on: dark is the default, so the page is
-      // served dark and the script below only takes it away.
-      className={`dark ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      // Light unless DARK MODE is on: light is the default, so the page is
+      // served light and the script below only adds dark.
+      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
-        {/* Runs before first paint, which is the entire point — LIGHT MODE
+        {/* Runs before first paint, which is the entire point — DARK MODE
             lives in localStorage, and localStorage can't be read on the
-            server. Without this the first paint would be dark and then
-            visibly snap to light once React hydrated. Applying it to <html>
+            server. Without this the first paint would be light and then
+            visibly snap to dark once React hydrated. Applying it to <html>
             here means the very first frame is already correct, and the
             provider's effect only catches React's state up to what the DOM is
             already showing. */}
@@ -57,8 +57,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{
             __html: `
               try {
-                if (localStorage.getItem("darkMode") === "false") {
-                  document.documentElement.classList.remove("dark");
+                if (localStorage.getItem("darkMode") === "true") {
+                  document.documentElement.classList.add("dark");
                 }
               } catch (e) {}
               try {
