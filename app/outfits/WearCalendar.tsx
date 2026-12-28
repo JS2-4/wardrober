@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { useHydrated } from "@/contexts/storedSetting"
+import { storedSetting, useHydrated } from "@/contexts/storedSetting"
 import { ConvexError } from "convex/values"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
@@ -14,7 +14,8 @@ import { AddIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } fro
 import { smallJpeg } from "../photoPipeline"
 
 // CALENDAR on the outfits page: a month of the days you wore an outfit, each
-// with the outfit laid flat, or the selfie you took of it. A day tapped
+// with the outfit laid flat, or, switched to SELFIES, the selfie you took of
+// it (a day without one still shows its outfit). A day tapped
 // opens it: what you wore, a fit selfie on each (taken or from your photos;
 // only this closet sees it), and the outfits to add, for today or a day
 // before. The days are kept in convex/wears.ts.
@@ -31,6 +32,11 @@ export type CalendarOutfit = {
   createdAt: number
   pieces: FlatLayInput[]
 }
+
+// What the days show. Kept in this browser.
+const SHOWS = ["OUTFITS", "SELFIES"] as const
+type Shows = (typeof SHOWS)[number]
+const useShows = storedSetting<Shows>("calendarShows", "OUTFITS", (stored) => (stored === "SELFIES" ? "SELFIES" : "OUTFITS"))
 
 const SELFIE_SIDE = 1600
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
@@ -61,6 +67,7 @@ const errorText = (error: unknown, fallback: string) =>
 export function WearCalendar({ outfits }: { outfits: CalendarOutfit[] }) {
   const now = new Date()
   const today = dayOf(now)
+  const [shows, setShows] = useShows()
   const [month, setMonth] = useState({ year: now.getFullYear(), month: now.getMonth() })
   const [openDay, setOpenDay] = useState<string | null>(null)
   // The last day opened, kept while its sheet slides away.
@@ -120,6 +127,28 @@ export function WearCalendar({ outfits }: { outfits: CalendarOutfit[] }) {
         </button>
       </div>
 
+      <div
+        role="group"
+        aria-label="What each day shows"
+        className="flex w-52 gap-0.5 self-center rounded-lg border border-black/10 p-0.5 dark:border-white/10"
+      >
+        {SHOWS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={shows === option}
+            onClick={() => setShows(option)}
+            className={`flex-1 rounded-md py-2 text-[10px] tracking-widest transition-colors duration-200 ${
+              shows === option
+                ? "bg-black text-white dark:bg-neutral-200 dark:text-black"
+                : "text-black/50 hover:text-black dark:text-white/50 dark:hover:text-white"
+            }`}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+
       <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
         {WEEKDAYS.map((weekday, i) => (
           <span key={i} aria-hidden className="text-center text-[10px] tracking-[0.2em] text-black/40 dark:text-white/40">
@@ -133,7 +162,7 @@ export function WearCalendar({ outfits }: { outfits: CalendarOutfit[] }) {
           const day = dayOf(new Date(month.year, month.month, i + 1))
           const worn = onThis(day)
           const future = day > today
-          const selfie = worn.find((wear) => wear.selfieUrl)?.selfieUrl
+          const selfie = shows === "SELFIES" ? worn.find((wear) => wear.selfieUrl)?.selfieUrl : null
           const outfit = worn[0] ? byId.get(worn[0].outfitId) : undefined
           const names = worn.map((wear) => byId.get(wear.outfitId)?.name ?? "an outfit").join(", ")
           return (
