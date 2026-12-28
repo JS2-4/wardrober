@@ -9,6 +9,8 @@ import { storedSetting } from "@/contexts/storedSetting"
 import { useSplashGone } from "./SplashScreen"
 import { PhoneQr, useOnComputer } from "./PhoneQr"
 import { BackupControls } from "./BackupControls"
+import { SignInButtons } from "./SignInButtons"
+import { SERVICES } from "@/contexts/account"
 
 // DEMO MODE. A new device starts with a copy of the sample closet, real
 // pieces and outfits marked as examples (convex/sample.ts, convex/examples.ts),
@@ -21,7 +23,8 @@ import { BackupControls } from "./BackupControls"
 // LOG BACK IN is for someone who already has a closet, on a device that's
 // new to them: its recovery code (SETTINGS → RECOVERY CODE where they use it)
 // opens it here, as USE ANOTHER CODE in SETTINGS does, or a backup they
-// exported puts it in place of the demo, as IMPORT there does.
+// exported puts it in place of the demo, as IMPORT there does. Or signing in
+// does, to the account it's on (contexts/account.ts), once a service is on.
 //
 // Once per visit, like the splash. A closet with pieces of its own isn't in
 // demo mode, so it's never asked; nor is one that loads the sample later in
@@ -71,6 +74,16 @@ function usePhase(): Phase {
 // instructions (components/InstallPrompt.tsx).
 export function useDemoPromptDone(): boolean {
   return usePhase() === "done"
+}
+
+function OrLine() {
+  return (
+    <div aria-hidden className="flex items-center gap-3 text-[10px] tracking-widest text-black/40 dark:text-white/40">
+      <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+      OR
+      <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+    </div>
+  )
 }
 
 export function DemoModePrompt() {
@@ -169,10 +182,17 @@ export function DemoModePrompt() {
               LOG BACK IN
             </h2>
             <p id="log-back-in-detail" className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
-              OPEN YOUR CLOSET HERE WITH ITS RECOVERY CODE, FROM SETTINGS → RECOVERY CODE WHERE YOU USE IT,
-              OR BRING IT BACK FROM A BACKUP YOU EXPORTED.
+              {SERVICES.length > 0
+                ? "SIGN IN TO THE ACCOUNT YOUR CLOSET IS ON, OR OPEN IT WITH ITS RECOVERY CODE, FROM SETTINGS → RECOVERY CODE WHERE YOU USE IT, OR FROM A BACKUP YOU EXPORTED."
+                : "OPEN YOUR CLOSET HERE WITH ITS RECOVERY CODE, FROM SETTINGS → RECOVERY CODE WHERE YOU USE IT, OR BRING IT BACK FROM A BACKUP YOU EXPORTED."}
             </p>
           </div>
+          {SERVICES.length > 0 && (
+            <>
+              <SignInButtons className="min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black" />
+              <OrLine />
+            </>
+          )}
           <form onSubmit={openCloset} className="flex flex-col gap-2">
             <input
               aria-label="Recovery code"
@@ -185,7 +205,7 @@ export function DemoModePrompt() {
               autoCapitalize="characters"
               autoComplete="off"
               spellCheck={false}
-              autoFocus
+              autoFocus={SERVICES.length === 0}
               className={field}
             />
             {codeError && (
@@ -196,16 +216,16 @@ export function DemoModePrompt() {
             <button
               type="submit"
               disabled={!code.trim()}
-              className="min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
+              className={
+                SERVICES.length > 0
+                  ? "min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 disabled:opacity-40 dark:border-white/10 dark:hover:border-white/30"
+                  : "min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
+              }
             >
               OPEN MY CLOSET
             </button>
           </form>
-          <div aria-hidden className="flex items-center gap-3 text-[10px] tracking-widest text-black/40 dark:text-white/40">
-            <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
-            OR
-            <span className="h-px flex-1 bg-black/10 dark:bg-white/10" />
-          </div>
+          <OrLine />
           <BackupControls open restoreOnly onRestored={restored} />
           <button
             type="button"

@@ -7,6 +7,7 @@ import { PendingUploadsProvider } from "./PendingUploadsContext";
 import { SplashScreen } from "@/components/SplashScreen";
 import { DemoModePrompt } from "@/components/DemoModePrompt";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { AccountSync } from "@/components/AccountSync";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -93,6 +94,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {/* Then, on a phone in its browser, how to add it to the home
                 screen. */}
             <InstallPrompt />
+            {/* Signing in with Google or Apple: what it comes to. */}
+            <AccountSync />
           </ThemeProvider>
         </ConvexClientProvider>
       </body>

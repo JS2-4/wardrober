@@ -8,12 +8,15 @@
  * @module
  */
 
+import type * as accounts from "../accounts.js";
 import type * as ai from "../ai.js";
 import type * as aiBudget from "../aiBudget.js";
 import type * as analyze from "../analyze.js";
 import type * as analyzeOutfit from "../analyzeOutfit.js";
+import type * as auth from "../auth.js";
 import type * as backup from "../backup.js";
 import type * as claudeFailure from "../claudeFailure.js";
+import type * as clip from "../clip.js";
 import type * as collections from "../collections.js";
 import type * as demoNumbers from "../demoNumbers.js";
 import type * as device from "../device.js";
@@ -32,6 +35,7 @@ import type * as pieceShare from "../pieceShare.js";
 import type * as pieceTags from "../pieceTags.js";
 import type * as rateWardrobe from "../rateWardrobe.js";
 import type * as sample from "../sample.js";
+import type * as signInServices from "../signInServices.js";
 import type * as sizing from "../sizing.js";
 import type * as sizingRead from "../sizingRead.js";
 import type * as tone from "../tone.js";
@@ -46,12 +50,15 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accounts: typeof accounts;
   ai: typeof ai;
   aiBudget: typeof aiBudget;
   analyze: typeof analyze;
   analyzeOutfit: typeof analyzeOutfit;
+  auth: typeof auth;
   backup: typeof backup;
   claudeFailure: typeof claudeFailure;
+  clip: typeof clip;
   collections: typeof collections;
   demoNumbers: typeof demoNumbers;
   device: typeof device;
@@ -70,6 +77,7 @@ declare const fullApi: ApiFromModules<{
   pieceTags: typeof pieceTags;
   rateWardrobe: typeof rateWardrobe;
   sample: typeof sample;
+  signInServices: typeof signInServices;
   sizing: typeof sizing;
   sizingRead: typeof sizingRead;
   tone: typeof tone;
@@ -104,4 +112,8 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
+  authGoogle: import("@convex-dev/auth/components/google/_generated/component.js").ComponentApi<"authGoogle">;
+  authApple: import("@convex-dev/auth/components/apple/_generated/component.js").ComponentApi<"authApple">;
+};

@@ -123,6 +123,7 @@ Built with Next.js, Convex and the Anthropic API.
 |---|---|
 | Frontend | Next.js (App Router), React, TypeScript, Tailwind CSS |
 | Backend | Convex — schema, queries, mutations, actions, file storage |
+| Sign-in (optional) | Google or Apple, through Convex Auth |
 | AI | Anthropic API (Claude), with server-side web search for grounding |
 | Images | `@imgly/background-removal` in a Web Worker |
 | Photo clean-up (ENHANCE PHOTOS) | Google Nano Banana 3 on the Gemini API, optional, about 3.4¢ a photo |
@@ -222,16 +223,20 @@ npx convex env set CLOUDFLARE_API_TOKEN <token with Workers AI permission>
 
 ### Closets, devices and AI
 
-There's no sign-in. Each browser makes up a long random key the first time it
-opens the app and sends it with every call, and the server only ever shows a
+Nobody has to sign in. Each browser makes up a long random key the first time
+it opens the app and sends it with every call, and the server only ever shows a
 browser the closet that goes with its key (`convex/device.ts`). So everyone
 who opens the site gets a closet of their own, and nobody can reach anyone
-else's.
+else's. Signing in, once it's set up (below), is another way to be given the
+key.
 
 - **Recovery code.** SETTINGS shows the key as a recovery code. Typed into any
   browser, it opens the same closet: that's how a browser whose data was
   cleared gets its closet back, and how two devices can share one. Keep it
-  private, since it's the key to the closet.
+  private, since it's the key to the closet. If it gets out, NEW CODE beside it
+  moves the closet to a new one and the old one opens nothing
+  (`changeKey` in `convex/accounts.ts`). If it's one of yours in
+  `AI_OWNER_CODES` (below), set that again with the new one.
 - **AI.** Analysis, outfit scores and pictures, size-chart reading and photo
   clean-up are on for everyone, and run on your Anthropic, Google and
   Cloudflare accounts, so they're rationed by the day (`convex/aiBudget.ts`): each
@@ -270,6 +275,62 @@ else's.
 
 `localhost` and the deployed site are different browsers as far as this goes:
 use the recovery code to open the same closet on both.
+
+### Sign-in
+
+CONTINUE WITH GOOGLE, or Apple, puts the closet on an account that opens it on
+any device. It's off until a service's keys are set, and then nothing about it
+shows. Google's is free; Apple's needs a paid Apple Developer membership.
+
+To turn Google on:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients),
+   make a project if there isn't one, fill in the app's name and your email
+   under Branding, and under Audience choose External and publish the app (in
+   testing, only people you list can sign in).
+2. Under Clients, create a client of type **Web application**, with one
+   authorized redirect URI: the address `npx convex env get CONVEX_SITE_URL`
+   gives, followed by `/oauth/google/callback`.
+3. Give Convex the client's ID and secret:
+
+   ```bash
+   npx convex env set AUTH_GOOGLE_CLIENT_ID <client ID>
+   npx convex env set AUTH_GOOGLE_CLIENT_SECRET <client secret>
+   ```
+
+4. In `convex/signInServices.ts`, change `google: false` to `google: true`. If
+   the site isn't at the address in `SITE_ORIGINS` there, change that too.
+5. Push both halves: `npx convex dev`, then the site.
+
+Apple is the same with `apple: true` and four keys, from a Services ID and a
+Sign in with Apple key: `AUTH_APPLE_CLIENT_ID` (the Services ID),
+`AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID`, and
+`npx convex env set AUTH_APPLE_PRIVATE_KEY < AuthKey_XXXXXXXXXX.p8`. Its return
+address ends `/oauth/apple/callback`.
+
+Sessions and the exchange with Google and Apple are
+[Convex Auth](https://docs.convex.dev/auth/convex-auth)'s (`convex/auth.ts`);
+what an account means to a closet is `convex/accounts.ts`. There are no
+passwords. An account's name and picture aren't kept, and of its email address
+only enough to tell one account from another ("jo••••@gmail.com").
+
+### Security
+
+What keeps one closet from another, besides the key:
+
+- A closet on an account can only have its code changed by someone signed in to
+  that account, so a leaked code can't be used to lock its owner out.
+- Every photo belongs to the closet that uploaded it (`convex/files.ts`), so
+  nobody can put someone else's on a piece of their own, or delete it.
+- Text is kept to a length (`convex/clip.ts`), since it's sent to AI on your
+  account and shown on shared pages.
+- Pages may only load from and talk to the site and its Convex deployment, and
+  can't be shown inside another site (`next.config.ts`).
+
+Photos have long random addresses rather than a lock: anyone given a photo's
+own address can open it, and STOP SHARING ends the page, not a photo address
+someone has already copied. `npm audit` says when a package needs updating for
+a security fix, and Next.js's are worth taking promptly.
 
 ### Background-removal model
 
@@ -311,7 +372,8 @@ npm test
 The Convex functions are tested against
 [convex-test](https://docs.convex.dev/testing/convex-test)'s in-memory
 backend (`tests/`), with Anthropic, Google and Cloudflare answered by fakes:
-separate closets per device, backup and restore, the outfit builder's
+separate closets per device, signing in and changing a closet's code, whose
+each photo is, backup and restore, the outfit builder's
 rules, outfit ratings and pictures (down to the images sent), the photo
 clean-up's prompts, the daily AI allowance, the sample closet and its example pieces,
 fragrance naming, and the
@@ -320,6 +382,6 @@ the type checks and lint (`.github/workflows/ci.yml`).
 
 ## Status
 
-A personal project, still in progress. There are no accounts: a closet belongs
-to the browser that made it, and moves between devices with its recovery code
-or a backup.
+A personal project, still in progress. A closet belongs to the browser that
+made it, and moves between devices with its recovery code or a backup, or by
+signing in once that's set up.

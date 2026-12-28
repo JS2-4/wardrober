@@ -4,6 +4,8 @@ import type { WithoutSystemFields } from "convex/server"
 import type { Doc } from "./_generated/dataModel"
 import { GARMENT_TYPES, assessFit } from "./fitMath"
 import { checkRoom, ownerOf, owns } from "./device"
+import { claimUploads, deleteFiles } from "./files"
+import { clipped, LONGEST } from "./clip"
 
 // The action that reads a chart image lives in convex/sizingRead.ts, not here.
 // It has to, and the reason is worth knowing: calling Claude means
@@ -154,12 +156,14 @@ export const createChart = mutation({
     }
     const owner = ownerOf(args.device)
     await checkRoom(ctx, "sizeCharts", owner)
+    // Only a picture just uploaded, that nothing else has (convex/files.ts).
+    await claimUploads(ctx, owner, [args.imageId])
     return await ctx.db.insert("sizeCharts", {
       owner,
       garmentType: args.garmentType,
       imageId: args.imageId,
-      label: args.label,
-      brand: args.brand,
+      label: clipped(args.label, LONGEST.hint),
+      brand: clipped(args.brand, LONGEST.brand),
       createdAt: Date.now(),
     })
   },
@@ -195,8 +199,8 @@ export const updateChart = mutation({
       }
       patch.measurementBasis = args.measurementBasis
     }
-    if (args.label !== undefined) patch.label = args.label === null ? undefined : args.label
-    if (args.brand !== undefined) patch.brand = args.brand === null ? undefined : args.brand
+    if (args.label !== undefined) patch.label = args.label === null ? undefined : clipped(args.label, LONGEST.hint)
+    if (args.brand !== undefined) patch.brand = args.brand === null ? undefined : clipped(args.brand, LONGEST.brand)
     if (Object.keys(patch).length === 0) return
     if (!owns(await ctx.db.get(args.id), ownerOf(args.device))) return
     await ctx.db.patch(args.id, patch)
@@ -222,7 +226,7 @@ export const deleteChart = mutation({
     // The blob goes with the row. Convex storage isn't reference-counted, so
     // deleting only the document would leave the image behind forever with
     // nothing pointing at it.
-    await ctx.storage.delete(chart.imageId)
+    await deleteFiles(ctx, [chart.imageId])
     await ctx.db.delete(args.id)
   },
 })

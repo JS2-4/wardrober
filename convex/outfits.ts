@@ -233,6 +233,10 @@ const SLOT_CATEGORIES = {
   jacketId: "OUTERWEAR",
 } as const
 
+// More than anyone wears. Each piece's photo goes to AI with the outfit's
+// rating, so without a limit one outfit could send a whole closet.
+export const MOST_ACCESSORIES = 20
+
 // The pieces an outfit is made of, as the builder sends them.
 const pieceArgs = {
   shirtId: v.optional(v.id("items")),
@@ -258,6 +262,9 @@ async function checkPieces(ctx: QueryCtx, owner: string, args: Pieces): Promise<
   // anything that asks anyway.
   if (!args.shirtId || !args.pantsId || !args.shoesId) {
     throw new ConvexError("Pick a shirt, pants and footwear first")
+  }
+  if (args.accessoryIds.length > MOST_ACCESSORIES) {
+    throw new ConvexError(`An outfit can have up to ${MOST_ACCESSORIES} accessories`)
   }
   const wanted: { id: Id<"items">; category: string }[] = []
   for (const [field, category] of Object.entries(SLOT_CATEGORIES)) {

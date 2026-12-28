@@ -2,7 +2,7 @@ import { mutation, query, type MutationCtx } from "./_generated/server"
 import type { Doc, Id } from "./_generated/dataModel"
 import { ConvexError, v } from "convex/values"
 import { ownerOf, owns } from "./device"
-import { deleteFiles } from "./files"
+import { claimUploads, deleteFiles, freshUpload } from "./files"
 import { pieceIdsOf } from "./outfits"
 
 // THE CALENDAR on the outfits page: the days each outfit was worn, kept in
@@ -32,9 +32,9 @@ const FIRST_DAY = "2000-01-01"
 // JPEG well under it), and at most this many a day from one device.
 export const SELFIE_BYTES = 4 * 1024 * 1024
 export const SELFIES_A_DAY = 20
-// And one uploaded in the last this-many ms. A stored file's id is in its
-// address, which a shared outfit's page shows for its photos, so an older
-// id could be someone else's photo; taking a selfie off deletes its file.
+// And one uploaded in the last this-many ms, that no closet has yet
+// (convex/files.ts), so it can't be someone else's photo: taking a selfie off
+// deletes its file.
 export const SELFIE_FRESH_MS = 15 * 60 * 1000
 
 const HOUR = 60 * 60 * 1000
@@ -250,7 +250,7 @@ export const setWearSelfie = mutation({
       .query("wears")
       .withIndex("by_outfit", (q) => q.eq("outfitId", outfit._id).eq("day", args.day))
       .first()
-    const file = args.selfie ? await ctx.db.system.get("_storage", args.selfie) : null
+    const file = args.selfie ? await freshUpload(ctx, args.selfie) : null
     const fresh = file !== null && Date.now() - file._creationTime <= SELFIE_FRESH_MS
     const refuse = async (message: string): Promise<string> => {
       if (fresh && args.selfie) await deleteFiles(ctx, [args.selfie])
@@ -270,6 +270,7 @@ export const setWearSelfie = mutation({
       if ((used?.count ?? 0) >= SELFIES_A_DAY) return await refuse(`This device can add up to ${SELFIES_A_DAY} selfies a day`)
       if (used) await ctx.db.patch("aiUse", used._id, { count: used.count + 1 })
       else await ctx.db.insert("aiUse", { day: today, owner, kind: "selfie", count: 1 })
+      await claimUploads(ctx, owner, [args.selfie])
     }
     if (wear.selfieId && wear.selfieId !== args.selfie) await deleteFiles(ctx, [wear.selfieId])
     await ctx.db.patch("wears", wear._id, { selfieId: args.selfie ?? undefined })

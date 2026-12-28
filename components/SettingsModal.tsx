@@ -1,16 +1,19 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { useMutation } from "convex/react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
 import { useTheme } from "@/contexts/ThemeContext"
 import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { formatRecoveryCode, parseRecoveryCode, switchDevice, useDevice, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { SERVICES, serviceName, useAccount, useChangeKey, useEndSession, useSignOut } from "@/contexts/account"
 import { api } from "@/convex/_generated/api"
 import { useTipsSeen, useTutorials } from "./Tips"
 import { BackupControls } from "./BackupControls"
 import { PhoneQr, useOnComputer } from "./PhoneQr"
+import { SignInButtons } from "./SignInButtons"
 
 // The looks of the app's other dialogs (DELETE OUTFIT, NEW COLLECTION, ADD
 // SIZE CHART…), so SETTINGS reads as one of them: rounded buttons, the same
@@ -32,8 +35,15 @@ const note = "text-[10px] leading-relaxed tracking-widest text-black/50 dark:tex
 // browser, it opens this same closet: that's how a cleared browser gets its
 // closet back, and how two of your devices can share one. Named by the
 // switch above it (KeepingSection), so it has no heading of its own.
+//
+// NEW CODE moves the closet to another (convex/accounts.ts changeKey), for
+// when this one's got out: whatever else was using it loses the closet.
 function RecoveryCodeSection() {
   const device = useDevice()
+  const account = useAccount()
+  const changeKey = useChangeKey()
+  const endSession = useEndSession()
+  const [renewing, setRenewing] = useState<"asking" | "working" | "done" | null>(null)
   const [shown, setShown] = useState(false)
   const [copied, setCopied] = useState(false)
   const [switching, setSwitching] = useState(false)
@@ -52,12 +62,28 @@ function RecoveryCodeSection() {
     }
   }
 
-  function switchToCode(event: React.FormEvent) {
+  async function renew() {
+    setRenewing("working")
+    setError(null)
+    try {
+      await changeKey()
+      setRenewing("done")
+      setShown(true)
+    } catch (caught) {
+      if (!(caught instanceof ConvexError)) console.error(caught)
+      setRenewing("asking")
+      setError(caught instanceof ConvexError && typeof caught.data === "string" ? caught.data.toUpperCase() : "THAT DIDN'T WORK. TRY AGAIN")
+    }
+  }
+
+  async function switchToCode(event: React.FormEvent) {
     event.preventDefault()
     const key = parseRecoveryCode(code)
     if (!key) return setError("THAT ISN'T A RECOVERY CODE")
     if (key === device) return setError("THAT'S THIS DEVICE'S CODE ALREADY")
     try {
+      // Signed in, this browser would only be taken back to the account's.
+      if (account) await endSession()
       switchDevice(key)
     } catch {
       return setError("THIS BROWSER WON'T KEEP IT. TRY OUTSIDE PRIVATE BROWSING")
@@ -88,12 +114,65 @@ function RecoveryCodeSection() {
         <button type="button" onClick={copy} className={button}>
           {copied ? "COPIED" : "COPY"}
         </button>
-        {!switching && (
-          <button type="button" onClick={() => setSwitching(true)} className={button}>
-            USE ANOTHER CODE
-          </button>
+        {!switching && !(renewing === "asking" || renewing === "working") && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setSwitching(true)
+                setError(null)
+              }}
+              className={button}
+            >
+              USE ANOTHER CODE
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRenewing("asking")
+                setError(null)
+              }}
+              className={button}
+            >
+              NEW CODE
+            </button>
+          </>
         )}
       </div>
+      {renewing === "done" && !switching && (
+        <p role="status" className={note}>
+          THIS IS THE NEW ONE. THE OLD CODE OPENS NOTHING NOW. KEEP THIS SOMEWHERE SAFE.
+        </p>
+      )}
+      {(renewing === "asking" || renewing === "working") && (
+        <div className="flex flex-col gap-2">
+          <p className={note}>
+            CHANGE THE CODE? FOR WHEN SOMEONE ELSE MAY HAVE IT. THE OLD ONE STOPS WORKING, AND ANY OTHER DEVICE USING IT
+            LOSES THIS CLOSET{account ? ", OR IS SIGNED OUT," : ""} UNTIL IT&apos;S OPENED THERE AGAIN.
+          </p>
+          {error && (
+            <p role="alert" className="text-[10px] tracking-widest text-red-500">
+              {error}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <button type="button" onClick={renew} disabled={renewing === "working"} className={filledButton}>
+              {renewing === "working" ? "CHANGING…" : "CHANGE IT"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRenewing(null)
+                setError(null)
+              }}
+              disabled={renewing === "working"}
+              className={button}
+            >
+              KEEP THIS ONE
+            </button>
+          </div>
+        </div>
+      )}
       {switching ? (
         <form onSubmit={switchToCode} className="flex flex-col gap-2">
           <input
@@ -112,7 +191,7 @@ function RecoveryCodeSection() {
           />
           <p className={note}>
             THIS BROWSER WILL SHOW THAT CODE&apos;S CLOSET INSTEAD. COPY THIS ONE&apos;S CODE FIRST
-            IF YOU&apos;LL WANT IT BACK.
+            IF YOU&apos;LL WANT IT BACK.{account ? " YOU'LL BE SIGNED OUT HERE." : ""}
           </p>
           {error && (
             <p role="alert" className="text-[10px] tracking-widest text-red-500">
@@ -211,6 +290,104 @@ function ExamplePiecesSection({ isOpen }: { isOpen: boolean }) {
           )}
           <button type="button" onClick={() => setConfirming("remove")} className={button}>
             REMOVE EXAMPLE PIECES
+          </button>
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-[10px] tracking-widest text-red-500">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+// ACCOUNT: signing in with Google or Apple (contexts/account.ts), which puts
+// this closet on an account that opens it anywhere. Not here at all while no
+// service is on (convex/signInServices.ts).
+function AccountSection({ isOpen }: { isOpen: boolean }) {
+  const account = useAccount()
+  // On an account, but signed out of it: opened here by its code.
+  const other = useDeviceQuery(api.accounts.accountFor, isOpen && account === null && SERVICES.length > 0 ? {} : "skip")
+  const removeAccount = useMutation(api.accounts.removeAccount)
+  const signOut = useSignOut()
+  const endSession = useEndSession()
+  const [confirming, setConfirming] = useState<"out" | "remove" | null>(null)
+  const [working, setWorking] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // Put away, it's back to how it starts.
+  useEffect(() => {
+    if (isOpen) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setConfirming(null)
+    setError(null)
+  }, [isOpen])
+
+  if (SERVICES.length === 0 && !account) return null
+
+  async function run(work: () => Promise<unknown>) {
+    setWorking(true)
+    setError(null)
+    try {
+      await work()
+      setConfirming(null)
+    } catch (caught) {
+      console.error(caught)
+      setError("THAT DIDN'T WORK. TRY AGAIN")
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
+        <span className={settingName}>ACCOUNT</span>
+        <p className={note}>
+          {confirming === "out"
+            ? "SIGN OUT? YOUR CLOSET STAYS ON YOUR ACCOUNT, AND THIS BROWSER GOES BACK TO THE DEMO."
+            : confirming === "remove"
+              ? "REMOVE YOUR ACCOUNT? IT'S SIGNED OUT EVERYWHERE AND FORGOTTEN. YOUR CLOSET STAYS HERE, ON ITS RECOVERY CODE ALONE."
+              : account
+                ? `SIGNED IN WITH ${serviceName(account.service)}${account.label ? ` AS ${account.label}` : ""}.`
+                : other
+                  ? `THIS CLOSET IS ON A ${serviceName(other.service)} ACCOUNT${other.label ? ` (${other.label})` : ""}. SIGN IN TO IT TO CHANGE THE RECOVERY CODE.`
+                  : "SIGN IN TO KEEP THIS CLOSET ON AN ACCOUNT, AND OPEN IT ANYWHERE WITHOUT ITS RECOVERY CODE."}
+        </p>
+      </div>
+      {!account ? (
+        <SignInButtons className={button} />
+      ) : confirming ? (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              run(
+                confirming === "out"
+                  ? signOut
+                  : async () => {
+                      await removeAccount({})
+                      await endSession()
+                    }
+              )
+            }
+            disabled={working}
+            className={filledButton}
+          >
+            {confirming === "out" ? (working ? "SIGNING OUT…" : "SIGN OUT") : working ? "REMOVING…" : "REMOVE"}
+          </button>
+          <button type="button" onClick={() => setConfirming(null)} disabled={working} className={button}>
+            CANCEL
+          </button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setConfirming("out")} className={button}>
+            SIGN OUT
+          </button>
+          <button type="button" onClick={() => setConfirming("remove")} className={button}>
+            REMOVE ACCOUNT
           </button>
         </div>
       )}
@@ -484,6 +661,7 @@ function SettingsModal({
         <PhoneSection />
 
         <div className="border-t border-black/10 dark:border-white/10" />
+        <AccountSection isOpen={isOpen} />
         <KeepingSection isOpen={isOpen} />
       </div>
     </div>

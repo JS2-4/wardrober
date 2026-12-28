@@ -1,7 +1,64 @@
 import type { NextConfig } from "next";
 
+// What the browser's told about every page, so that a mistake somewhere, or
+// someone else's page, can do less harm.
+//
+// The Content-Security-Policy says where a page may load from and talk to:
+// this site, and the app's own Convex deployment. A closet's key is kept in
+// the browser (contexts/device.ts), so if someone ever got a script onto a
+// page, this is what stops it sending the key anywhere. It's for the built
+// site only: `npm run dev` needs more than it allows.
+const convex = process.env.NEXT_PUBLIC_CONVEX_URL
+  ? new URL(process.env.NEXT_PUBLIC_CONVEX_URL).origin
+  : "https://*.convex.cloud";
+
+const policyFor = (scripts: string) => [
+  "default-src 'self'",
+  `script-src ${scripts}`,
+  "worker-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  // Photos: from Convex, or still in the browser before they're saved.
+  `img-src 'self' blob: data: ${convex}`,
+  "media-src 'self' blob:",
+  `connect-src 'self' blob: data: ${convex} ${convex.replace(/^http/, "ws")}`,
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+// Next.js starts each page with scripts written into it, as the theme is
+// (app/layout.tsx).
+const pages = policyFor("'self' 'unsafe-inline'");
+// The background removal runs in a worker (app/photoProcessing.worker.ts),
+// which goes by the policy its own file came with. It's WebAssembly, and a
+// library of it writes code as it runs, which no page may.
+const workers = policyFor("'self' 'unsafe-eval' blob:");
+
+const contentPolicy = (value: string) =>
+  process.env.NODE_ENV === "production" ? [{ key: "Content-Security-Policy", value }] : [];
+
+const headers = [
+  // Nobody can put the app inside a page of theirs, to have you press what you
+  // can't see.
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  // A share link's address is all it takes to open it, so it isn't passed on.
+  { key: "Referrer-Policy", value: "same-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+];
+
 const nextConfig: NextConfig = {
-  /* config options here */
+  poweredByHeader: false,
+  // Photos are shown as they are, so Next.js's own image resizing, which
+  // anyone could otherwise call, is off.
+  images: { unoptimized: true },
+  headers: async () => [
+    { source: "/:path*", headers: [...headers, ...contentPolicy(pages)] },
+    { source: "/_next/static/:path*", headers: contentPolicy(workers) },
+  ],
 };
 
 export default nextConfig;

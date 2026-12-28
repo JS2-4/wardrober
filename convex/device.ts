@@ -1,8 +1,8 @@
 import { ConvexError } from "convex/values"
 import type { QueryCtx } from "./_generated/server"
 
-// There's no sign-in. Each browser makes up a long random key the first time
-// it opens the app (contexts/DeviceContext.tsx), keeps it, and sends it with
+// Nobody has to sign in. Each browser makes up a long random key the first time
+// it opens the app (contexts/device.ts), keeps it, and sends it with
 // every call as `device`. Documents carry it as `owner`, and every function
 // only reads or changes documents with the caller's own key, so each browser
 // has a closet of its own and nobody can reach anyone else's.
@@ -10,7 +10,8 @@ import type { QueryCtx } from "./_generated/server"
 // That makes the key a password in all but name. SETTINGS shows it as a
 // RECOVERY CODE, so a browser whose data was cleared can be reconnected to
 // its closet, or a second device can share the same one. It's 125 random
-// bits, so it can't be guessed.
+// bits, so it can't be guessed. Signing in is another way to be given it, and
+// it can be changed if it gets out (convex/accounts.ts).
 
 // Crockford base32: no I, L, O or U, so a code read off one screen and typed
 // into another can't be mistaken.

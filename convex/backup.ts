@@ -4,7 +4,8 @@ import { paginationOptsValidator } from "convex/server"
 import { ConvexError, v } from "convex/values"
 import schema from "./schema"
 import { LIMIT_NAMES, LIMITS, ownerOf } from "./device"
-import { isSampleFile } from "./files"
+import { claimUploads, deleteManyFiles, freshUpload } from "./files"
+import { clipDeep } from "./clip"
 import { forgetVisitorRatings } from "./outfits"
 
 // BACKUP in SETTINGS, modelled on the finance app's: EXPORT saves the whole
@@ -28,8 +29,20 @@ import { forgetVisitorRatings } from "./outfits"
 // are the day's AI use (convex/aiBudget.ts) or the sample closet's files
 // (convex/sample.ts), which belong to no closet, or the stars visitors gave
 // a shared outfit or piece, which are other people's, or the analytics page's last
-// RATE MY WARDROBE, which is worked out from the closet.
-const NOT_BACKED_UP = new Set(["backupStatus", "unlockedDevices", "aiUse", "sampleFiles", "visitorRatings", "pieceRatings", "wardrobeReviews"])
+// RATE MY WARDROBE, which is worked out from the closet. Nor whose each file
+// is (convex/files.ts), which a restore's own uploads get afresh, or who can
+// sign in to it (convex/accounts.ts).
+const NOT_BACKED_UP = new Set([
+  "backupStatus",
+  "unlockedDevices",
+  "aiUse",
+  "sampleFiles",
+  "fileOwners",
+  "users",
+  "visitorRatings",
+  "pieceRatings",
+  "wardrobeReviews",
+])
 
 // One device's documents in a table. Every backed-up table has a by_owner
 // index (schema.ts); the cast is only so one query can serve all of them.
@@ -414,13 +427,12 @@ export const restoreBackup = mutation({
       }
     }
 
-    const uploads = new Map<string, Id<"_storage">>()
-    for (const { from, to } of args.files) {
-      if (!(await ctx.db.system.get("_storage", to))) {
-        throw new ConvexError("A photo uploaded for this restore has gone missing")
-      }
-      uploads.set(from, to)
-    }
+    // Only files just uploaded, that no closet has (convex/files.ts).
+    const uploads = new Map(args.files.map(({ from, to }) => [from, to]))
+    await claimUploads(ctx, owner, [...uploads.values()], {
+      untyped: true,
+      refusal: "A photo uploaded for this restore has gone missing",
+    })
 
     // Everything in this closet now goes, along with its photos. The
     // documents go first so the backup's can take their place; the files go
@@ -458,7 +470,7 @@ export const restoreBackup = mutation({
         for (const [field, value] of Object.entries(doc)) {
           if (field.startsWith("_") || field === "owner" || field === "shareToken" || jobs.has(field)) continue
           if (known && !known.has(field)) continue
-          fields[field] = value
+          fields[field] = clipDeep(value)
         }
         const dropped = { count: 0 }
         const files: string[] = []
@@ -491,39 +503,32 @@ export const restoreBackup = mutation({
     // The old photos, and any upload nothing ended up pointing at. Not the
     // sample closet's (convex/sample.ts), which a closet that loaded it
     // shares with every other.
-    for (const id of new Set([...oldFiles, ...uploads.values()])) {
-      if (usedFiles.has(id) || (await isSampleFile(ctx, id as Id<"_storage">))) continue
-      if (await ctx.db.system.get("_storage", id as Id<"_storage">)) {
-        await ctx.storage.delete(id as Id<"_storage">)
-      }
-    }
+    const going = ([...oldFiles, ...uploads.values()] as Id<"_storage">[]).filter((id) => !usedFiles.has(id))
+    await deleteManyFiles(ctx, owner, going)
     return { restored, skipped, droppedLinks }
   },
 })
 
 /**
  * Deletes photos uploaded for a restore that then failed. Only ever deletes
- * files that nothing points at, so a wrong id can't take a photo that's in
- * use.
+ * files just uploaded that no closet has (convex/files.ts), and nothing of
+ * this closet's, so a wrong id can't take a photo that's in use.
  */
 export const discardUploads = mutation({
   args: { device: v.string(), storageIds: v.array(v.id("_storage")) },
   returns: v.number(),
   handler: async (ctx, args) => {
-    ownerOf(args.device)
-    // In use anywhere, by any device, counts.
+    const owner = ownerOf(args.device)
     const inUse = new Set<string>()
     for (const name of backupTables()) {
       const table = name as TableNames
-      for await (const doc of ctx.db.query(table)) filesIn(table, doc, inUse)
+      for await (const doc of ownedBy(ctx, table, owner)) filesIn(table, doc, inUse)
     }
     let deleted = 0
     for (const id of new Set(args.storageIds)) {
-      if (inUse.has(id) || (await isSampleFile(ctx, id))) continue
-      if (await ctx.db.system.get("_storage", id)) {
-        await ctx.storage.delete(id)
-        deleted++
-      }
+      if (inUse.has(id) || !(await freshUpload(ctx, id))) continue
+      await ctx.storage.delete(id)
+      deleted++
     }
     return deleted
   },

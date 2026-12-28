@@ -3,7 +3,8 @@ import type { Doc, Id } from "./_generated/dataModel"
 import { internal } from "./_generated/api"
 import { ConvexError, v } from "convex/values"
 import { checkRoom, ownerOf, owns } from "./device"
-import { deleteFiles } from "./files"
+import { claimUploads, deleteFiles } from "./files"
+import { clip, clipColors, clipNotes, clipped, LONGEST } from "./clip"
 import { removeExamples } from "./examples"
 import { forgetPieceRatings } from "./pieceShare"
 
@@ -179,21 +180,30 @@ export const createItem = mutation({
     // (convex/examples.ts), first, so they don't count against the room.
     await removeExamples(ctx, owner, args.category)
     await checkRoom(ctx, "items", owner)
+    // Only photos just uploaded, that nothing else has (convex/files.ts).
+    await claimUploads(ctx, owner, [
+      args.frontImageId,
+      args.backImageId,
+      args.frontOriginalImageId,
+      args.frontEnhancedImageId,
+      args.backOriginalImageId,
+      args.backEnhancedImageId,
+    ])
     return await ctx.db.insert("items", {
       owner,
-      category: args.category,
-      subcategory: args.subcategory,
-      code: args.code,
-      name: args.name,
+      category: clip(args.category, LONGEST.kind),
+      subcategory: clipped(args.subcategory, LONGEST.kind),
+      code: clip(args.code, LONGEST.kind),
+      name: clipped(args.name, LONGEST.name),
       frontImageId: args.frontImageId,
       backImageId: args.backImageId,
       frontOriginalImageId: args.frontOriginalImageId,
       frontEnhancedImageId: args.frontEnhancedImageId,
       backOriginalImageId: args.backOriginalImageId,
       backEnhancedImageId: args.backEnhancedImageId,
-      materialHint: args.materialHint,
-      silhouetteHint: args.silhouetteHint,
-      itemValue: args.itemValue,
+      materialHint: clipped(args.materialHint, LONGEST.hint),
+      silhouetteHint: clipped(args.silhouetteHint, LONGEST.hint),
+      itemValue: clipped(args.itemValue, LONGEST.price),
       // Starts every item at 0, for the item detail page's Times worn,
       // which WORE IT TODAY on an outfit counts up (see the schema comment).
       timesWorn: 0,
@@ -278,8 +288,9 @@ export const updateItem = mutation({
     ),
   },
   handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
     const existing = await ctx.db.get(args.id)
-    if (!owns(existing, ownerOf(args.device))) return
+    if (!owns(existing, owner)) return
 
     // A replaced photo takes every version of the old one with it — the one
     // on show, and its original and cleaned-up versions if it had them — so
@@ -287,6 +298,13 @@ export const updateItem = mutation({
     // left exactly as it was, including which version is on show.
     const newFront = args.frontImageId && args.frontImageId !== existing.frontImageId
     const newBack = args.backImageId && args.backImageId !== existing.backImageId
+    // A new photo has to be one just uploaded, that nothing else has
+    // (convex/files.ts).
+    await claimUploads(ctx, owner, [
+      ...(newFront ? [args.frontImageId, args.frontOriginalImageId, args.frontEnhancedImageId] : []),
+      ...(newBack ? [args.backImageId, args.backOriginalImageId, args.backEnhancedImageId] : []),
+    ])
+    const colors = clipColors(args.colors)
     if (newFront) {
       await deleteFiles(ctx, [
         existing.frontImageId,
@@ -303,12 +321,12 @@ export const updateItem = mutation({
     }
 
     await ctx.db.patch(args.id, {
-      category: args.category,
-      subcategory: args.subcategory,
-      name: args.name,
-      colors: args.colors,
-      colorShade: args.colorShade,
-      primaryColor: args.colors && args.colors.length > 0 ? args.colors[0] : undefined,
+      category: clip(args.category, LONGEST.kind),
+      subcategory: clipped(args.subcategory, LONGEST.kind),
+      name: clipped(args.name, LONGEST.name),
+      colors,
+      colorShade: clipped(args.colorShade, LONGEST.color),
+      primaryColor: colors && colors.length > 0 ? colors[0] : undefined,
       frontImageId: args.frontImageId ?? existing.frontImageId,
       backImageId: args.backImageId ?? existing.backImageId,
       // Explicitly undefined when the new photo wasn't cleaned up, which
@@ -326,16 +344,16 @@ export const updateItem = mutation({
             backEnhancedImageId: args.backEnhancedImageId,
           }
         : {}),
-      materialHint: args.materialHint,
-      silhouetteHint: args.silhouetteHint,
-      itemValue: args.itemValue,
+      materialHint: clipped(args.materialHint, LONGEST.hint),
+      silhouetteHint: clipped(args.silhouetteHint, LONGEST.hint),
+      itemValue: clipped(args.itemValue, LONGEST.price),
       ...(args.needsFlip !== undefined ? { needsFlip: args.needsFlip } : {}),
       ...(args.backFirst !== undefined ? { backFirst: args.backFirst || undefined } : {}),
-      ...(args.brand !== undefined ? { brand: args.brand.trim() || undefined } : {}),
-      ...(args.size !== undefined ? { size: args.size.trim() || undefined } : {}),
+      ...(args.brand !== undefined ? { brand: clip(args.brand.trim(), LONGEST.brand) || undefined } : {}),
+      ...(args.size !== undefined ? { size: clip(args.size.trim(), LONGEST.size) || undefined } : {}),
       ...(args.condition !== undefined ? { condition: args.condition || undefined } : {}),
       ...(args.fragranceNotes !== undefined
-        ? { fragranceNotes: args.fragranceNotes ?? undefined }
+        ? { fragranceNotes: args.fragranceNotes ? clipNotes(args.fragranceNotes) : undefined }
         : {}),
     })
   },
@@ -379,8 +397,9 @@ export const setEnhancedPhoto = mutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
     const found = await ctx.db.get("items", args.id)
-    const item = owns(found, ownerOf(args.device)) ? found : null
+    const item = owns(found, owner) ? found : null
     const shown = item ? (args.side === "front" ? item.frontImageId : item.backImageId) : undefined
     if (!item || !shown) {
       // The piece was deleted, or lost that photo, while the clean-up ran, so
@@ -392,7 +411,10 @@ export const setEnhancedPhoto = mutation({
     const original =
       (args.side === "front" ? item.frontOriginalImageId : item.backOriginalImageId) ?? shown
     const previous = args.side === "front" ? item.frontEnhancedImageId : item.backEnhancedImageId
-    if (previous && previous !== args.enhancedImageId && previous !== original) {
+    if (previous === args.enhancedImageId) return null
+    // Only one just uploaded, that nothing else has (convex/files.ts).
+    await claimUploads(ctx, owner, [args.enhancedImageId])
+    if (previous && previous !== original) {
       await deleteFiles(ctx, [previous])
     }
     await ctx.db.patch(

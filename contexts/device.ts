@@ -11,7 +11,8 @@ import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex
 // It's made up here the first time the app opens and kept in localStorage.
 // That can be cleared, so SETTINGS shows the key as a RECOVERY CODE: typed
 // into any browser, it opens the same closet. That's also how two of your own
-// devices can share one closet.
+// devices can share one closet. Signing in (contexts/account.ts) is another
+// way to be given a closet's key: nothing here changes with it.
 
 const STORAGE_KEY = "wardroberDevice"
 const SWITCHED = "wardrober:device-switched"
@@ -85,6 +86,65 @@ export function switchDevice(key: string): void {
   localStorage.setItem(STORAGE_KEY, key)
   current = key
   window.dispatchEvent(new Event(SWITCHED))
+}
+
+/** Lets go of this browser's closet: a key of its own, as if it were new. */
+export function forgetDevice(): void {
+  switchDevice(newKey())
+}
+
+// Changing the closet's key (NEW RECOVERY CODE, convex/accounts.ts changeKey).
+// The new one is written down here before the server is asked, and only takes
+// the old one's place once the server says it has: a page closed in between
+// would otherwise have moved the closet to a key nobody has. settleKeyChange
+// picks up one that was cut short.
+const NEXT_KEY = "wardroberNextKey"
+
+/** The key a change is on its way to, and since when, if one was started and not finished. */
+export function keyOnItsWay(): { key: string; since: number } | null {
+  try {
+    const [key, since] = (localStorage.getItem(NEXT_KEY) ?? "").split(".")
+    return KEY_FORMAT.test(key) ? { key, since: Number(since) || 0 } : null
+  } catch {
+    return null
+  }
+}
+
+/** Makes up a new key and writes it down. Throws if this browser won't. */
+export function startKeyChange(): string {
+  const key = keyOnItsWay()?.key ?? newKey()
+  localStorage.setItem(NEXT_KEY, `${key}.${Date.now()}`)
+  if (keyOnItsWay()?.key !== key) throw new Error("This browser won't keep it")
+  return key
+}
+
+/** The closet's on its new key now. */
+export function finishKeyChange(key: string): void {
+  switchDevice(key)
+  dropKeyChange()
+}
+
+/** It never moved: the old key's still the one. */
+export function dropKeyChange(): void {
+  try {
+    localStorage.removeItem(NEXT_KEY)
+  } catch {}
+}
+
+// How long a change of key may still be on its way to the server, from a page
+// just closed or another tab.
+const STILL_CHANGING_MS = 2 * 60 * 1000
+
+/**
+ * Finishes a change of key that was cut short: if the closet did move, this
+ * browser goes with it, and if it's sure it never will, the new key's dropped.
+ */
+export async function settleKeyChange(closetExists: (key: string) => Promise<boolean>, device: string): Promise<void> {
+  const next = keyOnItsWay()
+  if (!next) return
+  if (next.key === device) return dropKeyChange()
+  if (await closetExists(next.key)) return finishKeyChange(next.key)
+  if (Date.now() - next.since > STILL_CHANGING_MS && (await closetExists(device))) dropKeyChange()
 }
 
 // useQuery, useMutation and useAction, with the key added to every call. The

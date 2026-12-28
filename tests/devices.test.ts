@@ -209,10 +209,10 @@ describe("the closet from before each device had its own", () => {
 describe("what a device can keep", () => {
   test("every device keeps up to 30 size charts", async () => {
     const t = convexTest(schema, modules)
-    const image = await store(t, 3)
     for (let i = 0; i < 30; i++) {
-      await t.mutation(api.sizing.createChart, { device: B, garmentType: "HOODIE", imageId: image })
+      await t.mutation(api.sizing.createChart, { device: B, garmentType: "HOODIE", imageId: await store(t, 3) })
     }
+    const image = await store(t, 3)
     await expect(
       t.mutation(api.sizing.createChart, { device: B, garmentType: "HOODIE", imageId: image })
     ).rejects.toThrow("up to 30 size charts")

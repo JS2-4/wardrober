@@ -6,6 +6,8 @@
     "strict": true,
     "skipLibCheck": true,
     "noEmit": true,
+    // Convex Auth's test helpers are TypeScript that names its files' .ts.
+    "allowImportingTsExtensions": true,
     "types": ["vite/client", "node"]
   },
   "include": ["./**/*.ts"]

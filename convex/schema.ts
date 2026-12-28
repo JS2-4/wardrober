@@ -571,4 +571,27 @@ export default defineSchema({
   sampleFiles: defineTable({
     file: v.id("_storage"),
   }).index("by_file", ["file"]),
+
+  // Accounts: one for each Google or Apple account that's signed in, and the
+  // closet it opens (convex/accounts.ts). `closet` is the closet's key, as
+  // `owner` is elsewhere; no two accounts have the same one. `label` is the
+  // email address with most of it hidden, only to tell one account from
+  // another: the address itself isn't kept. Not part of a backup.
+  users: defineTable({
+    service: v.union(v.literal("google"), v.literal("apple")),
+    label: v.optional(v.string()),
+    closet: v.optional(v.string()),
+    createdAt: v.number(),
+  }).index("by_closet", ["closet"]),
+
+  // Whose each stored file is: claimed for a closet when it's first used, so
+  // nobody can put someone else's photo on a piece of their own, and delete
+  // it with the piece (convex/files.ts). Files from before this have no row,
+  // and can't be claimed. Not part of a backup.
+  fileOwners: defineTable({
+    file: v.id("_storage"),
+    owner: v.string(),
+  })
+    .index("by_file", ["file"])
+    .index("by_owner", ["owner"]),
 })
