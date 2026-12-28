@@ -213,7 +213,7 @@ export function PostSheet({
           <h3 className="text-[18px] leading-snug tracking-[0.1em] uppercase [overflow-wrap:anywhere]">{title}</h3>
           <p className="text-[11px] tracking-[0.15em] text-black/60 uppercase dark:text-white/60">{postKind(post)}</p>
           {post.kind === "OUTFIT" && <TagPills tags={post.tags} />}
-          {post.caption && <p className="pt-1 text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
+          {post.caption && <p className="as-typed pt-1 text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
           <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} explain />
           <time dateTime={new Date(post.createdAt).toISOString()} className="text-[12px] text-black/55 dark:text-white/50">
             {new Date(post.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}

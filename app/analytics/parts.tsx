@@ -309,7 +309,7 @@ export function CriterionRow({
           <span className="animate-shimmer block h-2.5 w-2/3 rounded bg-neutral-200 dark:bg-neutral-800" />
         </span>
       ) : (
-        <p className="text-[13px] leading-snug text-black/65 dark:text-white/65">{part.why}</p>
+        <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/65 dark:text-white/65">{part.why}</p>
       )}
     </li>
   )

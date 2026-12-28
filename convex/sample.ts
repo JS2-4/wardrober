@@ -50,7 +50,7 @@ type SampleTable = (typeof TABLES)[number]
 // (convex/demoNumbers.ts).
 const LEFT_OUT: Record<SampleTable, Set<string>> = {
   items: new Set(["timesWorn", "example", "itemValue", "size", "condition", "shareToken", "sharePrice"]),
-  outfits: new Set(["lastWornAt", "previousWornAt", "timesWorn", "lookError", "lookFailedAt", "analysisError", "shareToken"]),
+  outfits: new Set(["lastWornAt", "previousWornAt", "timesWorn", "lookError", "lookFailedAt", "analysisError", "analysisAskedAt", "needsAnalysis", "shareToken"]),
 }
 
 /**

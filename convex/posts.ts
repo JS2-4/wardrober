@@ -9,7 +9,7 @@ import { pictureUrlOf, pieceIdsOf, piecesOf } from "./outfits"
 import { CAPTION_LINES, LONGEST_PROFILE } from "./profileRules"
 import { NO_PROFILE, profileOf, seenBy, type Seen } from "./profiles"
 import { forgetNotice, likedNotice, ratedNotice } from "./notices"
-import { claimSelfie } from "./wears"
+import { claimSelfie, keepSelfie, logWear } from "./wears"
 
 // What's on a profile (convex/profiles.ts): pieces and outfits its closet has
 // posted, newest first. A post shows photos, name, brand, type, and an
@@ -36,6 +36,9 @@ export const add = mutation({
     canLike: v.boolean(),
     canRate: v.boolean(),
     selfie: v.optional(v.id("_storage")),
+    // The day of the calendar an outfit's marked worn on as it's posted, if
+    // any, and a second copy of the selfie, for there.
+    wornOn: v.optional(v.object({ day: v.string(), tzOffset: v.number(), selfie: v.optional(v.id("_storage")) })),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -43,6 +46,7 @@ export const add = mutation({
     if (!(await profileOf(ctx, owner))) throw new ConvexError(NO_PROFILE)
     if ((args.itemId === undefined) === (args.outfitId === undefined)) throw new ConvexError("Pick a piece or an outfit")
     if (args.selfie && !args.outfitId) throw new ConvexError("Only an outfit's post can have a selfie")
+    if (args.wornOn && !args.outfitId) throw new ConvexError("Only an outfit goes on the calendar")
 
     // The demo's pieces are someone else's clothes.
     const demos = "The demo's pieces can't be posted. Add your own"
@@ -63,12 +67,16 @@ export const add = mutation({
         if (item.frontImageId) photos++
       }
       if (photos === 0) throw new ConvexError("That outfit has no photos to post")
+      // Worn already that day, it stays as it is. A day that can't take it
+      // says so, and nothing's posted.
+      if (args.wornOn) await logWear(ctx, owner, outfit, args.wornOn.day, args.wornOn.tzOffset)
     }
 
     if ((await postsOf(ctx, args)).length > 0) throw new ConvexError("That's on your profile already")
     await checkRoom(ctx, "posts", owner)
     const problem = args.selfie ? await claimSelfie(ctx, owner, args.selfie) : null
     if (problem) throw new ConvexError(problem)
+    if (args.outfitId && args.wornOn?.selfie) await keepSelfie(ctx, owner, args.outfitId, args.wornOn.day, args.wornOn.selfie)
     await ctx.db.insert("posts", {
       owner,
       itemId: args.itemId,

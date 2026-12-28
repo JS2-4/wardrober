@@ -87,7 +87,7 @@ export function Sheet({
           <div {...drag.handle} className="-mx-5 -mt-2.5 flex shrink-0 touch-none flex-col gap-3 px-5 pt-2.5 pb-4 select-none sm:m-0 sm:touch-auto sm:p-0 sm:pb-4 sm:select-auto">
             <SheetGrabber />
             <div className="flex items-center justify-between gap-4">
-              <h2 className="text-sm tracking-[0.2em]">{title}</h2>
+              <h2 className={title.startsWith("@") ? "as-typed text-[16px]" : "text-sm tracking-[0.2em]"}>{title}</h2>
               <span className="-my-0.5 -mr-3 flex shrink-0 items-center">
                 {action && <Contents close={close}>{action}</Contents>}
                 <button

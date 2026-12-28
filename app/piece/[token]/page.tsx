@@ -45,7 +45,7 @@ export default function SharedPiecePage() {
         {header}
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
           {piece === undefined ? (
-            <p className="text-sm text-black/40 dark:text-white/40">Loading...</p>
+            <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">Loading...</p>
           ) : (
             <>
               <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">THIS PIECE ISN&apos;T SHARED ANY MORE</p>
@@ -110,7 +110,7 @@ export default function SharedPiecePage() {
         <section className="flex flex-col gap-7 px-5 pb-16 lg:no-scrollbar lg:flex-1 lg:overflow-y-auto lg:px-14 lg:pt-10 lg:pb-14">
           <div className="animate-fade-in-up flex flex-col gap-3 lg:max-w-[900px]">
             <p className={label}>SHARED PIECE</p>
-            <h1 className="text-[26px] leading-tight tracking-wide lg:text-[40px] lg:font-light">{title}</h1>
+            <h1 className="text-[21px] leading-snug tracking-[0.08em] lg:text-[32px] lg:font-light">{title}</h1>
             <p className="text-[12px] tracking-[0.15em] text-black/55 uppercase dark:text-white/55">
               {piece.brand ? `${piece.brand} · ` : ""}
               {kind}

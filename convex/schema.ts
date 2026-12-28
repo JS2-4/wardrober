@@ -313,6 +313,11 @@ export default defineSchema({
     // request is still running.
     analysisJob: v.optional(v.id("_scheduled_functions")),
     analysisError: v.optional(v.string()),
+    // When that was, so only an outfit asked about lately is checked on.
+    analysisAskedAt: v.optional(v.number()),
+    // A piece of it has left the closet since it was rated: it's rated again
+    // when its page is next opened (outfits.getOutfit's `due`).
+    needsAnalysis: v.optional(v.boolean()),
     // The outfit's picture: the builder's model in its stance, wearing the
     // outfit (convex/look.ts), made when it's saved. The outfits page
     // shows it as the outfit's icon. With the latest request to make it, and

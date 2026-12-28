@@ -41,7 +41,7 @@ export default function SharedOutfitPage() {
         {header}
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
           {outfit === undefined ? (
-            <p className="text-sm text-black/40 dark:text-white/40">Loading...</p>
+            <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">Loading...</p>
           ) : (
             <>
               <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">THIS OUTFIT ISN&apos;T SHARED ANY MORE</p>
@@ -69,9 +69,9 @@ export default function SharedOutfitPage() {
         <section className="flex flex-col gap-7 px-5 pb-16 lg:no-scrollbar lg:flex-1 lg:overflow-y-auto lg:px-14 lg:pt-10 lg:pb-14">
           <div className="animate-fade-in-up flex flex-col gap-3 lg:max-w-[900px]">
             <p className={label}>SHARED OUTFIT</p>
-            <h1 className="text-[26px] leading-tight tracking-wide lg:text-[40px] lg:font-light">{title}</h1>
+            <h1 className="text-[21px] leading-snug tracking-[0.08em] lg:text-[32px] lg:font-light">{title}</h1>
             {outfit.description && (
-              <p className="max-w-[720px] text-[15px] leading-relaxed text-black/60 dark:text-white/60">{outfit.description}</p>
+              <p className="max-w-[720px] text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">{outfit.description}</p>
             )}
             {outfit.tags && outfit.tags.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">

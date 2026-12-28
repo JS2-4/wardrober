@@ -6,7 +6,7 @@ import type { Service } from "@/convex/signInServices"
 
 // CONTINUE WITH GOOGLE and the like, one for each service that's on
 // (convex/signInServices.ts); nothing while none is. In SETTINGS → ACCOUNT
-// and in LOG BACK IN (components/DemoModePrompt.tsx), and to make a profile
+// and in LOG IN (components/DemoModePrompt.tsx), and to make a profile
 // (app/profile/page.tsx), which `returnTo` comes back to: signing in itself
 // always comes back to the front page.
 export function SignInButtons({ className, returnTo }: { className: string; returnTo?: string }) {

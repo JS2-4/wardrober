@@ -43,14 +43,7 @@ export function NotificationBell({ className = "" }: { className?: string }) {
       </button>
       {open && (
         <Sheet title="NOTIFICATIONS" onClose={() => setOpen(false)}>
-          {(close) => (
-            // All of it in capitals but usernames, to the eye: a screen reader
-            // still has it as it's written. (A button doesn't take it from
-            // what it's in, so its words say so too.)
-            <div className="tracking-[0.06em] uppercase">
-              <List key={turn} close={close} onRetry={() => setTurn(turn + 1)} />
-            </div>
-          )}
+          {(close) => <List key={turn} close={close} onRetry={() => setTurn(turn + 1)} />}
         </Sheet>
       )}
     </>
@@ -119,7 +112,7 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
                   className="flex min-h-11 items-center gap-3 text-left"
                 >
                   <Avatar username={person.username} url={person.pictureUrl} className="h-11 w-11 text-base" />
-                  <span className="min-w-0 flex-1 text-[12px] leading-relaxed uppercase [overflow-wrap:anywhere]">
+                  <span className="min-w-0 flex-1 text-[12px] leading-relaxed tracking-[0.06em] [overflow-wrap:anywhere]">
                     <Username>{person.username}</Username> wants to follow you <Ago at={at} />
                   </span>
                   {isNew(at) && <New />}
@@ -162,7 +155,7 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
                     <StarIcon className="h-5 w-5" />
                   </span>
                 )}
-                <span className="min-w-0 flex-1 text-[12px] leading-relaxed uppercase [overflow-wrap:anywhere]">
+                <span className="min-w-0 flex-1 text-[12px] leading-relaxed tracking-[0.06em] [overflow-wrap:anywhere]">
                   <Said notice={notice} /> <Ago at={notice.at} />
                 </span>
                 {isNew(notice.at) && <New />}
@@ -204,8 +197,7 @@ function Said({ notice: { kind, person, post } }: { notice: Notice }) {
   }
 }
 
-// As it's typed, since in capitals a 0 and an O look the same.
-const Username = ({ children }: { children: React.ReactNode }) => <b className="text-[13.5px] font-medium tracking-normal normal-case">{children}</b>
+const Username = ({ children }: { children: React.ReactNode }) => <b className="text-[13.5px] as-typed font-medium">{children}</b>
 
 const Ago = ({ at }: { at: number }) => <span className="whitespace-nowrap text-black/55 dark:text-white/50">{agoOf(at)}</span>
 

@@ -19,8 +19,8 @@ Built with Next.js, Convex and the Anthropic API.
   shirt replaces the example shirts, and the outfits made with them. A small
   tips card on each page explains it, until it's put away.
 - **Demo mode.** While a closet is only example pieces, the app says so as
-  soon as it opens, after the splash screen, once a visit: KEEP EXPLORING, or
-  START MY OWN CLOSET, which clears the example pieces and the outfits made
+  soon as it opens, after the splash screen, once a visit: EXPLORE DEMO, or
+  START MY WARDROBE, which clears the example pieces and the outfits made
   with them. An empty closet can load the sample again, and SETTINGS can
   START THE DEMO OVER, back to the sample as it was published. On a
   computer, a QR code in both opens the app on a phone.
@@ -35,8 +35,10 @@ Built with Next.js, Convex and the Anthropic API.
   window, with stars that only its closet sees (`convex/pieceShare.ts`).
 - **Profiles.** PROFILE makes a page of your own (`/u/username`) to post
   pieces and outfits to, with a photo, a bio, a grid of what you've posted, and
-  your calendar. An outfit's post can have a selfie in it, taken as it's
-  posted, for whoever sees the post. Each post can take likes, 1 to 5 stars,
+  your calendar. NEW POST can make a new outfit or piece first and come back
+  with it. An outfit's post can have a selfie in it, taken as it's posted, for
+  whoever sees the post, and marks it worn on the calendar on the day picked,
+  with a copy of the selfie, unless that's switched off. Each post can take likes, 1 to 5 stars,
   both or neither, chosen as it's posted: everyone sees the likes, and only
   you the stars. It starts private: people ask to follow it, and only those
   you accept see the posts. SHOW MY CALENDAR lets followers see the outfits
@@ -112,7 +114,9 @@ Built with Next.js, Convex and the Anthropic API.
   from them in code, and the page's COHESION, SILHOUETTE and STYLE each
   gather some of them. Each piece is judged by its layer and what it adds
   to the whole; a fragrance by its scent, never its bottle, and never in the
-  score. Its picture, on its card and its page, is
+  score. It's rated again by itself whenever a piece is added, removed or
+  swapped, with the same loading bars as a new outfit; one that lost a
+  deleted piece is, the next time it's opened. Its picture, on its card and its page, is
   its pieces' own photos laid out flat the way resale apps show outfits:
   worn top to bottom, cap over the hood, the top's hem over the pants, the
   shoes over the hems, and beside it the jacket (very slightly bigger

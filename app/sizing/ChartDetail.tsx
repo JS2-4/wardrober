@@ -143,13 +143,13 @@ export function ChartDetail({
               it sits in, so the spacing is what it was. */}
           <div className="flex flex-col gap-5 max-sm:col-span-2">
             {isReading && !chart.readAt && (
-              <p className="text-sm text-black/40 dark:text-white/40">
+              <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">
                 Reading the chart…
               </p>
             )}
 
             {(chart.readError || callError) && (
-              <p className="max-w-3xl text-sm leading-relaxed text-black/60 dark:text-white/60">
+              <p className="max-w-3xl text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">
                 {chart.readError ?? `Couldn't start the read: ${callError}`}
               </p>
             )}
@@ -192,7 +192,7 @@ export function ChartDetail({
 
                 <div>
                   <p className="max-w-2xl text-lg leading-snug">{fit.headline}</p>
-                  <p className="mt-1.5 text-sm text-black/45 dark:text-white/45">
+                  <p className="mt-1.5 text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/45">
                     {fit.basisLine}
                   </p>
                 </div>
@@ -290,7 +290,7 @@ export function ChartDetail({
                     {fit.warnings.map((warning) => (
                       <p
                         key={warning}
-                        className="max-w-3xl text-sm leading-relaxed text-black/50 dark:text-white/50"
+                        className="max-w-3xl text-[12px] leading-relaxed tracking-[0.06em] text-black/50 dark:text-white/50"
                       >
                         {warning}
                       </p>
@@ -304,7 +304,7 @@ export function ChartDetail({
               !chart.readError &&
               !callError &&
               !isReading && (
-                <p className="max-w-2xl text-sm leading-relaxed text-black/50 dark:text-white/50">
+                <p className="max-w-2xl text-[12px] leading-relaxed tracking-[0.06em] text-black/50 dark:text-white/50">
                   {fit.reason}
                 </p>
               )}
@@ -767,7 +767,7 @@ export function ReadTable({
                         style={{ gridTemplateRows: isOpen ? "1fr" : "0fr" }}
                       >
                         <div className="overflow-hidden">
-                          <p className="max-w-2xl pb-4 pl-4 text-[13px] leading-relaxed text-black/55 dark:text-white/55">
+                          <p className="max-w-2xl pb-4 pl-4 text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/55">
                             {note}
                           </p>
                         </div>

@@ -48,7 +48,7 @@ function EmptyTab({ title, hint }: { title: string; hint: string }) {
   return (
     <div className="animate-fade-in flex flex-col items-center justify-center gap-3 py-24 text-center">
       <p className="text-xs tracking-[0.2em]">{title}</p>
-      <p className="max-w-[320px] text-sm text-black/45 dark:text-white/45">{hint}</p>
+      <p className="max-w-[300px] text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">{hint}</p>
     </div>
   )
 }
@@ -105,7 +105,7 @@ function OutfitCard({
           onClick={() => onMenu(!menuOpen)}
           aria-label={`Options for ${name}`}
           aria-expanded={menuOpen}
-          className="absolute right-4 top-4 z-30 flex h-7 w-7 items-center justify-center rounded-full text-black/45 transition-colors duration-150 hover:bg-black/5 hover:text-black dark:text-white/45 dark:hover:bg-white/10 dark:hover:text-white"
+          className="absolute right-2 top-2 z-30 flex h-11 w-11 items-center justify-center rounded-full text-black/45 transition-colors duration-150 hover:bg-black/5 hover:text-black dark:text-white/45 dark:hover:bg-white/10 dark:hover:text-white"
         >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
             <circle cx="5" cy="12" r="1.6" />
@@ -190,32 +190,37 @@ function OutfitCard({
           )}
         </Link>
 
-        <div className="flex items-start justify-between gap-2 px-1.5 pb-1.5 pt-4">
-          <Link href={href} className="min-w-0">
-            {/* In capitals, as a piece's name is on its closet tile. While
-                its analysis is still deciding the name, a shimmering bar in
-                its place, as the outfit's own page has. */}
+        {/* The name has the card's whole width, so it's all there; under it,
+            how many pieces and the heart, at the bottom of the card whether
+            the name takes one line or two. */}
+        <div className="flex flex-1 flex-col px-1.5 pt-3.5 pb-0.5">
+          <Link href={href} className="flex-1">
+            {/* While its analysis is still deciding the name, a shimmering
+                bar in its place, as the outfit's own page has. */}
             {outfit.naming ? (
               <LoadingBar label="Naming it" className="my-[3px] h-3 w-28 sm:h-[13px] sm:w-32" />
             ) : (
-              <p className="line-clamp-2 text-[12px] leading-snug break-words uppercase tracking-[0.15em] sm:text-[13px]">{name}</p>
+              <p className="text-[11.5px] leading-snug break-words tracking-[0.06em] sm:text-[12.5px]">{name}</p>
             )}
-            <p className="mt-1.5 text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">{subtitle}</p>
           </Link>
-          {/* The closet's heart: filled is a favourite. */}
-          <button
-            type="button"
-            onClick={onFavorite}
-            aria-label={outfit.favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
-            aria-pressed={outfit.favorite === true}
-            className={`mt-px shrink-0 transition-colors duration-150 ${
-              outfit.favorite
-                ? "text-black dark:text-white"
-                : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
-            }`}
-          >
-            <HeartIcon filled={outfit.favorite === true} className="h-4 w-4" />
-          </button>
+          <div className="flex items-center justify-between">
+            <p className="text-[10px] tracking-[0.2em] text-black/55 dark:text-white/50">{subtitle}</p>
+            {/* The closet's heart: filled is a favourite. 44px to tap, all but
+                its icon unseen. */}
+            <button
+              type="button"
+              onClick={onFavorite}
+              aria-label={outfit.favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
+              aria-pressed={outfit.favorite === true}
+              className={`-my-1 -mr-3.5 flex h-11 w-11 shrink-0 items-center justify-center transition-colors duration-150 ${
+                outfit.favorite
+                  ? "text-black dark:text-white"
+                  : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
+              }`}
+            >
+              <HeartIcon filled={outfit.favorite === true} className="h-[18px] w-[18px]" />
+            </button>
+          </div>
         </div>
       </div>
       {menuOpen && (
@@ -260,7 +265,7 @@ function EmptyOutfits({ closetEmpty }: { closetEmpty: boolean }) {
       <h2 className="mt-9 text-[16px] font-light tracking-[0.15em] sm:text-[23px] sm:tracking-[0.2em]">
         {closetEmpty ? "YOUR WARDROBE IS EMPTY" : "NO OUTFITS YET"}
       </h2>
-      <p className="mt-4 max-w-[400px] text-[14px] leading-relaxed text-black/50 sm:text-[15px] dark:text-white/55">
+      <p className="mt-4 max-w-[380px] text-[12px] leading-relaxed tracking-[0.06em] text-black/55 sm:text-[13px] dark:text-white/55">
         {closetEmpty
           ? "Add pieces to organize your clothing, build outfits, and get styling insights."
           : "Build outfits from the pieces in your closet and get styling insights on them."}
@@ -707,7 +712,7 @@ export default function OutfitsPage() {
             {/* Says explicitly that the pieces survive. Deleting something
                 assembled out of other things reasonably raises the question,
                 and the answer is reassuring, so it belongs here. */}
-            <p className="text-sm text-black/60 dark:text-white/60">
+            <p className="text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">
               This will permanently delete {outfitPendingDelete.name ?? "this outfit"}. The pieces in
               it stay in your closet. This can&apos;t be undone.
             </p>

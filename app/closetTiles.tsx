@@ -66,7 +66,7 @@ export function ClosetTile({
           onClick={() => onMenu(!menuOpen)}
           aria-label={`Options for ${item.name ?? item.code}`}
           aria-expanded={menuOpen}
-          className="absolute right-3 top-3 z-30 flex h-7 w-7 items-center justify-center rounded-full text-black/40 transition-colors duration-150 hover:bg-black/5 hover:text-black dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-white"
+          className="absolute right-1 top-1 z-30 flex h-11 w-11 items-center justify-center rounded-full text-black/40 transition-colors duration-150 hover:bg-black/5 hover:text-black dark:text-white/40 dark:hover:bg-white/10 dark:hover:text-white"
         >
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
             <circle cx="5" cy="12" r="1.6" />
@@ -170,7 +170,8 @@ export function ClosetTile({
             onClick={onFavorite}
             aria-label={item.favorite ? "Remove from favorites" : "Add to favorites"}
             aria-pressed={!!item.favorite}
-            className={`shrink-0 transition-colors duration-150 ${
+            // 44px to tap, all but its icon unseen.
+            className={`-my-3.5 -mr-3.5 flex h-11 w-11 shrink-0 items-center justify-center transition-colors duration-150 ${
               item.favorite
                 ? "text-black dark:text-white"
                 : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"

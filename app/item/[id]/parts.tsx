@@ -182,7 +182,7 @@ export function DetailRow({ label, value }: { label: string; value: ReactNode })
 
 export const detailsHeading = "text-[12px] font-medium tracking-[0.25em] lg:text-[13px]"
 
-export const detailsNote = "text-[13px] text-black/40 lg:text-[14px] dark:text-white/40"
+export const detailsNote = "text-[11px] tracking-[0.08em] text-black/50 lg:text-[12px] dark:text-white/50"
 
 export function ChevronIcon({ direction, className }: { direction: "left" | "right"; className?: string }) {
   return (

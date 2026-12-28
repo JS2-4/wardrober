@@ -60,7 +60,8 @@ const NOT_BACKED_UP = new Set([
 // (app/smallPhotos.ts).
 const MADE_AGAIN: Record<string, readonly string[]> = {
   items: ["frontSmallId", "frontSmallOf", "backSmallId", "backSmallOf"],
-  outfits: ["pictureId", "pictureOf"],
+  // And when it was last rated, which goes with the job (jobFields).
+  outfits: ["pictureId", "pictureOf", "analysisAskedAt"],
 }
 function withoutMade<D extends object>(table: string, doc: D): D {
   const rest = { ...doc } as Record<string, unknown>

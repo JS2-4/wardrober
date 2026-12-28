@@ -59,7 +59,7 @@ export function PeopleTab({ scroller, enter }: { scroller: RefObject<HTMLDivElem
           <LoadingPeople />
         ) : mine === null ? (
           <div className="mx-auto flex max-w-[360px] flex-col gap-5 pt-8">
-            <h2 className="text-[20px] leading-tight tracking-wide">Find people you know</h2>
+            <h2 className="text-[16px] leading-snug tracking-[0.12em]">Find people you know</h2>
             <NeedProfile reason="people" />
           </div>
         ) : (
@@ -174,7 +174,7 @@ function FoundNow({ text, settled, onReady, onRetry }: { text: string; settled: 
       {data === undefined || (!settled && !data?.length) ? (
         <LoadingPeople />
       ) : !data || data.length === 0 ? (
-        <p className={`${note} pt-8 text-center`}>No one found for “{text}”. Check the spelling, or ask for their username.</p>
+        <p className={`${note} pt-8 text-center`}>No one found for “<span className="as-typed">{text}</span>”. Check the spelling, or ask for their username.</p>
       ) : (
         <Rows people={data} onReady={onReady} />
       )}
@@ -262,7 +262,7 @@ function Suggested() {
                 under={
                   through.length > 0 && (
                     <>
-                      FOLLOWED BY <span className="text-[12px] tracking-normal">{through[0]}</span>
+                      FOLLOWED BY <span className="as-typed text-[12px]">{through[0]}</span>
                       {through.length > 1 && ` + ${through.length - 1}`}
                     </>
                   )

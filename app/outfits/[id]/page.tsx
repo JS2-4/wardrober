@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
@@ -47,10 +47,11 @@ export default function OutfitDetailPage() {
   const id = params.id as Id<"outfits">
   const outfit = useDeviceQuery(api.outfits.getOutfit, { id })
   useOutfitPictures(useMemo(() => (outfit ? [outfit] : undefined), [outfit]))
-  // The rating runs on the server by itself (an outfit is rated as soon as
-  // it's saved); this only asks for it again. While it's under way the
-  // outfit says so (analyzing), so the page shows it however it was
-  // started, and after a reload too.
+  // The rating runs on the server by itself, as soon as an outfit's saved or
+  // its pieces are changed; this asks for it when it's otherwise due (a piece
+  // of it has left the closet, say: `due`, convex/outfits.ts), or again when
+  // it didn't work out. While it's under way the outfit says so (analyzing),
+  // so the page shows it however it was started, and after a reload too.
   const requestAnalysis = useDeviceMutation(api.outfits.requestAnalysis)
   const toggleFavorite = useDeviceMutation(api.outfits.toggleFavorite)
   const setWornToday = useDeviceMutation(api.outfits.setWornToday)
@@ -95,6 +96,15 @@ export default function OutfitDetailPage() {
     }
   }
 
+  // Once a visit, whatever comes of it.
+  const asked = useRef(false)
+  const due = outfit?.due === true
+  useEffect(() => {
+    if (!due || asked.current) return
+    asked.current = true
+    requestAnalysis({ id }).catch((error) => console.error(error))
+  }, [due, id, requestAnalysis])
+
   async function handleWorn() {
     if (!outfit) return
     setSettingWorn(true)
@@ -121,7 +131,7 @@ export default function OutfitDetailPage() {
   if (outfit === null) {
     return (
       <main className="min-h-screen bg-white text-black dark:bg-neutral-950 dark:text-white">
-        <p className="p-8 text-sm text-black/40 dark:text-white/40">Outfit not found.</p>
+        <p className="p-8 text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">Outfit not found.</p>
       </main>
     )
   }
@@ -168,7 +178,27 @@ export default function OutfitDetailPage() {
     )
   }
 
-  const analyzing = askedToAnalyze || outfit.analyzing
+  const analyzing = askedToAnalyze || outfit.analyzing || (outfit.due && !outfit.analysisError)
+  // While it's being rated, everything the rating gives is as it is for an
+  // outfit that's never had one: on its way, whatever it said before. But for
+  // tags you've picked yourself, which stay.
+  const rated = analyzing
+    ? {
+        ...outfit,
+        name: undefined,
+        description: undefined,
+        kind: undefined,
+        rating: undefined,
+        scores: undefined,
+        analyzedAt: undefined,
+        seasons: undefined,
+        occasions: undefined,
+        styles: undefined,
+        vibe: undefined,
+        vibes: undefined,
+        tags: outfit.tagsEdited ? outfit.tags : [],
+      }
+    : outfit
   const wornToday = today > 0 && outfit.lastWornAt !== undefined && outfit.lastWornAt >= today
   const title = outfit.name ?? outfit.pieces.map((piece) => piece.code).join(" · ")
   const wornLine =
@@ -249,9 +279,9 @@ export default function OutfitDetailPage() {
             <div className="flex items-start justify-between gap-4">
               {/* Until its analysis names it, a bar where the name will be
                   (with no name it's its pieces' codes). */}
-              <h1 className="min-w-0 flex-1 text-[26px] leading-tight tracking-wide lg:text-[40px] lg:font-light">
-                {analyzing && !outfit.name ? (
-                  <LoadingBar label="Naming it" className="mt-1 h-[30px] w-[min(100%,360px)] lg:mt-1.5 lg:h-[44px] lg:w-[min(100%,480px)]" />
+              <h1 className="min-w-0 flex-1 text-[21px] leading-snug tracking-[0.08em] lg:text-[32px] lg:font-light">
+                {analyzing ? (
+                  <LoadingBar label="Naming it" className="mt-1 h-[24px] w-[min(100%,320px)] lg:mt-1.5 lg:h-[34px] lg:w-[min(100%,480px)]" />
                 ) : (
                   title
                 )}
@@ -267,8 +297,8 @@ export default function OutfitDetailPage() {
                 <HeartIcon filled={outfit.favorite === true} className="h-5 w-5" />
               </button>
             </div>
-            {outfit.description ? (
-              <p className="max-w-[720px] text-[15px] leading-relaxed text-black/60 dark:text-white/60">{outfit.description}</p>
+            {rated.description ? (
+              <p className="max-w-[720px] text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">{rated.description}</p>
             ) : (
               analyzing && (
                 <div className="flex flex-col gap-2">
@@ -277,7 +307,7 @@ export default function OutfitDetailPage() {
                 </div>
               )
             )}
-            <Tags tags={outfit.tags ?? []} onChange={(tags) => setTags({ id, tags }).catch((error) => console.error(error))} />
+            <Tags tags={rated.tags ?? []} onChange={(tags) => setTags({ id, tags }).catch((error) => console.error(error))} />
             {wornLine && <p className="text-[10px] tracking-[0.2em] text-black/45 lg:hidden dark:text-white/45">{wornLine}</p>}
             <div className="mt-2 hidden flex-wrap items-center gap-x-4 gap-y-2 lg:flex">
               {wornButton(true)}
@@ -288,7 +318,7 @@ export default function OutfitDetailPage() {
           {/* SEASON, OCCASION and STYLE, across. On a phone they're under
               WHEN TO WEAR instead. */}
           <div className="hidden lg:block lg:max-w-[900px]">
-            <WhenFor outfit={outfit} analyzing={analyzing} />
+            <WhenFor outfit={rated} analyzing={analyzing} />
           </div>
 
           {/* Its pieces, and the vibe it gives off. */}
@@ -302,7 +332,7 @@ export default function OutfitDetailPage() {
               </ul>
             </div>
             <div className="flex flex-col gap-8 border-l border-black/10 pl-10 dark:border-white/10">
-              <Vibe outfit={outfit} wide />
+              <Vibe outfit={rated} wide />
             </div>
           </div>
 
@@ -311,31 +341,23 @@ export default function OutfitDetailPage() {
           <div className="flex flex-col gap-5 border-t border-black/10 pt-7 lg:max-w-[900px] dark:border-white/10">
             <div className="flex items-baseline justify-between gap-4">
               <h2 className="text-[13px] tracking-[0.15em] text-black/70 dark:text-white/70">OUTFIT ANALYSIS</h2>
-              {outfit.kind && <span className="text-[11px] tracking-[0.2em] text-black/50 uppercase dark:text-white/50">{outfit.kind}</span>}
+              {rated.kind && <span className="text-[11px] tracking-[0.2em] text-black/50 uppercase dark:text-white/50">{rated.kind}</span>}
             </div>
-            {outfit.rating !== undefined ? (
+            {rated.rating !== undefined ? (
               <p className="flex items-baseline gap-2">
-                <span className="text-[44px] leading-none font-light">{ratingText(outfit.rating)}</span>
+                <span className="text-[44px] leading-none font-light">{ratingText(rated.rating)}</span>
                 <span className="text-[17px] text-black/50 dark:text-white/50">/ 10</span>
               </p>
             ) : (
               analyzing ? (
                 <LoadingBar className="h-[44px] w-[132px]" label="Rating it" />
               ) : (
-                <p className="text-[13px] text-black/50 dark:text-white/50">Not analyzed yet</p>
+                <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">Not analyzed yet</p>
               )
             )}
-            {outfit.scores ? (
-              <ScoreCards scores={outfit.scores} />
-            ) : (
-              outfit.analyzedAt && (
-                <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
-                  RATED BEFORE COHESION, SILHOUETTE AND STYLE. RE-ANALYZE TO SEE THEM.
-                </p>
-              )
-            )}
+            {rated.scores && <ScoreCards scores={rated.scores} />}
 
-            {outfit.analyzedAt ? (
+            {rated.analyzedAt ? (
               <>
                 {/* A phone has the vibe and the pieces here; a wide
                     screen has them above, so its tabs are what's left. */}
@@ -349,7 +371,7 @@ export default function OutfitDetailPage() {
                     active={phoneTab}
                     onChange={setPhoneTab}
                   />
-                  <TabBody tab={phoneTab} outfit={outfit} analyzing={analyzing} from={`/outfits/${id}`} />
+                  <TabBody tab={phoneTab} outfit={rated} analyzing={analyzing} from={`/outfits/${id}`} />
                 </div>
                 <div className="hidden lg:block">
                   <Tabs
@@ -360,19 +382,17 @@ export default function OutfitDetailPage() {
                     active={wideTab}
                     onChange={setWideTab}
                   />
-                  <TabBody tab={wideTab} outfit={outfit} analyzing={analyzing} />
+                  <TabBody tab={wideTab} outfit={rated} analyzing={analyzing} />
                 </div>
-                {/* Rates it again: after the pieces' photos change, or for
-                    what an older rating didn't give. */}
-                {analyzing ? (
-                  <LoadingBar className="h-[12px] w-[104px]" label="Re-analyzing" />
-                ) : (
+                {/* What it says is from before its pieces changed: the
+                    rating since didn't work out. */}
+                {outfit.analysisError && (
                   <button
                     type="button"
                     onClick={handleAnalyze}
-                    className="self-start text-[10px] tracking-[0.2em] text-black/50 transition-colors hover:text-black dark:text-white/50 dark:hover:text-white"
+                    className="self-start rounded-lg bg-black px-4 py-2 text-xs tracking-widest text-white dark:bg-neutral-200 dark:text-black"
                   >
-                    RE-ANALYZE
+                    TRY AGAIN
                   </button>
                 )}
               </>
@@ -417,7 +437,7 @@ export default function OutfitDetailPage() {
             className="flex w-[360px] max-w-full flex-col gap-4 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
           >
             <h2 className="text-xs tracking-widest">DELETE OUTFIT</h2>
-            <p className="text-sm text-black/60 dark:text-white/60">
+            <p className="text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">
               This will permanently delete {title}. Its pieces stay in your closet. This can&apos;t be undone.
             </p>
             <div className="flex gap-3">

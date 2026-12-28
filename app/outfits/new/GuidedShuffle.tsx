@@ -200,7 +200,7 @@ export function GuidedShufflePanel({
               <CloseIcon className="h-4 w-4" />
             </button>
           </div>
-          <p className="text-[13px] leading-snug text-black/55 dark:text-white/55">
+          <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/55">
             An outfit from your closet that goes together, to your liking. Pieces you picked yourself stay.
           </p>
         </div>

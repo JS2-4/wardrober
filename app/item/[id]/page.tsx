@@ -564,7 +564,7 @@ function ItemDetailPageContent() {
   if (item === null) {
     return (
       <main className="min-h-screen bg-white text-black dark:bg-neutral-950 dark:text-white">
-        <p className="p-8 text-sm text-black/40 dark:text-white/40">Item not found.</p>
+        <p className="p-8 text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">Item not found.</p>
       </main>
     )
   }
@@ -814,7 +814,7 @@ function ItemDetailPageContent() {
                       <Skeleton fade className="my-[3px] h-2.5 w-32 rounded-full" />
                     )}
                   </p>
-                  <h1 className="mt-2 text-[26px] font-medium leading-[1.18] lg:mt-[10px] lg:text-[34px] lg:leading-[1.17]">
+                  <h1 className="mt-2 text-[21px] font-medium leading-[1.25] tracking-[0.06em] lg:mt-[10px] lg:text-[28px]">
                     {item ? item.name ?? item.code : <Skeleton fade className="my-1 h-7 w-3/5 rounded-md lg:h-9" />}
                   </h1>
 
@@ -966,7 +966,7 @@ function ItemDetailPageContent() {
                           </div>
                           {pairColors.length > 0 ? (
                             <>
-                              <p className="hidden text-black/50 lg:mt-[14px] lg:block lg:text-[13px] dark:text-white/50">
+                              <p className="hidden text-black/50 lg:mt-[14px] lg:block lg:text-[12px] lg:tracking-[0.06em] dark:text-white/50">
                                 Complementary colors
                               </p>
                               <div className="hidden lg:mt-[12px] lg:flex lg:flex-wrap lg:gap-[13px]">
@@ -982,7 +982,7 @@ function ItemDetailPageContent() {
                               {allItems !== undefined && (
                                 <>
                                   <div className="hidden lg:mt-[22px] lg:flex lg:items-baseline lg:justify-between">
-                                    <p className="text-[13px] text-black/50 dark:text-white/50">From your wardrobe</p>
+                                    <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">From your wardrobe</p>
                                     <button
                                       type="button"
                                       onClick={() => showDetails("styling")}
@@ -1175,7 +1175,7 @@ function ItemDetailPageContent() {
                             <>
                               <hr className="mt-8 border-black/10 lg:mt-[30px] dark:border-white/10" />
                               <h3 className={`mt-7 lg:mt-[28px] ${detailsHeading}`}>ABOUT</h3>
-                              <p className="mt-3 text-[15px] leading-[1.6] text-black/75 lg:mt-[12px] lg:text-[16px] dark:text-white/80">
+                              <p className="mt-3 text-[12px] leading-[1.75] tracking-[0.06em] text-black/75 lg:mt-[12px] lg:text-[13px] dark:text-white/80">
                                 {item.description}
                               </p>
                             </>
@@ -1216,7 +1216,7 @@ function ItemDetailPageContent() {
                                       className="h-6 w-6 shrink-0 rounded-full border border-black/15 lg:h-[26px] lg:w-[26px] dark:border-white/15"
                                       style={{ backgroundColor: color.hex }}
                                     />
-                                    <span className="flex-1 text-[14px] lg:text-[15px]">{titleCase(color.name)}</span>
+                                    <span className="flex-1 text-[12px] tracking-[0.08em] lg:text-[13px]">{titleCase(color.name)}</span>
                                     {color.tier && (
                                       <span className="text-[10px] tracking-[0.2em] text-black/50 lg:text-[11px] dark:text-white/50">
                                         {color.tier}
@@ -1747,7 +1747,7 @@ function ItemDetailPageContent() {
               <h2 id="delete-item-title" className="text-xs tracking-widest">
                 DELETE ITEM
               </h2>
-              <p className="text-sm text-black/60 dark:text-white/60">
+              <p className="text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">
                 This will permanently delete {item.name ?? item.code}. This can&apos;t be undone.
               </p>
             </div>

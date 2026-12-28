@@ -11,6 +11,7 @@ import { NotificationBell } from "@/components/NotificationBell"
 import { PhoneNav } from "@/components/PhoneNav"
 import { NeedProfileSheet, type Reason } from "../profile/NeedProfile"
 import { NewPostSheet } from "../profile/NewPost"
+import { usePosting } from "../profile/postAsked"
 import { PeopleTab } from "./PeopleTab"
 import { PostsTab } from "./PostsTab"
 
@@ -42,11 +43,11 @@ function Feed() {
   }
   const enter = !moved ? "" : tab === "people" ? "tab-from-right" : "tab-from-left"
   const mine = useDeviceQuery(api.profiles.mine)
-  const [posting, setPosting] = useState(false)
+  const [posting, setPosting] = usePosting()
   const [needs, setNeeds] = useState<Reason | null>(null)
   // The part that scrolls, which each tab has of its own.
   const scroller = useRef<HTMLDivElement>(null)
-  const newPost = () => (mine ? setPosting(true) : mine === null && setNeeds("post"))
+  const newPost = () => (mine ? setPosting({ first: "OUTFITS" }) : mine === null && setNeeds("post"))
 
   return (
     <main className="flex h-dvh flex-col bg-white text-black dark:bg-neutral-950 dark:text-white">
@@ -103,7 +104,7 @@ function Feed() {
       )}
 
       <PhoneNav current="feed" add={{ label: "NEW POST", onClick: newPost }} onAgain={() => scroller.current?.scrollTo({ top: 0, behavior: "smooth" })} />
-      {posting && <NewPostSheet first="OUTFITS" onClose={() => setPosting(false)} />}
+      {mine && posting && <NewPostSheet {...posting} onClose={() => setPosting(null)} />}
       {needs && <NeedProfileSheet reason={needs} onClose={() => setNeeds(null)} />}
     </main>
   )

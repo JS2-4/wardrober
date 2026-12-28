@@ -475,6 +475,60 @@ describe("a selfie on an outfit's post", () => {
   })
 })
 
+describe("an outfit's post, on the calendar", () => {
+  let photos = 20
+  const store = (t: T) => t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(300).fill(photos++)], { type: "image/jpeg" })))
+  const exists = (t: T, id: Id<"_storage">) => t.run(async (ctx) => (await ctx.db.system.get("_storage", id)) !== null)
+  const DAY = "2026-11-20"
+  const post = (t: T, outfitId: Id<"outfits">, wornOn: { day: string; selfie?: Id<"_storage"> }, selfie?: Id<"_storage">) =>
+    t.mutation(api.posts.add, { device: ANN, outfitId, caption: "", canLike: true, canRate: false, selfie, wornOn: { tzOffset: 0, ...wornOn } })
+  const worn = async (t: T, id: Id<"outfits">) =>
+    (await t.query(api.wears.getWears, { device: ANN, from: DAY, to: DAY })).filter(({ outfitId }) => outfitId === id).map(({ day, selfieUrl }) => [day, selfieUrl])
+  const urlOf = (t: T, id: Id<"_storage">) => t.run((ctx) => ctx.storage.getUrl(id))
+  const times = async (t: T, id: Id<"outfits">) => (await t.run((ctx) => ctx.db.get(id)))?.timesWorn ?? 0
+
+  test("is marked worn on the day picked, with a selfie of its own there", async () => {
+    const { t, ann } = await town()
+    const [posted, kept, before] = [await store(t), await store(t), await times(t, ann.other)]
+    await post(t, ann.other, { day: DAY, selfie: kept }, posted)
+    expect(await worn(t, ann.other)).toEqual([[DAY, await urlOf(t, kept)]])
+    expect(await times(t, ann.other)).toBe(before + 1)
+    // The post never shows the calendar's copy, and taking either off leaves the other.
+    expect(JSON.stringify(await list(t, ANN, "ann"))).not.toContain(await urlOf(t, kept))
+    await t.mutation(api.posts.remove, { device: ANN, id: (await list(t, ANN, "ann"))!.posts[0]._id })
+    expect([await exists(t, posted), await exists(t, kept)]).toEqual([false, true])
+    expect(await worn(t, ann.other)).toHaveLength(1)
+  })
+
+  test("once a day, and a selfie that's there already stays", async () => {
+    const { t, ann } = await town()
+    const [first, second] = [await store(t), await store(t)]
+    await t.mutation(api.wears.logWearOn, { device: ANN, id: ann.other, day: DAY, tzOffset: 0 })
+    await t.mutation(api.wears.setWearSelfie, { device: ANN, id: ann.other, day: DAY, selfie: first })
+    const before = await times(t, ann.other)
+    await post(t, ann.other, { day: DAY, selfie: second }, await store(t))
+    expect(await worn(t, ann.other)).toEqual([[DAY, await urlOf(t, first)]])
+    expect(await times(t, ann.other)).toBe(before)
+    // The one there was no need of isn't left behind.
+    expect(await exists(t, second)).toBe(false)
+  })
+
+  test("nothing's posted if the day can't take it, or the selfie isn't theirs", async () => {
+    const { t, ann } = await town()
+    const [selfie, taken] = [await store(t), await store(t)]
+    await expect(post(t, ann.other, { day: "2099-01-01" })).rejects.toThrow("That day hasn't happened yet")
+    await expect(post(t, ann.other, { day: DAY, selfie }, selfie)).rejects.toThrow(/can't be used/)
+    await t.run((ctx) => ctx.db.insert("fileOwners", { file: taken, owner: BEN }))
+    await expect(post(t, ann.other, { day: DAY, selfie: taken })).rejects.toThrow(/can't be used/)
+    expect(await exists(t, taken)).toBe(true)
+    await expect(
+      t.mutation(api.posts.add, { device: ANN, itemId: ann.pants, caption: "", canLike: true, canRate: true, wornOn: { day: DAY, tzOffset: 0 } })
+    ).rejects.toThrow(/Only an outfit/)
+    expect(await worn(t, ann.other)).toEqual([])
+    expect((await list(t, ANN, "ann"))!.total).toBe(2)
+  })
+})
+
 describe("likes and stars", () => {
   const like = (t: T, device: string, id: Id<"posts">, liked = true) => t.mutation(api.posts.like, { device, id, liked })
   const rate = (t: T, device: string, id: Id<"posts">, stars: number | null) => t.mutation(api.posts.rate, { device, id, stars })

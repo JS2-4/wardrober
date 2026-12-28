@@ -17,11 +17,11 @@ import { SERVICES } from "@/contexts/account"
 // pieces and outfits marked as examples (convex/sample.ts, convex/examples.ts),
 // so there's something to try the app with. While a closet is only that, the
 // app says so as soon as it opens, after the splash screen when there is one,
-// and offers the way out: START MY OWN CLOSET takes the example pieces away,
+// and offers the way out: START MY WARDROBE takes the example pieces away,
 // and the outfits made with them, leaving an empty closet that can load the
 // sample again.
 //
-// LOG BACK IN is for someone who already has a closet, on a device that's
+// LOG IN is for someone who already has a closet, on a device that's
 // new to them: its recovery code (SETTINGS → RECOVERY CODE where they use it)
 // opens it here, as USE ANOTHER CODE in SETTINGS does, or a backup they
 // exported puts it in place of the demo, as IMPORT there does. Or signing in
@@ -77,6 +77,10 @@ export function useDemoPromptDone(): boolean {
   return usePhase() === "done"
 }
 
+// Into the window as it opens, rather than onto one of its buttons, which
+// would have a ring round it before anyone's touched a key.
+const takeFocus = (window: HTMLElement | null) => window?.focus({ preventScroll: true })
+
 function OrLine() {
   return (
     <div aria-hidden className="flex items-center gap-3 text-[10px] tracking-widest text-black/40 dark:text-white/40">
@@ -93,7 +97,7 @@ export function DemoModePrompt() {
   const current = usePhase()
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // The first screen, or LOG BACK IN, and the recovery code typed there.
+  // The first screen, or LOG IN, and the recovery code typed there.
   const [loggingIn, setLoggingIn] = useState(false)
   const [code, setCode] = useState("")
   const [codeError, setCodeError] = useState<string | null>(null)
@@ -183,7 +187,7 @@ export function DemoModePrompt() {
         >
           <div className="flex flex-col gap-2">
             <h2 id="log-back-in-title" className="text-xs tracking-widest">
-              LOG BACK IN
+              LOG IN
             </h2>
             <p id="log-back-in-detail" className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
               {SERVICES.length > 0
@@ -252,34 +256,34 @@ export function DemoModePrompt() {
       onClick={() => !leaving && moveTo("done")}
     >
       <div
+        ref={takeFocus}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="demo-mode-title"
         aria-describedby="demo-mode-detail"
         onClick={(event) => event.stopPropagation()}
-        className="flex w-[360px] max-w-full flex-col gap-5 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
+        className="outline-none flex w-[360px] max-w-full flex-col gap-5 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
       >
         <div className="flex flex-col gap-2">
           <h2 id="demo-mode-title" className="text-xs tracking-widest">
-            DEMO MODE
+            TRY WARDROBER
           </h2>
-          <p id="demo-mode-detail" className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
-            THIS CLOSET IS FILLED WITH REAL PIECES AND OUTFITS TO TRY THE APP WITH: BROWSE THEM, BUILD AN
-            OUTFIT, OR OPEN ONE TO SEE HOW IT RATES. CHANGES ONLY TOUCH THIS DEVICE&apos;S COPY.
+          <p id="demo-mode-detail" className="pt-1 text-[12px] leading-relaxed tracking-[0.08em]">
+            EXPLORE A SAMPLE WARDROBE AND BUILD YOUR FIRST OUTFIT.
           </p>
-          <p className="text-[10px] leading-relaxed tracking-widest text-black/35 dark:text-white/35">
-            STARTING YOUR OWN CLOSET CLEARS THE DEMO PIECES. AN EMPTY CLOSET CAN LOAD THEM AGAIN.
+          <p className="text-[10px] leading-relaxed tracking-widest text-black/55 dark:text-white/55">
+            DEMO CHANGES STAY ON THIS DEVICE. STARTING YOUR WARDROBE REPLACES THE SAMPLES.
           </p>
         </div>
         <div className="flex flex-col gap-2">
           <button
             type="button"
-            autoFocus
             disabled={leaving}
             onClick={() => moveTo("done")}
             className="min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
           >
-            KEEP EXPLORING
+            EXPLORE DEMO
           </button>
           <button
             type="button"
@@ -287,16 +291,16 @@ export function DemoModePrompt() {
             onClick={startOwnCloset}
             className="min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 disabled:opacity-40 dark:border-white/10 dark:hover:border-white/30"
           >
-            {leaving ? "CLEARING…" : "START MY OWN CLOSET"}
+            {leaving ? "CLEARING…" : "START MY WARDROBE"}
           </button>
           {/* For someone with a closet already, on a device new to them. */}
           <button
             type="button"
             disabled={leaving}
             onClick={() => setLoggingIn(true)}
-            className="min-h-11 text-[10px] tracking-widest text-black/55 underline-offset-4 transition-colors hover:text-black hover:underline disabled:opacity-40 dark:text-white/55 dark:hover:text-white"
+            className="min-h-11 self-center px-4 text-[11px] tracking-widest text-black/65 underline underline-offset-4 transition-colors hover:text-black disabled:opacity-40 dark:text-white/65 dark:hover:text-white"
           >
-            ALREADY HAVE A CLOSET? LOG BACK IN
+            LOG IN
           </button>
         </div>
         <Link

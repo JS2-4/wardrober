@@ -11,7 +11,8 @@ import { useDayAsked } from "../outfits/dayAsked"
 import { WearCalendar } from "../outfits/WearCalendar"
 import { FollowerCalendar } from "./FollowerCalendar"
 import { DayLook } from "./DayLook"
-import { NewPostSheet, type Kind } from "./NewPost"
+import { NewPostSheet } from "./NewPost"
+import type { Kind, Posting } from "./postAsked"
 import { closePost, openPost, useOpenPost } from "./openPost"
 import { NeedProfileSheet } from "./NeedProfile"
 import { PeopleSheet, RequestsSheet, UnfollowSheet } from "./People"
@@ -44,8 +45,8 @@ export function ProfileView({
   username: string
   // NEW POST, which the bar along the bottom opens too, and what it offers
   // first.
-  posting?: Kind | null
-  onPosting?: (first: Kind | null) => void
+  posting?: Posting | null
+  onPosting?: (next: Posting | null) => void
 }) {
   const profile = useDeviceQuery(api.profiles.view, { username })
   const [tab, setTab] = useState<Tab>("posts")
@@ -82,16 +83,16 @@ export function ProfileView({
             <Avatar username={profile.username} url={profile.pictureUrl} className="h-[70px] w-[70px] text-[27px] sm:h-24 sm:w-24 sm:text-[38px]" />
           </button>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 className="truncate text-[18.5px] leading-snug sm:text-[22px]">{profile.name ?? profile.username}</h2>
+            <h2 className="as-typed truncate text-[18.5px] leading-snug sm:text-[22px]">{profile.name ?? profile.username}</h2>
             <p className="flex min-w-0 items-center gap-1.5 text-[14.5px] text-black/55 sm:text-[16px] dark:text-white/60">
               {profile.isPrivate && <LockIcon className="h-4 w-4 shrink-0 text-black dark:text-white" />}
-              <span className="truncate">@{profile.username}</span>
+              <span className="as-typed truncate">@{profile.username}</span>
               {profile.isPrivate && <span className="sr-only">(private)</span>}
             </p>
           </div>
         </div>
         {profile.bio && (
-          <p className="pt-3.5 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] sm:pt-4 sm:text-[15.5px]">{profile.bio}</p>
+          <p className="as-typed pt-3.5 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] sm:pt-4 sm:text-[15.5px]">{profile.bio}</p>
         )}
         <p className="flex flex-wrap items-center gap-x-1.5 pt-3 text-[12px] tracking-[0.08em] text-black/55 dark:text-white/60">
           <Count n={profile.followers} one="FOLLOWER" many="FOLLOWERS" onClick={profile.canSee ? () => setSheet("followers") : undefined} />
@@ -127,7 +128,7 @@ export function ProfileView({
             own={own}
             canReact={profile.canFollow}
             onNeedProfile={() => setSheet("makeToReact")}
-            onPost={(first) => onPosting?.(first)}
+            onPost={(first) => onPosting?.({ first })}
           />
         ) : (
           <div className="flex flex-col items-center gap-3 px-8 pt-16 text-center">
@@ -150,7 +151,7 @@ export function ProfileView({
         </div>
       )}
 
-      {posting && <NewPostSheet first={posting} onClose={() => onPosting?.(null)} />}
+      {posting && <NewPostSheet {...posting} onClose={() => onPosting?.(null)} />}
       {sheet === "edit" && <EditSheet onClose={closeSheet} />}
       {sheet === "share" && (
         <ShareProfileSheet username={profile.username} isPrivate={profile.isPrivate} own={own} onClose={closeSheet} />
@@ -338,7 +339,7 @@ function Posts({
               <button
                 type="button"
                 onClick={() => onPost("CLOTHES")}
-                className="mt-2 py-3 text-[13px] [@media(max-height:700px)]:mt-0 text-black/60 underline underline-offset-4 transition-colors hover:text-black dark:text-white/60 dark:hover:text-white"
+                className="mt-2 py-3 text-[11px] tracking-[0.1em] [@media(max-height:700px)]:mt-0 text-black/60 underline underline-offset-4 transition-colors hover:text-black dark:text-white/60 dark:hover:text-white"
               >
                 Or share a single piece
               </button>
@@ -433,7 +434,7 @@ function MoreSheet({ profile, onClose }: { profile: Profile; onClose: () => void
   const { username } = profile
   const row = "flex min-h-12 w-full items-center border-b border-black/10 text-left text-xs tracking-[0.16em] disabled:opacity-40 dark:border-white/10"
   return (
-    <Sheet title={`@${username.toUpperCase()}`} onClose={onClose}>
+    <Sheet title={`@${username}`} onClose={onClose}>
       {(close) => {
         const run = async (what: string, work: () => Promise<unknown>) => {
           if (await attempt(what, work)) close()

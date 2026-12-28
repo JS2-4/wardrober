@@ -96,7 +96,7 @@ async function saveFile(file: File): Promise<boolean> {
  * contents, after a summary and a confirm tick. See app/backup.ts.
  *
  * `restoreOnly`: just the way to bring a backup back, as one button, for
- * LOG BACK IN on the demo's first screen (components/DemoModePrompt.tsx),
+ * LOG IN on the demo's first screen (components/DemoModePrompt.tsx),
  * which `onRestored` tells once it's done.
  */
 export function BackupControls({

@@ -651,6 +651,92 @@ describe("rating an outfit", () => {
     await expect(t.mutation(api.outfits.updateOutfit, { device: A, id, ...basics(c), accessoryIds: [c.shirt] })).rejects.toThrow("doesn't go in that part")
     await expect(t.mutation(api.outfits.updateOutfit, { device: B, id, ...basics(c), accessoryIds: [] })).rejects.toThrow("Outfit not found")
   })
+
+  // What the outfits page and an outfit's own say of one.
+  const shown = async (t: T, id: Id<"outfits">) => {
+    const outfit = (await t.query(api.outfits.getOutfit, { device: A, id }))!
+    const card = (await t.query(api.outfits.getAllOutfits, { device: A })).find(({ _id }) => _id === id)!
+    return { analyzing: outfit.analyzing, due: outfit.due, naming: card.naming }
+  }
+  const done = { analyzing: false, due: false, naming: false }
+
+  test("changing its pieces rates it again by itself, once, and saving it as it was doesn't", async () => {
+    answer()
+    const t = convexTest(schema, modules)
+    const c = await closet(t)
+    const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [c.hat, c.bag] })
+    expect(await shown(t, id)).toEqual({ analyzing: true, due: false, naming: true })
+    await runScheduled(t)
+    expect(await shown(t, id)).toEqual(done)
+    // The same pieces, in another order.
+    await t.mutation(api.outfits.updateOutfit, { device: A, id, ...basics(c), accessoryIds: [c.bag, c.hat] })
+    expect(await shown(t, id)).toEqual(done)
+    // One taken out, one put in, one swapped: named again too, as a new one is.
+    for (const pieces of [{ accessoryIds: [c.hat] }, { hoodieId: c.hoodie, accessoryIds: [c.hat] }, { jacketId: c.jacket, accessoryIds: [c.hat] }]) {
+      await t.mutation(api.outfits.updateOutfit, { device: A, id, ...basics(c), ...pieces })
+      expect(await shown(t, id)).toEqual({ analyzing: true, due: false, naming: true })
+      await runScheduled(t)
+      expect(await shown(t, id)).toEqual(done)
+    }
+    expect(requests).toHaveLength(4)
+  })
+
+  test("a rating of what it was made of before isn't kept", async () => {
+    answer()
+    const t = convexTest(schema, modules)
+    const c = await closet(t)
+    const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
+    await runScheduled(t)
+    const { of } = (await t.query(internal.outfits.forAI, { id }))!
+    const { rating, name, description, kind, scores, scoreNotes, criteria, criteriaNotes, strengths, weaknesses, suggestions, whenToWear, seasons, occasions, styles, tags, vibe, vibes } =
+      (await t.run((ctx) => ctx.db.get(id)))!
+    const save = (more: object) =>
+      t.mutation(internal.outfits.saveOutfitAnalysis, { id, rating, name, description, kind, scores, scoreNotes, criteria, criteriaNotes, strengths, weaknesses, suggestions, whenToWear, seasons, occasions, styles, tags, vibe, vibes, ...more } as never)
+    await t.run((ctx) => ctx.db.patch(id, { hoodieId: c.hoodie }))
+    await save({ of, rating: 1 })
+    expect((await t.run((ctx) => ctx.db.get(id)))?.rating).toBe(rating)
+    await save({ of: (await t.query(internal.outfits.forAI, { id }))!.of, rating: 9 })
+    expect((await t.run((ctx) => ctx.db.get(id)))?.rating).toBe(9)
+  })
+
+  test("a piece deleted from the closet leaves its outfits to be rated again as they're opened, and no others", async () => {
+    answer()
+    const t = convexTest(schema, modules)
+    const c = await closet(t)
+    const make = (more: object) => t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [], ...more })
+    const [withHoodie, without] = [await make({ hoodieId: c.hoodie }), await make({})]
+    await runScheduled(t)
+    expect(requests).toHaveLength(2)
+    await t.mutation(api.items.deleteItem, { device: A, id: c.hoodie })
+    // Nothing's asked of AI for it till then.
+    await runScheduled(t)
+    expect(requests).toHaveLength(2)
+    expect(await shown(t, withHoodie)).toEqual({ ...done, due: true })
+    expect(await shown(t, without)).toEqual(done)
+    await t.mutation(api.outfits.requestAnalysis, { device: A, id: withHoodie })
+    expect(await shown(t, withHoodie)).toEqual({ analyzing: true, due: false, naming: true })
+    await runScheduled(t)
+    expect(await shown(t, withHoodie)).toEqual(done)
+    expect(requests).toHaveLength(3)
+  })
+
+  test("one rated before everything its page shows is due; one that went wrong isn't, nor a demo's", async () => {
+    answer()
+    const t = convexTest(schema, modules)
+    const id = await layeredOutfit(t)
+    const patch = (fields: object) => t.run((ctx) => ctx.db.patch(id, fields))
+    await patch({ vibe: undefined })
+    expect((await shown(t, id)).due).toBe(true)
+    await patch({ analysisError: "Out of AI for today" })
+    expect((await shown(t, id)).due).toBe(false)
+    await patch({ analysisError: undefined })
+    const shirt = (await t.run((ctx) => ctx.db.get(id)))!.shirtId!
+    await t.run((ctx) => ctx.db.patch(shirt, { example: true }))
+    expect((await shown(t, id)).due).toBe(false)
+    // But for a piece taken out of it.
+    await patch({ needsAnalysis: true })
+    expect((await shown(t, id)).due).toBe(true)
+  })
 })
 
 describe("an outfit's picture", () => {

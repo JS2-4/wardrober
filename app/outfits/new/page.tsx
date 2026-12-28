@@ -21,6 +21,7 @@ import { PieceGrid, PieceStrip, type TileRow } from "./PieceTiles"
 import { categoryIconSrc } from "../../closetCatalog"
 import { byRank, typeRank } from "../../closetSort"
 import { smallFront } from "../../smallPhotos"
+import { backToPosting } from "../../profile/postAsked"
 import { dayFor } from "../dayAsked"
 import { dayTitle } from "../WearCalendar"
 import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit, tagsOf, type ShufflePreferences } from "./shuffle"
@@ -301,6 +302,8 @@ export default function NewOutfitPage() {
   const fromOutfit = useDeviceQuery(api.outfits.getOutfit, fromId ? { id: fromId } : "skip")
   // The day of the calendar it's for, opened from there (../dayAsked.ts).
   const forDay = fromId ? null : dayFor(query)
+  // Or to be posted, opened from NEW POST (app/profile/postAsked.ts).
+  const toPost = fromId || forDay ? null : backToPosting(query, "OUTFITS")
   // Its pieces, row by row: what each untouched row starts on. The HAT row
   // takes its hat, and ACCESSORIES the rest of its accessories.
   const fromPieces: Partial<Record<Slot, Id<"items">>> = {}
@@ -599,11 +602,11 @@ export default function NewOutfitPage() {
         // The copy's own page.
         router.push(`/outfits/${await createOutfit(pieces)}`)
       } else {
-        await createOutfit({
+        const made = await createOutfit({
           ...pieces,
           ...(forDay && { wornOn: { day: forDay.day, tzOffset: new Date().getTimezoneOffset() } }),
         })
-        router.push(forDay ? forDay.back : "/outfits")
+        router.push(forDay ? forDay.back : toPost ? toPost(made) : "/outfits")
       }
     } catch (error) {
       // The server's own refusals are said on screen; anything else is a bug.
@@ -630,7 +633,7 @@ export default function NewOutfitPage() {
       <span className="text-[10px] tracking-[0.3em] text-black/50 lg:text-[11px] lg:tracking-[0.25em] dark:text-white/50">
         {caption.label}
       </span>
-      <span className="flex items-center gap-2 text-[15px]">
+      <span className="flex items-center gap-2 text-[13px] tracking-[0.1em]">
         {caption.swatch && (
           <span
             aria-hidden
@@ -807,7 +810,7 @@ export default function NewOutfitPage() {
       <header className="shrink-0 border-b border-black/10 dark:border-white/10">
         <div className="relative mx-auto flex w-full items-center justify-between px-2 py-2 lg:max-w-[var(--layout-width)] lg:px-[var(--layout-gutter)] lg:py-4">
           <Link
-            href={fromId ? `/outfits/${fromId}` : (forDay?.back ?? "/outfits")}
+            href={fromId ? `/outfits/${fromId}` : (forDay?.back ?? toPost?.() ?? "/outfits")}
             aria-label="Close"
             className="z-10 flex h-11 w-11 items-center justify-center text-3xl leading-none text-black/70 hover:text-black lg:-ml-3 dark:text-white/70 dark:hover:text-white"
           >
@@ -816,7 +819,9 @@ export default function NewOutfitPage() {
 
           <span className="pointer-events-none absolute inset-x-0 text-center text-xs tracking-[0.3em] text-black/60 lg:tracking-[0.2em] dark:text-white/60">
             {editId ? "EDIT OUTFIT" : fromId ? "COPY OUTFIT" : "BUILD OUTFIT"}
-            {forDay && <span className="block pt-1 text-[10px] tracking-[0.18em]">FOR {dayTitle(forDay.day, "short")}</span>}
+            {(forDay || toPost) && (
+              <span className="block pt-1 text-[10px] tracking-[0.18em]">{forDay ? `FOR ${dayTitle(forDay.day, "short")}` : "TO POST"}</span>
+            )}
           </span>
 
           {/* SAVE OUTFIT: a square with a tick, like the closet's ADD ITEM.
@@ -988,7 +993,7 @@ export default function NewOutfitPage() {
               >
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <span className="text-[10px] tracking-[0.22em] text-black/55 dark:text-white/55">{caption.label}</span>
-                  <span className="flex min-w-0 items-center gap-2 text-[16px]">
+                  <span className="flex min-w-0 items-center gap-2 text-[14px] tracking-[0.1em]">
                     {caption.swatch && (
                       <span
                         aria-hidden
@@ -1034,7 +1039,7 @@ export default function NewOutfitPage() {
               <div className="flex items-center justify-between gap-3 px-4 pt-2.5">
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <span className="text-[10px] tracking-[0.22em] text-black/55 dark:text-white/55">{sheet.row.caption}</span>
-                  <span className="truncate text-[16px]">{sheet.pieceName}</span>
+                  <span className="truncate text-[14px] tracking-[0.1em]">{sheet.pieceName}</span>
                 </div>
                 <button
                   type="button"

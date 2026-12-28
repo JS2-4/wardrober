@@ -51,7 +51,7 @@ const useShows = storedSetting<Shows>("calendarShows", "OUTFITS", (stored) => (s
 export const SELFIE_SIDE = 1600
 // The most outfits a day can have, as the server has it (MOST_A_DAY in
 // convex/wears.ts).
-const MOST_A_DAY = 6
+export const MOST_A_DAY = 6
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
 
 /** A date's day, where you are: "2026-06-15". */

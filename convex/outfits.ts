@@ -72,7 +72,22 @@ async function startLook(ctx: MutationCtx, id: Id<"outfits">, delayMs = 0, rerol
 // The same for its rating (convex/analyzeOutfit.ts).
 async function startAnalysis(ctx: MutationCtx, id: Id<"outfits">) {
   const job = await ctx.scheduler.runAfter(0, internal.analyzeOutfit.analyzeOutfit, { id })
-  await ctx.db.patch("outfits", id, { analysisJob: job, analysisError: undefined })
+  await ctx.db.patch("outfits", id, { analysisJob: job, analysisError: undefined, analysisAskedAt: Date.now(), needsAnalysis: undefined })
+}
+
+// The longest a rating's worth asking after: it's given up on well inside
+// the ten minutes Convex gives an action.
+const RATING_TAKES_MS = 15 * 60 * 1000
+
+// Whether an outfit's rating is due without anyone asking: it's never had
+// one, a piece of it has left the closet since, or it's from before a rating
+// gave everything its page shows. Not one that's just gone wrong, which its
+// page says and offers to try again; nor an example's, but for a piece taken
+// out of it, since every demo has those.
+function ratingDue(outfit: Doc<"outfits">, examples: boolean): boolean {
+  if (outfit.analysisError) return false
+  if (outfit.needsAnalysis) return true
+  return !examples && (outfit.analyzedAt === undefined || !outfit.scores || outfit.vibe === undefined || !outfit.seasons)
 }
 
 // The kind of picture an outfit gets now. 1: a mannequin on white. 2: the
@@ -125,10 +140,12 @@ export const getAllOutfits = query({
         return {
           ...outfit,
           pieces,
-          // An outfit with no name yet whose analysis is still going is being
-          // named: its card shows that rather than "Untitled outfit". Only
-          // asked of unnamed ones, which are few.
-          naming: !outfit.name && (await running(ctx, outfit.analysisJob)),
+          // An outfit whose analysis is still going is being named, whether
+          // it's new or its pieces have changed: its card shows that rather
+          // than a name it may not keep. Only asked of those with no name or
+          // asked about lately, which are few.
+          naming:
+            (!outfit.name || (outfit.analysisAskedAt ?? 0) > Date.now() - RATING_TAKES_MS) && (await running(ctx, outfit.analysisJob)),
           shirtImageUrl: photoOf("SHIRT"),
           pantsImageUrl: photoOf("PANTS"),
           shoesImageUrl: photoOf("FOOTWEAR"),
@@ -284,6 +301,20 @@ export const savePictures = mutation({
 })
 
 /**
+ * For a piece that's going: the outfits it's in are rated again without it,
+ * each as its page is next opened rather than all of them now.
+ */
+export async function rateAgainWithout(ctx: MutationCtx, owner: string, item: Id<"items">): Promise<void> {
+  const outfits = await ctx.db
+    .query("outfits")
+    .withIndex("by_owner", (q) => q.eq("owner", owner))
+    .collect()
+  for (const outfit of outfits) {
+    if (!outfit.needsAnalysis && pieceIdsOf(outfit).includes(item)) await ctx.db.patch("outfits", outfit._id, { needsAnalysis: true })
+  }
+}
+
+/**
  * For a piece that's going, or a photo of one: the pictures of the outfits
  * it's in go too, since they show it. The browser makes them again without.
  */
@@ -307,12 +338,15 @@ export const getOutfit = query({
     if (!owns(outfit, owner)) return null
 
     const { pieces, examples } = await readPieces(ctx, owner, outfit)
+    const analyzing = await running(ctx, outfit.analysisJob)
     return {
       ...outfit,
       pieces,
       ...(await pictureStatus(ctx, outfit, pieces, examples)),
       ...(await lookStatus(ctx, outfit)),
-      analyzing: await running(ctx, outfit.analysisJob),
+      analyzing,
+      // For its page to ask for, as it opens (requestAnalysis).
+      due: !analyzing && ratingDue(outfit, examples),
     }
   },
 })
@@ -331,6 +365,8 @@ export const forAI = internalQuery({
     return {
       // Whose AI it's spent from (convex/aiBudget.ts).
       owner: outfit.owner,
+      // What's being rated, to say so with what's found (saveOutfitAnalysis).
+      of: madeOf(outfit),
       pieces: await Promise.all(
         pieces.map(async (piece) => {
           const item = await ctx.db.get(piece._id)
@@ -442,7 +478,7 @@ export const createOutfit = mutation({
 
 // The pencil on an outfit's page: its pieces changed in the builder. It's
 // the same outfit (its tags, favourite and wear stay), rated and pictured
-// again for what it's made of now.
+// again for what it's made of now. Saved with nothing changed, it isn't.
 export const updateOutfit = mutation({
   args: { device: v.string(), id: v.id("outfits"), ...pieceArgs },
   returns: v.null(),
@@ -451,6 +487,7 @@ export const updateOutfit = mutation({
     const outfit = await ctx.db.get(args.id)
     if (!owns(outfit, owner)) throw new ConvexError("Outfit not found")
     await checkPieces(ctx, owner, args)
+    if (madeOf(outfit) === madeOf(args) && outfit.analyzedAt !== undefined && !outfit.needsAnalysis) return null
     await ctx.db.patch("outfits", args.id, {
       shirtId: args.shirtId,
       pantsId: args.pantsId,
@@ -528,9 +565,9 @@ export const setWornToday = mutation({
   },
 })
 
-// Rates an outfit (again): from its page, the first time if rating it on
-// save didn't work out, or after its pieces' photos have changed. Nothing
-// new is asked while a rating is still under way.
+// Rates an outfit (again): from its page, by itself when it's due
+// (ratingDue), or on TRY AGAIN when the last didn't work out. Nothing new is
+// asked while a rating is still under way.
 export const requestAnalysis = mutation({
   args: { device: v.string(), id: v.id("outfits") },
   returns: v.null(),
@@ -826,8 +863,14 @@ export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
   }
 }
 
+type Made = Pick<Doc<"outfits">, "shirtId" | "pantsId" | "shoesId" | "hoodieId" | "jacketId" | "accessoryIds">
+
+/** What an outfit's made of, to tell whether that's changed: in whatever order its accessories were picked. */
+const madeOf = ({ shirtId, pantsId, shoesId, hoodieId, jacketId, accessoryIds }: Made): string =>
+  [shirtId, pantsId, shoesId, hoodieId, jacketId, ...[...accessoryIds].sort()].join()
+
 /** The ids of every piece an outfit is made of. */
-export function pieceIdsOf(outfit: Doc<"outfits">): Id<"items">[] {
+export function pieceIdsOf(outfit: Made): Id<"items">[] {
   return [outfit.shirtId, outfit.pantsId, outfit.shoesId, outfit.hoodieId, outfit.jacketId, ...outfit.accessoryIds].filter(
     (id): id is Id<"items"> => id !== undefined
   )
@@ -882,6 +925,8 @@ export const analysisFailed = internalMutation({
 export const saveOutfitAnalysis = internalMutation({
   args: {
     id: v.id("outfits"),
+    // What was rated (madeOf).
+    of: v.optional(v.string()),
     name: v.string(),
     description: v.string(),
     kind: v.string(),
@@ -906,10 +951,11 @@ export const saveOutfitAnalysis = internalMutation({
   },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const { id, tags, ...analysis } = args
+    const { id, of, tags, ...analysis } = args
     const outfit = await ctx.db.get(id)
-    // Deleted while it was being rated.
-    if (!outfit) return null
+    // Deleted while it was being rated; or its pieces changed, and what it's
+    // made of now is being rated instead (updateOutfit).
+    if (!outfit || (of !== undefined && of !== madeOf(outfit))) return null
     await ctx.db.patch("outfits", id, {
       ...analysis,
       // A fragrance is weighed into whenToWear now; an older rating's note

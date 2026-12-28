@@ -42,10 +42,10 @@ export function PersonRow({
       <Link href={profileHref(person.username)} onClick={onGo} className="flex min-w-0 flex-1 items-center gap-3">
         <Avatar username={person.username} url={person.pictureUrl} className="h-11 w-11 text-base" />
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-[16px] leading-snug">{person.username}</span>
+          <span className="as-typed truncate text-[16px] leading-snug">{person.username}</span>
           {(person.name || about) && (
             <span className="truncate text-[12px] text-black/55 dark:text-white/55">
-              {person.name}
+              <span className="as-typed">{person.name}</span>
               {person.name && about && " · "}
               {about && <span className="text-[10.5px] tracking-[0.1em]">{about}</span>}
             </span>
@@ -173,7 +173,7 @@ export function UnfollowSheet({ username, isPrivate, onClose }: { username: stri
       {(close) => (
         <div className="flex flex-col gap-4 pb-1">
           <p className={note}>
-            You&apos;ll stop following @{username}, and their posts will leave your feed.
+            You&apos;ll stop following <span className="as-typed">@{username}</span>, and their posts will leave your feed.
             {isPrivate ? " They're private, so following again takes asking." : ""}
           </p>
           <Problem>{problem}</Problem>

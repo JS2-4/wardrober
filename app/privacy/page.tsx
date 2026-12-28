@@ -57,7 +57,7 @@ const Out = ({ href, children }: { href: string; children: ReactNode }) => (
 
 export default function PrivacyPage() {
   return (
-    <main className="flex min-h-dvh flex-col bg-white text-black uppercase dark:bg-neutral-950 dark:text-white">
+    <main className="flex min-h-dvh flex-col bg-white text-black tracking-normal uppercase dark:bg-neutral-950 dark:text-white">
       <header className="flex shrink-0 items-center px-5 py-5 lg:px-6">
         <Link href="/" className="text-xs tracking-[0.3em]">
           WARDROBER
@@ -198,6 +198,10 @@ export default function PrivacyPage() {
             <li>
               Only you see your calendar, unless you switch on Show My Calendar. Then your followers see every outfit you wore, and on
               which day, posted or not. The selfies on your calendar are never shown to anyone.
+            </li>
+            <li>
+              Posting an outfit marks it worn on your calendar too, on the day you pick, with a copy of the post&apos;s selfie, unless
+              you switch that off. Removing the post doesn&apos;t change your calendar.
             </li>
             <li>Someone you block can&apos;t open your profile while they&apos;re using their closet, and isn&apos;t told why.</li>
           </List>

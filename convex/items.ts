@@ -8,7 +8,7 @@ import { clip, clipColors, clipNotes, clipped, LONGEST } from "./clip"
 import { removeExamples } from "./examples"
 import { forgetPieceRatings } from "./pieceShare"
 import { forgetPosts } from "./posts"
-import { forgetPicturesWith } from "./outfits"
+import { forgetPicturesWith, rateAgainWithout } from "./outfits"
 
 // Which version of a cleaned-up photo is on show, or null when the side has
 // never been cleaned up (so there's nothing to switch between).
@@ -386,6 +386,8 @@ export const deleteItem = mutation({
     await deleteFiles(ctx, filesOfPiece(item))
     // And the pictures of outfits that have it in them (convex/outfits.ts).
     await forgetPicturesWith(ctx, owner, item._id)
+    // Which are rated again without it.
+    await rateAgainWithout(ctx, owner, item._id)
     // And the stars visitors gave it through its share link.
     await forgetPieceRatings(ctx, item._id)
     // And off the closet's profile, if it was on it (convex/posts.ts).

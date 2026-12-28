@@ -1,7 +1,7 @@
 "use client"
 
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, ViewTransition } from "react"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ConvexError } from "convex/values"
 import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
@@ -23,6 +23,7 @@ import { addSheetClass, detailField, PhotoTile, SheetGrabber, SwitchRow, useShee
 import { Tips, useTutorials } from "@/components/Tips"
 import { FirstPhotoTutorial } from "./FirstPhotoTutorial"
 import { hasOwnPiece } from "./firstPiece"
+import { backToPosting } from "./profile/postAsked"
 import { useSmallCopies } from "./smallPhotos"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
 import { edgeFade } from "@/components/EdgeFade"
@@ -51,6 +52,7 @@ type ReturnHint = {
 
 function HomePageContent() {
   const searchParams = useSearchParams()
+  const router = useRouter()
   const categoryParam = searchParams.get("category") as Category | null
   const backParam = searchParams.get("back")
 
@@ -72,6 +74,9 @@ function HomePageContent() {
   // Opened as /?add=1 (ADD PIECES on the empty outfits page), the Add Item
   // form starts open.
   const [showAddForm, setShowAddForm] = useState(() => searchParams.get("add") === "1")
+  // Opened from NEW POST, for a piece to post (app/profile/postAsked.ts):
+  // it's back there once the piece is on its way, or if the form's closed.
+  const [backToPost] = useState(() => backToPosting(searchParams, "CLOTHES"))
   const [newItemName, setNewItemName] = useState("")
   // The Add Item form's category and type: the pill at the top of the modal.
   const [newItemCategory, setNewItemCategory] = useState<Category>(categories[0])
@@ -204,6 +209,7 @@ function HomePageContent() {
     if (searchParams.get("add") !== "1") return
     const address = new URL(window.location.href)
     address.searchParams.delete("add")
+    address.searchParams.delete("post")
     window.history.replaceState(null, "", address)
   }, [searchParams])
 
@@ -218,13 +224,14 @@ function HomePageContent() {
       } else if (showAddForm) {
         setShowAddForm(false)
         setAddDetailsOpen(false)
+        if (backToPost) router.push(backToPost())
       } else if (showSortMenu) {
         setShowSortMenu(false)
       }
     }
     document.addEventListener("keydown", handleKeyDown)
     return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [showAddForm, showSortMenu, addPickerOpen])
+  }, [showAddForm, showSortMenu, addPickerOpen, backToPost, router])
 
   // Focuses the search input the moment it expands, so pressing the search
   // icon lands you straight into typing.
@@ -564,8 +571,13 @@ function HomePageContent() {
     setSaveAfterAnswer(false)
     setFragranceQuestion(null)
   }
+  // Closed without adding anything.
+  function leaveAddForm() {
+    closeAddForm()
+    if (backToPost) router.push(backToPost())
+  }
   // A phone's sheet closes when dragged down by its top.
-  const addSheetDrag = useSheetDrag(closeAddForm)
+  const addSheetDrag = useSheetDrag(leaveAddForm)
   // ADD ITEM is grey until there's something to save: a photo, or a name.
   const canSaveNewItem = frontImageFile !== null || newItemName.trim() !== ""
 
@@ -825,6 +837,8 @@ function HomePageContent() {
     setItemValue("")
     setEnhancePhotos(true)
     setIsSubmitting(false)
+    // What follows carries on whatever page is up.
+    if (backToPost) router.push(backToPost())
 
     // Wait for the browser to actually paint the closed modal + refreshed
     // grid before starting the upload/processing pipeline below.
@@ -1452,7 +1466,7 @@ function HomePageContent() {
           does. ESC also closes it, wired up in the useEffect above. */}
       <div
         aria-hidden={!showAddForm}
-        onClick={closeAddForm}
+        onClick={leaveAddForm}
         className={`fixed inset-0 z-40 flex items-end justify-center bg-black/30 transition-opacity duration-200 sm:items-center sm:p-4 ${
           showAddForm ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
@@ -1465,7 +1479,7 @@ function HomePageContent() {
               frontPhotoInput.current?.click()
             }}
             onSkip={() => setPastPhotoTutorial(true)}
-            onClose={closeAddForm}
+            onClose={leaveAddForm}
           />
         )}
         {/* Hidden, not taken away, while the tutorial stands in for it, so its
@@ -1488,7 +1502,7 @@ function HomePageContent() {
               </h2>
               <button
                 type="button"
-                onClick={closeAddForm}
+                onClick={leaveAddForm}
                 aria-label="Close"
                 className="absolute -right-2 flex h-10 w-10 items-center justify-center rounded-full text-black/80 transition-colors hover:bg-black/5 hover:text-black dark:text-white/80 dark:hover:bg-white/10 dark:hover:text-white"
               >
@@ -1971,7 +1985,7 @@ function HomePageContent() {
             className="flex w-[360px] max-w-full flex-col gap-4 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
           >
             <h2 className="text-xs tracking-widest">DELETE ITEM</h2>
-            <p className="text-sm text-black/60 dark:text-white/60">
+            <p className="text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">
               This will permanently delete {itemPendingDelete.name ?? itemPendingDelete.code}. This
               can&apos;t be undone.
             </p>

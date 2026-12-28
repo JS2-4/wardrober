@@ -194,12 +194,12 @@ export function AddToCollection({
 }) {
   const setInCollection = useDeviceMutation(api.collections.setInCollection)
   const row =
-    "flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left text-[14px] transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+    "flex w-full items-center justify-between gap-3 rounded-lg px-3 py-3 text-left text-[12px] tracking-[0.1em] transition-colors hover:bg-black/5 dark:hover:bg-white/10"
   return (
     <Modal label="ADD TO COLLECTION" onClose={onClose}>
       <div className="flex flex-col gap-1">
         <h2 className="text-xs tracking-widest">ADD TO COLLECTION</h2>
-        <p className="truncate text-[13px] text-black/50 dark:text-white/50">{outfit.name ?? "Untitled outfit"}</p>
+        <p className="truncate text-[11.5px] tracking-[0.08em] text-black/50 dark:text-white/50">{outfit.name ?? "Untitled outfit"}</p>
       </div>
       <ul aria-label="Your collections" className="no-scrollbar -mx-3 flex max-h-[50dvh] flex-col overflow-y-auto">
         {collections.length === 0 && (
@@ -263,7 +263,7 @@ export function DeleteCollection({ collection, onClose, onDeleted }: { collectio
         className="flex w-[360px] max-w-full flex-col gap-4 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
       >
         <h2 className="text-xs tracking-widest">DELETE COLLECTION</h2>
-        <p className="text-sm text-black/60 dark:text-white/60">
+        <p className="text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">
           This deletes the collection {collection.name}. The outfits in it stay where they are.
         </p>
         <div className="flex gap-3">

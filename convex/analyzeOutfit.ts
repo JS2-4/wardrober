@@ -536,6 +536,7 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
   const { criteria, criteriaNotes, ...rest } = reading
   await ctx.runMutation(internal.outfits.saveOutfitAnalysis, {
     id,
+    of: outfit.of,
     ...rest,
     criteria,
     criteriaNotes,

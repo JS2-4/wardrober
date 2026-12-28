@@ -227,7 +227,6 @@ export function WhenFor({ outfit, analyzing, stacked = false }: { outfit: Outfit
     { name: "OCCASION", values: outfit.occasions },
     { name: "STYLE", values: outfit.styles },
   ]
-  const missing = outfit.analyzedAt ? "Re-analyze to see" : "—"
   return (
     <div
       className={
@@ -249,8 +248,8 @@ export function WhenFor({ outfit, analyzing, stacked = false }: { outfit: Outfit
           {!cell.values?.length && analyzing ? (
             <LoadingBar className="my-[3px] h-[16px] w-[min(100%,110px)]" />
           ) : (
-            <span className={`text-[14px] uppercase tracking-[0.08em] ${cell.values?.length ? "" : "text-black/40 dark:text-white/40"}`}>
-              {cell.values?.length ? cell.values.join(" · ") : missing}
+            <span className={`text-[12px] tracking-[0.1em] ${cell.values?.length ? "" : "text-black/40 dark:text-white/40"}`}>
+              {cell.values?.length ? cell.values.join(" · ") : "—"}
             </span>
           )}
         </div>
@@ -270,7 +269,7 @@ export function PieceRow({ piece, linked = true, from }: { piece: PieceView; lin
           {piece.frontImageUrl && <img src={smallFront(piece) ?? undefined} alt="" className="h-full w-full object-contain" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate text-[15px]">{piece.name ?? piece.code}</span>
+          <span className="truncate text-[13px] tracking-[0.08em]">{piece.name ?? piece.code}</span>
           <span className="truncate text-[11px] tracking-[0.15em] text-black/50 uppercase dark:text-white/50">
             {piece.brand ?? categoryDisplayName(piece.category)}
           </span>
@@ -333,24 +332,14 @@ export function Tabs({
 
 // What the outfit says about whoever wears it (convex/analyzeOutfit.ts): a
 // sentence or two, and a few words for it. `wide`: headed as the wide
-// screen's other sections are. An outfit rated before it was asked for says
-// to rate it again.
+// screen's other sections are.
 export function Vibe({ outfit, wide = false }: { outfit: OutfitView; wide?: boolean }) {
   const heading = wide ? "text-[13px] tracking-[0.15em]" : label
-  if (!outfit.vibe) {
-    return outfit.analyzedAt ? (
-      <div className="flex flex-col gap-2.5">
-        <p className={heading}>THE VIBE</p>
-        <p className="text-[10px] leading-relaxed tracking-widest text-black/45 dark:text-white/45">
-          RE-ANALYZE TO SEE THE VIBE IT GIVES OFF.
-        </p>
-      </div>
-    ) : null
-  }
+  if (!outfit.vibe) return null
   return (
     <div className="flex flex-col gap-3">
       {wide ? <h2 className={heading}>THE VIBE</h2> : <p className={heading}>THE VIBE</p>}
-      <p className={wide ? "text-[14px] leading-relaxed text-black/75 dark:text-white/75" : "text-[15px] leading-relaxed"}>{outfit.vibe}</p>
+      <p className={wide ? "text-[12px] leading-relaxed tracking-[0.06em] text-black/75 dark:text-white/75" : "text-[12px] leading-relaxed tracking-[0.06em]"}>{outfit.vibe}</p>
       {outfit.vibes && outfit.vibes.length > 0 && (
         <ul aria-label="Its vibe, in a few words" className="flex flex-wrap gap-1.5">
           {outfit.vibes.map((vibe) => (
@@ -387,7 +376,7 @@ export function TabBody({ tab, outfit, analyzing, from }: { tab: Tab; outfit: Ou
         </>
       )}
       {tab === "suggestions" && (
-        <ol className="flex flex-col gap-3 text-[15px] leading-snug">
+        <ol className="flex flex-col gap-3 text-[12px] leading-relaxed tracking-[0.06em]">
           {outfit.suggestions?.map((suggestion, i) => (
             <li key={i} className="flex gap-3">
               <span className="w-5 shrink-0 text-black/45 tabular-nums dark:text-white/45">{i + 1}.</span>
@@ -399,7 +388,7 @@ export function TabBody({ tab, outfit, analyzing, from }: { tab: Tab; outfit: Ou
       {tab === "whenToWear" && (
         <>
           {/* A fragrance's scent is weighed into this, not given apart. */}
-          {outfit.whenToWear && <p className="text-[15px] leading-relaxed">{outfit.whenToWear}</p>}
+          {outfit.whenToWear && <p className="text-[12px] leading-relaxed tracking-[0.06em]">{outfit.whenToWear}</p>}
           <div className="lg:hidden">
             <WhenFor outfit={outfit} analyzing={analyzing} stacked />
           </div>
@@ -417,7 +406,7 @@ export function ScoreCards({ scores }: { scores: NonNullable<OutfitView["scores"
         const score = scores[key]
         return (
           <div key={key} className="flex flex-col gap-2.5 rounded-xl border border-black/10 p-3.5 lg:p-5 dark:border-white/10">
-            <span className="truncate text-[10px] tracking-[0.15em] text-black/60 lg:text-[11px] dark:text-white/60">{name}</span>
+            <span className="truncate text-[10px] tracking-[0.15em] text-black/60 max-[389px]:tracking-[0.04em] lg:text-[11px] dark:text-white/60">{name}</span>
             <span className="flex items-baseline gap-1">
               <span className="text-[22px] leading-none">{Number.isInteger(score) ? score : score.toFixed(1)}</span>
               <span className="text-[12px] text-black/50 dark:text-white/50">/10</span>

@@ -24,7 +24,7 @@ export function DayLook({ day, outfits, onClose, onEdit }: { day: string; outfit
           return (
             <section key={outfit._id} className="flex flex-col gap-5">
               <div className="flex flex-col gap-2.5">
-                <h3 className="text-[22px] leading-tight tracking-wide">{name}</h3>
+                <h3 className="text-[18px] leading-snug tracking-[0.1em]">{name}</h3>
                 <p className="text-[11px] tracking-[0.15em] text-black/55 dark:text-white/55">OUTFIT</p>
                 <TagPills tags={outfit.tags ?? []} />
               </div>

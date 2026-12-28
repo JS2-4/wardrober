@@ -93,7 +93,7 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
           slow ? <DidntLoad what="Your feed" slow onRetry={onRetry} /> : <LoadingPosts />
         ) : feed === null ? (
           <div className="mx-auto flex max-w-[360px] flex-col gap-5 pt-12">
-            <h2 className="text-[20px] leading-tight tracking-wide">See what your friends are wearing</h2>
+            <h2 className="text-[16px] leading-snug tracking-[0.12em]">See what your friends are wearing</h2>
             <NeedProfile reason="feed" />
           </div>
         ) : feed.posts.length === 0 ? (
@@ -199,7 +199,7 @@ function PostCard({ post, canReact, onNeedProfile, onAbout }: { post: FeedPost; 
       <div className="flex items-center gap-2 pb-2">
         <Link href={profileHref(by.username)} className="flex min-h-11 min-w-0 items-center gap-2.5">
           <Avatar username={by.username} url={by.pictureUrl} className="h-8 w-8 text-[13px]" />
-          <span className="truncate text-[15.5px]">{by.username}</span>
+          <span className="as-typed truncate text-[15.5px]">{by.username}</span>
         </Link>
         <time
           dateTime={new Date(post.createdAt).toISOString()}
@@ -233,7 +233,7 @@ function PostCard({ post, canReact, onNeedProfile, onAbout }: { post: FeedPost; 
             <span className="block pt-1 text-[10.5px] tracking-[0.14em] text-black/60 uppercase dark:text-white/60">{postKind(post)}</span>
           </button>
         </h2>
-        {post.caption && <p className="line-clamp-3 pt-2 text-[14px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
+        {post.caption && <p className="as-typed line-clamp-3 pt-2 text-[14px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
         <div className="pt-1.5">
           <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} />
         </div>

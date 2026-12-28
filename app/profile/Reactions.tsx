@@ -38,7 +38,7 @@ export function Reactions({
     const rated = stars && stars.average !== null
     if (!liked && !rated) return null
     return (
-      <div className="flex min-h-9 items-center justify-between gap-5 text-[12.5px] tabular-nums">
+      <div className="flex min-h-9 items-center justify-between gap-5 text-[11.5px] tracking-[0.08em] tabular-nums">
         {liked ? (
           <span className="flex items-center gap-2">
             <HeartIcon className="h-5 w-5" />

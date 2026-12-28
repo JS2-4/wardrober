@@ -24,7 +24,8 @@ import { pieceIdsOf } from "./outfits"
 // never shared, shrunk on the phone first, which also leaves its location
 // behind (app/outfits/WearCalendar.tsx). One taken for an outfit's post is
 // kept to the same rules (claimSelfie) but is the post's (convex/posts.ts):
-// neither ever becomes the other.
+// neither ever becomes the other. The day it's marked worn gets a copy of its
+// own (keepSelfie).
 
 export const DAY = /^\d{4}-\d{2}-\d{2}$/
 // Outfits one day can have, and the oldest day a calendar goes back to.
@@ -237,13 +238,18 @@ export const getWears = query({
 })
 
 /**
- * Claims a selfie that's just been uploaded, and counts it: null, or why it
- * can't be used.
+ * Claims a selfie that's just been uploaded, and counts it (unless it's the
+ * second copy of one that's been, for keepSelfie): null, or why it can't be
+ * used.
  */
-export async function claimSelfie(ctx: MutationCtx, owner: string, selfie: Id<"_storage">): Promise<string | null> {
+export async function claimSelfie(ctx: MutationCtx, owner: string, selfie: Id<"_storage">, { counted = true } = {}): Promise<string | null> {
   const file = await freshUpload(ctx, selfie)
   const fresh = file !== null && Date.now() - file._creationTime <= SELFIE_FRESH_MS
   if (!fresh || !SELFIE_TYPES.includes(file.contentType ?? "") || file.size > SELFIE_BYTES) return "That photo can't be used"
+  if (!counted) {
+    await claimUploads(ctx, owner, [selfie])
+    return null
+  }
   // Today's count, UTC, as AI's are (convex/aiBudget.ts).
   const today = new Date().toISOString().slice(0, 10)
   const used = await ctx.db
@@ -255,6 +261,23 @@ export async function claimSelfie(ctx: MutationCtx, owner: string, selfie: Id<"_
   else await ctx.db.insert("aiUse", { day: today, owner, kind: "selfie", count: 1 })
   await claimUploads(ctx, owner, [selfie])
   return null
+}
+
+/**
+ * The calendar's own copy of the selfie an outfit's been posted with, on the
+ * day it's marked worn (posts.add): two files, so that neither goes with the
+ * other. A day that has a selfie of the outfit already keeps that one.
+ * Throws for one that can't be used, as a post's does.
+ */
+export async function keepSelfie(ctx: MutationCtx, owner: string, outfitId: Id<"outfits">, day: string, selfie: Id<"_storage">) {
+  const problem = await claimSelfie(ctx, owner, selfie, { counted: false })
+  if (problem) throw new ConvexError(problem)
+  const wear = await ctx.db
+    .query("wears")
+    .withIndex("by_outfit", (q) => q.eq("outfitId", outfitId).eq("day", day))
+    .first()
+  if (!wear || wear.selfieId) await deleteFiles(ctx, [selfie])
+  else await ctx.db.patch("wears", wear._id, { selfieId: selfie })
 }
 
 /**

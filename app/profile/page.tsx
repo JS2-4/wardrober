@@ -14,7 +14,7 @@ import { SettingsModal } from "@/components/SettingsModal"
 import { SignInButtons } from "@/components/SignInButtons"
 import { backPath } from "../pieceHref"
 import { note, doneButton } from "./parts"
-import type { Kind } from "./NewPost"
+import { usePosting } from "./postAsked"
 import { ProfileForm } from "./ProfileForm"
 import { LoadingProfile, ProfileView } from "./ProfileView"
 
@@ -23,7 +23,7 @@ import { LoadingProfile, ProfileView } from "./ProfileView"
 // they are on every page.
 export default function ProfilePage() {
   const mine = useDeviceQuery(api.profiles.mine)
-  const [posting, setPosting] = useState<Kind | null>(null)
+  const [posting, setPosting] = usePosting()
   const [settings, setSettings] = useState(false)
 
   // ESC closes SETTINGS, as it does opened from the menu (MenuPanel).
@@ -63,7 +63,7 @@ export default function ProfilePage() {
           <NotificationBell className="-mr-3.5 sm:mr-3" />
           {mine && (
             <div className="hidden sm:block">
-              <HeaderActionButton label="NEW POST" onClick={() => setPosting("OUTFITS")}>
+              <HeaderActionButton label="NEW POST" onClick={() => setPosting({ first: "OUTFITS" })}>
                 <PlusIcon />
               </HeaderActionButton>
             </div>
@@ -81,7 +81,7 @@ export default function ProfilePage() {
         )}
       </div>
 
-      <PhoneNav current="profile" add={mine ? { label: "NEW POST", onClick: () => setPosting("OUTFITS") } : undefined} />
+      <PhoneNav current="profile" add={mine ? { label: "NEW POST", onClick: () => setPosting({ first: "OUTFITS" }) } : undefined} />
       <SettingsModal isOpen={settings} onClose={() => setSettings(false)} />
     </main>
   )
@@ -110,7 +110,7 @@ function MakeProfile() {
       ) : (
         <>
           <div className="flex flex-col gap-3">
-            <h2 className="text-[22px] leading-tight tracking-wide">Make a profile</h2>
+            <h2 className="text-[17px] leading-snug tracking-[0.12em]">Make a profile</h2>
             <p className={note}>
               Share the pieces and outfits you choose, and follow people you know. It starts private: only followers you approve see your
               posts, and nothing else in your closet is on it.

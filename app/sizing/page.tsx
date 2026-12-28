@@ -146,7 +146,7 @@ export default function SizingPage() {
             </svg>
           </span>
         </span>
-        <span className="text-sm text-black/60 dark:text-white/60">
+        <span className="text-[12px] tracking-[0.08em] text-black/60 dark:text-white/60">
           {describeProfile(profile, imperial)}
         </span>
       </button>

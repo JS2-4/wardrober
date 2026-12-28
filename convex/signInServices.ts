@@ -1,4 +1,4 @@
-// Which services can sign you in: ACCOUNT in SETTINGS and LOG BACK IN offer
+// Which services can sign you in: ACCOUNT in SETTINGS and LOG IN offer
 // the ones that are on. Each is off until its keys are on the Convex
 // deployment (README, "Sign-in"); then it's turned on here. While one's off,
 // nothing asks for its keys and nothing in the app mentions it.
