@@ -175,15 +175,14 @@ describe("laying an outfit out flat", () => {
     expect(new Set(plain.map((p) => middle(p).toFixed(3))).size).toBe(1)
   })
 
-  test("a jacket's a little bigger than the hoodie under it, whatever shape its photo is", () => {
-    const usual = garments(worn)
-    expect(tall(usual.jacket) / tall(usual.hoodie)).toBeGreaterThan(1.02)
-    expect(tall(usual.jacket) / tall(usual.hoodie)).toBeLessThan(1.1)
-    for (const a of [0.7, 0.86, 1, 1.2, 1.4]) {
-      // The same shape as the hoodie, sleeves down or spread wide.
-      const at = garments([shaped(hoodie, a), shaped(jacket, a), ...worn.filter((p) => p !== worn[1] && p !== worn[2])])
-      expect(wide(at.jacket) / wide(at.hoodie)).toBeGreaterThan(1.02)
-      expect(wide(at.jacket) / wide(at.hoodie)).toBeLessThan(1.1)
+  test("a jacket's very slightly bigger than the hoodie under it, whatever shape its photo is", () => {
+    const over = (a: ReturnType<typeof garment>, b: ReturnType<typeof garment>) => Math.sqrt((wide(a) * tall(a)) / (wide(b) * tall(b)))
+    // Sleeves down or spread wide, the hoodie's and the jacket's.
+    for (const [h, j] of [0.7, 0.86, 1, 1.2, 1.4].flatMap((h) => [0.7, 0.86, 0.93, 1.1, 1.3].map((j) => [h, j]))) {
+      const at = garments([shaped(hoodie, h), shaped(jacket, j), ...worn.filter((p) => p !== worn[1] && p !== worn[2])])
+      // But for one so narrow it'd be over a fifth taller than the hoodie.
+      if (h / j <= 1.38) expect(over(at.jacket, at.hoodie)).toBeCloseTo(1.02, 5)
+      expect(tall(at.jacket) / tall(at.hoodie)).toBeLessThanOrEqual(1.2001)
       // Not over the hoodie, and all on the board.
       expect(at.jacket.left).toBeGreaterThan(at.hoodie.right)
       for (const g of Object.values(at)) {

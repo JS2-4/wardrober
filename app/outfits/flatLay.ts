@@ -72,10 +72,11 @@ const EDGE = 3
 // overlaps below are larger than how much the garments themselves overlap.
 type Box = { w: number; h: number }
 
-// A jacket a little bigger than a hoodie, as it goes over one.
+// A jacket very slightly bigger than a hoodie, as it goes over one. (Once
+// it's measured, by how much of the picture it covers: jacketOver below.)
 const SHIRT: Box = { w: 60, h: 48 }
 const HOODIE: Box = { w: 66, h: 54 }
-const JACKET: Box = { w: 68, h: 56.5 }
+const JACKET: Box = { w: 67, h: 55 }
 const LONG_PANTS: Box = { w: 46, h: 70 }
 const SHORTS: Box = { w: 46, h: 38 }
 // The pair: each shoe this much of the pair's box, the far one up and to
@@ -94,8 +95,8 @@ const SHORTS_TO_SHOES = -4
 
 // Beside: the layers that aren't what's worn, then a bag and the smaller
 // things. In the same units as the worn column, and on the same scale as
-// it, so each is the right size beside the rest: a jacket a little bigger
-// than the hoodie it goes over, a pair of sunglasses under a third of it.
+// it, so each is the right size beside the rest: a jacket very slightly
+// bigger than the hoodie it goes over, sunglasses under a third of it.
 // The layers are never made smaller for the accessories; the accessories
 // share what room the layers leave.
 const BAG: Box = { w: 30, h: 28 }
@@ -210,6 +211,25 @@ function layerSize(piece: FlatLayPiece): Box {
   }
 }
 
+// A jacket's box beside the hoodie it goes over (or beside a usual one, when
+// there's no hoodie): very slightly bigger over all, whatever shape the two
+// are. Going by height alone, a jacket came out a good deal bigger, as a
+// hood is a fair part of a hoodie's height.
+const JACKET_OVER_HOODIE = 1.02
+const HOODIE_ASPECT = 0.86
+// A long coat's taller than a hoodie, but no more than this.
+const COAT_MOST = 1.2
+function jacketOver(jacket: FlatLayPiece, hoodie?: FlatLayPiece): Box {
+  if (!jacket.bounds) return JACKET
+  const under = hoodie?.bounds
+    ? garmentIn(HOODIE, hoodie.bounds)
+    : { w: (HOODIE.h / FRAMED) * HOODIE_ASPECT, h: HOODIE.h / FRAMED }
+  const { left, top, right, bottom, aspect } = jacket.bounds
+  const shape = (aspect * (right - left)) / (bottom - top)
+  const h = Math.min(JACKET_OVER_HOODIE * Math.sqrt((under.w * under.h) / shape), COAT_MOST * under.h)
+  return { w: h * shape * FRAMED, h: h * FRAMED }
+}
+
 type Beside = { piece: FlatLayPiece; role: Role; box: Box }
 // Things side by side, centred on a line, each in its box at the size it's
 // drawn; and how tall the tallest of the garments is.
@@ -270,7 +290,7 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   const top = inner ?? shirt ?? outer
   const sideLayers = [outer, shirt].filter((piece): piece is FlatLayPiece => !!piece && piece !== top)
   const beside: Beside[] = [
-    ...sideLayers.map((piece) => ({ piece, role: "layer" as Role, box: layerSize(piece) })),
+    ...sideLayers.map((piece) => ({ piece, role: "layer" as Role, box: piece === outer ? jacketOver(piece, inner) : layerSize(piece) })),
     ...(bag ? [{ piece: bag, role: "bag" as Role, box: BAG }] : []),
     ...smalls.map((piece) => ({ piece, role: "small" as Role, box: SMALL[piece.subcategory ?? ""] ?? SMALL_DEFAULT })),
   ]
@@ -411,6 +431,8 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
     const room = SIDE_BOTTOM - SIDE_TOP
     // All down the one line, wherever the jacket has it.
     const column = { ...sideColumn, middle: jacketColumn.middle }
+    // The accessories keep to the edge's margin where that's over to the right.
+    const under = { ...column, width: Math.min(column.width, 2 * (SIDE_RIGHT - column.middle)) }
     const layersAt = (scale: number) =>
       over.flatMap((item) => inRows([item], 1, scale, item.piece === outer ? jacketColumn : column))
     let layerScale = wornScale
@@ -419,13 +441,13 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
     // In two columns under a layer. With nothing over them they've the whole
     // height, so they're in one, unless there are so many that they'd be
     // bigger in two.
-    let two = fitted(things, 2, left(), wornScale, column)
+    let two = fitted(things, 2, left(), wornScale, under)
     while (over.length > 0 && two.scale < SMALLEST && layerScale > wornScale / 2) {
       layerScale *= 0.98
       layers = layersAt(layerScale)
-      two = fitted(things, 2, left(), wornScale, column)
+      two = fitted(things, 2, left(), wornScale, under)
     }
-    const one = fitted(things, 1, left(), wornScale, column)
+    const one = fitted(things, 1, left(), wornScale, under)
     const rows = [...layers, ...(over.length > 0 || two.scale > one.scale ? two : one).rows]
     const used = rows.reduce((sum, row) => sum + row.height, 0)
     const gap = Math.min(SIDE_GAP_MOST, Math.max(SIDE_GAP, (room - used) / (rows.length + 1)))
