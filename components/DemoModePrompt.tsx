@@ -267,7 +267,7 @@ export function DemoModePrompt() {
             <h2 id="demo-mode-title" className="text-xs tracking-widest">
               TRY WARDROBER
             </h2>
-            <p id="demo-mode-detail" className="sentence pt-1 text-[14px] text-balance">
+            <p id="demo-mode-detail" className="pt-1.5 text-[12px] leading-[1.7] tracking-[0.08em] text-balance">
               Explore a sample wardrobe and build your first outfit.
             </p>
             <p className="sentence text-black/60 dark:text-white/60">
