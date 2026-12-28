@@ -8,7 +8,7 @@
 export type Service = "google" | "apple"
 
 export const SIGN_IN: Record<Service, boolean> = {
-  google: false,
+  google: true,
   // Needs a paid Apple Developer membership.
   apple: false,
 }

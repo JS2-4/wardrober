@@ -279,15 +279,18 @@ use the recovery code to open the same closet on both.
 ### Sign-in
 
 CONTINUE WITH GOOGLE, or Apple, puts the closet on an account that opens it on
-any device. It's off until a service's keys are set, and then nothing about it
-shows. Google's is free; Apple's needs a paid Apple Developer membership.
+any device. Google is on, and free. Apple is off, since it needs a paid Apple
+Developer membership; nothing about a service shows while it's off.
 
-To turn Google on:
+A service that's on needs its keys, and `npx convex dev` won't go ahead without
+them: on a Convex deployment of your own, either set them or turn Google off in
+`convex/signInServices.ts`. To set Google up:
 
 1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients),
    make a project if there isn't one, fill in the app's name and your email
-   under Branding, and under Audience choose External and publish the app (in
-   testing, only people you list can sign in).
+   under Branding, and under Audience choose External. It can stay in Testing:
+   asking only for a name and email address, it works for anyone. Publishing it
+   takes a home page and a privacy policy.
 2. Under Clients, create a client of type **Web application**, with one
    authorized redirect URI: the address `npx convex env get CONVEX_SITE_URL`
    gives, followed by `/oauth/google/callback`.
@@ -298,11 +301,11 @@ To turn Google on:
    npx convex env set AUTH_GOOGLE_CLIENT_SECRET <client secret>
    ```
 
-4. In `convex/signInServices.ts`, change `google: false` to `google: true`. If
-   the site isn't at the address in `SITE_ORIGINS` there, change that too.
+4. If the site isn't at the address in `SITE_ORIGINS` in
+   `convex/signInServices.ts`, change it there.
 5. Push both halves: `npx convex dev`, then the site.
 
-Apple is the same with `apple: true` and four keys, from a Services ID and a
+Apple is the same with `apple: true` there and four keys, from a Services ID and a
 Sign in with Apple key: `AUTH_APPLE_CLIENT_ID` (the Services ID),
 `AUTH_APPLE_TEAM_ID`, `AUTH_APPLE_KEY_ID`, and
 `npx convex env set AUTH_APPLE_PRIVATE_KEY < AuthKey_XXXXXXXXXX.p8`. Its return
