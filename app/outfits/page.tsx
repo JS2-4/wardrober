@@ -190,18 +190,19 @@ function OutfitCard({
           )}
         </Link>
 
-        {/* The name has the card's whole width, so it's all there; right
-            under it, how many pieces and the heart. The cards of a row are as
-            tall as each other, so a shorter name's room is left under that,
-            not between the two. */}
-        <div className="flex flex-1 flex-col px-1.5 pt-3.5 pb-0.5">
+        {/* The name on one line, the card's whole width, and cut off if it's
+            longer (its page has all of it), so every card's the same; right
+            under it, how many pieces and the heart. */}
+        <div className="flex flex-col px-1.5 pt-3.5 pb-0.5">
           <Link href={href}>
             {/* While its analysis is still deciding the name, a shimmering
                 bar in its place, as the outfit's own page has. */}
             {outfit.naming ? (
-              <LoadingBar label="Naming it" className="my-[3px] h-3 w-28 sm:h-[13px] sm:w-32" />
+              <LoadingBar label="Naming it" className="my-[3px] h-[10px] w-28 sm:h-[11px] sm:w-32" />
             ) : (
-              <p className="text-[11.5px] leading-snug break-words tracking-[0.06em] sm:text-[12.5px]">{name}</p>
+              <p title={name} className="truncate text-[11.5px] leading-snug tracking-[0.06em] sm:text-[12.5px]">
+                {name}
+              </p>
             )}
           </Link>
           <div className="flex items-center justify-between">
@@ -213,7 +214,7 @@ function OutfitCard({
               onClick={onFavorite}
               aria-label={outfit.favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
               aria-pressed={outfit.favorite === true}
-              className={`-my-1 -mr-3.5 flex h-11 w-11 shrink-0 items-center justify-center transition-colors duration-150 ${
+              className={`-my-2.5 -mr-3.5 flex h-11 w-11 shrink-0 items-center justify-center transition-colors duration-150 ${
                 outfit.favorite
                   ? "text-black dark:text-white"
                   : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
