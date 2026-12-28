@@ -7,6 +7,7 @@ import { claimUploads, deleteFiles } from "./files"
 import { clip, clipColors, clipNotes, clipped, LONGEST } from "./clip"
 import { removeExamples } from "./examples"
 import { forgetPieceRatings } from "./pieceShare"
+import { forgetPosts } from "./posts"
 
 // Which version of a cleaned-up photo is on show, or null when the side has
 // never been cleaned up (so there's nothing to switch between).
@@ -376,6 +377,8 @@ export const deleteItem = mutation({
     ])
     // And the stars visitors gave it through its share link.
     await forgetPieceRatings(ctx, item._id)
+    // And off the closet's profile, if it was on it (convex/posts.ts).
+    await forgetPosts(ctx, { itemId: item._id })
 
     await ctx.db.delete(args.id)
   },

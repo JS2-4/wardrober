@@ -9,6 +9,7 @@ const links = [
   { href: "/outfits", label: "OUTFITS" },
   { href: "/analytics", label: "ANALYTICS" },
   { href: "/sizing", label: "SIZING HELP" },
+  { href: "/profile", label: "PROFILE" },
 ]
 
 function MenuPanel() {

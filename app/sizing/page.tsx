@@ -681,9 +681,9 @@ export default function SizingPage() {
         </button>
       )}
       {/* This page's small tutorial (components/Tips.tsx). */}
-      {/* SIZING HELP is opened from SETTINGS on a phone, so that's lit; its +
-          is ADD CHART, in place of the header's. */}
-      <PhoneNav current="settings" add={{ label: "ADD CHART", onClick: () => setShowAdd(true) }} />
+      {/* SIZING HELP is opened from SETTINGS on a phone, which is on PROFILE,
+          so that's lit; its + is ADD CHART, in place of the header's. */}
+      <PhoneNav current="profile" add={{ label: "ADD CHART", onClick: () => setShowAdd(true) }} />
 
       <Tips page="sizing" />
     </main>

@@ -174,3 +174,61 @@ export const SlidersIcon = (p: IconProps) => (
     <circle cx="13" cy="18" r="2" />
   </Svg>
 )
+
+// For profiles (app/profile), and the bar along the bottom's PROFILE
+// (components/PhoneNav.tsx).
+export const PersonIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6" />
+  </Svg>
+)
+
+export const FindPersonIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="10" cy="8" r="3.75" />
+    <path d="M3 20c.7-3.7 3.5-5.5 7-5.5 1.2 0 2.3.2 3.3.6" />
+    <path d="M18 14.5v6M15 17.5h6" />
+  </Svg>
+)
+
+export const LockIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="5" y="10.5" width="14" height="10" rx="2" />
+    <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+  </Svg>
+)
+
+export const MenuIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Svg>
+)
+
+export const GridIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="16" height="16" rx="1.5" />
+    <path d="M9.33 4v16M14.67 4v16M4 9.33h16M4 14.67h16" />
+  </Svg>
+)
+
+export const CalendarIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="5.5" width="16" height="15" rx="2" />
+    <path d="M4 10h16M8.5 3v4M15.5 3v4" />
+  </Svg>
+)
+
+// An outfit among a profile's posts: layers, as OUTFITS has.
+export const LayersIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 4 3 8.5l9 4.5 9-4.5z" />
+    <path d="m3 13 9 4.5 9-4.5" />
+  </Svg>
+)
+
+export const MoreIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="2.5" />
+  </Svg>
+)

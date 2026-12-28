@@ -33,6 +33,27 @@ export function clipNotes(notes: { top: string[]; middle: string[]; base: string
   return { top: tier(notes.top), middle: tier(notes.middle), base: tier(notes.base) }
 }
 
+// Characters that show nothing, or turn the text around them back to front:
+// what makes one name pass for another. (Not the joiner that emoji use.)
+const UNSEEN = /[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u00AD\u061C\u200B\u200E\u200F\u2028-\u202E\u2060-\u206F\uFEFF]/g
+
+/**
+ * Something typed for other people to read (a profile, a caption): without
+ * anything unseen, its spaces tidied, on at most `lines` lines. undefined
+ * when that leaves nothing.
+ */
+export function tidy(text: string, most: number, lines = 1): string | undefined {
+  const rows = clip(text, most * 4)
+    .replace(/\r\n?/g, "\n")
+    .replace(UNSEEN, "")
+    .split("\n")
+    .map((row) => row.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+  const kept = [...rows.slice(0, lines - 1), rows.slice(lines - 1).join(" ")].filter(Boolean).join("\n")
+  // By whole characters, so an emoji at the end isn't cut in half.
+  return Array.from(kept).slice(0, most).join("").trim() || undefined
+}
+
 /** Every text in a document from a backup, however deep, kept to LONGEST_RESTORED. */
 export function clipDeep(value: unknown): unknown {
   if (typeof value === "string") return clip(value, LONGEST_RESTORED)

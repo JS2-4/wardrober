@@ -18,6 +18,7 @@ import { SERVICE_NAMES, SIGN_IN, type Service } from "@/convex/signInServices"
 //                        wardrobeSummary.ts, sizingRead.ts, enhance.ts
 //   photos on the way in app/photoPipeline.ts
 //   shared pages         convex/outfits.ts sharedOutfit, pieceShare.ts sharedPiece
+//   profiles             convex/profiles.ts (seenBy), posts.ts, follows.ts
 //
 // Not on it, since it's off: outfits pictured on the model, which would send
 // Cloudflare the pieces' photos (modelsOn in convex/outfits.ts).
@@ -71,8 +72,8 @@ export default function PrivacyPage() {
             delete it.
           </p>
           <List>
-            <li>Your closet is private unless you share something from it yourself.</li>
-            <li>You don&apos;t need an account to use it.</li>
+            <li>Your closet is private unless you share or post something from it yourself.</li>
+            <li>You don&apos;t need an account to use it. Only a profile takes one.</li>
             <li>There are no ads and no tracking, and nothing about you is sold.</li>
             <li>Photos of your clothes are sent to AI services to be described, rated and tidied up.</li>
           </List>
@@ -95,7 +96,12 @@ export default function PrivacyPage() {
               Stars you give to outfits and pieces other people share with you.
             </li>
             <li>
-              A daily count of how much AI your closet has used, which is cleared out in the days after.
+              A daily count of how much AI your closet has used, and how many people you&apos;ve asked to follow, which is cleared out
+              in the days after.
+            </li>
+            <li>
+              Your profile, if you make one: its username, name, bio and photo, what you post, who follows you, who you follow, and
+              who you&apos;ve blocked.
             </li>
             {service && (
               <li>
@@ -157,12 +163,30 @@ export default function PrivacyPage() {
           <p>
             Sharing an outfit or a piece makes a link that anyone who has it can open. It shows the photos, name, brand and type,
             and for an outfit its description and tags. A piece&apos;s price only shows if you choose to include it. It doesn&apos;t
-            say whose it is. Your calendar, selfies and measurements can&apos;t be shared.
+            say whose it is. Your selfies and measurements can&apos;t be shared.
           </p>
           <p>
             Stop Sharing ends the link. If someone saved a photo, or copied the photo&apos;s own address, they still have it. A
             photo&apos;s address stops working when you delete the photo.
           </p>
+        </Section>
+
+        <Section title="WHAT A PROFILE SHOWS">
+          <p>You don&apos;t have a profile unless you make one. If you do:</p>
+          <List>
+            <li>Anyone can see its username, name, photo and bio, and how many posts, followers and people followed it has.</li>
+            <li>
+              It starts private: only followers you approve can see your posts, who follows you and who you follow. If you make it
+              public, anyone can.
+            </li>
+            <li>A post shows what a shared link does, with your caption, and never a price.</li>
+            <li>
+              Only you see your calendar, unless you switch on Show My Calendar. Then your followers see every outfit you wore, and on
+              which day, posted or not. Your selfies are never shown to anyone.
+            </li>
+            <li>Someone you block can&apos;t open your profile while they&apos;re using their closet, and isn&apos;t told why.</li>
+          </List>
+          <p>Followers can save what they see, as anyone with a shared link can.</p>
         </Section>
 
         <Section title="HOW LONG IT'S KEPT, AND DELETING IT">
@@ -175,6 +199,7 @@ export default function PrivacyPage() {
             {service && (
               <li>Remove Account, in Settings, forgets your {service} account. Your closet stays, on its recovery code.</li>
             )}
+            <li>Delete Profile, in Edit Profile, deletes your profile, its photo, its posts and its followers. Your closet stays.</li>
             <li>Backup, in Settings, saves a copy of your whole closet as a file you can keep.</li>
             <li>To have your whole closet deleted, contact me.</li>
           </List>

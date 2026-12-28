@@ -33,6 +33,14 @@ Built with Next.js, Convex and the Anthropic API.
 - **Share a piece.** The same from a piece's page (`/piece/…`): its photos,
   name, brand and type, and what it cost only with INCLUDE PRICE in its SHARE
   window, with stars that only its closet sees (`convex/pieceShare.ts`).
+- **Profiles.** PROFILE makes a page of your own (`/u/username`) to post
+  pieces and outfits to, with a photo, a bio, a grid of posts and your
+  calendar. It starts private: people ask to follow it, and only those you
+  accept see the posts. SHOW MY CALENDAR lets followers see the outfits worn
+  each day too, never the selfies. Nobody's suggested to anybody: people are
+  found by their link or their whole username, and can be blocked. Making one
+  takes signing in, while that's on. On a phone it's in the bar along the
+  bottom, and SETTINGS is in the menu at its top.
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. Where the model
   cuts a hole in the piece (a sneaker's white stripes, read as backdrop
@@ -329,6 +337,10 @@ What keeps one closet from another, besides the key:
   nobody can put someone else's on a piece of their own, or delete it.
 - Text is kept to a length (`convex/clip.ts`), since it's sent to AI on your
   account and shown on shared pages.
+- What someone can see of a profile is decided in one place, `seenBy` in
+  `convex/profiles.ts`, on the server, and `tests/profiles.test.ts` tries to
+  get round it. A closet's key is never sent to anyone else: people are known
+  to each other by username.
 - Pages may only load from and talk to the site and its Convex deployment, and
   can't be shown inside another site (`next.config.ts`).
 

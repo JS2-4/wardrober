@@ -48,6 +48,10 @@ export const signingIn = remember(() => sessionStorage, "signingIn")
 // opening a closet takes.
 export type Notice = "kept" | "opened" | "signedOut"
 export const pendingNotice = remember(() => sessionStorage, "accountNotice")
+/** The page signing in was for, to go to once it's done (SignInButtons' returnTo). */
+export const afterSignIn = remember(() => sessionStorage, "afterSignIn")
+/** Whoever was about to be followed, while a profile's made to do it with (app/profile). */
+export const followNext = remember(() => sessionStorage, "followNext")
 
 /**
  * For a browser with no closet now: the demo again, as a new one starts with,

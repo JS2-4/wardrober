@@ -1,0 +1,470 @@
+// @vitest-environment node
+// Profiles, posts and following (convex/profiles.ts, posts.ts, follows.ts):
+// above all, that nobody sees what they shouldn't. ANN is private, BEN and
+// CAT look at her, and STRANGER is a browser with nothing at all.
+import { convexTest } from "convex-test"
+import { beforeEach, describe, expect, test, vi } from "vitest"
+import schema from "../convex/schema"
+import { api } from "../convex/_generated/api"
+import type { Id } from "../convex/_generated/dataModel"
+import { FOLLOWS_A_DAY } from "../convex/follows"
+import { asUsername, USERNAME } from "../convex/profileRules"
+
+const modules = import.meta.glob("../convex/**/*.*s")
+const key = (letter: string) => letter.repeat(25)
+const [ANN, BEN, CAT, STRANGER] = ["1", "2", "3", "9"].map(key)
+const TODAY = "2026-12-10"
+type T = ReturnType<typeof convexTest>
+
+const photo = (seed = 1) => new Blob([new Uint8Array(400).fill(seed)], { type: "image/png" })
+
+const account = (t: T, closet: string) =>
+  t.run(async (ctx) => void (await ctx.db.insert("users", { service: "google", closet, createdAt: 1 })))
+
+type Fields = { username: string; name: string; bio: string; isPrivate: boolean; showCalendar: boolean }
+const save = (t: T, device: string, username: string, more: Partial<Fields> = {}) =>
+  t.mutation(api.profiles.save, { device, username, name: "", bio: "", isPrivate: true, showCalendar: false, ...more })
+
+async function person(t: T, device: string, username: string, more: Partial<Fields> = {}) {
+  await account(t, device)
+  await save(t, device, username, more)
+}
+
+/** A piece with everything that mustn't get out on it, and an outfit worn today, with a selfie. */
+async function closet(t: T, device: string) {
+  return await t.run(async (ctx) => {
+    const store = (n: number) => ctx.storage.store(photo(n))
+    const common = { owner: device, createdAt: 1, timesWorn: 7, itemValue: "$SECRETPRICE", size: "SECRETSIZE", condition: "WORN" as const }
+    const shirt = await ctx.db.insert("items", { ...common, category: "SHIRTS", code: "SH-01", name: "Navy tee", brand: "Uniqlo", frontImageId: await store(1) })
+    const pants = await ctx.db.insert("items", { ...common, category: "PANTS", code: "PA-01", name: "Black jeans", frontImageId: await store(2) })
+    const shoes = await ctx.db.insert("items", { ...common, category: "SHOES", code: "SO-01", name: "Gazelle", frontImageId: await store(3) })
+    const outfit = await ctx.db.insert("outfits", {
+      owner: device, shirtId: shirt, pantsId: pants, shoesId: shoes, accessoryIds: [], createdAt: 2,
+      name: "Friday", description: "An easy one.", rating: 4.2, suggestions: ["SECRETADVICE"],
+    })
+    const other = await ctx.db.insert("outfits", { owner: device, shirtId: shirt, accessoryIds: [], createdAt: 3, name: "Not posted" })
+    const selfie = await store(4)
+    await ctx.db.insert("wears", { owner: device, outfitId: outfit, day: TODAY, at: 1, selfieId: selfie })
+    await ctx.db.insert("wears", { owner: device, outfitId: other, day: "2026-12-09", at: 1 })
+    return { shirt, pants, shoes, outfit, other, selfieUrl: (await ctx.storage.getUrl(selfie))! }
+  })
+}
+
+const post = (t: T, device: string, of: { itemId?: Id<"items">; outfitId?: Id<"outfits"> }, caption = "") =>
+  t.mutation(api.posts.add, { device, ...of, caption })
+const view = (t: T, device: string, username: string) => t.query(api.profiles.view, { device, username })
+const list = (t: T, device: string, username: string, limit = 30) => t.query(api.posts.list, { device, username, limit })
+const month = (t: T, device: string, username: string) =>
+  t.query(api.profiles.calendar, { device, username, from: "2026-12-01", to: "2026-12-31" })
+const follow = (t: T, device: string, username: string) => t.mutation(api.follows.follow, { device, username })
+const answer = (t: T, device: string, username: string, accept: boolean) => t.mutation(api.follows.answer, { device, username, accept })
+const counts = async (t: T, device: string, username: string) => {
+  const seen = (await view(t, device, username))!
+  return [seen.followers, seen.following]
+}
+
+/** ANN, private, with a shirt and an outfit posted; BEN and CAT with profiles. */
+async function town(more: Partial<Fields> = {}) {
+  const t = convexTest(schema, modules)
+  await person(t, ANN, "ann", { name: "Ann", bio: "Hi", ...more })
+  await person(t, BEN, "ben")
+  await person(t, CAT, "cat")
+  const ann = await closet(t, ANN)
+  await post(t, ANN, { itemId: ann.shirt }, "my favorite")
+  await post(t, ANN, { outfitId: ann.outfit })
+  return { t, ann }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] })
+  vi.setSystemTime(new Date(`${TODAY}T12:00:00Z`))
+})
+
+describe("a private profile", () => {
+  test("shows its top to anyone, and its posts to nobody it hasn't approved", async () => {
+    const { t } = await town()
+    for (const device of [BEN, STRANGER]) {
+      expect(await view(t, device, "ann")).toMatchObject({
+        username: "ann", name: "Ann", bio: "Hi", isPrivate: true, posts: 2, you: false, relation: "none", canSee: false, canSeeCalendar: false,
+      })
+      expect(await list(t, device, "ann")).toBeNull()
+      expect(await month(t, device, "ann")).toBeNull()
+      for (const which of ["followers", "following"] as const) {
+        expect(await t.query(api.follows.people, { device, username: "ann", list: which })).toBeNull()
+      }
+    }
+    // Her own she sees whole.
+    expect((await list(t, ANN, "ann"))!.posts.map((entry) => entry.kind)).toEqual(["OUTFIT", "PIECE"])
+  })
+
+  test("has to be asked, and only its owner can say yes", async () => {
+    const { t } = await town()
+    await follow(t, BEN, "ann")
+    expect(await view(t, BEN, "ann")).toMatchObject({ relation: "asked", canSee: false, followers: 0 })
+    expect(await list(t, BEN, "ann")).toBeNull()
+    expect(await t.query(api.follows.waiting, { device: ANN })).toBe(1)
+    expect((await t.query(api.follows.requests, { device: ANN })).map((p) => p.username)).toEqual(["ben"])
+    // Nobody else hears of it, and Ben can't let himself in, nor Cat him.
+    expect(await t.query(api.follows.requests, { device: BEN })).toEqual([])
+    await answer(t, BEN, "ann", true)
+    await answer(t, BEN, "ben", true)
+    await answer(t, CAT, "ben", true)
+    await follow(t, BEN, "ann")
+    expect(await list(t, BEN, "ann")).toBeNull()
+
+    await answer(t, ANN, "ben", true)
+    expect(await view(t, BEN, "ann")).toMatchObject({ relation: "following", canSee: true, followers: 1 })
+    expect((await list(t, BEN, "ann"))!.posts).toHaveLength(2)
+    expect(await counts(t, ANN, "ben")).toEqual([0, 1])
+    // Cat still can't.
+    expect(await list(t, CAT, "ann")).toBeNull()
+  })
+
+  test("saying no leaves nothing, and yes can't be said to someone who isn't asking", async () => {
+    const { t } = await town()
+    await follow(t, BEN, "ann")
+    await answer(t, ANN, "ben", false)
+    expect((await view(t, BEN, "ann"))!.relation).toBe("none")
+    expect(await t.query(api.follows.waiting, { device: ANN })).toBe(0)
+    await answer(t, ANN, "ben", true)
+    expect((await view(t, BEN, "ann"))!.relation).toBe("none")
+    // Asked, then taken back before she answers.
+    await follow(t, BEN, "ann")
+    await t.mutation(api.follows.unfollow, { device: BEN, username: "ann" })
+    await answer(t, ANN, "ben", true)
+    expect(await list(t, BEN, "ann")).toBeNull()
+  })
+
+  test("shuts out a follower she removes, or who leaves", async () => {
+    const { t } = await town()
+    for (const end of [
+      () => t.mutation(api.follows.removeFollower, { device: ANN, username: "ben" }),
+      () => t.mutation(api.follows.unfollow, { device: BEN, username: "ann" }),
+    ]) {
+      await follow(t, BEN, "ann")
+      await answer(t, ANN, "ben", true)
+      expect((await list(t, BEN, "ann"))!.posts).toHaveLength(2)
+      await end()
+      expect(await list(t, BEN, "ann")).toBeNull()
+      expect(await counts(t, ANN, "ann")).toEqual([0, 0])
+      expect(await counts(t, BEN, "ben")).toEqual([0, 0])
+    }
+  })
+
+  test("made public, lets in whoever was asking; made private again, only them", async () => {
+    const { t } = await town()
+    await follow(t, BEN, "ann")
+    await save(t, ANN, "ann", { isPrivate: false })
+    expect(await view(t, BEN, "ann")).toMatchObject({ relation: "following", followers: 1 })
+    expect((await list(t, STRANGER, "ann"))!.posts).toHaveLength(2)
+    await save(t, ANN, "ann", { isPrivate: true })
+    expect((await list(t, BEN, "ann"))!.posts).toHaveLength(2)
+    expect(await list(t, STRANGER, "ann")).toBeNull()
+  })
+})
+
+describe("what gets out", () => {
+  test("never a key, a price, a size, a wear, a rating, advice or a selfie", async () => {
+    const { t, ann } = await town({ isPrivate: false, showCalendar: true })
+    await follow(t, BEN, "ann")
+    await follow(t, ANN, "ben")
+    await answer(t, BEN, "ann", true)
+    for (const device of [BEN, STRANGER]) {
+      const everything = JSON.stringify([
+        await view(t, device, "ann"),
+        await list(t, device, "ann"),
+        await month(t, device, "ann"),
+        await t.query(api.follows.people, { device, username: "ann", list: "followers" }),
+        await t.query(api.follows.people, { device, username: "ann", list: "following" }),
+        await t.query(api.follows.requests, { device }),
+      ])
+      for (const secret of [ANN, CAT, "SECRET", "timesWorn", "rating", "4.2", "suggestions", "WORN\"", "selfie", ann.selfieUrl, "shareToken", "owner"]) {
+        expect(everything).not.toContain(secret)
+      }
+      // Not even where a post is in the closet.
+      expect((await list(t, device, "ann"))!.posts.every((entry) => entry.source === null)).toBe(true)
+    }
+    const [outfit, piece] = (await list(t, STRANGER, "ann"))!.posts
+    expect(piece).toMatchObject({ kind: "PIECE", name: "Navy tee", brand: "Uniqlo", caption: "my favorite" })
+    expect(outfit).toMatchObject({ kind: "OUTFIT", name: "Friday", description: "An easy one." })
+    expect(outfit.kind === "OUTFIT" && outfit.pieces.map((entry) => entry.name)).toEqual(["Navy tee", "Black jeans", "Gazelle"])
+  })
+
+  test("the calendar, only to followers, and only once it's switched on", async () => {
+    const { t, ann } = await town({ isPrivate: false })
+    await follow(t, BEN, "ann")
+    // Off, as it starts.
+    for (const device of [BEN, STRANGER]) {
+      expect((await view(t, device, "ann"))!.canSeeCalendar).toBe(false)
+      expect(await month(t, device, "ann")).toBeNull()
+    }
+    await save(t, ANN, "ann", { isPrivate: false, showCalendar: true })
+    // On, but her profile being public isn't her calendar being.
+    expect(await month(t, STRANGER, "ann")).toBeNull()
+    expect(await month(t, CAT, "ann")).toBeNull()
+    const seen = (await month(t, BEN, "ann"))!
+    expect(seen.wears.map((wear) => wear.day)).toEqual(["2026-12-09", TODAY])
+    expect(seen.outfits.map((outfit) => outfit.name).sort()).toEqual(["Friday", "Not posted"])
+    expect(seen.wears[1].outfitId).toBe(ann.outfit)
+    await expect(t.query(api.profiles.calendar, { device: BEN, username: "ann", from: "2020-01-01", to: "2026-12-31" })).rejects.toThrow("month")
+    // Asked but not approved isn't a follower.
+    await save(t, ANN, "ann", { isPrivate: true, showCalendar: true })
+    await follow(t, CAT, "ann")
+    expect(await month(t, CAT, "ann")).toBeNull()
+  })
+})
+
+describe("blocking", () => {
+  test("ends it both ways, and they're told there's no such profile", async () => {
+    const { t } = await town({ isPrivate: false })
+    await follow(t, BEN, "ann")
+    await follow(t, ANN, "ben")
+    await answer(t, BEN, "ann", true)
+    expect(await counts(t, ANN, "ann")).toEqual([1, 1])
+    await t.mutation(api.follows.block, { device: ANN, username: "ben" })
+
+    expect(await counts(t, ANN, "ann")).toEqual([0, 0])
+    expect(await view(t, BEN, "ann")).toBeNull()
+    expect(await list(t, BEN, "ann")).toBeNull()
+    expect(await month(t, BEN, "ann")).toBeNull()
+    expect(await t.query(api.follows.people, { device: BEN, username: "ann", list: "followers" })).toBeNull()
+    await expect(follow(t, BEN, "ann")).rejects.toThrow("isn't here")
+    // Exactly what a username nobody has says.
+    await expect(follow(t, BEN, "nobody")).rejects.toThrow("isn't here")
+
+    // She sees his page's top, says so, and none of his posts.
+    expect(await view(t, ANN, "ben")).toMatchObject({ youBlocked: true, canSee: false, relation: "none" })
+    await expect(follow(t, ANN, "ben")).rejects.toThrow("Unblock")
+    expect((await t.query(api.follows.blocked, { device: ANN })).map((p) => p.username)).toEqual(["ben"])
+    // Nor is she in a list he can see.
+    await follow(t, ANN, "cat")
+    await save(t, CAT, "cat", { isPrivate: false })
+    expect((await t.query(api.follows.people, { device: STRANGER, username: "cat", list: "followers" }))!.map((p) => p.username)).toEqual(["ann"])
+    expect(await t.query(api.follows.people, { device: BEN, username: "cat", list: "followers" })).toEqual([])
+
+    await t.mutation(api.follows.unblock, { device: ANN, username: "ben" })
+    expect(await view(t, BEN, "ann")).toMatchObject({ relation: "none", canSee: true })
+  })
+
+  test("isn't got round with a new profile, a new username or a new recovery code", async () => {
+    const { t } = await town({ isPrivate: false })
+    await t.mutation(api.follows.block, { device: ANN, username: "ben" })
+    await save(t, BEN, "benjamin")
+    expect(await view(t, BEN, "ann")).toBeNull()
+    await t.mutation(api.profiles.remove, { device: BEN })
+    await save(t, BEN, "ben2")
+    expect(await view(t, BEN, "ann")).toBeNull()
+    // A new key for his closet (which takes signing in, once it's on an account).
+    await t.run(async (ctx) => {
+      const user = (await ctx.db.query("users").withIndex("by_closet", (q) => q.eq("closet", BEN)).first())!
+      await ctx.db.delete("users", user._id)
+    })
+    const NEW = key("8")
+    await t.mutation(api.accounts.changeKey, { device: BEN, to: NEW })
+    expect((await view(t, NEW, "ben2"))!.you).toBe(true)
+    expect(await view(t, NEW, "ann")).toBeNull()
+  })
+})
+
+describe("making one", () => {
+  test("takes an account, and one closet has one", async () => {
+    const t = convexTest(schema, modules)
+    await expect(save(t, ANN, "ann")).rejects.toThrow("Sign in first")
+    await account(t, ANN)
+    await save(t, ANN, "ann")
+    await save(t, ANN, "ann.b", { name: "Ann B" })
+    expect(await view(t, STRANGER, "ann")).toBeNull()
+    expect(await t.query(api.profiles.mine, { device: ANN })).toMatchObject({ username: "ann.b", name: "Ann B", isPrivate: true, showCalendar: false })
+    expect(await t.run((ctx) => ctx.db.query("profiles").collect())).toHaveLength(1)
+    expect(await t.query(api.profiles.mine, { device: BEN })).toBeNull()
+  })
+
+  test("a username is one person's, whatever its case, and a real one", async () => {
+    const { t } = await town()
+    await expect(save(t, BEN, "ann")).rejects.toThrow("taken")
+    await expect(save(t, BEN, "ANN")).rejects.toThrow("taken")
+    await expect(save(t, BEN, "wardrober")).rejects.toThrow("taken")
+    for (const bad of ["ab", "a".repeat(21), "a b", "a..b", ".ab", "ab.", "ann\u200b", "аnn", "a/b", "<b>x", ""]) {
+      await expect(save(t, BEN, bad)).rejects.toThrow("3 to 20")
+      expect(await t.query(api.profiles.usernameFree, { device: BEN, username: bad })).toBe(false)
+    }
+    expect(await t.query(api.profiles.usernameFree, { device: BEN, username: "ann" })).toBe(false)
+    expect(await t.query(api.profiles.usernameFree, { device: ANN, username: "ann" })).toBe(true)
+    expect(await t.query(api.profiles.usernameFree, { device: BEN, username: "josephs0n" })).toBe(true)
+    expect((await view(t, BEN, "ANN"))!.username).toBe("ann")
+    expect(asUsername("@Joseph S0n!")).toBe("josephs0n")
+    expect(USERNAME.test("jo_se.ph")).toBe(true)
+  })
+
+  test("what's typed is kept short, and to what can be seen", async () => {
+    const { t } = await town()
+    await save(t, ANN, "ann", { name: "  Ann\u202Eevil \n B  " + "x".repeat(100), bio: "one\n\n\n two\u200b \nthree\nfour\nfive\nsix\nseven" + "👕".repeat(300) })
+    const seen = (await view(t, ANN, "ann"))!
+    expect(seen.name!.startsWith("Annevil B xxx")).toBe(true)
+    expect(Array.from(seen.name!)).toHaveLength(40)
+    expect(seen.bio!.split("\n").slice(0, 5)).toEqual(["one", "two", "three", "four", expect.stringMatching(/^five six seven👕/)])
+    expect(Array.from(seen.bio!)).toHaveLength(150)
+    expect(seen.bio!.endsWith("👕")).toBe(true)
+    await save(t, ANN, "ann", { name: " \u200b ", bio: "\n\n" })
+    expect(await view(t, ANN, "ann")).toMatchObject({ name: null, bio: null })
+  })
+
+  test("a picture is a new, small photo of her own, and the last one goes", async () => {
+    const { t, ann } = await town()
+    const upload = (type = "image/jpeg", bytes = 900) => t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(bytes)], { type })))
+    const setPicture = (device: string, picture: Id<"_storage"> | null) => t.mutation(api.profiles.setPicture, { device, picture })
+    const files = () => t.run(async (ctx) => (await ctx.db.system.query("_storage").collect()).map((file) => file._id as string))
+    const first = await upload()
+    expect(await setPicture(ANN, first)).toBeNull()
+    expect((await view(t, STRANGER, "ann"))!.pictureUrl).toContain("http")
+    const second = await upload()
+    expect(await setPicture(ANN, second)).toBeNull()
+    expect(await files()).not.toContain(first)
+    // Not Ann's, for Ben to use and so delete; nor her selfie, nor a page dressed as a picture.
+    expect(await setPicture(BEN, second)).toMatch(/can't be used/)
+    expect(await files()).toContain(second)
+    const shirtPhoto = await t.run(async (ctx) => (await ctx.db.get("items", ann.shirt))!.frontImageId!)
+    await t.run(async (ctx) => void (await ctx.db.insert("fileOwners", { file: shirtPhoto, owner: ANN })))
+    expect(await setPicture(BEN, shirtPhoto)).toMatch(/can't be used/)
+    for (const bad of [await upload("image/svg+xml"), await upload("text/html"), await upload("image/jpeg", 1024 * 1024 + 1)]) {
+      expect(await setPicture(ANN, bad)).toMatch(/can't be used/)
+      expect(await files()).not.toContain(bad)
+    }
+    expect(await setPicture(STRANGER, await upload())).toMatch(/profile first/)
+    expect(await setPicture(ANN, null)).toBeNull()
+    expect(await files()).not.toContain(second)
+    expect((await view(t, ANN, "ann"))!.pictureUrl).toBeNull()
+  })
+
+  test("DELETE PROFILE takes everything of it, and nothing of the closet", async () => {
+    const { t } = await town({ isPrivate: false })
+    await follow(t, BEN, "ann")
+    await follow(t, ANN, "cat")
+    await answer(t, CAT, "ann", true)
+    const picture = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(9)], { type: "image/jpeg" })))
+    await t.mutation(api.profiles.setPicture, { device: ANN, picture })
+    await t.mutation(api.profiles.remove, { device: ANN })
+    expect(await view(t, BEN, "ann")).toBeNull()
+    expect(await counts(t, BEN, "ben")).toEqual([0, 0])
+    expect(await counts(t, CAT, "cat")).toEqual([0, 0])
+    const left = await t.run(async (ctx) => ({
+      follows: (await ctx.db.query("follows").collect()).length,
+      posts: (await ctx.db.query("posts").collect()).length,
+      pieces: (await ctx.db.query("items").collect()).length,
+      picture: await ctx.db.system.get("_storage", picture),
+    }))
+    expect(left).toEqual({ follows: 0, posts: 0, pieces: 3, picture: null })
+    // And the username's free again.
+    await save(t, BEN, "ann")
+  })
+})
+
+describe("posting", () => {
+  test("is of your own things, once each, and not the demo's", async () => {
+    const { t, ann } = await town()
+    await expect(post(t, BEN, { itemId: ann.shirt })).rejects.toThrow("isn't in this closet")
+    await expect(post(t, BEN, { outfitId: ann.outfit })).rejects.toThrow("isn't in this closet")
+    await expect(post(t, ANN, { itemId: ann.shirt })).rejects.toThrow("already")
+    await expect(post(t, ANN, {})).rejects.toThrow("Pick")
+    await expect(post(t, ANN, { itemId: ann.pants, outfitId: ann.other })).rejects.toThrow("Pick")
+    await expect(post(t, STRANGER, { itemId: ann.shirt })).rejects.toThrow("profile first")
+    await t.run(async (ctx) => {
+      await ctx.db.patch("items", ann.pants, { example: true })
+      await ctx.db.patch("items", ann.shoes, { frontImageId: undefined })
+    })
+    await expect(post(t, ANN, { itemId: ann.pants })).rejects.toThrow("demo")
+    await expect(post(t, ANN, { itemId: ann.shoes })).rejects.toThrow("no photo")
+    const demo = await t.run((ctx) => ctx.db.insert("outfits", { owner: ANN, shirtId: ann.shirt, pantsId: ann.pants, accessoryIds: [], createdAt: 5 }))
+    await expect(post(t, ANN, { outfitId: demo })).rejects.toThrow("demo")
+    expect(await t.query(api.posts.posted, { device: ANN })).toEqual([ann.shirt, ann.outfit])
+  })
+
+  test("only its own closet can take one off, and it goes with its piece or outfit", async () => {
+    const { t, ann } = await town({ isPrivate: false })
+    const [outfit] = (await list(t, BEN, "ann"))!.posts
+    await t.mutation(api.posts.remove, { device: BEN, id: outfit._id })
+    expect((await list(t, BEN, "ann"))!.posts).toHaveLength(2)
+    await t.mutation(api.items.deleteItem, { device: ANN, id: ann.shirt })
+    // The outfit's still up, without the shirt.
+    const left = (await list(t, BEN, "ann"))!.posts
+    expect(left.map((entry) => entry.kind)).toEqual(["OUTFIT"])
+    expect(left[0].kind === "OUTFIT" && left[0].pieces).toHaveLength(2)
+    await t.mutation(api.outfits.deleteOutfit, { device: ANN, id: ann.outfit })
+    expect((await list(t, BEN, "ann"))!.posts).toEqual([])
+    expect((await view(t, BEN, "ann"))!.posts).toBe(0)
+    await post(t, ANN, { itemId: ann.pants })
+    const [pants] = (await list(t, ANN, "ann"))!.posts
+    await t.mutation(api.posts.remove, { device: ANN, id: pants._id })
+    expect((await list(t, ANN, "ann"))!.posts).toEqual([])
+  })
+
+  test("shows the newest first, a page at a time", async () => {
+    const { t, ann } = await town()
+    await post(t, ANN, { itemId: ann.pants })
+    const first = (await list(t, ANN, "ann", 2))!
+    expect(first.more).toBe(true)
+    expect(first.posts.map((entry) => entry.name)).toEqual(["Black jeans", "Friday"])
+    expect((await list(t, ANN, "ann", 3))!.more).toBe(false)
+  })
+})
+
+describe("following", () => {
+  test("takes a profile, isn't of yourself, and has a day's limit", async () => {
+    const { t } = await town({ isPrivate: false })
+    await expect(follow(t, STRANGER, "ann")).rejects.toThrow("profile first")
+    await expect(follow(t, ANN, "ann")).rejects.toThrow("That's you")
+    for (let i = 0; i < FOLLOWS_A_DAY; i++) {
+      await follow(t, BEN, "ann")
+      await t.mutation(api.follows.unfollow, { device: BEN, username: "ann" })
+    }
+    await expect(follow(t, BEN, "ann")).rejects.toThrow("tomorrow")
+    vi.setSystemTime(new Date("2026-12-11T12:00:00Z"))
+    await follow(t, BEN, "ann")
+    await follow(t, BEN, "ann") // twice changes nothing
+    expect(await counts(t, STRANGER, "ann")).toEqual([1, 0])
+    expect((await t.query(api.follows.people, { device: STRANGER, username: "ann", list: "followers" }))!.map((p) => p.username)).toEqual(["ben"])
+    expect((await view(t, ANN, "ben"))!.followsYou).toBe(true)
+  })
+})
+
+describe("the closet's other machinery", () => {
+  test("a new recovery code takes the profile, its posts and its blocks along", async () => {
+    const { t } = await town({ isPrivate: false })
+    await follow(t, BEN, "ann")
+    await t.mutation(api.follows.block, { device: ANN, username: "cat" })
+    await t.run(async (ctx) => {
+      const user = (await ctx.db.query("users").withIndex("by_closet", (q) => q.eq("closet", ANN)).first())!
+      await ctx.db.delete("users", user._id)
+    })
+    const NEW = key("7")
+    await t.mutation(api.accounts.changeKey, { device: ANN, to: NEW })
+    expect(await t.query(api.profiles.mine, { device: NEW })).toMatchObject({ username: "ann", followers: 1, posts: 2 })
+    expect(await t.query(api.profiles.mine, { device: ANN })).toBeNull()
+    expect((await list(t, BEN, "ann"))!.posts).toHaveLength(2)
+    expect(await view(t, CAT, "ann")).toBeNull()
+  })
+
+  test("a backup brings the posts back, on the pieces it brings back", async () => {
+    const { t } = await town({ isPrivate: false })
+    const tables = []
+    for (const table of ["items", "outfits", "posts"]) {
+      const page = await t.query(api.backup.exportPage, { device: ANN, table, paginationOpts: { numItems: 100, cursor: null } })
+      tables.push({ table, docs: page.docs })
+    }
+    expect(JSON.stringify(tables)).not.toContain(ANN)
+    // Photos left out: only what the posts point at matters here.
+    const posts = tables[2].docs as { caption?: string }[]
+    posts[0].caption = "long\u202E " + "y".repeat(5000)
+    // One of a piece the backup hasn't got.
+    posts.push({ ...posts[0], _id: "x", itemId: "gone" } as never)
+    const result = await t.mutation(api.backup.restoreBackup, { device: ANN, tables, files: [] })
+    expect(result.restored.find((row) => row.table === "posts")).toEqual({ table: "posts", count: 2 })
+    expect(result.skipped).toBe(1)
+    const after = (await list(t, STRANGER, "ann"))!.posts
+    expect(after.map((entry) => [entry.kind, entry.name])).toEqual([["OUTFIT", "Friday"], ["PIECE", "Navy tee"]])
+    expect(after[1].caption!.startsWith("long yyy")).toBe(true)
+    expect(after[1].caption).toHaveLength(300)
+    // The profile itself isn't touched.
+    expect((await view(t, STRANGER, "ann"))!.name).toBe("Ann")
+  })
+})

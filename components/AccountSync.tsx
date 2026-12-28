@@ -1,10 +1,12 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { useConvex, useMutation } from "convex/react"
 import { useOauth } from "@convex-dev/auth/methods/oauth/react"
 import { api } from "@/convex/_generated/api"
 import {
+  afterSignIn,
   closeStaleCloset,
   onAccount,
   openAccountCloset,
@@ -51,6 +53,7 @@ const outlined =
 
 export function AccountSync() {
   const convex = useConvex()
+  const router = useRouter()
   const device = useDevice()
   const hydrated = useHydrated()
   const splashGone = useSplashGone()
@@ -173,7 +176,13 @@ export function AccountSync() {
         dialog={dialog}
         device={device}
         account={account ? `${serviceName(account.service)}${account.label ? ` (${account.label})` : ""}` : null}
-        onClose={() => setDialog(null)}
+        onClose={() => {
+          setDialog(null)
+          // On to what signing in was for.
+          const next = afterSignIn.get()
+          afterSignIn.set(null)
+          if (next && (dialog.kind === "kept" || dialog.kind === "opened")) router.push(next)
+        }}
         onStay={async () => {
           await endSession()
           setDialog(null)

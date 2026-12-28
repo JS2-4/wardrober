@@ -1,0 +1,230 @@
+"use client"
+
+import { useEffect, useRef, useState } from "react"
+import { api } from "@/convex/_generated/api"
+import { asUsername, LONGEST_PROFILE, USERNAME } from "@/convex/profileRules"
+import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { CameraIcon } from "@/components/icons"
+import { squareJpeg, uploadImage } from "../photoPipeline"
+import { useObjectUrl } from "../useObjectUrl"
+import { PersonRow } from "./People"
+import { Avatar, doneButton, field, fieldName, note, Problem, quietButton, Setting, softButton, useAttempt } from "./parts"
+
+// MAKE A PROFILE, and EDIT PROFILE, which is the same form with what's there
+// filled in, who's blocked, and DELETE PROFILE (convex/profiles.ts). The
+// picture's cropped square and shrunk here, which also leaves behind what the
+// camera wrote into it, and is only sent once the rest is saved.
+
+export type OwnProfile = {
+  username: string
+  name: string | null
+  bio: string | null
+  pictureUrl: string | null
+  isPrivate: boolean
+  showCalendar: boolean
+}
+
+export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfile | null; onDone: () => void; onDeleted?: () => void }) {
+  const save = useDeviceMutation(api.profiles.save)
+  const setPicture = useDeviceMutation(api.profiles.setPicture)
+  const remove = useDeviceMutation(api.profiles.remove)
+  const generateUploadUrl = useDeviceMutation(api.items.generateUploadUrl)
+  const { busy, problem, setProblem, attempt } = useAttempt()
+
+  const [username, setUsername] = useState(profile?.username ?? "")
+  const [name, setName] = useState(profile?.name ?? "")
+  const [bio, setBio] = useState(profile?.bio ?? "")
+  const [isPrivate, setIsPrivate] = useState(profile?.isPrivate ?? true)
+  const [showCalendar, setShowCalendar] = useState(profile?.showCalendar ?? false)
+  // A new picture chosen, null for the one there taken off, undefined for no change.
+  const [picture, setNewPicture] = useState<Blob | null | undefined>(undefined)
+  const [deleting, setDeleting] = useState(false)
+  const chosen = useObjectUrl(picture ?? null)
+  const shown = picture === undefined ? (profile?.pictureUrl ?? null) : chosen
+  const photoInput = useRef<HTMLInputElement>(null)
+
+  // Whether the username can be had, asked once typing stops.
+  const real = USERNAME.test(username)
+  const [asked, setAsked] = useState(username)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAsked(username), 350)
+    return () => window.clearTimeout(timer)
+  }, [username])
+  const changed = username !== profile?.username
+  const free = useDeviceQuery(api.profiles.usernameFree, real && changed && asked === username ? { username } : "skip")
+  const about =
+    username === "" || !changed
+      ? "LETTERS, NUMBERS, DOTS AND UNDERSCORES."
+      : !real
+        ? "3 TO 20 LETTERS, NUMBERS, DOTS OR UNDERSCORES. A DOT CAN'T BE FIRST OR LAST."
+        : free === undefined
+          ? "CHECKING…"
+          : free
+            ? "THAT ONE'S FREE."
+            : "THAT ONE'S TAKEN."
+
+  async function choose(file: File) {
+    setProblem(null)
+    try {
+      setNewPicture(await squareJpeg(file))
+    } catch (error) {
+      console.error(error)
+      setProblem("THIS BROWSER CAN'T OPEN THAT PICTURE. TRY A JPEG OR A PNG")
+    }
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    const done = await attempt("save", async () => {
+      await save({ username, name, bio, isPrivate, showCalendar })
+      if (picture === undefined) return
+      const refused = await setPicture({ picture: picture && (await uploadImage(generateUploadUrl, picture)) })
+      if (refused) throw new Error(refused)
+    })
+    if (done) onDone()
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-6">
+      <div className="flex items-center gap-5">
+        <Avatar username={username || "?"} url={shown} className="h-[76px] w-[76px] text-[28px]" />
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => photoInput.current?.click()} className={`${softButton} gap-2`}>
+            <CameraIcon className="h-4 w-4" />
+            {shown ? "CHANGE PHOTO" : "ADD A PHOTO"}
+          </button>
+          {shown && (
+            <button type="button" onClick={() => setNewPicture(null)} className={`${quietButton} px-2`}>
+              REMOVE
+            </button>
+          )}
+        </div>
+        {/* Emptied after each pick, so the same photo counts again. */}
+        <input
+          ref={photoInput}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          aria-label="Profile photo"
+          onChange={(event) => {
+            const file = event.target.files?.[0]
+            event.target.value = ""
+            if (file) void choose(file)
+          }}
+        />
+      </div>
+
+      <label className="flex flex-col gap-2">
+        <span className={fieldName}>USERNAME</span>
+        <input
+          value={username}
+          onChange={(event) => setUsername(asUsername(event.target.value))}
+          autoCapitalize="none"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby="username-note"
+          className={`${field} h-11`}
+        />
+        <span id="username-note" role="status" className={note}>
+          {about}
+        </span>
+      </label>
+      <label className="flex flex-col gap-2">
+        <span className={fieldName}>NAME</span>
+        <input value={name} onChange={(event) => setName(event.target.value)} maxLength={LONGEST_PROFILE.name} placeholder="Optional" className={`${field} h-11`} />
+      </label>
+      <label className="flex flex-col gap-2">
+        <span className="flex items-baseline justify-between">
+          <span className={fieldName}>BIO</span>
+          <span className="text-[10px] tabular-nums text-black/40 dark:text-white/40">
+            {bio.length}/{LONGEST_PROFILE.bio}
+          </span>
+        </span>
+        <textarea
+          value={bio}
+          onChange={(event) => setBio(event.target.value)}
+          maxLength={LONGEST_PROFILE.bio}
+          rows={3}
+          placeholder="Optional"
+          className={`${field} resize-none py-2.5 leading-relaxed`}
+        />
+      </label>
+
+      <div className="flex flex-col gap-5 border-t border-black/10 pt-6 dark:border-white/10">
+        <Setting label="PRIVATE PROFILE" checked={isPrivate} onChange={setIsPrivate}>
+          {isPrivate
+            ? "ONLY FOLLOWERS YOU APPROVE SEE YOUR POSTS. ANYONE CAN SEE YOUR USERNAME, NAME, PHOTO, BIO AND COUNTS."
+            : "ANYONE WITH YOUR LINK SEES YOUR POSTS, AND CAN FOLLOW YOU WITHOUT ASKING."}
+        </Setting>
+        <Setting label="SHOW MY CALENDAR" checked={showCalendar} onChange={setShowCalendar}>
+          {showCalendar
+            ? "YOUR FOLLOWERS SEE EVERY OUTFIT YOU WORE AND WHEN, POSTED OR NOT. NEVER YOUR SELFIES."
+            : "ONLY YOU SEE YOUR CALENDAR."}
+        </Setting>
+      </div>
+
+      {profile && <Blocked />}
+
+      <div className="flex flex-col gap-3">
+        <Problem>{problem}</Problem>
+        <button type="submit" disabled={busy !== null || !real || free === false} className={doneButton}>
+          {busy === "save" ? "SAVING…" : profile ? "SAVE" : "MAKE MY PROFILE"}
+        </button>
+        {profile &&
+          (deleting ? (
+            <div className="flex flex-col gap-3 rounded-lg border border-black/10 p-4 dark:border-white/10">
+              <p className={note}>DELETE YOUR PROFILE, ITS POSTS AND ITS FOLLOWERS? YOUR CLOSET STAYS AS IT IS. THIS CAN&apos;T BE UNDONE.</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={async () => {
+                    if (await attempt("delete", () => remove())) onDeleted?.()
+                  }}
+                  className="flex h-10 flex-1 items-center justify-center rounded-lg bg-red-600 text-[11px] tracking-[0.14em] text-white disabled:opacity-40"
+                >
+                  {busy === "delete" ? "DELETING…" : "DELETE PROFILE"}
+                </button>
+                <button type="button" onClick={() => setDeleting(false)} className={`${softButton} flex-1`}>
+                  KEEP IT
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setDeleting(true)} className={quietButton}>
+              DELETE PROFILE
+            </button>
+          ))}
+      </div>
+    </form>
+  )
+}
+
+/** Who's blocked, to unblock them; nothing when nobody is. */
+function Blocked() {
+  const people = useDeviceQuery(api.follows.blocked)
+  const unblock = useDeviceMutation(api.follows.unblock)
+  const { busy, problem, attempt } = useAttempt()
+  if (!people || people.length === 0) return null
+  return (
+    <div className="flex flex-col gap-1 border-t border-black/10 pt-6 dark:border-white/10">
+      <h3 className={fieldName}>BLOCKED</h3>
+      <ul>
+        {people.map((person) => (
+          <PersonRow key={person.username} person={person}>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => attempt(person.username, () => unblock({ username: person.username }))}
+              className={softButton}
+            >
+              UNBLOCK
+            </button>
+          </PersonRow>
+        ))}
+      </ul>
+      <Problem>{problem}</Problem>
+    </div>
+  )
+}

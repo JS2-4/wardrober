@@ -14,6 +14,7 @@ import { ownerOf, owns } from "./device"
 import { ALLOWANCE_USED } from "./enhance"
 import { isDailyLimit } from "./aiBudget"
 import { deleteFiles } from "./files"
+import { forgetPosts } from "./posts"
 import { LONGEST_TAG, MOST_TAGS } from "./outfitTags"
 
 // A piece as one closet sees it: missing if it's been deleted, or if it's
@@ -142,7 +143,7 @@ const SLOTS = [
 ] as const
 
 // An outfit's pieces, in that order, each with what it's worn as.
-async function piecesOf(ctx: QueryCtx, owner: string, outfit: Doc<"outfits">) {
+export async function piecesOf(ctx: QueryCtx, owner: string, outfit: Doc<"outfits">) {
   const slotted: { id: Id<"items">; slot: string }[] = []
   for (const [field, slot] of SLOTS) {
     const id = outfit[field]
@@ -677,6 +678,8 @@ export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
   await deleteFiles(ctx, [outfit.lookImageId])
   await ctx.db.delete(outfit._id)
   await forgetVisitorRatings(ctx, outfit._id)
+  // Off the closet's profile, if it was on it (convex/posts.ts).
+  await forgetPosts(ctx, { outfitId: outfit._id })
   // Its days on the calendar, and their selfies (convex/wears.ts).
   await forgetWears(ctx, outfit._id)
   // Out of any collection of yours it was in (convex/collections.ts).

@@ -59,7 +59,7 @@ async function signedIn(ctx: QueryCtx | MutationCtx): Promise<Doc<"users"> | nul
   return id === null ? null : await ctx.db.get("users", id as Id<"users">)
 }
 
-async function accountOf(ctx: QueryCtx | MutationCtx, closet: string): Promise<Doc<"users"> | null> {
+export async function accountOf(ctx: QueryCtx | MutationCtx, closet: string): Promise<Doc<"users"> | null> {
   return await ctx.db
     .query("users")
     .withIndex("by_closet", (q) => q.eq("closet", closet))
@@ -134,7 +134,8 @@ export const removeAccount = mutation({
 })
 
 // Every table whose documents belong to a closet, by `owner`. aiUse, whose
-// index starts with the day, and `users` are moved on their own below.
+// index starts with the day, `users`, and who's blocked this closet are moved
+// on their own below.
 export const CLOSET_TABLES = [
   "items",
   "outfits",
@@ -146,6 +147,9 @@ export const CLOSET_TABLES = [
   "unlockedDevices",
   "wardrobeReviews",
   "fileOwners",
+  "profiles",
+  "posts",
+  "blocks",
 ] as const satisfies readonly TableNames[]
 
 const ownedBy = (ctx: QueryCtx, table: (typeof CLOSET_TABLES)[number], owner: string) =>
@@ -196,6 +200,12 @@ export const changeKey = mutation({
     for (const table of CLOSET_TABLES) {
       for (const doc of await ownedBy(ctx, table, from).collect()) await ctx.db.patch(doc._id, { owner: to })
     }
+    // Whoever's blocked it still has.
+    const blocked = await ctx.db
+      .query("blocks")
+      .withIndex("by_blocked", (q) => q.eq("blocked", from))
+      .collect()
+    for (const row of blocked) await ctx.db.patch("blocks", row._id, { blocked: to })
     // Today's AI and selfies count for the closet, whatever its key.
     const day = new Date().toISOString().slice(0, 10)
     const used = await ctx.db

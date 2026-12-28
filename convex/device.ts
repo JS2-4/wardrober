@@ -46,9 +46,9 @@ export function owns<D extends { owner?: string }>(doc: D | null, owner: string)
 
 // How much one device can keep. Generous for a real closet, and a ceiling on
 // how much of the free Convex storage someone passing through can fill.
-export const LIMITS = { items: 300, sizeCharts: 30, collections: 50 } as const
+export const LIMITS = { items: 300, sizeCharts: 30, collections: 50, posts: 200 } as const
 
-export const LIMIT_NAMES = { items: "pieces", sizeCharts: "size charts", collections: "collections" } as const
+export const LIMIT_NAMES = { items: "pieces", sizeCharts: "size charts", collections: "collections", posts: "posts" } as const
 
 /** Throws if this device already has the most of `table` it can keep. */
 export async function checkRoom(

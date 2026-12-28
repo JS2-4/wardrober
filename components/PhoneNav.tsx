@@ -2,20 +2,24 @@
 
 import Link from "next/link"
 import { useEffect, useState } from "react"
+import { api } from "@/convex/_generated/api"
+import { useDeviceQuery } from "@/contexts/device"
 import { FloatingAddButton } from "./FloatingAddButton"
-import { SettingsModal } from "./SettingsModal"
+import { PersonIcon } from "./icons"
 
 // On a phone, the way between the app's sections: a bar along the bottom with
 // WARDROBE and OUTFITS, the add button in the middle, then ANALYTICS and
-// SETTINGS, in place of the slide-out menu (MenuPanel), which wider screens
-// keep. SIZING HELP is in SETTINGS. The page you're on is drawn darker, with
-// its name under it (SETTINGS for SIZING HELP, which it opens). The add
-// button (FloatingAddButton) is ADD ITEM on WARDROBE and NEW OUTFIT on
-// OUTFITS, and dimmed on the pages with nothing to add from it. Each of the
-// four pages renders the bar with its own add action, and pads its scrolling
-// content with clearsPhoneNav so the last of it clears the bar.
+// PROFILE, in place of the slide-out menu (MenuPanel), which wider screens
+// keep. SETTINGS is at the top of PROFILE, and SIZING HELP in SETTINGS. The
+// page you're on is drawn darker, with its name under it (PROFILE for SIZING
+// HELP, which it leads to). A dot on PROFILE says someone's asked to follow
+// you. The add button (FloatingAddButton) is ADD ITEM on WARDROBE, NEW OUTFIT
+// on OUTFITS and NEW POST on PROFILE, and dimmed on the pages with nothing to
+// add from it. Each of the four pages renders the bar with its own add
+// action, and pads its scrolling content with clearsPhoneNav so the last of
+// it clears the bar.
 
-export type NavPage = "wardrobe" | "outfits" | "analytics" | "settings"
+export type NavPage = "wardrobe" | "outfits" | "analytics" | "profile"
 
 // The bar's 76px, the 8px the add button rises over it, 24px more so the last
 // row isn't tight against it, and the safe area under the bar. Wider screens
@@ -62,21 +66,15 @@ const PAGES: { page: NavPage; href: string; label: string; icon: React.ReactNode
     label: "ANALYTICS",
     icon: icon(<path d="M6 20v-5M12 20V10M18 20V5" />),
   },
+  { page: "profile", href: "/profile", label: "PROFILE", icon: <PersonIcon className="h-6 w-6" /> },
 ]
-
-const GEAR = icon(
-  <>
-    <circle cx="12" cy="12" r="3" />
-    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-  </>
-)
 
 // One spot in the bar: its icon, and its name under it, shown only for the
 // page you're on (it's there, unseen, for the rest, so every icon sits at the
 // same height and a screen reader still reads each one's name). `arriving`:
 // the name animates in, rising into place as its letters close up
 // (.nav-label-in, app/globals.css), for a page you've just come to from
-// another in the bar, or SETTINGS as it opens.
+// another in the bar.
 function Spot({ on, arriving = false, label, children }: { on: boolean; arriving?: boolean; label: string; children: React.ReactNode }) {
   return (
     <>
@@ -110,21 +108,11 @@ export function PhoneNav({
   // What the add button does on this page; without one it's dimmed.
   add?: { label: string; href?: string; onClick?: () => void }
 }) {
-  const [settings, setSettings] = useState(false)
+  const waiting = useDeviceQuery(api.follows.waiting) ?? 0
   const [arrived] = useState(() => shownOn !== null && shownOn !== current)
   useEffect(() => {
     shownOn = current
   }, [current])
-
-  // ESC closes SETTINGS, as it does opened from the menu (MenuPanel).
-  useEffect(() => {
-    if (!settings) return
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSettings(false)
-    }
-    document.addEventListener("keydown", onKey)
-    return () => document.removeEventListener("keydown", onKey)
-  }, [settings])
 
   const spot = ({ page, href, label, icon }: (typeof PAGES)[number]) => {
     const on = page === current
@@ -132,47 +120,39 @@ export function PhoneNav({
       <li key={page}>
         <Link href={href} aria-current={on ? "page" : undefined} className={spotClass(on)}>
           <Spot on={on} arriving={on && arrived} label={label}>
-            {icon}
+            {page === "profile" && waiting > 0 ? (
+              <span className="relative">
+                {icon}
+                <span className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-black ring-2 ring-white dark:bg-white dark:ring-neutral-950">
+                  <span className="sr-only">{waiting === 1 ? "1 follow request" : `${waiting} follow requests`}</span>
+                </span>
+              </span>
+            ) : (
+              icon
+            )}
           </Spot>
         </Link>
       </li>
     )
   }
-  const onSettings = settings || current === "settings"
 
   return (
-    <>
-      <nav
-        aria-label="Sections"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white pb-[env(safe-area-inset-bottom,0px)] sm:hidden dark:border-white/10 dark:bg-neutral-950"
-      >
-        {/* Tall enough that a page's name reads comfortably under its icon,
-            clear of the screen's edge. */}
-        <ul className="grid h-[76px] grid-cols-5">
-          {PAGES.slice(0, 2).map(spot)}
-          {/* The add button, raised 8px over the bar's top edge. */}
-          <li className="flex items-start justify-center">
-            <span className="-mt-2">
-              <FloatingAddButton label={add?.label ?? "ADD"} href={add?.href} onClick={add?.onClick} dimmed={!add} />
-            </span>
-          </li>
-          {PAGES.slice(2).map(spot)}
-          <li>
-            <button
-              type="button"
-              onClick={() => setSettings(true)}
-              aria-haspopup="dialog"
-              aria-current={current === "settings" ? "page" : undefined}
-              className={spotClass(onSettings)}
-            >
-              <Spot on={onSettings} arriving={settings || (current === "settings" && arrived)} label="SETTINGS">
-                {GEAR}
-              </Spot>
-            </button>
-          </li>
-        </ul>
-      </nav>
-      <SettingsModal isOpen={settings} onClose={() => setSettings(false)} />
-    </>
+    <nav
+      aria-label="Sections"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white pb-[env(safe-area-inset-bottom,0px)] sm:hidden dark:border-white/10 dark:bg-neutral-950"
+    >
+      {/* Tall enough that a page's name reads comfortably under its icon,
+          clear of the screen's edge. */}
+      <ul className="grid h-[76px] grid-cols-5">
+        {PAGES.slice(0, 2).map(spot)}
+        {/* The add button, raised 8px over the bar's top edge. */}
+        <li className="flex items-start justify-center">
+          <span className="-mt-2">
+            <FloatingAddButton label={add?.label ?? "ADD"} href={add?.href} onClick={add?.onClick} dimmed={!add} />
+          </span>
+        </li>
+        {PAGES.slice(2).map(spot)}
+      </ul>
+    </nav>
   )
 }

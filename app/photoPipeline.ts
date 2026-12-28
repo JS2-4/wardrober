@@ -90,13 +90,32 @@ async function smallCopy(file: Blob, maxSide: number, type: "image/jpeg" | "imag
   context.fillRect(0, 0, canvas.width, canvas.height)
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
-  return await new Promise((resolve, reject) =>
+  return await toBlob(canvas, type)
+}
+
+const toBlob = (canvas: HTMLCanvasElement, type: "image/jpeg" | "image/png"): Promise<Blob> =>
+  new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("Couldn't make a small copy of the photo"))),
       type,
       0.85
     )
   )
+
+/** The middle of a photo as a square JPEG: a profile's picture, shown in a circle. */
+export async function squareJpeg(file: Blob, side = 512): Promise<Blob> {
+  const bitmap = await createImageBitmap(file)
+  const across = Math.min(bitmap.width, bitmap.height)
+  const canvas = document.createElement("canvas")
+  canvas.width = canvas.height = Math.max(1, Math.min(side, across))
+  const context = canvas.getContext("2d")
+  if (!context) throw new Error("This browser can't draw the photo")
+  context.fillStyle = "#ffffff"
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  const [left, top] = [(bitmap.width - across) / 2, (bitmap.height - across) / 2]
+  context.drawImage(bitmap, left, top, across, across, 0, 0, canvas.width, canvas.height)
+  bitmap.close()
+  return await toBlob(canvas, "image/jpeg")
 }
 
 // The AI clean-up (ENHANCE PHOTOS), on Nano Banana 3 (convex/enhance.ts).

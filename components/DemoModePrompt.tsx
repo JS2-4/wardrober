@@ -104,9 +104,10 @@ export function DemoModePrompt() {
   const onComputer = useOnComputer()
 
   // Not over someone's shared outfit or piece (app/look/[token],
-  // app/piece/[token]), or PRIVACY: those pages aren't about this closet. TRY
-  // WARDROBER, from one, asks.
-  const elsewhere = pathname.startsWith("/look/") || pathname.startsWith("/piece/") || pathname === "/privacy"
+  // app/piece/[token]), someone's profile, or PRIVACY: those pages aren't
+  // about this closet. TRY WARDROBER, from one, asks. Nor over making a
+  // profile, which someone can come to straight from another's.
+  const elsewhere = ["/look/", "/piece/", "/u/"].some((path) => pathname.startsWith(path)) || pathname === "/privacy" || pathname === "/profile"
   const watching = splashGone && current === "waiting" && !elsewhere
   const mode = useDeviceQuery(api.examples.demoMode, watching ? {} : "skip")
 

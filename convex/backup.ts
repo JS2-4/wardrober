@@ -1,11 +1,12 @@
 import { mutation, query, type QueryCtx } from "./_generated/server"
-import type { Id, TableNames } from "./_generated/dataModel"
+import type { Doc, Id, TableNames } from "./_generated/dataModel"
 import { paginationOptsValidator } from "convex/server"
 import { ConvexError, v } from "convex/values"
 import schema from "./schema"
 import { LIMIT_NAMES, LIMITS, ownerOf } from "./device"
 import { claimUploads, deleteManyFiles, freshUpload } from "./files"
-import { clipDeep } from "./clip"
+import { clipDeep, tidy } from "./clip"
+import { CAPTION_LINES, LONGEST_PROFILE } from "./profileRules"
 import { forgetVisitorRatings } from "./outfits"
 
 // BACKUP in SETTINGS, modelled on the finance app's: EXPORT saves the whole
@@ -31,7 +32,9 @@ import { forgetVisitorRatings } from "./outfits"
 // a shared outfit or piece, which are other people's, or the analytics page's last
 // RATE MY WARDROBE, which is worked out from the closet. Nor whose each file
 // is (convex/files.ts), which a restore's own uploads get afresh, or who can
-// sign in to it (convex/accounts.ts).
+// sign in to it (convex/accounts.ts). Nor a profile, who follows it and who
+// it's blocked (convex/profiles.ts), which stay as they are; what's posted on
+// it is, since a restore makes every piece and outfit anew.
 const NOT_BACKED_UP = new Set([
   "backupStatus",
   "unlockedDevices",
@@ -42,6 +45,9 @@ const NOT_BACKED_UP = new Set([
   "visitorRatings",
   "pieceRatings",
   "wardrobeReviews",
+  "profiles",
+  "follows",
+  "blocks",
 ])
 
 // One device's documents in a table. Every backed-up table has a by_owner
@@ -491,6 +497,17 @@ export const restoreBackup = mutation({
           if (!(error instanceof MissingLink)) throw error
           skipped++
           continue
+        }
+        // A post of something the backup didn't have is of nothing. Its
+        // caption is for other people to read, so it's kept to what one
+        // typed can be.
+        if (table === "posts") {
+          const post = value as Partial<Doc<"posts">>
+          if (!post.itemId && !post.outfitId) {
+            skipped++
+            continue
+          }
+          if (post.caption) post.caption = tidy(post.caption, LONGEST_PROFILE.caption, CAPTION_LINES)
         }
         const id = await ctx.db.insert(table, { ...(value as object), owner } as never)
         ids.set(doc._id, id)

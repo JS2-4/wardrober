@@ -18,6 +18,10 @@ const ACCOUNTED_FOR = {
   users: "accounts",
   aiUse: "daily counts",
   wardrobeReviews: "what AI writes about the wardrobe",
+  profiles: "profiles",
+  posts: "what's posted on one",
+  follows: "who follows whom",
+  blocks: "who's blocked",
   // Bookkeeping, about files and backups rather than people.
   fileOwners: "whose each photo is",
   backupStatus: "when a closet was last backed up",

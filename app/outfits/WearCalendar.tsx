@@ -23,6 +23,10 @@ import { smallJpeg } from "../photoPipeline"
 // A selfie is made a JPEG of at most SELFIE_SIDE on its longer side on the
 // phone first, which also leaves behind what the camera wrote into it
 // (where it was taken, the phone it was taken on).
+//
+// Also CALENDAR on your own profile (app/profile/ProfileView.tsx); its month
+// is what your followers see of it too, if you let them
+// (app/profile/FollowerCalendar.tsx).
 
 export type CalendarOutfit = {
   _id: Id<"outfits">
@@ -42,13 +46,13 @@ const SELFIE_SIDE = 1600
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
 
 /** A date's day, where you are: "2026-06-15". */
-function dayOf(date: Date): string {
+export function dayOf(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0")
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
 /** "SATURDAY, JUNE 13", and the year when it isn't this one. */
-function dayTitle(day: string): string {
+export function dayTitle(day: string): string {
   const [year, month, date] = day.split("-").map(Number)
   const at = new Date(year, month - 1, date)
   return at
@@ -64,20 +68,136 @@ function dayTitle(day: string): string {
 const errorText = (error: unknown, fallback: string) =>
   error instanceof ConvexError && typeof error.data === "string" ? error.data : fallback
 
-export function WearCalendar({ outfits }: { outfits: CalendarOutfit[] }) {
+/** The month a calendar's on, from this one back. */
+export function useMonth() {
   const now = new Date()
-  const today = dayOf(now)
+  const [{ year, month }, setMonth] = useState({ year: now.getFullYear(), month: now.getMonth() })
+  const first = new Date(year, month, 1)
+  return {
+    first,
+    from: dayOf(first),
+    to: dayOf(new Date(year, month + 1, 0)),
+    isThisMonth: year === now.getFullYear() && month === now.getMonth(),
+    step(by: number) {
+      const next = new Date(year, month + by, 1)
+      setMonth({ year: next.getFullYear(), month: next.getMonth() })
+    },
+  }
+}
+type Month = ReturnType<typeof useMonth>
+
+/** The month's name between the arrows, and how many of its days were worn (undefined: not known yet). */
+export function MonthBar({ month, daysWorn }: { month: Month; daysWorn: number | undefined }) {
+  const arrow =
+    "flex h-10 w-10 items-center justify-center rounded-full text-black/70 transition-colors hover:bg-black/5 hover:text-black disabled:opacity-20 disabled:hover:bg-transparent dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
+  return (
+    <div className="flex items-center justify-between">
+      <button type="button" onClick={() => month.step(-1)} aria-label="The month before" className={arrow}>
+        <ChevronLeftIcon className="h-5 w-5" />
+      </button>
+      <div className="flex flex-col items-center gap-1">
+        <h2 className="text-[13px] tracking-[0.2em]">
+          {month.first.toLocaleDateString(undefined, { month: "long", year: "numeric" }).toUpperCase()}
+        </h2>
+        <p className="h-3 text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">
+          {daysWorn === undefined ? "" : daysWorn === 0 ? "NOTHING WORN" : daysWorn === 1 ? "1 DAY WORN" : `${daysWorn} DAYS WORN`}
+        </p>
+      </div>
+      <button type="button" onClick={() => month.step(1)} disabled={month.isThisMonth} aria-label="The month after" className={arrow}>
+        <ChevronRightIcon className="h-5 w-5" />
+      </button>
+    </div>
+  )
+}
+
+/** What a day of the month shows: how many outfits, their names, and the first laid flat, or a selfie. */
+export type DayShown = { worn: number; names: string; pieces?: FlatLayInput[]; selfie?: string | null }
+
+/** The month's days. `emptyOpens`: whether a day with nothing worn can be tapped, to add to it. */
+export function MonthGrid({
+  month,
+  shown,
+  emptyOpens,
+  onDay,
+}: {
+  month: Month
+  shown: (day: string) => DayShown
+  emptyOpens: boolean
+  onDay: (day: string) => void
+}) {
+  const today = dayOf(new Date())
+  const daysIn = Number(month.to.slice(8))
+  return (
+    <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
+      {WEEKDAYS.map((weekday, i) => (
+        <span key={i} aria-hidden className="text-center text-[10px] tracking-[0.2em] text-black/40 dark:text-white/40">
+          {weekday}
+        </span>
+      ))}
+      {Array.from({ length: month.first.getDay() }, (_, i) => (
+        <span key={`blank-${i}`} aria-hidden />
+      ))}
+      {Array.from({ length: daysIn }, (_, i) => {
+        const day = `${month.from.slice(0, 8)}${String(i + 1).padStart(2, "0")}`
+        const { worn, names, pieces, selfie } = shown(day)
+        const future = day > today
+        return (
+          <button
+            key={day}
+            type="button"
+            disabled={future || (worn === 0 && !emptyOpens)}
+            onClick={() => onDay(day)}
+            aria-label={`${dayTitle(day)}${worn > 0 ? `: ${names}` : ""}`}
+            className={`relative flex aspect-[4/5] flex-col overflow-hidden rounded-lg border text-left transition-colors duration-150 ${
+              day === today
+                ? "border-black dark:border-white"
+                : worn > 0
+                  ? "border-black/10 dark:border-white/12"
+                  : `border-black/[0.06] dark:border-white/[0.07] ${emptyOpens ? "hover:border-black/25 dark:hover:border-white/25" : ""}`
+            } ${future ? "opacity-30" : ""} ${worn > 0 ? "bg-black/[0.02] dark:bg-white/[0.03]" : ""}`}
+          >
+            {selfie ? (
+              <img src={selfie} alt="" className="absolute inset-0 h-full w-full object-cover" />
+            ) : pieces?.some((piece) => piece.frontImageUrl) ? (
+              <span className="absolute inset-[10%] top-[22%]">
+                <FlatLay pieces={pieces} label="" />
+              </span>
+            ) : null}
+            <span
+              className={`relative m-1 self-start rounded-full px-1 text-[9px] leading-[14px] tabular-nums sm:m-1.5 sm:text-[10px] ${
+                selfie ? "bg-black/55 text-white" : day === today ? "font-medium" : "text-black/60 dark:text-white/60"
+              }`}
+            >
+              {i + 1}
+            </span>
+            {worn > 1 && (
+              <span className="absolute right-1 bottom-1 rounded-full bg-black px-1 text-[8px] leading-[13px] text-white sm:text-[9px] dark:bg-white dark:text-black">
+                {worn}
+              </span>
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** While a month's days are on their way. */
+export const LoadingMonth = () => (
+  <SkeletonPage label="Loading the month" className="-mt-2 flex justify-center">
+    <Skeleton className="h-2 w-24 rounded-full" />
+  </SkeletonPage>
+)
+
+export function WearCalendar({ outfits }: { outfits: CalendarOutfit[] }) {
+  const today = dayOf(new Date())
   const [shows, setShows] = useShows()
-  const [month, setMonth] = useState({ year: now.getFullYear(), month: now.getMonth() })
+  const month = useMonth()
   const [openDay, setOpenDay] = useState<string | null>(null)
   // The last day opened, kept while its sheet slides away.
   const [shownDay, setShownDay] = useState<string | null>(null)
 
-  const first = new Date(month.year, month.month, 1)
-  const daysIn = new Date(month.year, month.month + 1, 0).getDate()
-  const from = dayOf(first)
-  const to = dayOf(new Date(month.year, month.month, daysIn))
-  const wears = useDeviceQuery(api.wears.getWears, { from, to })
+  const wears = useDeviceQuery(api.wears.getWears, { from: month.from, to: month.to })
   const byId = new Map(outfits.map((outfit) => [outfit._id as string, outfit]))
 
   // Outfits worn before there was a calendar get their days, once.
@@ -90,42 +210,13 @@ export function WearCalendar({ outfits }: { outfits: CalendarOutfit[] }) {
   }, [seed])
 
   const onThis = (day: string) => (wears ?? []).filter((wear) => wear.day === day && byId.has(wear.outfitId))
-  const isThisMonth = month.year === now.getFullYear() && month.month === now.getMonth()
-  const step = (by: number) => {
-    const next = new Date(month.year, month.month + by, 1)
-    setMonth({ year: next.getFullYear(), month: next.getMonth() })
-  }
-  const daysWorn = new Set((wears ?? []).filter((wear) => byId.has(wear.outfitId)).map((wear) => wear.day)).size
 
   return (
     <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5">
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => step(-1)}
-          aria-label="The month before"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-black/70 transition-colors hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
-        >
-          <ChevronLeftIcon className="h-5 w-5" />
-        </button>
-        <div className="flex flex-col items-center gap-1">
-          <h2 className="text-[13px] tracking-[0.2em]">
-            {first.toLocaleDateString(undefined, { month: "long", year: "numeric" }).toUpperCase()}
-          </h2>
-          <p className="h-3 text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">
-            {wears === undefined ? "" : daysWorn === 0 ? "NOTHING WORN" : daysWorn === 1 ? "1 DAY WORN" : `${daysWorn} DAYS WORN`}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => step(1)}
-          disabled={isThisMonth}
-          aria-label="The month after"
-          className="flex h-10 w-10 items-center justify-center rounded-full text-black/70 transition-colors hover:bg-black/5 hover:text-black disabled:opacity-20 disabled:hover:bg-transparent dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
-        >
-          <ChevronRightIcon className="h-5 w-5" />
-        </button>
-      </div>
+      <MonthBar
+        month={month}
+        daysWorn={wears && new Set(wears.filter((wear) => byId.has(wear.outfitId)).map((wear) => wear.day)).size}
+      />
 
       <div
         role="group"
@@ -149,69 +240,25 @@ export function WearCalendar({ outfits }: { outfits: CalendarOutfit[] }) {
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2.5">
-        {WEEKDAYS.map((weekday, i) => (
-          <span key={i} aria-hidden className="text-center text-[10px] tracking-[0.2em] text-black/40 dark:text-white/40">
-            {weekday}
-          </span>
-        ))}
-        {Array.from({ length: first.getDay() }, (_, i) => (
-          <span key={`blank-${i}`} aria-hidden />
-        ))}
-        {Array.from({ length: daysIn }, (_, i) => {
-          const day = dayOf(new Date(month.year, month.month, i + 1))
+      <MonthGrid
+        month={month}
+        emptyOpens
+        shown={(day) => {
           const worn = onThis(day)
-          const future = day > today
-          const selfie = shows === "SELFIES" ? worn.find((wear) => wear.selfieUrl)?.selfieUrl : null
-          const outfit = worn[0] ? byId.get(worn[0].outfitId) : undefined
-          const names = worn.map((wear) => byId.get(wear.outfitId)?.name ?? "an outfit").join(", ")
-          return (
-            <button
-              key={day}
-              type="button"
-              disabled={future}
-              onClick={() => {
-                setOpenDay(day)
-                setShownDay(day)
-              }}
-              aria-label={`${dayTitle(day)}${worn.length > 0 ? `: ${names}` : ""}`}
-              className={`relative flex aspect-[4/5] flex-col overflow-hidden rounded-lg border text-left transition-colors duration-150 ${
-                day === today
-                  ? "border-black dark:border-white"
-                  : worn.length > 0
-                    ? "border-black/10 dark:border-white/12"
-                    : "border-black/[0.06] hover:border-black/25 dark:border-white/[0.07] dark:hover:border-white/25"
-              } ${future ? "opacity-30" : ""} ${worn.length > 0 ? "bg-black/[0.02] dark:bg-white/[0.03]" : ""}`}
-            >
-              {selfie ? (
-                <img src={selfie} alt="" className="absolute inset-0 h-full w-full object-cover" />
-              ) : outfit && outfit.pieces.some((piece) => piece.frontImageUrl) ? (
-                <span className="absolute inset-[10%] top-[22%]">
-                  <FlatLay pieces={outfit.pieces} label="" />
-                </span>
-              ) : null}
-              <span
-                className={`relative m-1 self-start rounded-full px-1 text-[9px] leading-[14px] tabular-nums sm:m-1.5 sm:text-[10px] ${
-                  selfie ? "bg-black/55 text-white" : day === today ? "font-medium" : "text-black/60 dark:text-white/60"
-                }`}
-              >
-                {i + 1}
-              </span>
-              {worn.length > 1 && (
-                <span className="absolute right-1 bottom-1 rounded-full bg-black px-1 text-[8px] leading-[13px] text-white sm:text-[9px] dark:bg-white dark:text-black">
-                  {worn.length}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </div>
+          return {
+            worn: worn.length,
+            names: worn.map((wear) => byId.get(wear.outfitId)?.name ?? "an outfit").join(", "),
+            pieces: worn[0] && byId.get(worn[0].outfitId)?.pieces,
+            selfie: shows === "SELFIES" ? worn.find((wear) => wear.selfieUrl)?.selfieUrl : null,
+          }
+        }}
+        onDay={(day) => {
+          setOpenDay(day)
+          setShownDay(day)
+        }}
+      />
 
-      {wears === undefined && (
-        <SkeletonPage label="Loading the month" className="-mt-2 flex justify-center">
-          <Skeleton className="h-2 w-24 rounded-full" />
-        </SkeletonPage>
-      )}
+      {wears === undefined && <LoadingMonth />}
 
       <DaySheet
         open={openDay !== null}

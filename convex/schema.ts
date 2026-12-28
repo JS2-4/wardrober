@@ -541,8 +541,9 @@ export default defineSchema({
     day: v.string(),
     owner: v.string(),
     // "selfie": fit selfies added to the calendar that day (convex/wears.ts),
-    // which aren't AI but are capped the same way.
-    kind: v.union(v.literal("claude"), v.literal("image"), v.literal("enhance"), v.literal("selfie")),
+    // which aren't AI but are capped the same way, and "follow": people
+    // followed or asked to follow (convex/follows.ts).
+    kind: v.union(v.literal("claude"), v.literal("image"), v.literal("enhance"), v.literal("selfie"), v.literal("follow")),
     count: v.number(),
   }).index("by_day_owner_kind", ["day", "owner", "kind"]),
 
@@ -594,4 +595,59 @@ export default defineSchema({
   })
     .index("by_file", ["file"])
     .index("by_owner", ["owner"]),
+
+  // A closet's profile, if it's made one (convex/profiles.ts): what other
+  // people see of it. `username` is unique, in lowercase. `isPrivate`: only
+  // approved followers see its posts. `showCalendar`: its followers see what
+  // was worn on which days too, never the selfies. `followers` and
+  // `following` count the rows of `follows` that say "following". Never sent
+  // out with its owner, which is the closet's key. Not part of a backup.
+  profiles: defineTable({
+    owner: v.string(),
+    username: v.string(),
+    name: v.optional(v.string()),
+    bio: v.optional(v.string()),
+    pictureId: v.optional(v.id("_storage")),
+    isPrivate: v.boolean(),
+    showCalendar: v.boolean(),
+    followers: v.number(),
+    following: v.number(),
+    createdAt: v.number(),
+  })
+    .index("by_owner", ["owner"])
+    .index("by_username", ["username"]),
+
+  // Who follows whom, or has asked to (convex/follows.ts). Not part of a
+  // backup.
+  follows: defineTable({
+    follower: v.id("profiles"),
+    followed: v.id("profiles"),
+    status: v.union(v.literal("asked"), v.literal("following")),
+  })
+    .index("by_pair", ["follower", "followed"])
+    .index("by_follower", ["follower", "status"])
+    .index("by_followed", ["followed", "status"]),
+
+  // Who's blocked whom (convex/follows.ts). By closet rather than profile, so
+  // deleting a profile and making another doesn't get round it. Not part of a
+  // backup.
+  blocks: defineTable({
+    owner: v.string(),
+    blocked: v.string(),
+  })
+    .index("by_owner", ["owner", "blocked"])
+    .index("by_blocked", ["blocked"]),
+
+  // A piece or an outfit on its closet's profile (convex/posts.ts): one or
+  // the other. It's shown as it is now, so it changes and goes with it.
+  posts: defineTable({
+    owner: v.string(),
+    itemId: v.optional(v.id("items")),
+    outfitId: v.optional(v.id("outfits")),
+    caption: v.optional(v.string()),
+    createdAt: v.number(),
+  })
+    .index("by_owner", ["owner"])
+    .index("by_item", ["itemId"])
+    .index("by_outfit", ["outfitId"]),
 })
