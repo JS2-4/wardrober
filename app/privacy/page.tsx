@@ -179,7 +179,8 @@ export default function PrivacyPage() {
             <li>Anyone with a profile of their own can find it by searching for its username or name, private or not.</li>
             <li>
               It may be suggested to other people with a profile. A private one is only suggested to people it follows, and to people
-              who follow one of its followers, who are told which.
+              who follow one of its followers, who are told which. Switch off Suggest My Profile, in Edit Profile, and it&apos;s never
+              suggested to anyone.
             </li>
             <li>
               It starts private: only followers you approve can see your posts, who follows you and who you follow. If you make it

@@ -48,7 +48,7 @@ Built with Next.js, Convex and the Anthropic API.
   name, and lists who you follow and who follows you. Under those are a few
   SUGGESTED: your followers, who your friends follow, and public profiles. A
   private profile's only suggested to someone who could see it in a list
-  already.
+  already, and none with SUGGEST MY PROFILE off (EDIT PROFILE).
 - **Notifications.** The bell at the top of each section has a dot when
   there's something new: a request to follow you (answered there), a yes to
   yours, a new follower, a like, a rating. A rating's never says whose it is.

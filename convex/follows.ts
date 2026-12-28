@@ -281,7 +281,8 @@ const NEWEST = 100
  * A private profile only comes up in the first two, where you could have come
  * across it already: in your own followers, or in a list of someone's that
  * you're let see. `through` is who you follow that follows them, from those
- * same lists. Nobody who's blocked you, or you them. null without a profile.
+ * same lists. Nobody who's blocked you, or you them, or who's switched off
+ * SUGGEST MY PROFILE. null without a profile.
  */
 export const suggested = query({
   args: { device: v.string() },
@@ -314,7 +315,7 @@ export const suggested = query({
 
     const people: (NonNullable<Awaited<ReturnType<typeof known>>> & { through: string[] })[] = []
     const add = async (them: Doc<"profiles"> | null) => {
-      if (!them || not.has(them._id) || people.length === MOST_SUGGESTED) return
+      if (!them || them.notSuggested || not.has(them._id) || people.length === MOST_SUGGESTED) return
       not.add(them._id)
       const person = await known(ctx, me, them)
       if (!person) return

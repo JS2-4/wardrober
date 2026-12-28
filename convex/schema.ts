@@ -627,6 +627,9 @@ export default defineSchema({
     pictureId: v.optional(v.id("_storage")),
     isPrivate: v.boolean(),
     showCalendar: v.boolean(),
+    // SUGGEST MY PROFILE switched off: it's never in anyone's SUGGESTED
+    // (convex/follows.ts). Unset is on.
+    notSuggested: v.optional(v.boolean()),
     followers: v.number(),
     following: v.number(),
     createdAt: v.number(),

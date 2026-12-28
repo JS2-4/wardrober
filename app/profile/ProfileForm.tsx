@@ -22,6 +22,7 @@ export type OwnProfile = {
   pictureUrl: string | null
   isPrivate: boolean
   showCalendar: boolean
+  suggest: boolean
 }
 
 export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfile | null; onDone: () => void; onDeleted?: () => void }) {
@@ -36,6 +37,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
   const [bio, setBio] = useState(profile?.bio ?? "")
   const [isPrivate, setIsPrivate] = useState(profile?.isPrivate ?? true)
   const [showCalendar, setShowCalendar] = useState(profile?.showCalendar ?? false)
+  const [suggest, setSuggest] = useState(profile?.suggest ?? true)
   // A new picture chosen, null for the one there taken off, undefined for no change.
   const [picture, setNewPicture] = useState<Blob | null | undefined>(undefined)
   const [deleting, setDeleting] = useState(false)
@@ -76,7 +78,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     const done = await attempt("save", async () => {
-      await save({ username, name, bio, isPrivate, showCalendar })
+      await save({ username, name, bio, isPrivate, showCalendar, suggest })
       if (picture === undefined) return
       const refused = await setPicture({ picture: picture && (await uploadImage(generateUploadUrl, picture)) })
       if (refused) throw new Error(refused)
@@ -161,6 +163,13 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
           {showCalendar
             ? "Your followers see every outfit you wore and when, posted or not. Never your selfies."
             : "Only you see your calendar."}
+        </Setting>
+        <Setting label="SUGGEST MY PROFILE" checked={suggest} onChange={setSuggest}>
+          {!suggest
+            ? "You're never suggested to anyone. People can still find you by searching."
+            : isPrivate
+              ? "You may be suggested to people you follow, and to people who follow one of your followers."
+              : "You may be suggested to anyone with a profile."}
         </Setting>
       </div>
 

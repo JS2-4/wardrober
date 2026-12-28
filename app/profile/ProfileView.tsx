@@ -325,7 +325,9 @@ function Posts({
           {own ? (
             <>
               <h3 className="pt-5 text-[14px] tracking-[0.13em] [@media(max-height:700px)]:pt-3">YOUR LOOKBOOK STARTS HERE</h3>
-              <p className="pt-3 text-[13px] text-black/60 dark:text-white/60 [@media(max-height:700px)]:pt-2">Choose an outfit from your wardrobe to share.</p>
+              <p className="max-w-[300px] pt-3 text-[11.5px] leading-relaxed tracking-[0.1em] text-balance text-black/60 dark:text-white/60 [@media(max-height:700px)]:pt-2">
+                CHOOSE AN OUTFIT FROM YOUR WARDROBE TO SHARE.
+              </p>
               <button
                 type="button"
                 onClick={() => onPost("OUTFITS")}

@@ -158,10 +158,10 @@ const header = {
 /** This closet's own profile, as EDIT PROFILE has it. null until there's one. */
 export const mine = query({
   args: { device: v.string() },
-  returns: v.union(v.null(), v.object({ ...header, showCalendar: v.boolean() })),
+  returns: v.union(v.null(), v.object({ ...header, showCalendar: v.boolean(), suggest: v.boolean() })),
   handler: async (ctx, args) => {
     const profile = await profileOf(ctx, ownerOf(args.device))
-    return profile && { ...(await headerOf(ctx, profile)), showCalendar: profile.showCalendar }
+    return profile && { ...(await headerOf(ctx, profile)), showCalendar: profile.showCalendar, suggest: !profile.notSuggested }
   },
 })
 
@@ -224,6 +224,8 @@ export const save = mutation({
     bio: v.string(),
     isPrivate: v.boolean(),
     showCalendar: v.boolean(),
+    // Whether it can be suggested to people. Left as it is when not said.
+    suggest: v.optional(v.boolean()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -238,6 +240,7 @@ export const save = mutation({
       bio: tidy(args.bio, LONGEST_PROFILE.bio, BIO_LINES),
       isPrivate: args.isPrivate,
       showCalendar: args.showCalendar,
+      ...(args.suggest !== undefined && { notSuggested: !args.suggest }),
     }
     if (!profile) {
       const signingIn = Object.values(SIGN_IN).some(Boolean)

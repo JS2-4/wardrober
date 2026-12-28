@@ -235,6 +235,28 @@ describe("suggestions", () => {
     expect(await suggested(t, BEN)).toEqual([])
   })
 
+  test("never anyone who's switched off SUGGEST MY PROFILE, though a search still finds them", async () => {
+    const t = await town()
+    const save = (more: { isPrivate?: boolean; suggest?: boolean }) =>
+      t.mutation(api.profiles.save, { device: DEE, username: "dee.k", name: "Dee Marlow", bio: "", isPrivate: false, showCalendar: false, ...more })
+    expect(await t.query(api.profiles.mine, { device: DEE })).toMatchObject({ suggest: true })
+    await follow(t, DEE, "ben")
+    await follow(t, CAT, "dee.k")
+    await follow(t, BEN, "cat")
+    expect(await suggested(t, BEN)).toEqual(["dee.k through cat"])
+    await save({ suggest: false })
+    // Not as his follower, nor through CAT, nor for being public.
+    expect(await suggested(t, BEN)).toEqual([])
+    expect(await search(t, BEN, "dee")).toEqual(["dee.k"])
+    // Saved again by a page that doesn't know of it, it stays off.
+    await save({})
+    expect(await t.query(api.profiles.mine, { device: DEE })).toMatchObject({ suggest: false })
+    // Nobody else is told.
+    expect(await t.query(api.profiles.view, { device: BEN, username: "dee.k" })).not.toHaveProperty("suggest")
+    await save({ suggest: true })
+    expect(await suggested(t, BEN)).toEqual(["dee.k through cat"])
+  })
+
   test("shows no more than MOST_SUGGESTED, and nothing of anyone but their card", async () => {
     const t = await town()
     for (let i = 0; i < MOST_SUGGESTED + 3; i++) await person(t, `${10 + i}`.padEnd(25, "Z"), `someone${i}`)
