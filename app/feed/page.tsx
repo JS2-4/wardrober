@@ -8,6 +8,7 @@ import { useDeviceQuery } from "@/contexts/device"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { MenuPanel } from "@/components/MenuPanel"
 import { NotificationBell } from "@/components/NotificationBell"
+import { Tips } from "@/components/Tips"
 import { PhoneNav } from "@/components/PhoneNav"
 import { NeedProfileSheet, type Reason } from "../profile/NeedProfile"
 import { NewPostSheet } from "../profile/NewPost"
@@ -106,6 +107,8 @@ function Feed() {
       <PhoneNav current="feed" add={{ label: "NEW POST", onClick: newPost }} onAgain={() => scroller.current?.scrollTo({ top: 0, behavior: "smooth" })} />
       {mine && posting && <NewPostSheet {...posting} onClose={() => setPosting(null)} />}
       {needs && <NeedProfileSheet reason={needs} onClose={() => setNeeds(null)} />}
+      {/* This page's small tutorial (components/Tips.tsx). */}
+      {!needs && !posting && <Tips page="feed" />}
     </main>
   )
 }

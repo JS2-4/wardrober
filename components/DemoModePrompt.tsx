@@ -280,18 +280,18 @@ export function DemoModePrompt() {
           <button
             type="button"
             disabled={leaving}
-            onClick={() => moveTo("done")}
+            onClick={startOwnCloset}
             className="min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
           >
-            EXPLORE DEMO
+            {leaving ? "CLEARING…" : "START MY WARDROBE"}
           </button>
           <button
             type="button"
             disabled={leaving}
-            onClick={startOwnCloset}
+            onClick={() => moveTo("done")}
             className="min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 disabled:opacity-40 dark:border-white/10 dark:hover:border-white/30"
           >
-            {leaving ? "CLEARING…" : "START MY WARDROBE"}
+            EXPLORE DEMO
           </button>
           {/* For someone with a closet already, on a device new to them. */}
           <button

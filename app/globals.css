@@ -85,7 +85,7 @@
    (in capitals a 0 and an O look the same), names, bios, captions, links,
    how long ago a post was (5m, not 5M).
    And an outfit's page: its description, vibe, suggestions, when to wear it
-   and its pieces' names. */
+   and its pieces' names; and a piece's colours and material beside its dots. */
 @utility as-typed {
   text-transform: none;
   letter-spacing: normal;

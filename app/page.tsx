@@ -38,9 +38,9 @@ const useExamplesGiven = storedSetting<boolean>("examplesGiven", false, (stored)
 // and the optional AI clean-up behind ENHANCE PHOTOS — lives in
 // app/photoPipeline.ts, shared with the item page's edit menu.
 
-// "1 PIECE", "12 PIECES".
+// "1 piece", "12 pieces".
 function countOf(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "S"}`
+  return `${count} ${noun}${count === 1 ? "" : "s"}`
 }
 
 type ReturnHint = {

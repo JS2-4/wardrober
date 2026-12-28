@@ -17,11 +17,11 @@ Built with Next.js, Convex and the Anthropic API.
   outfits (a copy of the sample closet), so the outfit builder works before
   anything's been photographed. Each kind makes way for your own: your first
   shirt replaces the example shirts, and the outfits made with them. A small
-  tips card on each page explains it, until it's put away.
+  tips card on each page says where to start, until it's put away.
 - **Demo mode.** While a closet is only example pieces, the app says so as
-  soon as it opens, after the splash screen, once a visit: EXPLORE DEMO, or
-  START MY WARDROBE, which clears the example pieces and the outfits made
-  with them. An empty closet can load the sample again, and SETTINGS can
+  soon as it opens, after the splash screen, once a visit: START MY WARDROBE,
+  which clears the example pieces and the outfits made with them, or EXPLORE
+  DEMO. An empty closet can load the sample again, and SETTINGS can
   START THE DEMO OVER, back to the sample as it was published. On a
   computer, a QR code in both opens the app on a phone.
 - **Share an outfit.** SHARE on an outfit's page makes a link anyone can

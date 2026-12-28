@@ -895,7 +895,7 @@ function ItemDetailPageContent() {
                           <div className="mt-7 lg:hidden">
                             <p className="flex items-baseline gap-3">
                               <span className="text-[11px] tracking-[0.22em] text-black/70 dark:text-white/70">COLOR</span>
-                              <span className="text-[12px] text-black/45 dark:text-white/45">{colorDots[shownDot].words}</span>
+                              <span className="as-typed text-[13px] text-black/55 dark:text-white/55">{colorDots[shownDot].words}</span>
                             </p>
                             <div className="mt-3 flex flex-wrap gap-3.5">
                               {colorDots.map((dot, index) => (
@@ -920,7 +920,7 @@ function ItemDetailPageContent() {
                         {/* A wide screen's: the piece's colours in words, then
                             its material: Black · Leather. */}
                         {(displayColors.length > 0 || material) && (
-                          <div className="hidden text-black/65 lg:mt-[16px] lg:flex lg:flex-wrap lg:items-center lg:gap-x-[18px] lg:gap-y-[8px] lg:text-[14px] dark:text-white/65">
+                          <div className="as-typed hidden text-black/65 lg:mt-[16px] lg:flex lg:flex-wrap lg:items-center lg:gap-x-[18px] lg:gap-y-[8px] lg:text-[14px] dark:text-white/65">
                             {displayColors.map((color, index) => (
                               <span key={index} className="flex items-center gap-[9px]">
                                 <span
@@ -982,7 +982,7 @@ function ItemDetailPageContent() {
                               {allItems !== undefined && (
                                 <>
                                   <div className="hidden lg:mt-[22px] lg:flex lg:items-baseline lg:justify-between">
-                                    <p className="sentence text-black/55 dark:text-white/50">From your wardrobe</p>
+                                    <p className="text-black/50 text-[12px] tracking-[0.06em] dark:text-white/50">FROM YOUR WARDROBE</p>
                                     <button
                                       type="button"
                                       onClick={() => showDetails("styling")}
