@@ -190,11 +190,12 @@ function OutfitCard({
           )}
         </Link>
 
-        {/* The name has the card's whole width, so it's all there; under it,
-            how many pieces and the heart, at the bottom of the card whether
-            the name takes one line or two. */}
+        {/* The name has the card's whole width, so it's all there; right
+            under it, how many pieces and the heart. The cards of a row are as
+            tall as each other, so a shorter name's room is left under that,
+            not between the two. */}
         <div className="flex flex-1 flex-col px-1.5 pt-3.5 pb-0.5">
-          <Link href={href} className="flex-1">
+          <Link href={href}>
             {/* While its analysis is still deciding the name, a shimmering
                 bar in its place, as the outfit's own page has. */}
             {outfit.naming ? (

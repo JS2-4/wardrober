@@ -83,7 +83,7 @@ export function ProfileView({
             <Avatar username={profile.username} url={profile.pictureUrl} className="h-[70px] w-[70px] text-[27px] sm:h-24 sm:w-24 sm:text-[38px]" />
           </button>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 className="as-typed truncate text-[18.5px] leading-snug sm:text-[22px]">{profile.name ?? profile.username}</h2>
+            <h2 className="as-typed truncate text-[22px] leading-snug sm:text-[27px]">{profile.name ?? profile.username}</h2>
             <p className="flex min-w-0 items-center gap-1.5 text-[14.5px] text-black/55 sm:text-[16px] dark:text-white/60">
               {profile.isPrivate && <LockIcon className="h-4 w-4 shrink-0 text-black dark:text-white" />}
               <span className="as-typed truncate">@{profile.username}</span>
