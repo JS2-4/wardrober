@@ -22,6 +22,7 @@ import { addSheetClass, detailField, PhotoTile, SheetGrabber, SwitchRow, useShee
 import { Tips, useTutorials } from "@/components/Tips"
 import { FirstPhotoTutorial } from "./FirstPhotoTutorial"
 import { hasOwnPiece } from "./firstPiece"
+import { useSmallCopies } from "./smallPhotos"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
 import { edgeFade } from "@/components/EdgeFade"
 import { SkeletonPage, SkeletonTile } from "@/components/Skeleton"
@@ -323,6 +324,7 @@ function HomePageContent() {
   }, [showSortMenu])
 
   const items = useDeviceQuery(api.items.getAllItems)
+  useSmallCopies(items)
   const createItem = useDeviceMutation(api.items.createItem)
   const generateUploadUrl = useDeviceMutation(api.items.generateUploadUrl)
   const analyzeItem = useDeviceAction(api.analyze.analyzeItem)

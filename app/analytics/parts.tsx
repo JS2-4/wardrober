@@ -4,6 +4,7 @@ import { categoryDisplayName, getImageScale } from "../closetCatalog"
 import type { ClosetItem } from "../closetTiles"
 import { moneyText, type Part } from "./wardrobeRating"
 import { pieceHref } from "../pieceHref"
+import { smallBack, smallFront } from "../smallPhotos"
 
 // The analytics page's pieces (./page.tsx): its cards, bars and piece tiles,
 // in the outfit page's ScoreCards style.
@@ -188,7 +189,7 @@ export const wearsText = (wears: number) => `${wears} WEAR${wears === 1 ? "" : "
 // that goes first, a shoe turned to face right, scaled like its category.
 export function PiecePhoto({ piece, className }: { piece: ClosetItem; className: string }) {
   const backFirst = piece.backFirst === true && !!piece.backImageUrl
-  const url = backFirst ? piece.backImageUrl : piece.frontImageUrl
+  const url = backFirst ? smallBack(piece) : smallFront(piece)
   return (
     <span
       className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.03] ${className}`}

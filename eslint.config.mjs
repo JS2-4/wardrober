@@ -23,6 +23,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Written by `npx convex dev`.
     "convex/_generated/**",
+    // Someone else's, kept as it came (public/webp/LICENSE.txt).
+    "public/webp/**",
   ]),
 ]);
 

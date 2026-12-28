@@ -3,11 +3,12 @@ import type { Doc, Id } from "./_generated/dataModel"
 import { internal } from "./_generated/api"
 import { ConvexError, v } from "convex/values"
 import { checkRoom, ownerOf, owns } from "./device"
-import { claimUploads, deleteFiles } from "./files"
+import { claimMade, claimUploads, deleteFiles, discard, filesOfPiece, LARGEST_SMALL, smallCopyOf } from "./files"
 import { clip, clipColors, clipNotes, clipped, LONGEST } from "./clip"
 import { removeExamples } from "./examples"
 import { forgetPieceRatings } from "./pieceShare"
 import { forgetPosts } from "./posts"
+import { forgetPicturesWith } from "./outfits"
 
 // Which version of a cleaned-up photo is on show, or null when the side has
 // never been cleaned up (so there's nothing to switch between).
@@ -37,16 +38,22 @@ export const getAllItems = query({
       .order("asc")
       .collect()
     return await Promise.all(
-      items.map(async (item) => ({
-        ...item,
-        frontImageUrl: item.frontImageId
-          ? await ctx.storage.getUrl(item.frontImageId)
-          : null,
-        // For the closet tile of a piece whose back goes first (backFirst).
-        backImageUrl: item.backImageId
-          ? await ctx.storage.getUrl(item.backImageId)
-          : null,
-      }))
+      items.map(async (item) => {
+        const [frontSmall, backSmall] = [smallCopyOf(item, "front"), smallCopyOf(item, "back")]
+        return {
+          ...item,
+          frontImageUrl: item.frontImageId
+            ? await ctx.storage.getUrl(item.frontImageId)
+            : null,
+          // For the closet tile of a piece whose back goes first (backFirst).
+          backImageUrl: item.backImageId
+            ? await ctx.storage.getUrl(item.backImageId)
+            : null,
+          // The small copies of the two, for a tile; null until they're made.
+          frontSmallUrl: frontSmall ? await ctx.storage.getUrl(frontSmall) : null,
+          backSmallUrl: backSmall ? await ctx.storage.getUrl(backSmall) : null,
+        }
+      })
     )
   },
 })
@@ -311,13 +318,17 @@ export const updateItem = mutation({
         existing.frontImageId,
         existing.frontOriginalImageId,
         existing.frontEnhancedImageId,
+        existing.frontSmallId,
       ])
+      // An outfit's picture has the old photo in it (convex/outfits.ts).
+      await forgetPicturesWith(ctx, owner, existing._id)
     }
     if (newBack) {
       await deleteFiles(ctx, [
         existing.backImageId,
         existing.backOriginalImageId,
         existing.backEnhancedImageId,
+        existing.backSmallId,
       ])
     }
 
@@ -337,12 +348,16 @@ export const updateItem = mutation({
         ? {
             frontOriginalImageId: args.frontOriginalImageId,
             frontEnhancedImageId: args.frontEnhancedImageId,
+            frontSmallId: undefined,
+            frontSmallOf: undefined,
           }
         : {}),
       ...(newBack
         ? {
             backOriginalImageId: args.backOriginalImageId,
             backEnhancedImageId: args.backEnhancedImageId,
+            backSmallId: undefined,
+            backSmallOf: undefined,
           }
         : {}),
       materialHint: clipped(args.materialHint, LONGEST.hint),
@@ -364,17 +379,13 @@ export const updateItem = mutation({
 export const deleteItem = mutation({
   args: { device: v.string(), id: v.id("items") },
   handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
     const item = await ctx.db.get(args.id)
-    if (!owns(item, ownerOf(args.device))) return
+    if (!owns(item, owner)) return
 
-    await deleteFiles(ctx, [
-      item.frontImageId,
-      item.backImageId,
-      item.frontOriginalImageId,
-      item.frontEnhancedImageId,
-      item.backOriginalImageId,
-      item.backEnhancedImageId,
-    ])
+    await deleteFiles(ctx, filesOfPiece(item))
+    // And the pictures of outfits that have it in them (convex/outfits.ts).
+    await forgetPicturesWith(ctx, owner, item._id)
     // And the stars visitors gave it through its share link.
     await forgetPieceRatings(ctx, item._id)
     // And off the closet's profile, if it was on it (convex/posts.ts).
@@ -385,6 +396,45 @@ export const deleteItem = mutation({
 })
 
 const photoSide = v.union(v.literal("front"), v.literal("back"))
+
+// How many small copies one call saves: enough that a closet's worth doesn't
+// have every page showing it start over for each.
+export const MOST_COPIES = 20
+
+/**
+ * Small copies of pieces' photos, just made and uploaded by the browser
+ * (app/smallPhotos.ts), each of the photo `of`. One that isn't needed after
+ * all, since the photo's changed or another device got there first, is
+ * thrown away. Not for the demo's pieces: those have the sample's, shared by
+ * every demo, or none (convex/sample.ts).
+ */
+export const saveSmallCopies = mutation({
+  args: {
+    device: v.string(),
+    copies: v.array(v.object({ id: v.id("items"), side: photoSide, of: v.id("_storage"), small: v.id("_storage") })),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
+    if (args.copies.length > MOST_COPIES) throw new ConvexError("That's too many at once")
+    for (const { id, side, of, small } of args.copies) {
+      const item = await ctx.db.get("items", id)
+      const shown = item && (side === "front" ? item.frontImageId : item.backImageId)
+      if (!owns(item, owner) || item.example || shown !== of || smallCopyOf(item, side)) {
+        await discard(ctx, small)
+        continue
+      }
+      if (!(await claimMade(ctx, owner, small, LARGEST_SMALL))) continue
+      await deleteFiles(ctx, [side === "front" ? item.frontSmallId : item.backSmallId])
+      await ctx.db.patch(
+        "items",
+        id,
+        side === "front" ? { frontSmallId: small, frontSmallOf: of } : { backSmallId: small, backSmallOf: of }
+      )
+    }
+    return null
+  },
+})
 
 // WRITE: attach a freshly cleaned-up photo to a piece that's already in the
 // closet, and put it on show. The plain cut-out it was made from becomes the

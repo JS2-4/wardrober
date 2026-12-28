@@ -18,6 +18,7 @@ import { collectionTabs, sortOutfits, SORTS, type OutfitSort } from "./collectio
 import { LoadingBar } from "./OutfitParts"
 import { OutfitOptions } from "./OutfitOptions"
 import { WearCalendar } from "./WearCalendar"
+import { useOutfitPictures } from "../smallPhotos"
 import { edgeFade } from "@/components/EdgeFade"
 import { Skeleton, SkeletonPage, SkeletonTile } from "@/components/Skeleton"
 
@@ -178,7 +179,7 @@ function OutfitCard({
         >
           {pieces.some((piece) => piece.frontImageUrl) ? (
             <div className="animate-fade-in absolute inset-[4%]">
-              <FlatLay pieces={pieces} label={name} />
+              <FlatLay pieces={pieces} picture={outfit.pictureUrl} label={name} />
             </div>
           ) : (
             <div className="flex h-full items-center justify-center py-[5%] opacity-35 dark:invert">
@@ -300,6 +301,7 @@ function EmptyOutfits({ closetEmpty }: { closetEmpty: boolean }) {
 
 export default function OutfitsPage() {
   const outfits = useDeviceQuery(api.outfits.getAllOutfits)
+  useOutfitPictures(outfits)
   // Only read when there are no outfits, for what the empty page says.
   const closetPieces = useDeviceQuery(api.items.getAllItems, outfits?.length === 0 ? {} : "skip")
   const deleteOutfit = useDeviceMutation(api.outfits.deleteOutfit)

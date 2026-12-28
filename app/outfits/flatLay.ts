@@ -6,7 +6,9 @@
 // big as they'd be worn, and under them the accessories (a bag, the smaller
 // things, a fragrance last of all) in two columns, sharing the room that's
 // left. Only arranged, nothing drawn or generated: it's the closet's own
-// photos, placed. components/FlatLay.tsx draws it.
+// photos, placed. components/FlatLay.tsx draws it, and
+// app/smallPhotos.worker.ts into one picture: after changing how anything's
+// placed here, add one to PICTURE_VERSION in convex/outfits.ts.
 //
 // Worked out on a 100 x 125 board (the outfit picture's 4:5), then handed
 // back as percentages of it.
@@ -32,6 +34,32 @@ export type FlatLayPiece = {
 }
 
 export type PhotoBounds = { left: number; top: number; right: number; bottom: number; aspect: number }
+
+// Opaque enough to count as the garment, not a soft edge or a shadow.
+const SOLID = 64
+// How wide a copy of a photo its bounds are read off.
+export const BOUNDS_READ_AT = 160
+
+/**
+ * The box round a photo's opaque pixels, read off a small copy of it
+ * (`aspect` is the photo's own). null for one with nothing in it, or that's
+ * opaque to its edges, with no cut-out to go by.
+ */
+export function boundsIn(data: Uint8ClampedArray, width: number, height: number, aspect: number): PhotoBounds | null {
+  let [left, top, right, bottom] = [width, height, -1, -1]
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] <= SOLID) continue
+      if (x < left) left = x
+      if (x > right) right = x
+      if (y < top) top = y
+      if (y > bottom) bottom = y
+    }
+  }
+  if (right < 0) return null
+  const bounds = { left: left / width, top: top / height, right: (right + 1) / width, bottom: (bottom + 1) / height, aspect }
+  return bounds.left === 0 && bounds.top === 0 && bounds.right === 1 && bounds.bottom === 1 ? null : bounds
+}
 
 export type Placed = {
   id: string

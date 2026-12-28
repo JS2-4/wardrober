@@ -111,6 +111,18 @@ Built with Next.js, Convex and the Anthropic API.
   it, so it's there the moment the outfit's saved and always matches the
   pieces. Pictures of the outfit on the model are paused for now (Settings
   shows SWITCH TO MODELS as COMING SOON); see below.
+- **Small pictures in the grids.** A page of tiles doesn't download every
+  piece's full photo (about 1MB) to show it the size of a stamp. Each photo has
+  a small copy (about 30KB), and each outfit's laid-out pieces are one picture
+  (about 80KB) rather than a photo apiece; the full photo loads when a piece is
+  opened or swiped to. The browser makes them in the background, a little after
+  the closet or the outfits page opens (`app/smallPhotos.ts`), for anything new,
+  changed or from before there were any, and shows the photos themselves until
+  then. They're deleted with what they're of, aren't in backups (they're made
+  again), and a demo closet shares the sample's, so publish the sample after
+  they've been made: a dry run says how many are missing. After changing how an
+  outfit's laid out, add one to `PICTURE_VERSION` in `convex/outfits.ts`.
+  Safari can't save WebP, so there `public/webp` does it.
 - **Outfits page** in four tabs: ALL OUTFITS; FAVORITES, the ones you've
   hearted; COLLECTIONS; and RECENTLY WORN, the ones you've pressed WORE IT
   TODAY on, which also counts a wear for each piece. Each card has a heart

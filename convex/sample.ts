@@ -2,7 +2,7 @@ import { internalMutation, mutation, query, type MutationCtx } from "./_generate
 import type { Doc, Id } from "./_generated/dataModel"
 import { ConvexError, v } from "convex/values"
 import { keyFromCode, LIMITS, ownerOf } from "./device"
-import { isSampleFile } from "./files"
+import { isSampleFile, smallCopyOf } from "./files"
 import { jobFields, MissingLink, shapeOf, swapIds } from "./backup"
 import { pieceIdsOf } from "./outfits"
 import { removeExamples } from "./examples"
@@ -186,6 +186,11 @@ export const publish = internalMutation({
     outfitsLeftOut: v.optional(v.number()),
     // A dry run's: the pieces it would publish, by name.
     wouldPublish: v.optional(v.array(v.string())),
+    // And how many of those pieces and outfits have no small picture yet
+    // (app/smallPhotos.ts). A demo has only the ones that are published with
+    // it, so it's worth waiting for the closet's to be made: opening the
+    // closet and the outfits page does it.
+    withoutSmallPictures: v.optional(v.object({ pieces: v.number(), outfits: v.number() })),
   }),
   handler: async (ctx, args) => {
     const from = keyFromCode(args.code)
@@ -213,6 +218,10 @@ export const publish = internalMutation({
         leftOut: leftOut.map(nameOf),
         outfitsLeftOut: outfits.filter((outfit) => pieceIdsOf(outfit).some((id) => skip.has(id))).length,
         wouldPublish: kept.map(nameOf),
+        withoutSmallPictures: {
+          pieces: kept.filter((piece) => piece.frontImageId && !smallCopyOf(piece, "front")).length,
+          outfits: whole.filter((outfit) => !outfit.pictureId).length,
+        },
       }
     }
     for (const table of TABLES) {

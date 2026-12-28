@@ -10,6 +10,7 @@ import { storedSetting } from "@/contexts/storedSetting"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { ChevronLeftIcon } from "@/components/icons"
+import { smallBack, smallFront } from "../smallPhotos"
 import { TilePicture, tileClass } from "./Post"
 import { doneButton, field, fieldName, note, Problem, Setting, useAttempt } from "./parts"
 
@@ -56,7 +57,7 @@ export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => v
               of: { itemId: item._id },
               id: item._id,
               title,
-              picture: <TilePicture photo={back || item.frontImageUrl} flip={!back && item.needsFlip} label="" />,
+              picture: <TilePicture photo={back ? smallBack(item) : smallFront(item)} flip={!back && item.needsFlip} label="" />,
             }
           })
       : (outfits ?? [])
@@ -65,7 +66,7 @@ export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => v
             of: { outfitId: outfit._id },
             id: outfit._id,
             title: outfit.name ?? "Untitled outfit",
-            picture: <TilePicture pieces={outfit.pieces} label="" />,
+            picture: <TilePicture pieces={outfit.pieces} picture={outfit.pictureUrl} label="" />,
           }))
   const loading = items === undefined || outfits === undefined || posted === undefined
 

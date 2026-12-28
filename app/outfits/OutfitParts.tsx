@@ -1,11 +1,12 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { FlatLay } from "@/components/FlatLay"
 import { ChevronRightIcon } from "@/components/icons"
 import { edgeFade } from "@/components/EdgeFade"
 import { pieceHref } from "../pieceHref"
+import { smallFront } from "../smallPhotos"
 
 // The parts of an outfit's page that show it, shared by its own page
 // (app/outfits/[id]/page.tsx) and the page a shared link opens, read-only
@@ -22,6 +23,7 @@ export type PieceView = {
   brand?: string
   slot: string
   frontImageUrl: string | null
+  frontSmallUrl?: string | null
   needsFlip?: boolean
 }
 
@@ -40,6 +42,8 @@ export type OutfitView = {
   styles?: string[]
   analyzedAt?: number
   pieces: PieceView[]
+  // The pieces laid out, as one picture (components/FlatLay.tsx).
+  pictureUrl?: string | null
 }
 
 // Display-only rename — keep in sync with the same mapping in app/page.tsx.
@@ -75,6 +79,13 @@ export function Viewer({ outfit, title, linked = true, from }: { outfit: OutfitV
   const strip = useRef<HTMLDivElement>(null)
   const [slide, setSlide] = useState(0)
   const slides = 1 + outfit.pieces.length
+  // The one it's come to rest on, whose full photo is loaded: not those it
+  // slides past on the way.
+  const [restingOn, setRestingOn] = useState(0)
+  useEffect(() => {
+    const timer = setTimeout(() => setRestingOn(slide), 200)
+    return () => clearTimeout(timer)
+  }, [slide])
 
   function show(index: number) {
     const el = strip.current
@@ -96,16 +107,17 @@ export function Viewer({ outfit, title, linked = true, from }: { outfit: OutfitV
         <div className="relative flex h-full w-full shrink-0 snap-center items-center justify-center">
           {outfit.pieces.some((piece) => piece.frontImageUrl) ? (
             <div className="animate-fade-in absolute inset-[5%]">
-              <FlatLay pieces={outfit.pieces} label={`The pieces of ${title}, laid out`} />
+              <FlatLay pieces={outfit.pieces} picture={outfit.pictureUrl} label={`The pieces of ${title}, laid out`} />
             </div>
           ) : (
             <span className="text-xs tracking-widest text-black/40 dark:text-white/40">NO PHOTOS YET</span>
           )}
         </div>
-        {outfit.pieces.map((piece) => (
+        {outfit.pieces.map((piece, i) => (
           <PieceSlide key={piece._id} piece={piece} linked={linked} from={from}>
+            {/* The small copy, until it's the one showing. */}
             {piece.frontImageUrl ? (
-              <img src={piece.frontImageUrl} alt={piece.name ?? piece.code} className="h-full w-full object-contain" />
+              <img src={(restingOn === i + 1 ? piece.frontImageUrl : smallFront(piece)) ?? undefined} alt={piece.name ?? piece.code} className="h-full w-full object-contain" />
             ) : (
               <span className="text-xs text-black/30 dark:text-white/30">{categoryDisplayName(piece.category)}</span>
             )}
@@ -149,7 +161,7 @@ export function Viewer({ outfit, title, linked = true, from }: { outfit: OutfitV
             }`}
           >
             {piece.frontImageUrl ? (
-              <img src={piece.frontImageUrl} alt="" className="h-full w-full object-contain" />
+              <img src={smallFront(piece) ?? undefined} alt="" className="h-full w-full object-contain" />
             ) : (
               <span className="text-[8px] tracking-widest text-black/40 dark:text-white/40">{categoryDisplayName(piece.category)}</span>
             )}
@@ -239,7 +251,7 @@ export function PieceRow({ piece, linked = true, from }: { piece: PieceView; lin
   const body = (
     <>
         <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-black/10 bg-black/[0.03] p-1.5 dark:border-white/10 dark:bg-white/[0.04]">
-          {piece.frontImageUrl && <img src={piece.frontImageUrl} alt="" className="h-full w-full object-contain" />}
+          {piece.frontImageUrl && <img src={smallFront(piece) ?? undefined} alt="" className="h-full w-full object-contain" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="truncate text-[15px]">{piece.name ?? piece.code}</span>

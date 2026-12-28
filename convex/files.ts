@@ -66,6 +66,53 @@ export async function claimUploads(
   }
 }
 
+// The most a small copy of a photo can be, and an outfit's picture: a few
+// times what they come to.
+export const LARGEST_SMALL = 500 * 1024
+export const LARGEST_PICTURE = 1536 * 1024
+
+/**
+ * Claims a small copy or an outfit's picture (app/smallPhotos.ts) that a
+ * browser has just uploaded. False when it isn't one this can keep: it's
+ * thrown away, and the app goes on without.
+ */
+export async function claimMade(ctx: MutationCtx, owner: string, id: Id<"_storage">, largest: number): Promise<boolean> {
+  const file = await freshUpload(ctx, id)
+  if (!file) return false
+  if (file.contentType !== "image/webp" || file.size > largest) {
+    await ctx.storage.delete(id)
+    return false
+  }
+  await ctx.db.insert("fileOwners", { file: id, owner })
+  return true
+}
+
+/** Throws away an upload nothing needs after all. Only ever one no closet has. */
+export async function discard(ctx: MutationCtx, id: Id<"_storage">): Promise<void> {
+  if (await freshUpload(ctx, id)) await ctx.storage.delete(id)
+}
+
+/** Every file of a piece's, to delete with it. */
+export const filesOfPiece = (item: Doc<"items">) => [
+  item.frontImageId,
+  item.backImageId,
+  item.frontOriginalImageId,
+  item.frontEnhancedImageId,
+  item.backOriginalImageId,
+  item.backEnhancedImageId,
+  item.frontSmallId,
+  item.backSmallId,
+]
+
+/** The small copy of the photo on show on a side, if it has one that's up to date. */
+export function smallCopyOf(item: Doc<"items">, side: "front" | "back"): Id<"_storage"> | undefined {
+  const [shown, small, of] =
+    side === "front"
+      ? [item.frontImageId, item.frontSmallId, item.frontSmallOf]
+      : [item.backImageId, item.backSmallId, item.backSmallOf]
+  return shown !== undefined && of === shown ? small : undefined
+}
+
 /** Whether the sample closet uses this file. */
 export async function isSampleFile(ctx: MutationCtx, file: Id<"_storage">): Promise<boolean> {
   return (await ctx.db.query("sampleFiles").withIndex("by_file", (q) => q.eq("file", file)).first()) !== null

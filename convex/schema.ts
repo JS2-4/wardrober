@@ -21,6 +21,16 @@ export default defineSchema({
     frontEnhancedImageId: v.optional(v.id("_storage")),
     backOriginalImageId: v.optional(v.id("_storage")),
     backEnhancedImageId: v.optional(v.id("_storage")),
+    // A small copy of the photo on show on each side, for wherever it's shown
+    // small (the closet's grid, an outfit's pieces), made in the browser
+    // (app/smallPhotos.ts), and the id of the photo it's a copy of: once that
+    // isn't the one on show, it's out of date and another's made. The id's a
+    // plain string, as toneOf below is. Left out of backups, since they're
+    // made again (convex/backup.ts).
+    frontSmallId: v.optional(v.id("_storage")),
+    frontSmallOf: v.optional(v.string()),
+    backSmallId: v.optional(v.id("_storage")),
+    backSmallOf: v.optional(v.string()),
     silhouette: v.optional(v.string()),
     material: v.optional(v.string()),
     // User-provided hints from the Add Item form's "ADDITIONAL INFO" section.
@@ -317,6 +327,13 @@ export default defineSchema({
     // Which kind of picture lookImageId is (LOOK_VERSION in convex/outfits.ts).
     // One of an older kind is made again (outfits.makeMissingLooks).
     lookVersion: v.optional(v.number()),
+    // Its pieces laid out flat, as one picture rather than each piece's photo
+    // (components/FlatLay.tsx), made in the browser (app/smallPhotos.ts), and
+    // what it's of (pictureKeyOf in convex/outfits.ts): once that isn't what
+    // the outfit's made of, it isn't shown, and another's made. Left out of
+    // backups, as a piece's small copies are.
+    pictureId: v.optional(v.id("_storage")),
+    pictureOf: v.optional(v.string()),
     // Bookmarked: FAVORITES on the outfits page.
     favorite: v.optional(v.boolean()),
     // How many times it's been worn, when it was last worn (RECENTLY WORN on

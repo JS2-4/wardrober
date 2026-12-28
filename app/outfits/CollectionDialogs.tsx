@@ -14,7 +14,7 @@ import { AddIcon, CheckIcon } from "@/components/icons"
 // outfit in one from its card, and deleting one.
 
 export type Collection = FunctionReturnType<typeof api.collections.getCollections>[number]
-type PickableOutfit = { _id: Id<"outfits">; name?: string; pieces: FlatLayInput[] }
+type PickableOutfit = { _id: Id<"outfits">; name?: string; pieces: FlatLayInput[]; pictureUrl?: string | null }
 
 const LONGEST_NAME = 30
 
@@ -139,7 +139,7 @@ export function CollectionEditor({
                   >
                     <span className="tile-spotlight relative block aspect-[4/5] overflow-hidden rounded-lg bg-black/[0.02] dark:bg-white/[0.02]">
                       <span className="absolute inset-[4%]">
-                        <FlatLay pieces={outfit.pieces} label="" />
+                        <FlatLay pieces={outfit.pieces} picture={outfit.pictureUrl} label="" />
                       </span>
                     </span>
                     <span className="truncate px-0.5 text-[12px]">{outfitName}</span>

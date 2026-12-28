@@ -4,7 +4,8 @@ import type { Doc, Id } from "./_generated/dataModel"
 import { ConvexError, v } from "convex/values"
 import { tidy } from "./clip"
 import { checkRoom, LIMITS, ownerOf, owns } from "./device"
-import { pieceIdsOf, piecesOf } from "./outfits"
+import { smallCopyOf } from "./files"
+import { pictureUrlOf, pieceIdsOf, piecesOf } from "./outfits"
 import { CAPTION_LINES, LONGEST_PROFILE } from "./profileRules"
 import { NO_PROFILE, profileOf, seenBy } from "./profiles"
 
@@ -274,6 +275,7 @@ export const list = query({
       if (post.itemId) {
         const item = await ctx.db.get("items", post.itemId)
         if (!owns(item, owner)) continue
+        const [frontSmall, backSmall] = [smallCopyOf(item, "front"), smallCopyOf(item, "back")]
         posts.push({
           ...about,
           kind: "PIECE" as const,
@@ -286,19 +288,23 @@ export const list = query({
           subcategory: item.subcategory ?? null,
           frontImageUrl: item.frontImageId ? await ctx.storage.getUrl(item.frontImageId) : null,
           backImageUrl: item.backImageId ? await ctx.storage.getUrl(item.backImageId) : null,
+          frontSmallUrl: frontSmall ? await ctx.storage.getUrl(frontSmall) : null,
+          backSmallUrl: backSmall ? await ctx.storage.getUrl(backSmall) : null,
           backFirst: item.backFirst === true,
           needsFlip: item.needsFlip === true,
         })
       } else if (post.outfitId) {
         const outfit = await ctx.db.get("outfits", post.outfitId)
         if (!owns(outfit, owner)) continue
+        const pieces = await piecesOf(ctx, owner, outfit)
         posts.push({
           ...about,
           kind: "OUTFIT" as const,
           source: seen.you ? (outfit._id as string) : null,
           name: outfit.name ?? null,
           tags: outfit.tags ?? [],
-          pieces: (await piecesOf(ctx, owner, outfit)).map(({ frontImageId, ...piece }) => {
+          pictureUrl: await pictureUrlOf(ctx, outfit, pieces),
+          pieces: pieces.map(({ frontImageId, ...piece }) => {
             void frontImageId
             return piece
           }),

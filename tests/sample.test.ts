@@ -251,6 +251,7 @@ describe("publishing the sample without some pieces", () => {
       leftOut: ["SHMG Zip Hoodie"],
       outfitsLeftOut: 1,
       wouldPublish: ["White Tee", "PT-01", "SN-01", "Dove Body Spray"],
+      withoutSmallPictures: { pieces: 4, outfits: 1 },
     })
     // The last sample is as it was.
     expect(await t.query(api.sample.sampleInfo, { device: B })).toEqual({ pieces: 5, outfits: 2 })

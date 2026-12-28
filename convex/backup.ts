@@ -53,6 +53,19 @@ const NOT_BACKED_UP = new Set([
   "reactions",
 ])
 
+// Not in a backup either: small copies of photos and outfits' pictures, which
+// are made from the photos that are, and are made again in a restored closet
+// (app/smallPhotos.ts).
+const MADE_AGAIN: Record<string, readonly string[]> = {
+  items: ["frontSmallId", "frontSmallOf", "backSmallId", "backSmallOf"],
+  outfits: ["pictureId", "pictureOf"],
+}
+function withoutMade<D extends object>(table: string, doc: D): D {
+  const rest = { ...doc } as Record<string, unknown>
+  for (const field of MADE_AGAIN[table] ?? []) delete rest[field]
+  return rest as D
+}
+
 // One device's documents in a table. Every backed-up table has a by_owner
 // index (schema.ts); the cast is only so one query can serve all of them.
 function ownedBy(ctx: QueryCtx, table: TableNames, owner: string) {
@@ -61,12 +74,12 @@ function ownedBy(ctx: QueryCtx, table: TableNames, owner: string) {
 
 /**
  * A document as it goes into a backup: without the device it belongs to,
- * any scheduled work it's waiting on (see jobFields), or an outfit's share
- * link, which belongs to this one outfit (a restored copy would have the
- * same).
+ * any scheduled work it's waiting on (see jobFields), what's made again
+ * (MADE_AGAIN), or an outfit's share link, which belongs to this one outfit
+ * (a restored copy would have the same).
  */
 function forBackup<D extends { owner?: string }>(table: string, doc: D): Omit<D, "owner"> {
-  const { owner, ...rest } = doc
+  const { owner, ...rest } = withoutMade(table, doc)
   void owner
   for (const field of jobFields(table)) delete (rest as Record<string, unknown>)[field]
   delete (rest as Record<string, unknown>).shareToken
@@ -299,7 +312,7 @@ export const exportPage = query({
     const table = backedUpTable(args.table)
     const page = await ownedBy(ctx, table, owner).paginate(args.paginationOpts)
     const ids = new Set<string>()
-    for (const doc of page.page) filesIn(table, doc, ids)
+    for (const doc of page.page) filesIn(table, withoutMade(table, doc), ids)
     const files = []
     const missingFiles = []
     for (const id of ids) {
@@ -363,7 +376,7 @@ export const currentCounts = query({
       const table = name as TableNames
       const docs = await ownedBy(ctx, table, owner).take(COUNT_CAP + 1)
       const photos = new Set<string>()
-      for (const doc of docs.slice(0, COUNT_CAP)) filesIn(table, doc, photos)
+      for (const doc of docs.slice(0, COUNT_CAP)) filesIn(table, withoutMade(table, doc), photos)
       counts.push({
         table,
         count: Math.min(docs.length, COUNT_CAP),
@@ -477,7 +490,7 @@ export const restoreBackup = mutation({
       const docs = [...(incoming.get(table) ?? [])].sort((a, b) => a._creationTime - b._creationTime)
       for (const doc of docs) {
         const fields: Record<string, unknown> = {}
-        for (const [field, value] of Object.entries(doc)) {
+        for (const [field, value] of Object.entries(withoutMade(table, doc))) {
           if (field.startsWith("_") || field === "owner" || field === "shareToken" || jobs.has(field)) continue
           if (known && !known.has(field)) continue
           fields[field] = clipDeep(value)

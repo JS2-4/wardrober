@@ -13,7 +13,7 @@ import { Doc, Id } from "./_generated/dataModel"
 import { ownerOf, owns } from "./device"
 import { ALLOWANCE_USED } from "./enhance"
 import { isDailyLimit } from "./aiBudget"
-import { deleteFiles } from "./files"
+import { claimMade, deleteFiles, discard, LARGEST_PICTURE, smallCopyOf } from "./files"
 import { forgetPosts } from "./posts"
 import { LONGEST_TAG, MOST_TAGS } from "./outfitTags"
 
@@ -23,6 +23,21 @@ async function pieceOf(ctx: QueryCtx, owner: string, id: Id<"items"> | undefined
   if (!id) return null
   const item = await ctx.db.get(id)
   return owns(item, owner) ? item : null
+}
+
+// Pieces as read for one query, each once however many outfits it's in:
+// reading them again for every outfit is most of what listing outfits costs.
+type PiecesRead = Map<Id<"items">, ReturnType<typeof readPiece>>
+
+async function readPiece(ctx: QueryCtx, owner: string, id: Id<"items">) {
+  const item = await pieceOf(ctx, owner, id)
+  if (!item) return null
+  const small = smallCopyOf(item, "front")
+  return {
+    item,
+    frontImageUrl: item.frontImageId ? await ctx.storage.getUrl(item.frontImageId) : null,
+    frontSmallUrl: small ? await ctx.storage.getUrl(small) : null,
+  }
 }
 
 // Whether a scheduled job (an outfit's picture or its rating) is still to
@@ -100,11 +115,12 @@ export const getAllOutfits = query({
       .order("desc")
       .collect()
 
+    const read: PiecesRead = new Map()
     return await Promise.all(
       outfits.map(async (outfit) => {
         // Its pieces still in the closet, each with its photo and what it's
         // worn as: what its card lays out (components/FlatLay.tsx).
-        const pieces = await piecesOf(ctx, owner, outfit)
+        const { pieces, examples } = await readPieces(ctx, owner, outfit, read)
         const photoOf = (slot: string) => pieces.find((piece) => piece.slot === slot)?.frontImageUrl ?? null
         return {
           ...outfit,
@@ -123,6 +139,7 @@ export const getAllOutfits = query({
             .flatMap((piece) => (piece.frontImageUrl ? [piece.frontImageUrl] : [])),
           // What the outfits page counts: its pieces still in the closet.
           pieceCount: pieces.length,
+          ...(await pictureStatus(ctx, outfit, pieces, examples)),
           // The outfit's model picture (paused for now: modelsOn), and
           // whether one is on its way.
           ...(await lookStatus(ctx, outfit)),
@@ -144,6 +161,11 @@ const SLOTS = [
 
 // An outfit's pieces, in that order, each with what it's worn as.
 export async function piecesOf(ctx: QueryCtx, owner: string, outfit: Doc<"outfits">) {
+  return (await readPieces(ctx, owner, outfit)).pieces
+}
+
+// The same, and whether any is one of the demo's (convex/examples.ts).
+async function readPieces(ctx: QueryCtx, owner: string, outfit: Doc<"outfits">, read: PiecesRead = new Map()) {
   const slotted: { id: Id<"items">; slot: string }[] = []
   for (const [field, slot] of SLOTS) {
     const id = outfit[field]
@@ -151,11 +173,19 @@ export async function piecesOf(ctx: QueryCtx, owner: string, outfit: Doc<"outfit
   }
   for (const id of outfit.accessoryIds) slotted.push({ id, slot: "ACCESSORY" })
 
-  const items = await Promise.all(slotted.map(({ id }) => pieceOf(ctx, owner, id)))
+  const found = await Promise.all(
+    slotted.map(({ id }) => {
+      if (!read.has(id)) read.set(id, readPiece(ctx, owner, id))
+      return read.get(id)!
+    })
+  )
 
   const pieces = []
-  for (const [i, item] of items.entries()) {
-    if (!item) continue
+  let examples = false
+  for (const [i, piece] of found.entries()) {
+    if (!piece) continue
+    const { item, frontImageUrl, frontSmallUrl } = piece
+    if (item.example) examples = true
     pieces.push({
       _id: item._id,
       category: item.category,
@@ -165,12 +195,108 @@ export async function piecesOf(ctx: QueryCtx, owner: string, outfit: Doc<"outfit
       brand: item.brand,
       slot: slotted[i].slot,
       frontImageId: item.frontImageId,
-      frontImageUrl: item.frontImageId ? await ctx.storage.getUrl(item.frontImageId) : null,
+      frontImageUrl,
+      // Its small copy, for wherever it's shown small; null until it's made.
+      frontSmallUrl,
       // A shoe facing left, turned to face right wherever it's shown.
       needsFlip: item.needsFlip,
     })
   }
-  return pieces
+  return { pieces, examples }
+}
+
+// How outfits are laid out (app/outfits/flatLay.ts) and pictured
+// (app/smallPhotos.worker.ts). One more whenever either changes, so that
+// every outfit's picture is made again.
+export const PICTURE_VERSION = 1
+
+/**
+ * What an outfit's picture is of: its pieces' photos, what each is worn as,
+ * and everything else that places them, as one short word. null when there's
+ * nothing to picture.
+ */
+export function pictureKeyOf(
+  pieces: { slot: string; category: string; subcategory?: string; needsFlip?: boolean; frontImageId?: Id<"_storage"> }[]
+): string | null {
+  const shown = pieces.filter((piece) => piece.frontImageId)
+  if (shown.length === 0) return null
+  const text = shown
+    .map((piece) => [piece.slot, piece.category, piece.subcategory ?? "", piece.needsFlip === true, piece.frontImageId].join("|"))
+    .join("\n")
+  // cyrb53, a small hash with room enough that two never meet here.
+  let [a, b] = [0xdeadbeef, 0x41c6ce57]
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    a = Math.imul(a ^ code, 2654435761)
+    b = Math.imul(b ^ code, 1597334677)
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909)
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909)
+  return `${PICTURE_VERSION}-${(4294967296 * (2097151 & b) + (a >>> 0)).toString(36)}`
+}
+
+/** The outfit's pieces in one picture, if it has one that's up to date. */
+export async function pictureUrlOf(ctx: QueryCtx, outfit: Doc<"outfits">, pieces: Parameters<typeof pictureKeyOf>[0]): Promise<string | null> {
+  const current = outfit.pictureId !== undefined && outfit.pictureOf === pictureKeyOf(pieces)
+  return current ? await ctx.storage.getUrl(outfit.pictureId!) : null
+}
+
+// For the closet itself: the picture, or what the browser's to make one of
+// (app/smallPhotos.ts). Not of the demo's pieces: every visitor would make
+// and keep their own.
+async function pictureStatus(ctx: QueryCtx, outfit: Doc<"outfits">, pieces: Parameters<typeof pictureKeyOf>[0], examples: boolean) {
+  const pictureUrl = await pictureUrlOf(ctx, outfit, pieces)
+  return { pictureUrl, pictureToMake: pictureUrl || examples ? null : pictureKeyOf(pieces) }
+}
+
+// How many pictures one call saves, as MOST_COPIES in convex/items.ts.
+export const MOST_PICTURES = 20
+
+/**
+ * Outfits' pictures, just made and uploaded by the browser, each of what
+ * `of` says. One that's out of date already, or that another device got to
+ * first, is thrown away.
+ */
+export const savePictures = mutation({
+  args: {
+    device: v.string(),
+    pictures: v.array(v.object({ id: v.id("outfits"), of: v.string(), picture: v.id("_storage") })),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
+    if (args.pictures.length > MOST_PICTURES) throw new ConvexError("That's too many at once")
+    for (const { id, of, picture } of args.pictures) {
+      const outfit = await ctx.db.get("outfits", id)
+      const wanted = owns(outfit, owner)
+        ? await readPieces(ctx, owner, outfit).then(({ pieces, examples }) => pictureStatus(ctx, outfit, pieces, examples))
+        : null
+      if (!owns(outfit, owner) || wanted?.pictureToMake !== of) {
+        await discard(ctx, picture)
+        continue
+      }
+      if (!(await claimMade(ctx, owner, picture, LARGEST_PICTURE))) continue
+      await deleteFiles(ctx, [outfit.pictureId])
+      await ctx.db.patch("outfits", id, { pictureId: picture, pictureOf: of })
+    }
+    return null
+  },
+})
+
+/**
+ * For a piece that's going, or a photo of one: the pictures of the outfits
+ * it's in go too, since they show it. The browser makes them again without.
+ */
+export async function forgetPicturesWith(ctx: MutationCtx, owner: string, item: Id<"items">): Promise<void> {
+  const outfits = await ctx.db
+    .query("outfits")
+    .withIndex("by_owner", (q) => q.eq("owner", owner))
+    .collect()
+  for (const outfit of outfits) {
+    if (!outfit.pictureId || !pieceIdsOf(outfit).includes(item)) continue
+    await deleteFiles(ctx, [outfit.pictureId])
+    await ctx.db.patch("outfits", outfit._id, { pictureId: undefined, pictureOf: undefined })
+  }
 }
 
 export const getOutfit = query({
@@ -180,9 +306,11 @@ export const getOutfit = query({
     const outfit = await ctx.db.get(args.id)
     if (!owns(outfit, owner)) return null
 
+    const { pieces, examples } = await readPieces(ctx, owner, outfit)
     return {
       ...outfit,
-      pieces: await piecesOf(ctx, owner, outfit),
+      pieces,
+      ...(await pictureStatus(ctx, outfit, pieces, examples)),
       ...(await lookStatus(ctx, outfit)),
       analyzing: await running(ctx, outfit.analysisJob),
     }
@@ -587,6 +715,7 @@ export const sharedOutfit = query({
       name: outfit.name,
       description: outfit.description,
       tags: outfit.tags,
+      pictureUrl: await pictureUrlOf(ctx, outfit, pieces),
       pieces: pieces.map(({ frontImageId, ...piece }) => {
         void frontImageId
         return piece
@@ -666,7 +795,7 @@ export async function forgetVisitorRatings(ctx: MutationCtx, outfitId: Id<"outfi
 }
 
 /**
- * Deletes an outfit, its picture, the picture or rating still to come, and
+ * Deletes an outfit, its pictures, the picture or rating still to come, and
  * the stars visitors gave it.
  */
 export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
@@ -675,7 +804,7 @@ export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
       await ctx.scheduler.cancel(job)
     }
   }
-  await deleteFiles(ctx, [outfit.lookImageId])
+  await deleteFiles(ctx, [outfit.lookImageId, outfit.pictureId])
   await ctx.db.delete(outfit._id)
   await forgetVisitorRatings(ctx, outfit._id)
   // Off the closet's profile, if it was on it (convex/posts.ts).

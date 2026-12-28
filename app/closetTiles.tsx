@@ -4,6 +4,7 @@ import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
 import type { PendingUpload } from "./PendingUploadsContext"
 import { categoryDisplayName, getImageScale, skeletonShape } from "./closetCatalog"
+import { smallBack, smallFront } from "./smallPhotos"
 
 // The closet grid's two kinds of tile: a piece, with its photo, name,
 // heart and ••• menu, and the loading tile that holds a new piece's place
@@ -36,9 +37,10 @@ export function ClosetTile({
   // The photo the tile shows: the back, when the piece has one and it's
   // been put first in its edit menu (backFirst), else the front. It's the
   // photo the piece's page opens on, and morphs into, so it's what the
-  // link passes along for the morph.
+  // link passes along for the morph. Its small copy, which the page swaps
+  // for the full photo as that loads.
   const backFirst = item.backFirst === true && !!item.backImageUrl
-  const photoUrl = backFirst ? item.backImageUrl : item.frontImageUrl
+  const photoUrl = backFirst ? smallBack(item) : smallFront(item)
   const itemHref = photoUrl ? `/item/${item._id}?img=${encodeURIComponent(photoUrl)}` : `/item/${item._id}`
 
   return (

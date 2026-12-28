@@ -25,7 +25,12 @@ export function FollowerCalendar({ username }: { username: string }) {
         emptyOpens={false}
         shown={(on) => {
           const outfits = onThis(on)
-          return { worn: outfits.length, names: outfits.map((outfit) => outfit.name ?? "an outfit").join(", "), pieces: outfits[0]?.pieces }
+          return {
+            worn: outfits.length,
+            names: outfits.map((outfit) => outfit.name ?? "an outfit").join(", "),
+            pieces: outfits[0]?.pieces,
+            picture: outfits[0]?.pictureUrl,
+          }
         }}
         onDay={setDay}
       />

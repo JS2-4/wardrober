@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
@@ -23,6 +23,7 @@ import {
   TrashIcon,
 } from "@/components/icons"
 import { ShareDialog } from "../ShareDialog"
+import { useOutfitPictures } from "../../smallPhotos"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 
 // An outfit's page. On a wide screen: the picture (its pieces laid out flat,
@@ -45,6 +46,7 @@ export default function OutfitDetailPage() {
   const router = useRouter()
   const id = params.id as Id<"outfits">
   const outfit = useDeviceQuery(api.outfits.getOutfit, { id })
+  useOutfitPictures(useMemo(() => (outfit ? [outfit] : undefined), [outfit]))
   // The rating runs on the server by itself (an outfit is rated as soon as
   // it's saved); this only asks for it again. While it's under way the
   // outfit says so (analyzing), so the page shows it however it was

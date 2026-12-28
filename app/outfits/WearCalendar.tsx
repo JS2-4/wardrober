@@ -37,6 +37,7 @@ export type CalendarOutfit = {
   createdAt: number
   tags?: string[]
   pieces: PieceView[]
+  pictureUrl?: string | null
 }
 
 // What the days show. Kept in this browser.
@@ -113,7 +114,7 @@ export function MonthBar({ month, daysWorn }: { month: Month; daysWorn: number |
 }
 
 /** What a day of the month shows: how many outfits, their names, and the first laid flat, or a selfie. */
-export type DayShown = { worn: number; names: string; pieces?: FlatLayInput[]; selfie?: string | null }
+export type DayShown = { worn: number; names: string; pieces?: FlatLayInput[]; picture?: string | null; selfie?: string | null }
 
 /** The month's days. `emptyOpens`: whether a day with nothing worn can be tapped, to add to it. */
 export function MonthGrid({
@@ -141,7 +142,7 @@ export function MonthGrid({
       ))}
       {Array.from({ length: daysIn }, (_, i) => {
         const day = `${month.from.slice(0, 8)}${String(i + 1).padStart(2, "0")}`
-        const { worn, names, pieces, selfie } = shown(day)
+        const { worn, names, pieces, picture, selfie } = shown(day)
         const future = day > today
         return (
           <button
@@ -162,7 +163,7 @@ export function MonthGrid({
               <img src={selfie} alt="" className="absolute inset-0 h-full w-full object-cover" />
             ) : pieces?.some((piece) => piece.frontImageUrl) ? (
               <span className="absolute inset-[10%] top-[22%]">
-                <FlatLay pieces={pieces} label="" />
+                <FlatLay pieces={pieces} picture={picture} label="" />
               </span>
             ) : null}
             <span
@@ -263,10 +264,12 @@ export function WearCalendar({
         emptyOpens
         shown={(day) => {
           const worn = onThis(day)
+          const first = worn[0] && byId.get(worn[0].outfitId)
           return {
             worn: worn.length,
             names: worn.map((wear) => byId.get(wear.outfitId)?.name ?? "an outfit").join(", "),
-            pieces: worn[0] && byId.get(worn[0].outfitId)?.pieces,
+            pieces: first?.pieces,
+            picture: first?.pictureUrl,
             selfie: shows === "SELFIES" ? worn.find((wear) => wear.selfieUrl)?.selfieUrl : null,
           }
         }}
@@ -463,7 +466,7 @@ function DaySheet({
                   <span className={thumb}>
                     {outfit.pieces.some((piece) => piece.frontImageUrl) && (
                       <span className="absolute inset-[8%]">
-                        <FlatLay pieces={outfit.pieces} label="" />
+                        <FlatLay pieces={outfit.pieces} picture={outfit.pictureUrl} label="" />
                       </span>
                     )}
                   </span>
@@ -550,7 +553,7 @@ function DaySheet({
                       <span className={`${thumb} h-[55px] w-11`}>
                         {outfit.pieces.some((piece) => piece.frontImageUrl) && (
                           <span className="absolute inset-[8%]">
-                            <FlatLay pieces={outfit.pieces} label="" />
+                            <FlatLay pieces={outfit.pieces} picture={outfit.pictureUrl} label="" />
                           </span>
                         )}
                       </span>

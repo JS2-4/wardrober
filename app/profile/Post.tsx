@@ -8,6 +8,7 @@ import { useDeviceMutation } from "@/contexts/device"
 import { FlatLay } from "@/components/FlatLay"
 import { Sheet } from "@/components/Sheet"
 import { categoryDisplayName, PieceRow, Viewer } from "../outfits/OutfitParts"
+import { smallBack, smallFront } from "../smallPhotos"
 import { Reactions } from "./Reactions"
 import { note, Problem, quietButton, softButton, useAttempt } from "./parts"
 
@@ -20,11 +21,23 @@ type OutfitPieces = Extract<Post, { kind: "OUTFIT" }>["pieces"]
 export const postTitle = (post: Post) => post.name ?? (post.kind === "PIECE" ? post.code : "Untitled outfit")
 
 /** A piece's photo or an outfit laid flat, filling a tile. */
-export function TilePicture({ photo, flip = false, pieces, label }: { photo?: string | null; flip?: boolean; pieces?: OutfitPieces; label: string }) {
+export function TilePicture({
+  photo,
+  flip = false,
+  pieces,
+  picture,
+  label,
+}: {
+  photo?: string | null
+  flip?: boolean
+  pieces?: OutfitPieces
+  picture?: string | null
+  label: string
+}) {
   if (pieces) {
     return (
       <span className="absolute inset-[7%]">
-        <FlatLay pieces={pieces} label={label} />
+        <FlatLay pieces={pieces} picture={picture} label={label} />
       </span>
     )
   }
@@ -35,7 +48,7 @@ export function TilePicture({ photo, flip = false, pieces, label }: { photo?: st
 
 const frontOf = (post: Extract<Post, { kind: "PIECE" }>) => {
   const back = post.backFirst || !post.frontImageUrl
-  return { photo: (back && post.backImageUrl) || post.frontImageUrl, flip: post.needsFlip && !(back && post.backImageUrl) }
+  return { photo: (back && smallBack(post)) || smallFront(post), flip: post.needsFlip && !(back && post.backImageUrl) }
 }
 
 export const tileClass =
@@ -64,16 +77,16 @@ export function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
       aria-label={`Open ${postTitle(post)}`}
       className="relative block aspect-[4/5] w-full overflow-hidden transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
     >
-      {post.kind === "OUTFIT" ? <TilePicture pieces={post.pieces} label="" /> : <TilePicture {...frontOf(post)} label="" />}
+      {post.kind === "OUTFIT" ? <TilePicture pieces={post.pieces} picture={post.pictureUrl} label="" /> : <TilePicture {...frontOf(post)} label="" />}
     </button>
   )
 }
 
 /** An outfit's pictures and its pieces, for anyone: nothing in it links into a closet. */
-function OutfitShown({ name, pieces }: { name: string; pieces: OutfitPieces }) {
+function OutfitShown({ name, pieces, picture }: { name: string; pieces: OutfitPieces; picture: string | null }) {
   return (
     <div className="flex flex-col items-center gap-5">
-      <Viewer outfit={{ pieces }} title={name} linked={false} />
+      <Viewer outfit={{ pieces, pictureUrl: picture }} title={name} linked={false} />
       <ul className="w-full">
         {pieces.map((piece) => (
           <PieceRow key={piece._id} piece={piece} linked={false} />
@@ -117,7 +130,7 @@ export function PostSheet({
             {new Date(post.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }).toUpperCase()}
           </p>
         </div>
-        {post.kind === "OUTFIT" && <OutfitShown name={title} pieces={post.pieces} />}
+        {post.kind === "OUTFIT" && <OutfitShown name={title} pieces={post.pieces} picture={post.pictureUrl} />}
 
         {/* Only the closet it's from is told where it is there. */}
         {post.source && (

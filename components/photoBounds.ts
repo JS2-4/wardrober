@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useSyncExternalStore } from "react"
-import type { PhotoBounds } from "@/app/outfits/flatLay"
+import { BOUNDS_READ_AT, boundsIn, type PhotoBounds } from "@/app/outfits/flatLay"
 
 // Where the garment is in each photo a flat lay shows (app/outfits/flatLay.ts
 // sizes pieces by it), measured here in the browser: the box round the
@@ -15,10 +15,6 @@ import type { PhotoBounds } from "@/app/outfits/flatLay"
 
 const KEPT = "photoBounds"
 const MOST_KEPT = 600
-// Opaque enough to count as the garment, not a soft edge or a shadow.
-const SOLID = 64
-// The side of the copy that's read.
-const READ_AT = 160
 
 // undefined: not measured yet; null: can't be.
 const known = new Map<string, PhotoBounds | null>()
@@ -64,7 +60,7 @@ async function measure(url: string): Promise<PhotoBounds | null> {
     if (!response.ok) return null
     const photo = await createImageBitmap(await response.blob())
     const aspect = photo.width / photo.height
-    const width = Math.max(1, Math.min(READ_AT, photo.width))
+    const width = Math.max(1, Math.min(BOUNDS_READ_AT, photo.width))
     const height = Math.max(1, Math.round(width / aspect))
     const canvas = document.createElement("canvas")
     canvas.width = width
@@ -74,21 +70,7 @@ async function measure(url: string): Promise<PhotoBounds | null> {
     context.drawImage(photo, 0, 0, width, height)
     photo.close()
     const { data } = context.getImageData(0, 0, width, height)
-    let [left, top, right, bottom] = [width, height, -1, -1]
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        if (data[(y * width + x) * 4 + 3] <= SOLID) continue
-        if (x < left) left = x
-        if (x > right) right = x
-        if (y < top) top = y
-        if (y > bottom) bottom = y
-      }
-    }
-    if (right < 0) return null
-    const bounds = { left: left / width, top: top / height, right: (right + 1) / width, bottom: (bottom + 1) / height, aspect }
-    // Opaque to its edges: no cut-out to go by.
-    if (bounds.left === 0 && bounds.top === 0 && bounds.right === 1 && bounds.bottom === 1) return null
-    return bounds
+    return boundsIn(data, width, height, aspect)
   } catch {
     return null
   } finally {

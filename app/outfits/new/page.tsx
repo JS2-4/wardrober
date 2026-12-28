@@ -20,6 +20,7 @@ import { GuidedShufflePanel } from "./GuidedShuffle"
 import { PieceGrid, PieceStrip, type TileRow } from "./PieceTiles"
 import { categoryIconSrc } from "../../closetCatalog"
 import { byRank, typeRank } from "../../closetSort"
+import { smallFront } from "../../smallPhotos"
 import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit, tagsOf, type ShufflePreferences } from "./shuffle"
 
 // BUILD OUTFIT. Every part of an outfit has its own slider, so there's no
@@ -410,7 +411,7 @@ export default function NewOutfitPage() {
       ...choices.map((item) => ({
         key: item._id,
         label: item.name ?? item.code,
-        img: item.frontImageUrl,
+        img: smallFront(item),
         flip: item.category === "SHOES" && item.needsFlip === true,
         code: item.code,
       })),

@@ -13,7 +13,7 @@ import { quietButton } from "./parts"
 // and, on your own calendar, the selfie you took in it: nobody else is told
 // there is one (convex/profiles.ts calendar).
 
-export type OutfitWorn = { _id: string; name?: string | null; tags?: string[]; pieces: PieceView[]; selfieUrl?: string | null }
+export type OutfitWorn = { _id: string; name?: string | null; tags?: string[]; pieces: PieceView[]; pictureUrl?: string | null; selfieUrl?: string | null }
 
 export function DayLook({ day, outfits, onClose, onEdit }: { day: string; outfits: OutfitWorn[]; onClose: () => void; onEdit?: () => void }) {
   return (
@@ -28,7 +28,7 @@ export function DayLook({ day, outfits, onClose, onEdit }: { day: string; outfit
                 <p className="text-[11px] tracking-[0.15em] text-black/55 dark:text-white/55">OUTFIT</p>
                 <TagPills tags={outfit.tags ?? []} />
               </div>
-              <Pictures name={name} pieces={outfit.pieces} selfieUrl={outfit.selfieUrl ?? null} />
+              <Pictures name={name} pieces={outfit.pieces} picture={outfit.pictureUrl} selfieUrl={outfit.selfieUrl ?? null} />
               <ul className="w-full">
                 {outfit.pieces.map((piece) => (
                   <PieceRow key={piece._id} piece={piece} linked={false} />
@@ -48,7 +48,7 @@ export function DayLook({ day, outfits, onClose, onEdit }: { day: string; outfit
 }
 
 /** The outfit laid flat, then its selfie if there is one, swiped between. */
-function Pictures({ name, pieces, selfieUrl }: { name: string; pieces: PieceView[]; selfieUrl: string | null }) {
+function Pictures({ name, pieces, picture, selfieUrl }: { name: string; pieces: PieceView[]; picture?: string | null; selfieUrl: string | null }) {
   const strip = useRef<HTMLDivElement>(null)
   const [slide, setSlide] = useState(0)
   const slides = ["The outfit", ...(selfieUrl ? ["Your selfie"] : [])]
@@ -62,7 +62,7 @@ function Pictures({ name, pieces, selfieUrl }: { name: string; pieces: PieceView
         <div className="relative flex h-full w-full shrink-0 snap-center items-center justify-center">
           {pieces.some((piece) => piece.frontImageUrl) ? (
             <div className="absolute inset-[5%]">
-              <FlatLay pieces={pieces} label={`The pieces of ${name}, laid out`} />
+              <FlatLay pieces={pieces} picture={picture} label={`The pieces of ${name}, laid out`} />
             </div>
           ) : (
             <span className="text-xs tracking-widest text-black/40 dark:text-white/40">NO PHOTOS YET</span>

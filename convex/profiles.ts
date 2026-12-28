@@ -8,7 +8,7 @@ import { claimUploads, deleteFiles, freshUpload } from "./files"
 import { BIO_LINES, LONGEST_PROFILE, RESERVED, USERNAME, USERNAME_RULE } from "./profileRules"
 import { SIGN_IN } from "./signInServices"
 import { DAY, MOST_A_DAY } from "./wears"
-import { piecesOf } from "./outfits"
+import { pictureUrlOf, piecesOf } from "./outfits"
 import { drop } from "./posts"
 import { internal } from "./_generated/api"
 
@@ -383,11 +383,13 @@ export const calendar = query({
     for (const id of new Set(wears.map((wear) => wear.outfitId))) {
       const outfit = await ctx.db.get("outfits", id)
       if (outfit?.owner !== owner) continue
+      const pieces = await piecesOf(ctx, owner, outfit)
       outfits.push({
         _id: outfit._id,
         name: outfit.name ?? null,
         tags: outfit.tags ?? [],
-        pieces: (await piecesOf(ctx, owner, outfit)).map(({ frontImageId, ...piece }) => {
+        pictureUrl: await pictureUrlOf(ctx, outfit, pieces),
+        pieces: pieces.map(({ frontImageId, ...piece }) => {
           void frontImageId
           return piece
         }),

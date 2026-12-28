@@ -2,7 +2,7 @@ import { mutation, query, type MutationCtx } from "./_generated/server"
 import type { Id } from "./_generated/dataModel"
 import { v } from "convex/values"
 import { ownerOf } from "./device"
-import { deleteFiles } from "./files"
+import { deleteFiles, filesOfPiece } from "./files"
 import { pieceIdsOf, removeOutfit } from "./outfits"
 import { forgetPieceRatings } from "./pieceShare"
 
@@ -37,14 +37,7 @@ export async function removeExamples(ctx: MutationCtx, owner: string, category?:
     if (pieceIdsOf(outfit).some((id) => going.has(id))) await removeOutfit(ctx, outfit)
   }
   for (const piece of pieces) {
-    await deleteFiles(ctx, [
-      piece.frontImageId,
-      piece.backImageId,
-      piece.frontOriginalImageId,
-      piece.frontEnhancedImageId,
-      piece.backOriginalImageId,
-      piece.backEnhancedImageId,
-    ])
+    await deleteFiles(ctx, filesOfPiece(piece))
     await forgetPieceRatings(ctx, piece._id)
     await ctx.db.delete(piece._id)
   }
