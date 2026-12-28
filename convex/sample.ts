@@ -27,7 +27,10 @@ import { demoNumbers } from "./demoNumbers"
 //   npx convex run sample:publish '{"code": "…", "leaveOut": ["dove", "wb-01"]}'
 //
 // With "dryRun": true it changes nothing, and says what it would publish and
-// leave out, to check first.
+// leave out, to check first. Either way it says what's different from the
+// sample there was (sinceLast). A browser that's showing the demo has a code
+// too, and publishing that closet would only put the same demo back, so it's
+// turned down.
 //
 // A copy has its own documents but shares the files, photos and outfit
 // pictures alike, rather than duplicating them for everyone who looks.
@@ -136,6 +139,27 @@ const pieceWords = (piece: Doc<"items">) =>
 const nameOf = (piece: Doc<"items">) => piece.name ?? piece.code
 
 /**
+ * What's different about these pieces from the sample there is now, by name:
+ * the ones it doesn't have, the ones only it has, and the ones it shows with
+ * another front photo. A piece is the same one by its code.
+ */
+async function sinceLastSample(ctx: MutationCtx, pieces: Doc<"items">[]) {
+  const last = await ctx.db
+    .query("items")
+    .withIndex("by_owner", (q) => q.eq("owner", SAMPLE))
+    .collect()
+  const before = new Map(last.map((piece) => [piece.code, piece]))
+  const now = new Set(pieces.map((piece) => piece.code))
+  return {
+    added: pieces.filter((piece) => !before.has(piece.code)).map(nameOf),
+    removed: last.filter((piece) => !now.has(piece.code)).map(nameOf),
+    newPhotos: pieces
+      .filter((piece) => before.has(piece.code) && before.get(piece.code)!.frontImageId !== piece.frontImageId)
+      .map(nameOf),
+  }
+}
+
+/**
  * The pieces that leaveOut names: each entry names every
  * piece whose name, brand, type or code has all its words. Throws for an
  * entry that names nothing, with the pieces that come closest.
@@ -184,6 +208,9 @@ export const publish = internalMutation({
     // What leaveOut kept out, by name, to check it's what was meant.
     leftOut: v.optional(v.array(v.string())),
     outfitsLeftOut: v.optional(v.number()),
+    // What's different from the last sample, by name (sinceLastSample): all
+    // empty when it's the same pieces with the same photos.
+    sinceLast: v.object({ added: v.array(v.string()), removed: v.array(v.string()), newPhotos: v.array(v.string()) }),
     // A dry run's: the pieces it would publish, by name.
     wouldPublish: v.optional(v.array(v.string())),
     // And how many of those pieces and outfits have no small picture yet
@@ -199,13 +226,22 @@ export const publish = internalMutation({
       .query("items")
       .withIndex("by_owner", (q) => q.eq("owner", from))
       .collect()
+    // A browser showing the demo has its own copy of the sample, and a code
+    // for it. Publishing that would say it had worked and change nothing.
+    if (pieces.length > 0 && pieces.every((piece) => piece.example === true)) {
+      throw new ConvexError(
+        `${args.dryRun ? "Checked, nothing changed" : "Nothing was published"}: that's the code of a browser that's showing the demo, ` +
+          "so it would only publish the same demo again. Copy the code from SETTINGS → RECOVERY CODE where you see your own pieces."
+      )
+    }
     // Checked before the last sample goes, so a bad name leaves it in place.
     const leftOut = args.leaveOut ? piecesNamed(pieces, args.leaveOut, !args.dryRun) : []
     const skip = new Set<string>(leftOut.map((piece) => piece._id))
+    const kept = pieces.filter((piece) => !skip.has(piece._id))
+    const sinceLast = await sinceLastSample(ctx, kept)
     if (args.dryRun) {
       // What copyCloset would copy: every piece not left out, and every
       // outfit all of whose pieces are copied.
-      const kept = pieces.filter((piece) => !skip.has(piece._id))
       const keptIds = new Set<string>(kept.map((piece) => piece._id))
       const outfits = await ctx.db
         .query("outfits")
@@ -217,6 +253,7 @@ export const publish = internalMutation({
         outfits: whole.length,
         leftOut: leftOut.map(nameOf),
         outfitsLeftOut: outfits.filter((outfit) => pieceIdsOf(outfit).some((id) => skip.has(id))).length,
+        sinceLast,
         wouldPublish: kept.map(nameOf),
         withoutSmallPictures: {
           pieces: kept.filter((piece) => piece.frontImageId && !smallCopyOf(piece, "front")).length,
@@ -242,7 +279,7 @@ export const publish = internalMutation({
       skip
     )
     if (copied.items === 0) throw new ConvexError("That closet has no pieces to publish")
-    if (!args.leaveOut) return { pieces: copied.items, outfits: copied.outfits }
+    if (!args.leaveOut) return { pieces: copied.items, outfits: copied.outfits, sinceLast }
     const outfits = await ctx.db
       .query("outfits")
       .withIndex("by_owner", (q) => q.eq("owner", from))
@@ -252,6 +289,7 @@ export const publish = internalMutation({
       outfits: copied.outfits,
       leftOut: leftOut.map(nameOf),
       outfitsLeftOut: outfits.filter((outfit) => pieceIdsOf(outfit).some((id) => skip.has(id))).length,
+      sinceLast,
     }
   },
 })

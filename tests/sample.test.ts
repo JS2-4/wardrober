@@ -58,7 +58,11 @@ describe("the sample closet", () => {
     expect(await t.query(api.sample.sampleInfo, { device: B })).toBeNull()
     await expect(t.mutation(api.sample.loadSample, { device: B })).rejects.toThrow("There's no sample closet to load yet")
     await closet(t)
-    expect(await t.mutation(internal.sample.publish, { code: codeOf(A) })).toEqual({ pieces: 3, outfits: 1 })
+    expect(await t.mutation(internal.sample.publish, { code: codeOf(A) })).toEqual({
+      pieces: 3,
+      outfits: 1,
+      sinceLast: { added: ["White Tee", "PT-01", "SN-01"], removed: [], newPhotos: [] },
+    })
     expect(await t.query(api.sample.sampleInfo, { device: B })).toEqual({ pieces: 3, outfits: 1 })
     // The sample is nobody's closet.
     expect(await t.query(api.items.getAllItems, { device: B })).toEqual([])
@@ -160,7 +164,11 @@ describe("the sample closet", () => {
     await t.mutation(api.sample.loadSample, { device: B })
     await t.mutation(api.items.deleteItem, { device: A, id: a.pants })
     // The outfit loses its pants; the sample's copy of it does too.
-    expect(await t.mutation(internal.sample.publish, { code: codeOf(A) })).toEqual({ pieces: 2, outfits: 1 })
+    expect(await t.mutation(internal.sample.publish, { code: codeOf(A) })).toEqual({
+      pieces: 2,
+      outfits: 1,
+      sinceLast: { added: [], removed: ["PT-01"], newPhotos: [] },
+    })
     expect(await t.query(api.sample.sampleInfo, { device: C })).toEqual({ pieces: 2, outfits: 1 })
     await t.mutation(api.sample.loadSample, { device: C })
     const [cOutfit] = await t.query(api.outfits.getAllOutfits, { device: C })
@@ -169,6 +177,41 @@ describe("the sample closet", () => {
     for (const piece of await t.query(api.items.getAllItems, { device: B })) {
       expect(await exists(t, piece.frontImageId!)).toBe(true)
     }
+  })
+})
+
+describe("publishing the sample again", () => {
+  test("reaches a new visitor, and one who had it once they start over, and says what changed", async () => {
+    const t = convexTest(schema, modules)
+    const a = await closet(t)
+    await t.mutation(internal.sample.publish, { code: codeOf(A) })
+    await t.mutation(api.sample.loadSample, { device: B })
+    const photo = await file(t, 20)
+    await t.run((ctx) => ctx.db.patch("items", a.shirt as Id<"items">, { frontImageId: photo }))
+    const { sinceLast } = await t.mutation(internal.sample.publish, { code: codeOf(A) })
+    expect(sinceLast).toEqual({ added: [], removed: [], newPhotos: ["White Tee"] })
+    const teePhoto = async (device: string) =>
+      (await t.query(api.items.getAllItems, { device })).find((piece) => piece.name === "White Tee")?.frontImageId
+    await t.mutation(api.sample.loadSample, { device: C })
+    expect(await teePhoto(C)).toBe(photo)
+    expect(await teePhoto(B)).toBe(a.files.front)
+    await t.mutation(api.sample.restartDemo, { device: B })
+    expect(await teePhoto(B)).toBe(photo)
+    // Nothing's changed since.
+    const again = await t.mutation(internal.sample.publish, { code: codeOf(A) })
+    expect(again.sinceLast).toEqual({ added: [], removed: [], newPhotos: [] })
+  })
+
+  test("turns down the code of a browser that's showing the demo, which would only publish it again", async () => {
+    const t = convexTest(schema, modules)
+    await closet(t)
+    await t.mutation(internal.sample.publish, { code: codeOf(A) })
+    await t.mutation(api.sample.loadSample, { device: B })
+    await expect(t.mutation(internal.sample.publish, { code: codeOf(B) })).rejects.toThrow("Nothing was published: that's the code of a browser that's showing the demo")
+    await expect(t.mutation(internal.sample.publish, { code: codeOf(B), dryRun: true })).rejects.toThrow("Checked, nothing changed: that's the code")
+    // With a piece of its own in it, it's somebody's closet.
+    await t.run((ctx) => ctx.db.insert("items", { owner: B, category: "SHIRTS", subcategory: "T-SHIRTS", code: "SH-09", createdAt: 9 } as never))
+    expect((await t.mutation(internal.sample.publish, { code: codeOf(B) })).pieces).toBe(4)
   })
 })
 
@@ -195,6 +238,7 @@ describe("publishing the sample without some pieces", () => {
       outfits: 1,
       leftOut: ["SHMG Zip Hoodie", "Dove Body Spray"],
       outfitsLeftOut: 1,
+      sinceLast: { added: ["White Tee", "PT-01", "SN-01"], removed: [], newPhotos: [] },
     })
     await t.mutation(api.sample.loadSample, { device: B })
     const pieces = await t.query(api.items.getAllItems, { device: B })
@@ -250,6 +294,7 @@ describe("publishing the sample without some pieces", () => {
       outfits: 1,
       leftOut: ["SHMG Zip Hoodie"],
       outfitsLeftOut: 1,
+      sinceLast: { added: [], removed: ["SHMG Zip Hoodie"], newPhotos: [] },
       wouldPublish: ["White Tee", "PT-01", "SN-01", "Dove Body Spray"],
       withoutSmallPictures: { pieces: 4, outfits: 1 },
     })
