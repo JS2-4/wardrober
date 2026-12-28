@@ -32,8 +32,10 @@ export const metadata: Metadata = {
 const services = (Object.keys(SIGN_IN) as Service[]).filter((service) => SIGN_IN[service]).map((service) => SERVICE_NAMES[service])
 const service = services.join(" or ")
 
-// Solid black (white in the dark), and one size throughout: a heading is set
-// apart by being bold, not bigger or by paler text around it.
+// Solid black (white in the dark), all capitals, and one size throughout: a
+// heading is set apart by being bold, not bigger or by paler text around it.
+// The capitals are the styling's (uppercase on the page), so the words below
+// stay sentences for a screen reader.
 const heading = "font-bold tracking-wide text-balance"
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -54,13 +56,13 @@ const Out = ({ href, children }: { href: string; children: ReactNode }) => (
 
 export default function PrivacyPage() {
   return (
-    <main className="flex min-h-dvh flex-col bg-white text-black dark:bg-neutral-950 dark:text-white">
+    <main className="flex min-h-dvh flex-col bg-white text-black uppercase dark:bg-neutral-950 dark:text-white">
       <header className="flex shrink-0 items-center px-5 py-5 lg:px-6">
         <Link href="/" className="text-xs tracking-[0.3em]">
           WARDROBER
         </Link>
       </header>
-      <article className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-5 pt-6 pb-24 text-base leading-relaxed">
+      <article className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-5 pt-6 pb-24 text-base leading-relaxed text-pretty">
         <div className="flex flex-col gap-3">
           <h1 className={heading}>PRIVACY POLICY</h1>
           <p>Last updated: {UPDATED}</p>
