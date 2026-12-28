@@ -53,14 +53,7 @@ async function closet(t: T, device: string) {
 const post = (t: T, device: string, of: { itemId?: Id<"items">; outfitId?: Id<"outfits"> }, caption = "", can = { canLike: true, canRate: true }) =>
   t.mutation(api.posts.add, { device, ...of, caption, ...can })
 const view = (t: T, device: string, username: string) => t.query(api.profiles.view, { device, username })
-/** Everything posted: the outfits, then the pieces, as a profile has them. */
-async function list(t: T, device: string, username: string) {
-  const [outfits, pieces] = await Promise.all(
-    (["OUTFIT", "PIECE"] as const).map((kind) => t.query(api.posts.list, { device, username, kind, limit: 30 }))
-  )
-  expect(outfits === null).toBe(pieces === null)
-  return outfits && pieces && { posts: [...outfits.posts, ...pieces.posts], total: outfits.total + pieces.total }
-}
+const list = (t: T, device: string, username: string, limit = 30) => t.query(api.posts.list, { device, username, limit })
 const month = (t: T, device: string, username: string) =>
   t.query(api.profiles.calendar, { device, username, from: "2026-12-01", to: "2026-12-31" })
 const follow = (t: T, device: string, username: string) => t.mutation(api.follows.follow, { device, username })
@@ -408,10 +401,9 @@ describe("posting", () => {
   test("shows the newest first, a page at a time", async () => {
     const { t, ann } = await town()
     await post(t, ANN, { itemId: ann.pants })
-    const pieces = (limit: number) => t.query(api.posts.list, { device: ANN, username: "ann", kind: "PIECE", limit })
-    const first = (await pieces(1))!
-    expect([first.total, first.posts.map((entry) => entry.name)]).toEqual([2, ["Black jeans"]])
-    expect((await pieces(9))!.posts.map((entry) => entry.name)).toEqual(["Black jeans", "Navy tee"])
+    const first = (await list(t, ANN, "ann", 2))!
+    expect([first.total, first.posts.map((entry) => entry.name)]).toEqual([3, ["Black jeans", "Friday"]])
+    expect((await list(t, ANN, "ann"))!.posts.map((entry) => entry.name)).toEqual(["Black jeans", "Friday", "Navy tee"])
   })
 })
 

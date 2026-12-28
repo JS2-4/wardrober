@@ -228,14 +228,15 @@ export const posted = query({
 })
 
 /**
- * The newest `limit` outfits, or pieces, on someone's profile, and how many
- * there are in all. null for someone who can't see them.
+ * The newest `limit` posts on someone's profile, and how many there are in
+ * all. null for someone who can't see them. (`kind`, one or the other alone,
+ * is only for pages opened before the profile showed them together.)
  */
 export const list = query({
   args: {
     device: v.string(),
     username: v.string(),
-    kind: v.union(v.literal("OUTFIT"), v.literal("PIECE")),
+    kind: v.optional(v.union(v.literal("OUTFIT"), v.literal("PIECE"))),
     limit: v.number(),
   },
   handler: async (ctx, args) => {
@@ -249,7 +250,7 @@ export const list = query({
         .withIndex("by_owner", (q) => q.eq("owner", owner))
         .order("desc")
         .collect()
-    ).filter((post) => (post.itemId ? "PIECE" : "OUTFIT") === args.kind)
+    ).filter((post) => !args.kind || args.kind === (post.itemId ? "PIECE" : "OUTFIT"))
 
     const posts = []
     for (const post of rows.slice(0, limit)) {

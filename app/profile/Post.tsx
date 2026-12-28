@@ -57,7 +57,7 @@ export function TagPills({ tags }: { tags: string[] }) {
 
 export function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
   return (
-    // Plain, for the lines between them (Shared, in ProfileView.tsx).
+    // Plain, for the lines between them (Posts, in ProfileView.tsx).
     <button
       type="button"
       onClick={onOpen}

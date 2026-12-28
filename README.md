@@ -34,8 +34,8 @@ Built with Next.js, Convex and the Anthropic API.
   name, brand and type, and what it cost only with INCLUDE PRICE in its SHARE
   window, with stars that only its closet sees (`convex/pieceShare.ts`).
 - **Profiles.** PROFILE makes a page of your own (`/u/username`) to post
-  pieces and outfits to, with a photo, a bio, the outfits and pieces you've
-  posted, and your calendar. Each post can take likes, 1 to 5 stars, both or
+  pieces and outfits to, with a photo, a bio, a grid of what you've posted, and
+  your calendar. Each post can take likes, 1 to 5 stars, both or
   neither, chosen as it's posted: everyone sees the likes, and only you the
   stars. It starts private: people ask to follow it, and only those you
   accept see the posts. SHOW MY CALENDAR lets followers see the outfits worn

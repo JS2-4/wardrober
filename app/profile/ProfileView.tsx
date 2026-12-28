@@ -21,8 +21,7 @@ import { ShareProfileSheet } from "./ShareProfile"
 import { Avatar, doneButton, note, Problem, softButton, useAttempt } from "./parts"
 
 // A profile (convex/profiles.ts): who it is, what can be done, and under
-// that, two tabs: what's posted, the outfits then the pieces, and the
-// calendar. Your own (app/profile/page.tsx) has EDIT PROFILE; anyone else's
+// that, two tabs: the grid of what's posted, and the calendar. Your own (app/profile/page.tsx) has EDIT PROFILE; anyone else's
 // (app/u/[username]/page.tsx) has FOLLOW; both have a button to share it.
 // What each person can see is the server's to say, and this only shows what
 // it's given.
@@ -31,12 +30,8 @@ type Profile = NonNullable<FunctionReturnType<typeof api.profiles.view>>
 type SheetName = "edit" | "share" | "requests" | "followers" | "following" | "more" | "unfollow" | "make" | "makeToReact"
 type Tab = "posts" | "calendar"
 
-// Posts shown at first of each kind, and how many more SHOW MORE brings.
+// Posts shown at first, and how many more each SHOW MORE brings.
 const PAGE = 30
-const SECTIONS = [
-  { kind: "OUTFIT", title: "SHARED OUTFITS" },
-  { kind: "PIECE", title: "SHARED PIECES" },
-] as const
 
 // How far in from the sides everything on the page is.
 export const gutter = "px-6 sm:px-8"
@@ -282,19 +277,29 @@ function TheirButtons({ profile, onOpen }: { profile: Profile; onOpen: (sheet: S
   )
 }
 
-type PostsProps = {
+/** What's posted, newest first: how much, and a grid of it, with a line between each. */
+function Posts({
+  username,
+  own,
+  canReact,
+  onNeedProfile,
+  onPost,
+}: {
   username: string
   own: boolean
   canReact: boolean
   onNeedProfile: () => void
-}
+  onPost: (first: Kind) => void
+}) {
+  const [limit, setLimit] = useState(PAGE)
+  const fresh = useDeviceQuery(api.posts.list, { username, limit })
+  // What was showing stays while SHOW MORE is on its way.
+  const [last, setLast] = useState(fresh)
+  if (fresh !== undefined && fresh !== last) setLast(fresh)
+  const shown = fresh ?? last
+  const openId = useOpenPost()
 
-function Posts({ onPost, ...props }: PostsProps & { onPost: (first: Kind) => void }) {
-  const { username, own } = props
-  const outfits = useDeviceQuery(api.posts.list, { username, kind: "OUTFIT", limit: PAGE })
-  const pieces = useDeviceQuery(api.posts.list, { username, kind: "PIECE", limit: PAGE })
-
-  if (outfits === undefined || pieces === undefined) {
+  if (shown === undefined) {
     return (
       <SkeletonPage label="Loading posts" className={`flex flex-col gap-5 pt-5 ${gutter}`}>
         <Skeleton className="h-3 w-32 rounded-full" />
@@ -306,7 +311,7 @@ function Posts({ onPost, ...props }: PostsProps & { onPost: (first: Kind) => voi
       </SkeletonPage>
     )
   }
-  if (!outfits?.total && !pieces?.total) {
+  if (!shown?.total) {
     return (
       <div className={`pt-5 ${gutter}`}>
         <SectionTitle title="SHARED OUTFITS" count={0} />
@@ -338,67 +343,28 @@ function Posts({ onPost, ...props }: PostsProps & { onPost: (first: Kind) => voi
       </div>
     )
   }
-  return (
-    <div className="animate-fade-in flex flex-col gap-9">
-      {SECTIONS.map(({ kind, title }) => {
-        const first = kind === "OUTFIT" ? outfits : pieces
-        return first && first.total > 0 ? <Shared key={kind} kind={kind} title={title} first={first} {...props} /> : null
-      })}
-    </div>
-  )
-}
 
-function SectionTitle({ title, count }: { title: string; count: number }) {
-  return (
-    <div className="flex items-baseline justify-between text-[12px]">
-      <h3 className="tracking-[0.14em]">{title}</h3>
-      <span className="text-black/60 tabular-nums dark:text-white/60">{count}</span>
-    </div>
-  )
-}
-
-type Listed = NonNullable<FunctionReturnType<typeof api.posts.list>>
-
-/** SHARED OUTFITS or SHARED PIECES: how many, and a grid of them, a soft line between each. */
-function Shared({
-  username,
-  kind,
-  title,
-  first,
-  canReact,
-  onNeedProfile,
-}: PostsProps & { kind: "OUTFIT" | "PIECE"; title: string; first: Listed }) {
-  const [limit, setLimit] = useState(PAGE)
-  const more = useDeviceQuery(api.posts.list, limit > PAGE ? { username, kind, limit } : "skip")
-  // What was showing stays while SHOW MORE is on its way.
-  const [last, setLast] = useState<Listed>(first)
-  const fresh = limit > PAGE ? more : first
-  if (fresh && fresh !== last) setLast(fresh)
-  const { posts, total } = fresh ?? last
-  const openId = useOpenPost()
+  const { posts, total } = shown
   const open = posts.find((post) => post._id === openId)
+  const onlyOutfits = posts.length === total && posts.every((post) => post.kind === "OUTFIT")
   const lastRow = posts.length - (posts.length % 3 || 3)
-  const line = "border-black/[0.09] dark:border-white/[0.13]"
-
+  const line = "border-black/[0.2] dark:border-white/[0.26]"
   return (
-    <section aria-label={title} className="flex flex-col gap-3 pt-5 not-first:pt-0">
+    <div className="animate-fade-in flex flex-col gap-3 pt-5">
       <div className={gutter}>
-        <SectionTitle title={title} count={total} />
+        <SectionTitle title={onlyOutfits ? "SHARED OUTFITS" : "SHARED POSTS"} count={total} />
       </div>
       <ul className={`mx-6 grid grid-cols-3 border-y sm:mx-8 ${line}`}>
         {posts.map((post, i) => (
-          <li
-            key={post._id}
-            className={`${line} ${i % 3 < 2 ? "border-r" : ""} ${i < lastRow ? "border-b" : ""}`}
-          >
+          <li key={post._id} className={`${line} ${i % 3 < 2 ? "border-r" : ""} ${i < lastRow ? "border-b" : ""}`}>
             <PostTile post={post} onOpen={() => openPost(post._id)} />
           </li>
         ))}
       </ul>
       {posts.length < total && (
         <div className="flex justify-center pt-3">
-          <button type="button" disabled={!fresh} onClick={() => setLimit(limit + PAGE)} className={softButton}>
-            {fresh ? "SHOW MORE" : "LOADING…"}
+          <button type="button" disabled={fresh === undefined} onClick={() => setLimit(limit + PAGE)} className={softButton}>
+            {fresh === undefined ? "LOADING…" : "SHOW MORE"}
           </button>
         </div>
       )}
@@ -414,7 +380,16 @@ function Shared({
           onClose={closePost}
         />
       )}
-    </section>
+    </div>
+  )
+}
+
+function SectionTitle({ title, count }: { title: string; count: number }) {
+  return (
+    <div className="flex items-baseline justify-between text-[12px]">
+      <h3 className="tracking-[0.14em]">{title}</h3>
+      <span className="text-black/60 tabular-nums dark:text-white/60">{count}</span>
+    </div>
   )
 }
 
