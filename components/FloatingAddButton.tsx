@@ -2,13 +2,13 @@
 
 import Link from "next/link"
 
-// On a phone, the add button: a small rounded square in the middle of the bar
-// along the bottom (PhoneNav, which places it), in reach of a thumb. It
-// stands in for the header's add button (HeaderActionButton), which wider
-// screens keep, in the same colours:
-// black with a white plus, white with a black one in DARK MODE. `dimmed` on a
-// page with nothing to add from it: there, it's faded and does nothing. It
-// never moves or changes size, pressed or not: only its shade does.
+// On a phone, the add button: a small rounded button, a little wider than it's
+// tall, in the middle of the bar along the bottom (PhoneNav, which places it),
+// in reach of a thumb. It stands in for the header's add button
+// (HeaderActionButton), which wider screens keep, in the same colours: black
+// with a white plus, white with a black one in DARK MODE. `dimmed` on a page
+// with nothing to add from it: there, it's faded and does nothing. It never
+// changes size, pressed or not: only its shade does.
 export function FloatingAddButton({
   label,
   href,
@@ -22,7 +22,7 @@ export function FloatingAddButton({
 }) {
   // Dimmed with a solid grey, halfway to the page's colour, rather than see-
   // through, so nothing behind it shows.
-  const className = `flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] [-webkit-tap-highlight-color:transparent] transition-opacity duration-150 ${
+  const className = `flex h-11 w-[50px] shrink-0 items-center justify-center rounded-[14px] max-[359px]:w-11 [-webkit-tap-highlight-color:transparent] transition-opacity duration-150 ${
     dimmed
       ? "cursor-default bg-[#8c8c8c] text-white dark:bg-[#7a7a7a] dark:text-black"
       : "bg-black text-white active:opacity-80 dark:bg-white dark:text-black"
