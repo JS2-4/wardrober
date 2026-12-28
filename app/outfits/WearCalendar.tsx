@@ -45,7 +45,7 @@ const SHOWS = ["OUTFITS", "SELFIES"] as const
 type Shows = (typeof SHOWS)[number]
 const useShows = storedSetting<Shows>("calendarShows", "OUTFITS", (stored) => (stored === "SELFIES" ? "SELFIES" : "OUTFITS"))
 
-const SELFIE_SIDE = 1600
+export const SELFIE_SIDE = 1600
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
 
 /** A date's day, where you are: "2026-06-15". */
@@ -201,11 +201,14 @@ export function WearCalendar({
 }: {
   outfits: CalendarOutfit[]
   // In place of the day's sheet, for a day with something on it; `onEdit`
-  // opens the sheet, to change what was worn or its selfies.
+  // opens the sheet, to change what was worn or its selfies. With it, the
+  // days show their outfits, with no switch to selfies: the profile's
+  // calendar, which followers can see too.
   look?: (worn: DayWorn) => React.ReactNode
 }) {
   const today = dayOf(new Date())
-  const [shows, setShows] = useShows()
+  const [chosen, setShows] = useShows()
+  const shows = look ? "OUTFITS" : chosen
   const month = useMonth()
   const [openDay, setOpenDay] = useState<string | null>(null)
   // The last day opened, kept while its sheet slides away.
@@ -237,27 +240,29 @@ export function WearCalendar({
         daysWorn={wears && new Set(wears.filter((wear) => byId.has(wear.outfitId)).map((wear) => wear.day)).size}
       />
 
-      <div
-        role="group"
-        aria-label="What each day shows"
-        className="flex w-52 gap-0.5 self-center rounded-lg border border-black/10 p-0.5 dark:border-white/10"
-      >
-        {SHOWS.map((option) => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={shows === option}
-            onClick={() => setShows(option)}
-            className={`flex-1 rounded-md py-2 text-[10px] tracking-widest transition-colors duration-200 ${
-              shows === option
-                ? "bg-black text-white dark:bg-neutral-200 dark:text-black"
-                : "text-black/50 hover:text-black dark:text-white/50 dark:hover:text-white"
-            }`}
-          >
-            {option}
-          </button>
-        ))}
-      </div>
+      {!look && (
+        <div
+          role="group"
+          aria-label="What each day shows"
+          className="flex w-52 gap-0.5 self-center rounded-lg border border-black/10 p-0.5 dark:border-white/10"
+        >
+          {SHOWS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={shows === option}
+              onClick={() => setShows(option)}
+              className={`flex-1 rounded-md py-2 text-[10px] tracking-widest transition-colors duration-200 ${
+                shows === option
+                  ? "bg-black text-white dark:bg-neutral-200 dark:text-black"
+                  : "text-black/50 hover:text-black dark:text-white/50 dark:hover:text-white"
+              }`}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      )}
 
       <MonthGrid
         month={month}

@@ -71,14 +71,29 @@ export type Tab = "overview" | "suggestions" | "whenToWear"
 
 export const label = "text-[11px] tracking-[0.2em] text-black/50 dark:text-white/50"
 
-// The outfit laid out flat, then each piece's photo, one at a time: swiped
-// through on a phone, or picked by the dots or the pieces below it. On the
+// The outfit laid out flat, then a selfie in it if it's a post with one, then
+// each piece's photo, one at a time: swiped through on a phone, or picked by
+// the dots or the pieces below it. On the
 // page's own colours, like the closet's tiles. Each piece's picture opens
 // its page, unless `linked` is false (a shared outfit's page).
-export function Viewer({ outfit, title, linked = true, from }: { outfit: OutfitView; title: string; linked?: boolean; from?: string }) {
+export function Viewer({
+  outfit,
+  title,
+  selfieUrl,
+  linked = true,
+  from,
+}: {
+  outfit: OutfitView
+  title: string
+  selfieUrl?: string | null
+  linked?: boolean
+  from?: string
+}) {
   const strip = useRef<HTMLDivElement>(null)
   const [slide, setSlide] = useState(0)
-  const slides = 1 + outfit.pieces.length
+  // What comes before the pieces.
+  const before = ["All the pieces", ...(selfieUrl ? [`A selfie in ${title}`] : [])]
+  const slides = before.length + outfit.pieces.length
   // The one it's come to rest on, whose full photo is loaded: not those it
   // slides past on the way.
   const [restingOn, setRestingOn] = useState(0)
@@ -113,11 +128,12 @@ export function Viewer({ outfit, title, linked = true, from }: { outfit: OutfitV
             <span className="text-xs tracking-widest text-black/40 dark:text-white/40">NO PHOTOS YET</span>
           )}
         </div>
+        {selfieUrl && <img src={selfieUrl} alt={`A selfie in ${title}`} className="h-full w-full shrink-0 snap-center object-cover" />}
         {outfit.pieces.map((piece, i) => (
           <PieceSlide key={piece._id} piece={piece} linked={linked} from={from}>
             {/* The small copy, until it's the one showing. */}
             {piece.frontImageUrl ? (
-              <img src={(restingOn === i + 1 ? piece.frontImageUrl : smallFront(piece)) ?? undefined} alt={piece.name ?? piece.code} className="h-full w-full object-contain" />
+              <img src={(restingOn === i + before.length ? piece.frontImageUrl : smallFront(piece)) ?? undefined} alt={piece.name ?? piece.code} className="h-full w-full object-contain" />
             ) : (
               <span className="text-xs text-black/30 dark:text-white/30">{categoryDisplayName(piece.category)}</span>
             )}
@@ -136,7 +152,7 @@ export function Viewer({ outfit, title, linked = true, from }: { outfit: OutfitV
             type="button"
             role="tab"
             aria-selected={slide === i}
-            aria-label={i === 0 ? "All the pieces" : (outfit.pieces[i - 1].name ?? outfit.pieces[i - 1].code)}
+            aria-label={before[i] ?? outfit.pieces[i - before.length].name ?? outfit.pieces[i - before.length].code}
             onClick={() => show(i)}
             className={`h-[3px] rounded-full transition-all duration-300 ${
               slide === i ? "w-7 bg-black dark:bg-white" : "w-5 bg-black/20 dark:bg-white/25"
@@ -151,11 +167,11 @@ export function Viewer({ outfit, title, linked = true, from }: { outfit: OutfitV
           <button
             key={piece._id}
             type="button"
-            onClick={() => show(i + 1)}
+            onClick={() => show(i + before.length)}
             aria-label={`Show ${piece.name ?? piece.code}`}
-            aria-pressed={slide === i + 1}
+            aria-pressed={slide === i + before.length}
             className={`flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-xl border bg-black/[0.03] p-2 transition-colors lg:h-[88px] lg:w-[88px] dark:bg-white/[0.04] ${
-              slide === i + 1
+              slide === i + before.length
                 ? "border-black dark:border-white"
                 : "border-black/10 hover:border-black/30 dark:border-white/10 dark:hover:border-white/30"
             }`}

@@ -74,17 +74,24 @@ const PAGES: { page: NavPage; href: string; label: string; icon: React.ReactNode
 // same height and a screen reader still reads each one's name). `arriving`:
 // the name animates in, rising into place as its letters close up
 // (.nav-label-in, app/globals.css), for a page you've just come to from
-// another in the bar.
+// another in the bar. The letters start wide apart, so the one that moves is
+// laid over the name's own place: in it, it pushed the rest of the bar aside,
+// the add button most of all.
 function Spot({ on, arriving = false, label, children }: { on: boolean; arriving?: boolean; label: string; children: React.ReactNode }) {
   return (
     <>
       {children}
       <span
-        className={`text-[10px] leading-none tracking-[0.14em] whitespace-nowrap max-[359px]:tracking-[0.04em] transition-opacity duration-150 ${
-          on ? (arriving ? "nav-label-in" : "opacity-100") : "opacity-0"
+        className={`relative text-[10px] leading-none tracking-[0.14em] whitespace-nowrap max-[359px]:tracking-[0.04em] ${
+          on ? "" : "opacity-0"
         }`}
       >
-        {label}
+        <span className={on && arriving ? "opacity-0" : ""}>{label}</span>
+        {on && arriving && (
+          <span aria-hidden className="absolute inset-0 flex justify-center">
+            <span className="nav-label-in">{label}</span>
+          </span>
+        )}
       </span>
     </>
   )

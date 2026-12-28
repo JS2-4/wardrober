@@ -23,7 +23,7 @@ import { SERVICE_NAMES, SIGN_IN, type Service } from "@/convex/signInServices"
 // Not on it, since it's off: outfits pictured on the model, which would send
 // Cloudflare the pieces' photos (modelsOn in convex/outfits.ts).
 
-const UPDATED = "December 27, 2026"
+const UPDATED = "December 28, 2026"
 
 export const metadata: Metadata = {
   title: "Privacy policy · Wardrober",
@@ -100,7 +100,8 @@ export default function PrivacyPage() {
               in the days after.
             </li>
             <li>
-              Your profile, if you make one: its username, name, bio and photo, what you post, who follows you, who you follow,
+              Your profile, if you make one: its username, name, bio and photo, what you post and any selfie you add to
+              it, who follows you, who you follow,
               who you&apos;ve blocked, and the likes and stars you give to posts.
             </li>
             {service && (
@@ -114,7 +115,7 @@ export default function PrivacyPage() {
           </List>
           <p>
             Photos of your clothes have their background removed on your own phone or computer before they&apos;re saved, and the
-            location your camera may have written into a photo is left out.
+            location your camera may have written into a photo, or a selfie, is left out.
           </p>
           <p>
             Your browser also keeps the key to your closet, your settings, and whether you&apos;re signed in. Wardrober sets no
@@ -163,7 +164,7 @@ export default function PrivacyPage() {
           <p>
             Sharing an outfit or a piece makes a link that anyone who has it can open. It shows the photos, name, brand and type,
             and for an outfit its description and tags. A piece&apos;s price only shows if you choose to include it. It doesn&apos;t
-            say whose it is. Your selfies and measurements can&apos;t be shared.
+            say whose it is. The selfies on your calendar and your measurements can&apos;t be shared.
           </p>
           <p>
             Stop Sharing ends the link. If someone saved a photo, or copied the photo&apos;s own address, they still have it. A
@@ -180,7 +181,8 @@ export default function PrivacyPage() {
               public, anyone can.
             </li>
             <li>
-              A post shows its photos, name, brand and type, an outfit&apos;s tags and pieces, and your caption. Never a price.
+              A post shows its photos, name, brand and type, an outfit&apos;s tags and pieces, and your caption. Never a price. If you
+              add a selfie to an outfit&apos;s post, everyone who can see the post sees it.
             </li>
             <li>
               If you turn on likes for a post, everyone who can see it sees how many it has. If you turn on star ratings, only you see
@@ -188,7 +190,7 @@ export default function PrivacyPage() {
             </li>
             <li>
               Only you see your calendar, unless you switch on Show My Calendar. Then your followers see every outfit you wore, and on
-              which day, posted or not. Your selfies are never shown to anyone.
+              which day, posted or not. The selfies on your calendar are never shown to anyone.
             </li>
             <li>Someone you block can&apos;t open your profile while they&apos;re using their closet, and isn&apos;t told why.</li>
           </List>
@@ -199,8 +201,8 @@ export default function PrivacyPage() {
           <p>Your closet is kept until you delete it.</p>
           <List>
             <li>
-              Deleting a piece, an outfit, a size chart or a selfie deletes its photos with it. A copy may stay in Convex&apos;s own
-              backups for a while.
+              Deleting a piece, an outfit, a size chart or a selfie deletes its photos with it, and removing a post deletes its
+              selfie. A copy may stay in Convex&apos;s own backups for a while.
             </li>
             {service && (
               <li>Remove Account, in Settings, forgets your {service} account. Your closet stays, on its recovery code.</li>

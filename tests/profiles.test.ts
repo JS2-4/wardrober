@@ -9,6 +9,7 @@ import { api } from "../convex/_generated/api"
 import type { Id } from "../convex/_generated/dataModel"
 import { FOLLOWS_A_DAY } from "../convex/follows"
 import { asUsername, USERNAME } from "../convex/profileRules"
+import { SELFIE_BYTES, SELFIES_A_DAY } from "../convex/wears"
 
 const modules = import.meta.glob("../convex/**/*.*s")
 const key = (letter: string) => letter.repeat(25)
@@ -404,6 +405,73 @@ describe("posting", () => {
     const first = (await list(t, ANN, "ann", 2))!
     expect([first.total, first.posts.map((entry) => entry.name)]).toEqual([3, ["Black jeans", "Friday"]])
     expect((await list(t, ANN, "ann"))!.posts.map((entry) => entry.name)).toEqual(["Black jeans", "Friday", "Navy tee"])
+  })
+})
+
+describe("a selfie on an outfit's post", () => {
+  const store = (t: T, type = "image/jpeg", size = 300) =>
+    t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(size).fill(9)], { type })))
+  const exists = (t: T, id: Id<"_storage">) => t.run(async (ctx) => (await ctx.db.system.get("_storage", id)) !== null)
+  const withSelfie = (t: T, device: string, outfitId: Id<"outfits">, selfie: Id<"_storage">) =>
+    t.mutation(api.posts.add, { device, outfitId, caption: "", canLike: true, canRate: false, selfie })
+  const selfieOn = async (t: T, device: string) => {
+    const newest = (await list(t, device, "ann"))?.posts[0]
+    return newest?.kind === "OUTFIT" ? newest.selfieUrl : undefined
+  }
+
+  test("seen by whoever can see the post, never the calendar's, and gone with the post", async () => {
+    const { t, ann } = await town()
+    const selfie = await store(t)
+    await withSelfie(t, ANN, ann.other, selfie)
+    const url = await t.run((ctx) => ctx.storage.getUrl(selfie))
+    expect(await selfieOn(t, ANN)).toBe(url)
+    // Private: only an approved follower's.
+    expect(await list(t, STRANGER, "ann")).toBeNull()
+    await follow(t, BEN, "ann")
+    expect(await list(t, BEN, "ann")).toBeNull()
+    await answer(t, ANN, "ben", true)
+    expect(await selfieOn(t, BEN)).toBe(url)
+    // The calendar's own stays the closet's: neither becomes the other.
+    expect(JSON.stringify(await list(t, BEN, "ann"))).not.toContain(ann.selfieUrl)
+    const days = await t.query(api.wears.getWears, { device: ANN, from: "2026-12-01", to: "2026-12-31" })
+    expect(days.map((wear) => wear.selfieUrl)).not.toContain(url)
+
+    const id = (await list(t, ANN, "ann"))!.posts[0]._id
+    await t.mutation(api.posts.remove, { device: BEN, id })
+    expect(await exists(t, selfie)).toBe(true)
+    await t.mutation(api.posts.remove, { device: ANN, id })
+    expect(await exists(t, selfie)).toBe(false)
+  })
+
+  test("goes with the outfit, and with the profile", async () => {
+    const { t, ann } = await town()
+    const [first, second] = [await store(t), await store(t)]
+    await withSelfie(t, ANN, ann.other, first)
+    await t.mutation(api.outfits.deleteOutfit, { device: ANN, id: ann.other })
+    expect(await exists(t, first)).toBe(false)
+    await t.mutation(api.posts.remove, { device: ANN, id: (await list(t, ANN, "ann"))!.posts[0]._id })
+    await withSelfie(t, ANN, ann.outfit, second)
+    await t.mutation(api.profiles.remove, { device: ANN })
+    expect(await exists(t, second)).toBe(false)
+  })
+
+  test("only a new photo of the closet's own, on an outfit, and so many a day", async () => {
+    const { t, ann } = await town()
+    const ben = await closet(t, BEN)
+    const taken = await store(t)
+    await withSelfie(t, BEN, ben.outfit, taken)
+    for (const wrong of [taken, await store(t, "image/svg+xml"), await store(t, "text/html"), await store(t, "image/jpeg", SELFIE_BYTES + 1)]) {
+      await expect(withSelfie(t, ANN, ann.other, wrong)).rejects.toThrow(/can't be used/)
+      expect(await exists(t, wrong)).toBe(true)
+    }
+    await expect(
+      t.mutation(api.posts.add, { device: ANN, itemId: ann.pants, caption: "", canLike: true, canRate: true, selfie: await store(t) })
+    ).rejects.toThrow(/Only an outfit/)
+    // Nothing was posted by any of those.
+    expect((await list(t, ANN, "ann"))!.total).toBe(2)
+
+    await t.run((ctx) => ctx.db.insert("aiUse", { day: new Date().toISOString().slice(0, 10), owner: ANN, kind: "selfie", count: SELFIES_A_DAY }))
+    await expect(withSelfie(t, ANN, ann.other, await store(t))).rejects.toThrow(/selfies a day/)
   })
 })
 

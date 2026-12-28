@@ -277,7 +277,7 @@ function TheirButtons({ profile, onOpen }: { profile: Profile; onOpen: (sheet: S
   )
 }
 
-/** What's posted, newest first: how much, and a grid of it, with a line between each. */
+/** What's posted, newest first: a grid of it, with a line between each. */
 function Posts({
   username,
   own,
@@ -301,8 +301,7 @@ function Posts({
 
   if (shown === undefined) {
     return (
-      <SkeletonPage label="Loading posts" className={`flex flex-col gap-5 pt-5 ${gutter}`}>
-        <Skeleton className="h-3 w-32 rounded-full" />
+      <SkeletonPage label="Loading posts" className={`pt-5 ${gutter}`}>
         <div className="grid grid-cols-3 gap-px">
           {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="aspect-[4/5]" />
@@ -314,7 +313,6 @@ function Posts({
   if (!shown?.total) {
     return (
       <div className={`pt-5 ${gutter}`}>
-        <SectionTitle title="SHARED OUTFITS" count={0} />
         <div className="flex flex-col items-center pt-9 text-center sm:pt-16">
           <LookbookDrawing className="h-[100px] w-[97px] text-black/75 dark:text-white/75" />
           {own ? (
@@ -346,14 +344,10 @@ function Posts({
 
   const { posts, total } = shown
   const open = posts.find((post) => post._id === openId)
-  const onlyOutfits = posts.length === total && posts.every((post) => post.kind === "OUTFIT")
   const lastRow = posts.length - (posts.length % 3 || 3)
-  const line = "border-black/[0.2] dark:border-white/[0.26]"
+  const line = "border-black/[0.12] dark:border-white/[0.16]"
   return (
     <div className="animate-fade-in flex flex-col gap-3 pt-5">
-      <div className={gutter}>
-        <SectionTitle title={onlyOutfits ? "SHARED OUTFITS" : "SHARED POSTS"} count={total} />
-      </div>
       <ul className={`mx-6 grid grid-cols-3 border-y sm:mx-8 ${line}`}>
         {posts.map((post, i) => (
           <li key={post._id} className={`${line} ${i % 3 < 2 ? "border-r" : ""} ${i < lastRow ? "border-b" : ""}`}>
@@ -380,15 +374,6 @@ function Posts({
           onClose={closePost}
         />
       )}
-    </div>
-  )
-}
-
-function SectionTitle({ title, count }: { title: string; count: number }) {
-  return (
-    <div className="flex items-baseline justify-between text-[12px]">
-      <h3 className="tracking-[0.14em]">{title}</h3>
-      <span className="text-black/60 tabular-nums dark:text-white/60">{count}</span>
     </div>
   )
 }

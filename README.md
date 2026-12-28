@@ -35,11 +35,12 @@ Built with Next.js, Convex and the Anthropic API.
   window, with stars that only its closet sees (`convex/pieceShare.ts`).
 - **Profiles.** PROFILE makes a page of your own (`/u/username`) to post
   pieces and outfits to, with a photo, a bio, a grid of what you've posted, and
-  your calendar. Each post can take likes, 1 to 5 stars, both or
-  neither, chosen as it's posted: everyone sees the likes, and only you the
-  stars. It starts private: people ask to follow it, and only those you
-  accept see the posts. SHOW MY CALENDAR lets followers see the outfits worn
-  each day too, never the selfies. Nobody's suggested to anybody: people are
+  your calendar. An outfit's post can have a selfie in it, taken as it's
+  posted, for whoever sees the post. Each post can take likes, 1 to 5 stars,
+  both or neither, chosen as it's posted: everyone sees the likes, and only
+  you the stars. It starts private: people ask to follow it, and only those
+  you accept see the posts. SHOW MY CALENDAR lets followers see the outfits
+  worn each day too, never the calendar's selfies. Nobody's suggested to anybody: people are
   found by their link or their whole username (in FOLLOWING), and can be
   blocked. Making one
   takes signing in, while that's on. On a phone it's in the bar along the

@@ -665,6 +665,9 @@ export default defineSchema({
     itemId: v.optional(v.id("items")),
     outfitId: v.optional(v.id("outfits")),
     caption: v.optional(v.string()),
+    // An outfit's: a selfie in it, taken for the post, for whoever sees the
+    // post. Not the calendar's (wears, above), which nobody else sees.
+    selfieId: v.optional(v.id("_storage")),
     createdAt: v.number(),
     canLike: v.optional(v.boolean()),
     canRate: v.optional(v.boolean()),

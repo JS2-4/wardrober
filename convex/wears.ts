@@ -22,7 +22,9 @@ import { pieceIdsOf } from "./outfits"
 //
 // A day can have a fit selfie on each outfit worn: private to the closet,
 // never shared, shrunk on the phone first, which also leaves its location
-// behind (app/outfits/WearCalendar.tsx).
+// behind (app/outfits/WearCalendar.tsx). One taken for an outfit's post is
+// kept to the same rules (claimSelfie) but is the post's (convex/posts.ts):
+// neither ever becomes the other.
 
 export const DAY = /^\d{4}-\d{2}-\d{2}$/
 // Outfits one day can have, and the oldest day a calendar goes back to.
@@ -36,6 +38,8 @@ export const SELFIES_A_DAY = 20
 // (convex/files.ts), so it can't be someone else's photo: taking a selfie off
 // deletes its file.
 export const SELFIE_FRESH_MS = 15 * 60 * 1000
+// What a browser's canvas saves.
+const SELFIE_TYPES = ["image/jpeg", "image/png", "image/webp"]
 
 const HOUR = 60 * 60 * 1000
 
@@ -233,6 +237,27 @@ export const getWears = query({
 })
 
 /**
+ * Claims a selfie that's just been uploaded, and counts it: null, or why it
+ * can't be used.
+ */
+export async function claimSelfie(ctx: MutationCtx, owner: string, selfie: Id<"_storage">): Promise<string | null> {
+  const file = await freshUpload(ctx, selfie)
+  const fresh = file !== null && Date.now() - file._creationTime <= SELFIE_FRESH_MS
+  if (!fresh || !SELFIE_TYPES.includes(file.contentType ?? "") || file.size > SELFIE_BYTES) return "That photo can't be used"
+  // Today's count, UTC, as AI's are (convex/aiBudget.ts).
+  const today = new Date().toISOString().slice(0, 10)
+  const used = await ctx.db
+    .query("aiUse")
+    .withIndex("by_day_owner_kind", (q) => q.eq("day", today).eq("owner", owner).eq("kind", "selfie"))
+    .unique()
+  if ((used?.count ?? 0) >= SELFIES_A_DAY) return `This device can add up to ${SELFIES_A_DAY} selfies a day`
+  if (used) await ctx.db.patch("aiUse", used._id, { count: used.count + 1 })
+  else await ctx.db.insert("aiUse", { day: today, owner, kind: "selfie", count: 1 })
+  await claimUploads(ctx, owner, [selfie])
+  return null
+}
+
+/**
  * A fit selfie on an outfit's day (`selfie` uploaded with
  * items.generateUploadUrl), in place of any there was; null takes it off.
  * Only an image just uploaded (SELFIE_FRESH_MS), of at most SELFIE_BYTES,
@@ -258,19 +283,8 @@ export const setWearSelfie = mutation({
     }
     if (!wear) return await refuse("That outfit wasn't worn that day")
     if (args.selfie) {
-      if (!fresh || !(file.contentType ?? "").startsWith("image/") || file.size > SELFIE_BYTES) {
-        return await refuse("That photo can't be used")
-      }
-      // Today's count, UTC, as AI's are (convex/aiBudget.ts).
-      const today = new Date().toISOString().slice(0, 10)
-      const used = await ctx.db
-        .query("aiUse")
-        .withIndex("by_day_owner_kind", (q) => q.eq("day", today).eq("owner", owner).eq("kind", "selfie"))
-        .unique()
-      if ((used?.count ?? 0) >= SELFIES_A_DAY) return await refuse(`This device can add up to ${SELFIES_A_DAY} selfies a day`)
-      if (used) await ctx.db.patch("aiUse", used._id, { count: used.count + 1 })
-      else await ctx.db.insert("aiUse", { day: today, owner, kind: "selfie", count: 1 })
-      await claimUploads(ctx, owner, [args.selfie])
+      const problem = await claimSelfie(ctx, owner, args.selfie)
+      if (problem) return await refuse(problem)
     }
     if (wear.selfieId && wear.selfieId !== args.selfie) await deleteFiles(ctx, [wear.selfieId])
     await ctx.db.patch("wears", wear._id, { selfieId: args.selfie ?? undefined })

@@ -7,7 +7,8 @@ import Link from "next/link"
 // bar's top edge, in reach of a thumb. It stands in for the header's add
 // button (HeaderActionButton), which wider screens keep, in the same colours:
 // black with a white plus, white with a black one in DARK MODE. `dimmed` on a
-// page with nothing to add from it: there, it's faded and does nothing.
+// page with nothing to add from it: there, it's faded and does nothing. It
+// never moves or changes size, pressed or not: only its shade does.
 export function FloatingAddButton({
   label,
   href,
@@ -21,10 +22,10 @@ export function FloatingAddButton({
 }) {
   // Dimmed with a solid grey, halfway to the page's colour, rather than see-
   // through, so nothing behind it shows.
-  const className = `flex h-[50px] w-[84px] shrink-0 items-center justify-center rounded-[14px] transition-transform duration-150 ${
+  const className = `flex h-[50px] w-[84px] shrink-0 items-center justify-center rounded-[14px] transition-opacity duration-150 ${
     dimmed
       ? "cursor-default bg-[#8c8c8c] text-white dark:bg-[#7a7a7a] dark:text-black"
-      : "bg-black text-white active:scale-[0.97] dark:bg-white dark:text-black"
+      : "bg-black text-white active:opacity-80 dark:bg-white dark:text-black"
   }`
   const plus = (
     // A touch softer than the button's white (black in DARK MODE), as the

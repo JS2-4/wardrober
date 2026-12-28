@@ -8,17 +8,18 @@ import { useEffect, useState } from "react"
  * goes, so previews don't pile up in memory.
  */
 export function useObjectUrl(file: Blob | null): string | null {
-  const [url, setUrl] = useState<string | null>(null)
+  // With the file it's for: the last one's URL is no good for the next.
+  const [made, setMade] = useState<{ file: Blob; url: string } | null>(null)
   useEffect(() => {
     if (!file) return
-    const next = URL.createObjectURL(file)
+    const url = URL.createObjectURL(file)
     // An object URL is a resource outside React, made and let go of in step
     // with the file, which is what an effect is for; the state is only how
     // the render gets it. The lint rule can't tell that apart from deriving
     // state in an effect.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setUrl(next)
-    return () => URL.revokeObjectURL(next)
+    setMade({ file, url })
+    return () => URL.revokeObjectURL(url)
   }, [file])
-  return file ? url : null
+  return file && made?.file === file ? made.url : null
 }

@@ -83,10 +83,10 @@ export function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
 }
 
 /** An outfit's pictures and its pieces, for anyone: nothing in it links into a closet. */
-function OutfitShown({ name, pieces, picture }: { name: string; pieces: OutfitPieces; picture: string | null }) {
+function OutfitShown({ name, pieces, picture, selfieUrl }: { name: string; pieces: OutfitPieces; picture: string | null; selfieUrl?: string | null }) {
   return (
     <div className="flex flex-col items-center gap-5">
-      <Viewer outfit={{ pieces, pictureUrl: picture }} title={name} linked={false} />
+      <Viewer outfit={{ pieces, pictureUrl: picture }} title={name} selfieUrl={selfieUrl} linked={false} />
       <ul className="w-full">
         {pieces.map((piece) => (
           <PieceRow key={piece._id} piece={piece} linked={false} />
@@ -130,7 +130,7 @@ export function PostSheet({
             {new Date(post.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }).toUpperCase()}
           </p>
         </div>
-        {post.kind === "OUTFIT" && <OutfitShown name={title} pieces={post.pieces} picture={post.pictureUrl} />}
+        {post.kind === "OUTFIT" && <OutfitShown name={title} pieces={post.pieces} picture={post.pictureUrl} selfieUrl={post.selfieUrl} />}
 
         {/* Only the closet it's from is told where it is there. */}
         {post.source && (

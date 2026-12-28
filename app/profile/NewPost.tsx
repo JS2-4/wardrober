@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import Link from "next/link"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
@@ -9,13 +9,17 @@ import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { storedSetting } from "@/contexts/storedSetting"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
-import { ChevronLeftIcon } from "@/components/icons"
+import { CameraIcon, ChevronLeftIcon, CloseIcon } from "@/components/icons"
+import { SELFIE_SIDE } from "../outfits/WearCalendar"
+import { smallJpeg, uploadImage } from "../photoPipeline"
+import { useObjectUrl } from "../useObjectUrl"
 import { smallBack, smallFront } from "../smallPhotos"
 import { TilePicture, tileClass } from "./Post"
 import { doneButton, field, fieldName, note, Problem, Setting, useAttempt } from "./parts"
 
 // NEW POST: a piece or an outfit out of the closet, then a caption for it if
-// you like (convex/posts.ts). The demo's pieces aren't offered, nor outfits
+// you like (convex/posts.ts), and for an outfit, a selfie in it to go beside
+// it. The demo's pieces aren't offered, nor outfits
 // with one in: they're not yours to post.
 
 const KINDS = ["OUTFITS", "CLOTHES"] as const
@@ -36,10 +40,13 @@ export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => v
   const outfits = useDeviceQuery(api.outfits.getAllOutfits)
   const posted = useDeviceQuery(api.posts.posted)
   const add = useDeviceMutation(api.posts.add)
+  const generateUploadUrl = useDeviceMutation(api.items.generateUploadUrl)
+  const discardUploads = useDeviceMutation(api.backup.discardUploads)
   const { busy, problem, setProblem, attempt } = useAttempt()
   const [kind, setKind] = useState<Kind>(first)
   const [choice, setChoice] = useState<Choice | null>(null)
   const [caption, setCaption] = useState("")
+  const [selfie, setSelfie] = useState<File | null>(null)
   const [canLike, setCanLike] = useCanLike()
   const [canRate, setCanRate] = useCanRate()
 
@@ -70,6 +77,22 @@ export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => v
           }))
   const loading = items === undefined || outfits === undefined || posted === undefined
 
+  async function post({ of }: Choice) {
+    if (!selfie || !("outfitId" in of)) {
+      await add({ ...of, caption, canLike, canRate })
+      return
+    }
+    // Shrunk here first, which leaves where it was taken behind too.
+    const uploaded = await uploadImage(generateUploadUrl, await smallJpeg(selfie, SELFIE_SIDE))
+    try {
+      await add({ ...of, caption, canLike, canRate, selfie: uploaded })
+    } catch (error) {
+      // Not left behind in storage for nothing.
+      discardUploads({ storageIds: [uploaded] }).catch(() => {})
+      throw error
+    }
+  }
+
   return (
     <Sheet title="NEW POST" onClose={onClose} width="sm:w-[520px]">
       {(close) =>
@@ -77,7 +100,7 @@ export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => v
           <form
             onSubmit={async (event) => {
               event.preventDefault()
-              if (await attempt("post", () => add({ ...choice.of, caption, canLike, canRate }))) close()
+              if (await attempt("post", () => post(choice))) close()
             }}
             className="flex flex-col gap-5 pb-1"
           >
@@ -85,6 +108,7 @@ export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => v
               type="button"
               onClick={() => {
                 setChoice(null)
+                setSelfie(null)
                 setProblem(null)
               }}
               className="-ml-1.5 flex min-h-9 items-center gap-1 self-start text-[10px] tracking-[0.2em] text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white"
@@ -92,10 +116,20 @@ export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => v
               <ChevronLeftIcon className="h-4 w-4" />
               PICK SOMETHING ELSE
             </button>
-            <div className="flex items-center gap-4">
-              <span className={`${tileClass} pointer-events-none !w-28 shrink-0 rounded-lg`}>{choice.picture}</span>
-              <span className="text-[17px] leading-snug">{choice.title}</span>
-            </div>
+            {"outfitId" in choice.of ? (
+              <div className="flex flex-col gap-3">
+                <span className="text-[17px] leading-snug">{choice.title}</span>
+                <div className="grid max-w-[312px] grid-cols-2 gap-3">
+                  <span className={`${tileClass} pointer-events-none rounded-lg`}>{choice.picture}</span>
+                  <SelfieTile selfie={selfie} onPick={setSelfie} disabled={busy !== null} />
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-4">
+                <span className={`${tileClass} pointer-events-none !w-28 shrink-0 rounded-lg`}>{choice.picture}</span>
+                <span className="text-[17px] leading-snug">{choice.title}</span>
+              </div>
+            )}
             <label className="flex flex-col gap-2">
               <span className={fieldName}>CAPTION</span>
               <textarea
@@ -118,7 +152,7 @@ export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => v
             </div>
             <p className={note}>
               SHOWS ITS PHOTOS, NAME AND BRAND{choice.of && "outfitId" in choice.of ? ", ITS PIECES AND TAGS" : ""}. NEVER WHAT IT COST OR
-              HOW OFTEN IT&apos;S WORN.
+              HOW OFTEN IT&apos;S WORN.{selfie ? " WHOEVER CAN SEE YOUR POSTS SEES THE SELFIE TOO." : ""}
             </p>
             <Problem>{problem}</Problem>
             <button type="submit" disabled={busy !== null} className={doneButton}>
@@ -186,5 +220,61 @@ export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => v
         )
       }
     </Sheet>
+  )
+}
+
+/** Beside the outfit: a selfie in it, or the way to take one. The phone offers its camera or its photos. */
+function SelfieTile({ selfie, onPick, disabled }: { selfie: File | null; onPick: (selfie: File | null) => void; disabled: boolean }) {
+  const input = useRef<HTMLInputElement>(null)
+  const preview = useObjectUrl(selfie)
+  return (
+    <div className="relative">
+      {/* Emptied after each pick, so the same photo counts again. */}
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ""
+          if (file) onPick(file)
+        }}
+      />
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => input.current?.click()}
+        aria-label={selfie ? "Change the selfie" : "Add a selfie, if you like"}
+        className={`flex aspect-[4/5] w-full flex-col items-center justify-center gap-2.5 overflow-hidden rounded-lg transition-colors ${
+          preview
+            ? "bg-black/[0.035] dark:bg-white/[0.05]"
+            : "border border-dashed border-black/25 text-black/60 hover:border-black/45 hover:text-black dark:border-white/25 dark:text-white/60 dark:hover:border-white/45 dark:hover:text-white"
+        }`}
+      >
+        {preview ? (
+          <img src={preview} alt="Your selfie" className="h-full w-full object-cover" />
+        ) : (
+          <>
+            <CameraIcon className="h-6 w-6" />
+            <span className="flex flex-col gap-1 text-center">
+              <span className="text-[10px] tracking-[0.18em]">ADD SELFIE</span>
+              <span className="text-[10px] tracking-[0.12em] text-black/45 dark:text-white/45">OPTIONAL</span>
+            </span>
+          </>
+        )}
+      </button>
+      {selfie && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onPick(null)}
+          aria-label="Take the selfie off"
+          className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-black shadow-sm transition-colors hover:bg-white dark:bg-neutral-900/90 dark:text-white dark:hover:bg-neutral-900"
+        >
+          <CloseIcon className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
   )
 }

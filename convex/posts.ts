@@ -4,15 +4,17 @@ import type { Doc, Id } from "./_generated/dataModel"
 import { ConvexError, v } from "convex/values"
 import { tidy } from "./clip"
 import { checkRoom, LIMITS, ownerOf, owns } from "./device"
-import { smallCopyOf } from "./files"
+import { deleteFiles, smallCopyOf } from "./files"
 import { pictureUrlOf, pieceIdsOf, piecesOf } from "./outfits"
 import { CAPTION_LINES, LONGEST_PROFILE } from "./profileRules"
 import { NO_PROFILE, profileOf, seenBy } from "./profiles"
+import { claimSelfie } from "./wears"
 
 // What's on a profile (convex/profiles.ts): pieces and outfits its closet has
 // posted, newest first. A post shows photos, name, brand, type, and an
-// outfit's tags and pieces, plus a caption of its own. Never a price, a wear
-// or how AI rated it. It's of the piece or outfit as it is now: rename it and
+// outfit's tags and pieces, plus a caption of its own and, on an outfit's, a
+// selfie in it if one was taken for the post. Never a price, a wear, a selfie
+// off the calendar or how AI rated it. It's of the piece or outfit as it is now: rename it and
 // the post says so, delete it and it's gone.
 //
 // Whoever can see a post can like it, or give it 1 to 5 stars, or both, as
@@ -20,7 +22,10 @@ import { NO_PROFILE, profileOf, seenBy } from "./profiles"
 // person's, and can't be the closet's own. Everyone who sees the post sees
 // how many like it; the stars, only its closet, as on a shared link.
 
-/** Puts a piece or an outfit on this closet's profile. */
+/**
+ * Puts a piece or an outfit on this closet's profile. `selfie`: one in the
+ * outfit, just uploaded, for everyone who can see the post.
+ */
 export const add = mutation({
   args: {
     device: v.string(),
@@ -29,12 +34,14 @@ export const add = mutation({
     caption: v.string(),
     canLike: v.boolean(),
     canRate: v.boolean(),
+    selfie: v.optional(v.id("_storage")),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
     const owner = ownerOf(args.device)
     if (!(await profileOf(ctx, owner))) throw new ConvexError(NO_PROFILE)
     if ((args.itemId === undefined) === (args.outfitId === undefined)) throw new ConvexError("Pick a piece or an outfit")
+    if (args.selfie && !args.outfitId) throw new ConvexError("Only an outfit's post can have a selfie")
 
     // The demo's pieces are someone else's clothes.
     const demos = "The demo's pieces can't be posted. Add your own"
@@ -59,11 +66,14 @@ export const add = mutation({
 
     if ((await postsOf(ctx, args)).length > 0) throw new ConvexError("That's on your profile already")
     await checkRoom(ctx, "posts", owner)
+    const problem = args.selfie ? await claimSelfie(ctx, owner, args.selfie) : null
+    if (problem) throw new ConvexError(problem)
     await ctx.db.insert("posts", {
       owner,
       itemId: args.itemId,
       outfitId: args.outfitId,
       caption: tidy(args.caption, LONGEST_PROFILE.caption, CAPTION_LINES),
+      selfieId: args.selfie,
       createdAt: Date.now(),
       canLike: args.canLike,
       canRate: args.canRate,
@@ -96,8 +106,9 @@ export async function forgetPosts(ctx: MutationCtx, of: Of): Promise<void> {
   for (const post of await postsOf(ctx, of)) await drop(ctx, post)
 }
 
-/** Deletes a post, and what people made of it. */
+/** Deletes a post, its selfie, and what people made of it. */
 export async function drop(ctx: MutationCtx, post: Doc<"posts">): Promise<void> {
+  await deleteFiles(ctx, [post.selfieId])
   await ctx.db.delete("posts", post._id)
   await forgetReactionsTo(ctx, post)
 }
@@ -303,6 +314,7 @@ export const list = query({
           source: seen.you ? (outfit._id as string) : null,
           name: outfit.name ?? null,
           tags: outfit.tags ?? [],
+          ...(post.selfieId ? { selfieUrl: await ctx.storage.getUrl(post.selfieId) } : {}),
           pictureUrl: await pictureUrlOf(ctx, outfit, pieces),
           pieces: pieces.map(({ frontImageId, ...piece }) => {
             void frontImageId
