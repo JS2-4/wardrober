@@ -8,11 +8,12 @@ import { asUsername, USERNAME } from "@/convex/profileRules"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
-import { Avatar, doneButton, field, fieldName, filledButton, note, Problem, softButton, useAttempt } from "./parts"
+import { Avatar, field, filledButton, note, Problem, softButton, useAttempt } from "./parts"
 
 // The people a profile knows (convex/follows.ts): its followers, who it
-// follows, and who's asked to follow it, each in a sheet; and FIND SOMEONE,
-// by their username. Nobody's suggested to anybody.
+// follows, and who's asked to follow it, each in a sheet. FOLLOWING, on your
+// own, is also where to find someone by their username. Nobody's suggested to
+// anybody.
 
 type Person = { username: string; name: string | null; pictureUrl: string | null }
 
@@ -55,11 +56,14 @@ export function PeopleSheet({ username, list, own, onClose }: { username: string
     <Sheet title={list.toUpperCase()} onClose={onClose}>
       {(close) => (
         <div className="flex min-h-[180px] flex-col">
+          {own && list === "following" && <FindSomeone onGo={close} />}
           {people === undefined ? (
             <LoadingPeople />
           ) : !people || people.length === 0 ? (
             <p className={`${note} py-6 text-center`}>
-              {list === "followers" ? "NO FOLLOWERS YET." : "NOT FOLLOWING ANYONE YET."}
+              {list === "followers" ? "NO FOLLOWERS YET." : own
+                  ? "NOT FOLLOWING ANYONE YET. ASK SOMEONE FOR THEIR USERNAME, OR THEIR PROFILE'S LINK."
+                  : "NOT FOLLOWING ANYONE YET."}
             </p>
           ) : (
             <ul>
@@ -136,40 +140,34 @@ export function RequestsSheet({ onClose }: { onClose: () => void }) {
 }
 
 /** FIND SOMEONE, by their whole username: there's no list of people to look through. */
-export function FindSheet({ onClose }: { onClose: () => void }) {
+function FindSomeone({ onGo }: { onGo: () => void }) {
   const router = useRouter()
   const [typed, setTyped] = useState("")
   const username = asUsername(typed)
   return (
-    <Sheet title="FIND SOMEONE" onClose={onClose}>
-      {(close) => (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (!USERNAME.test(username)) return
-            close()
-            router.push(profileHref(username))
-          }}
-          className="flex flex-col gap-4 pb-1"
-        >
-          <label className="flex flex-col gap-2">
-            <span className={fieldName}>THEIR USERNAME</span>
-            <input
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              autoCapitalize="none"
-              autoCorrect="off"
-              autoComplete="off"
-              spellCheck={false}
-              className={`${field} h-11`}
-            />
-          </label>
-          <p className={note}>ASK THEM FOR IT, OR FOR THEIR PROFILE&apos;S LINK.</p>
-          <button type="submit" disabled={!USERNAME.test(username)} className={doneButton}>
-            GO TO THEIR PROFILE
-          </button>
-        </form>
-      )}
-    </Sheet>
+    <form
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!USERNAME.test(username)) return
+        onGo()
+        router.push(profileHref(username))
+      }}
+      className="flex gap-2 pb-3"
+    >
+      <input
+        value={typed}
+        onChange={(event) => setTyped(event.target.value)}
+        aria-label="Find someone by their username"
+        placeholder="Find a username"
+        autoCapitalize="none"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+        className={`${field} h-11 flex-1`}
+      />
+      <button type="submit" disabled={!USERNAME.test(username)} className={`${filledButton} h-11!`}>
+        GO
+      </button>
+    </form>
   )
 }

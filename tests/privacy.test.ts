@@ -20,6 +20,7 @@ const ACCOUNTED_FOR = {
   wardrobeReviews: "what AI writes about the wardrobe",
   profiles: "profiles",
   posts: "what's posted on one",
+  reactions: "likes and stars given to posts",
   follows: "who follows whom",
   blocks: "who's blocked",
   // Bookkeeping, about files and backups rather than people.

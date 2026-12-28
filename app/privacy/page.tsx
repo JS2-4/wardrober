@@ -100,8 +100,8 @@ export default function PrivacyPage() {
               in the days after.
             </li>
             <li>
-              Your profile, if you make one: its username, name, bio and photo, what you post, who follows you, who you follow, and
-              who you&apos;ve blocked.
+              Your profile, if you make one: its username, name, bio and photo, what you post, who follows you, who you follow,
+              who you&apos;ve blocked, and the likes and stars you give to posts.
             </li>
             {service && (
               <li>
@@ -174,12 +174,18 @@ export default function PrivacyPage() {
         <Section title="WHAT A PROFILE SHOWS">
           <p>You don&apos;t have a profile unless you make one. If you do:</p>
           <List>
-            <li>Anyone can see its username, name, photo and bio, and how many posts, followers and people followed it has.</li>
+            <li>Anyone can see its username, name, photo and bio, and how many followers and people followed it has.</li>
             <li>
               It starts private: only followers you approve can see your posts, who follows you and who you follow. If you make it
               public, anyone can.
             </li>
-            <li>A post shows what a shared link does, with your caption, and never a price.</li>
+            <li>
+              A post shows its photos, name, brand and type, an outfit&apos;s tags and pieces, and your caption. Never a price.
+            </li>
+            <li>
+              If you turn on likes for a post, everyone who can see it sees how many it has. If you turn on star ratings, only you see
+              the average. You aren&apos;t told who gave them.
+            </li>
             <li>
               Only you see your calendar, unless you switch on Show My Calendar. Then your followers see every outfit you wore, and on
               which day, posted or not. Your selfies are never shown to anyone.
@@ -199,7 +205,7 @@ export default function PrivacyPage() {
             {service && (
               <li>Remove Account, in Settings, forgets your {service} account. Your closet stays, on its recovery code.</li>
             )}
-            <li>Delete Profile, in Edit Profile, deletes your profile, its photo, its posts and its followers. Your closet stays.</li>
+            <li>Delete Profile, in Edit Profile, deletes your profile, its photo, its posts, its followers and the likes and stars you gave. Your closet stays.</li>
             <li>Backup, in Settings, saves a copy of your whole closet as a file you can keep.</li>
             <li>To have your whole closet deleted, contact me.</li>
           </List>

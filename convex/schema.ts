@@ -640,14 +640,33 @@ export default defineSchema({
 
   // A piece or an outfit on its closet's profile (convex/posts.ts): one or
   // the other. It's shown as it is now, so it changes and goes with it.
+  // `canLike` and `canRate`: whether people can like it, and give it stars,
+  // picked as it's posted. `likes`, `raters` and `stars` add up `reactions`:
+  // how many like it, how many gave it stars, and how many stars in all.
   posts: defineTable({
     owner: v.string(),
     itemId: v.optional(v.id("items")),
     outfitId: v.optional(v.id("outfits")),
     caption: v.optional(v.string()),
     createdAt: v.number(),
+    canLike: v.optional(v.boolean()),
+    canRate: v.optional(v.boolean()),
+    likes: v.optional(v.number()),
+    raters: v.optional(v.number()),
+    stars: v.optional(v.number()),
   })
     .index("by_owner", ["owner"])
     .index("by_item", ["itemId"])
     .index("by_outfit", ["outfitId"]),
+
+  // What one person makes of a post: a like, 1 to 5 stars, or both. One row
+  // each, gone when there's neither. Not part of a backup.
+  reactions: defineTable({
+    post: v.id("posts"),
+    by: v.id("profiles"),
+    liked: v.optional(v.boolean()),
+    stars: v.optional(v.number()),
+  })
+    .index("by_post", ["post", "by"])
+    .index("by_person", ["by"]),
 })

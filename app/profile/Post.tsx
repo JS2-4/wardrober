@@ -7,8 +7,8 @@ import { api } from "@/convex/_generated/api"
 import { useDeviceMutation } from "@/contexts/device"
 import { FlatLay } from "@/components/FlatLay"
 import { Sheet } from "@/components/Sheet"
-import { LayersIcon } from "@/components/icons"
 import { categoryDisplayName, PieceRow, Viewer } from "../outfits/OutfitParts"
+import { Reactions } from "./Reactions"
 import { note, Problem, quietButton, softButton, useAttempt } from "./parts"
 
 // A post on a profile (convex/posts.ts): its tile in the grid, and opened,
@@ -41,17 +41,36 @@ const frontOf = (post: Extract<Post, { kind: "PIECE" }>) => {
 export const tileClass =
   "group relative block aspect-[4/5] w-full overflow-hidden bg-black/[0.035] transition-colors hover:bg-black/[0.06] dark:bg-white/[0.05] dark:hover:bg-white/[0.09]"
 
+/** Tags, each in a pill. */
+export function TagPills({ tags }: { tags: string[] }) {
+  if (tags.length === 0) return null
+  return (
+    <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
+      {tags.map((tag) => (
+        <li key={tag} className="rounded-full border border-black/20 px-3 py-1 text-[10px] tracking-[0.12em] uppercase dark:border-white/25">
+          {tag}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} aria-label={`Open ${postTitle(post)}`} className={tileClass}>
+    // Plain, for the lines between them (Shared, in ProfileView.tsx).
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={`Open ${postTitle(post)}`}
+      className="relative block aspect-[4/5] w-full overflow-hidden transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
+    >
       {post.kind === "OUTFIT" ? <TilePicture pieces={post.pieces} label="" /> : <TilePicture {...frontOf(post)} label="" />}
-      {post.kind === "OUTFIT" && <LayersIcon className="absolute top-1.5 right-1.5 h-4 w-4 text-black/45 dark:text-white/55" />}
     </button>
   )
 }
 
 /** An outfit's pictures and its pieces, for anyone: nothing in it links into a closet. */
-export function OutfitShown({ name, pieces }: { name: string; pieces: OutfitPieces }) {
+function OutfitShown({ name, pieces }: { name: string; pieces: OutfitPieces }) {
   return (
     <div className="flex flex-col items-center gap-5">
       <Viewer outfit={{ pieces }} title={name} linked={false} />
@@ -64,7 +83,17 @@ export function OutfitShown({ name, pieces }: { name: string; pieces: OutfitPiec
   )
 }
 
-export function PostSheet({ post, onClose }: { post: Post; onClose: () => void }) {
+export function PostSheet({
+  post,
+  canReact,
+  onNeedProfile,
+  onClose,
+}: {
+  post: Post
+  canReact: boolean
+  onNeedProfile: () => void
+  onClose: () => void
+}) {
   const remove = useDeviceMutation(api.posts.remove)
   const { busy, problem, attempt } = useAttempt()
   const [removing, setRemoving] = useState(false)
@@ -78,16 +107,12 @@ export function PostSheet({ post, onClose }: { post: Post; onClose: () => void }
     <Sheet title="POST" onClose={onClose} width="sm:w-[520px]">
       <div className="flex flex-col gap-5 pb-1">
         {post.kind === "PIECE" && <PiecePhotos post={post} />}
-        <div className={`flex flex-col gap-2 ${post.kind === "OUTFIT" ? "order-first" : ""}`}>
+        <div className={`flex flex-col gap-2.5 ${post.kind === "OUTFIT" ? "order-first" : ""}`}>
           <h3 className="text-[22px] leading-tight tracking-wide">{title}</h3>
           <p className="text-[11px] tracking-[0.15em] text-black/55 uppercase dark:text-white/55">{kind}</p>
           {post.caption && <p className="pt-1 text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
-          {post.kind === "OUTFIT" && post.description && (
-            <p className="text-[14px] leading-relaxed text-black/60 dark:text-white/60">{post.description}</p>
-          )}
-          {post.kind === "OUTFIT" && post.tags.length > 0 && (
-            <p className="text-[11px] tracking-[0.12em] text-black/55 uppercase dark:text-white/55">{post.tags.join(" · ")}</p>
-          )}
+          {post.kind === "OUTFIT" && <TagPills tags={post.tags} />}
+          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} />
           <p className={note}>
             {new Date(post.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }).toUpperCase()}
           </p>

@@ -12,6 +12,7 @@ import { SheetGrabber, sheetCardClass, useSheetDrag } from "@/components/BottomS
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { AddIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/icons"
 import { smallJpeg } from "../photoPipeline"
+import type { PieceView } from "./OutfitParts"
 
 // CALENDAR on the outfits page: a month of the days you wore an outfit, each
 // with the outfit laid flat, or, switched to SELFIES, the selfie you took of
@@ -34,7 +35,8 @@ export type CalendarOutfit = {
   pieceCount: number
   lastWornAt?: number
   createdAt: number
-  pieces: FlatLayInput[]
+  tags?: string[]
+  pieces: PieceView[]
 }
 
 // What the days show. Kept in this browser.
@@ -189,13 +191,29 @@ export const LoadingMonth = () => (
   </SkeletonPage>
 )
 
-export function WearCalendar({ outfits }: { outfits: CalendarOutfit[] }) {
+/** A day with something worn, for whoever shows it their own way (`look`). */
+export type DayWorn = { day: string; outfits: (CalendarOutfit & { selfieUrl: string | null })[]; onClose: () => void; onEdit: () => void }
+
+export function WearCalendar({
+  outfits,
+  look,
+}: {
+  outfits: CalendarOutfit[]
+  // In place of the day's sheet, for a day with something on it; `onEdit`
+  // opens the sheet, to change what was worn or its selfies.
+  look?: (worn: DayWorn) => React.ReactNode
+}) {
   const today = dayOf(new Date())
   const [shows, setShows] = useShows()
   const month = useMonth()
   const [openDay, setOpenDay] = useState<string | null>(null)
   // The last day opened, kept while its sheet slides away.
   const [shownDay, setShownDay] = useState<string | null>(null)
+  const [lookingAt, setLookingAt] = useState<string | null>(null)
+  const edit = (day: string) => {
+    setOpenDay(day)
+    setShownDay(day)
+  }
 
   const wears = useDeviceQuery(api.wears.getWears, { from: month.from, to: month.to })
   const byId = new Map(outfits.map((outfit) => [outfit._id as string, outfit]))
@@ -252,13 +270,22 @@ export function WearCalendar({ outfits }: { outfits: CalendarOutfit[] }) {
             selfie: shows === "SELFIES" ? worn.find((wear) => wear.selfieUrl)?.selfieUrl : null,
           }
         }}
-        onDay={(day) => {
-          setOpenDay(day)
-          setShownDay(day)
-        }}
+        onDay={(day) => (look && onThis(day).length > 0 ? setLookingAt(day) : edit(day))}
       />
 
       {wears === undefined && <LoadingMonth />}
+
+      {look &&
+        lookingAt &&
+        look({
+          day: lookingAt,
+          outfits: onThis(lookingAt).map((wear) => ({ ...byId.get(wear.outfitId)!, selfieUrl: wear.selfieUrl })),
+          onClose: () => setLookingAt(null),
+          onEdit: () => {
+            setLookingAt(null)
+            edit(lookingAt)
+          },
+        })}
 
       <DaySheet
         open={openDay !== null}

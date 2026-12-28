@@ -6,18 +6,23 @@ import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { LONGEST_PROFILE } from "@/convex/profileRules"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { storedSetting } from "@/contexts/storedSetting"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { ChevronLeftIcon } from "@/components/icons"
 import { TilePicture, tileClass } from "./Post"
-import { doneButton, field, fieldName, note, Problem, useAttempt } from "./parts"
+import { doneButton, field, fieldName, note, Problem, Setting, useAttempt } from "./parts"
 
 // NEW POST: a piece or an outfit out of the closet, then a caption for it if
 // you like (convex/posts.ts). The demo's pieces aren't offered, nor outfits
 // with one in: they're not yours to post.
 
-const KINDS = ["CLOTHES", "OUTFITS"] as const
-type Kind = (typeof KINDS)[number]
+const KINDS = ["OUTFITS", "CLOTHES"] as const
+export type Kind = (typeof KINDS)[number]
+// What people can do with it, as it was for the last one. Kept in this browser.
+const useCanLike = storedSetting<boolean>("postLikes", true, (stored) => stored !== "false")
+const useCanRate = storedSetting<boolean>("postStars", false, (stored) => stored === "true")
+
 type Choice = {
   of: { itemId: Id<"items"> } | { outfitId: Id<"outfits"> }
   id: string
@@ -25,15 +30,17 @@ type Choice = {
   picture: React.ReactNode
 }
 
-export function NewPostSheet({ onClose }: { onClose: () => void }) {
+export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => void }) {
   const items = useDeviceQuery(api.items.getAllItems)
   const outfits = useDeviceQuery(api.outfits.getAllOutfits)
   const posted = useDeviceQuery(api.posts.posted)
   const add = useDeviceMutation(api.posts.add)
   const { busy, problem, setProblem, attempt } = useAttempt()
-  const [kind, setKind] = useState<Kind>("CLOTHES")
+  const [kind, setKind] = useState<Kind>(first)
   const [choice, setChoice] = useState<Choice | null>(null)
   const [caption, setCaption] = useState("")
+  const [canLike, setCanLike] = useCanLike()
+  const [canRate, setCanRate] = useCanRate()
 
   const examples = new Set((items ?? []).filter((item) => item.example).map((item) => item._id as string))
   const done = new Set<string>(posted ?? [])
@@ -69,7 +76,7 @@ export function NewPostSheet({ onClose }: { onClose: () => void }) {
           <form
             onSubmit={async (event) => {
               event.preventDefault()
-              if (await attempt("post", () => add({ ...choice.of, caption }))) close()
+              if (await attempt("post", () => add({ ...choice.of, caption, canLike, canRate }))) close()
             }}
             className="flex flex-col gap-5 pb-1"
           >
@@ -99,6 +106,15 @@ export function NewPostSheet({ onClose }: { onClose: () => void }) {
                 className={`${field} resize-none py-2.5 leading-relaxed`}
               />
             </label>
+            {/* What people can do with it. */}
+            <div className="flex flex-col gap-5 border-y border-black/10 py-5 dark:border-white/10">
+              <Setting label="LIKES" checked={canLike} onChange={setCanLike}>
+                {canLike ? "PEOPLE CAN LIKE IT, AND SEE HOW MANY DO." : "NOBODY CAN LIKE IT."}
+              </Setting>
+              <Setting label="STAR RATINGS" checked={canRate} onChange={setCanRate}>
+                {canRate ? "PEOPLE CAN GIVE IT 1 TO 5 STARS. ONLY YOU SEE THEM." : "NOBODY CAN RATE IT."}
+              </Setting>
+            </div>
             <p className={note}>
               SHOWS ITS PHOTOS, NAME AND BRAND{choice.of && "outfitId" in choice.of ? ", ITS PIECES AND TAGS" : ""}. NEVER WHAT IT COST OR
               HOW OFTEN IT&apos;S WORN.

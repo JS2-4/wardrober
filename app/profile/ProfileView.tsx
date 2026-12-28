@@ -8,39 +8,49 @@ import { followNext } from "@/contexts/account"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
-import { AddIcon, CalendarIcon, ChevronRightIcon, FindPersonIcon, GridIcon, LockIcon, MoreIcon } from "@/components/icons"
+import { CalendarIcon, ChevronRightIcon, GridIcon, LockIcon, LookbookDrawing, MoreIcon, ShareIcon } from "@/components/icons"
 import { WearCalendar } from "../outfits/WearCalendar"
 import { FollowerCalendar } from "./FollowerCalendar"
-import { NewPostSheet } from "./NewPost"
+import { DayLook } from "./DayLook"
+import { NewPostSheet, type Kind } from "./NewPost"
 import { closePost, openPost, useOpenPost } from "./openPost"
-import { FindSheet, PeopleSheet, RequestsSheet } from "./People"
+import { PeopleSheet, RequestsSheet } from "./People"
 import { PostSheet, PostTile } from "./Post"
 import { ProfileForm } from "./ProfileForm"
 import { ShareProfileSheet } from "./ShareProfile"
-import { Avatar, doneButton, filledButton, note, Problem, softButton, useAttempt } from "./parts"
+import { Avatar, doneButton, note, Problem, softButton, useAttempt } from "./parts"
 
 // A profile (convex/profiles.ts): who it is, what can be done, and under
-// that, two tabs: the grid of what's posted, and the calendar. Your own
-// (app/profile/page.tsx) has EDIT PROFILE and SHARE PROFILE; anyone else's
-// (app/u/[username]/page.tsx) has FOLLOW. What each person can see is the
-// server's to say, and this only shows what it's given.
+// that, two tabs: what's posted, the outfits then the pieces, and the
+// calendar. Your own (app/profile/page.tsx) has EDIT PROFILE; anyone else's
+// (app/u/[username]/page.tsx) has FOLLOW; both have a button to share it.
+// What each person can see is the server's to say, and this only shows what
+// it's given.
 
 type Profile = NonNullable<FunctionReturnType<typeof api.profiles.view>>
-type SheetName = "edit" | "share" | "find" | "requests" | "followers" | "following" | "more" | "unfollow" | "make"
+type SheetName = "edit" | "share" | "requests" | "followers" | "following" | "more" | "unfollow" | "make" | "makeToReact"
 type Tab = "posts" | "calendar"
 
-// Posts shown at first, and how many more each SHOW MORE brings.
+// Posts shown at first of each kind, and how many more SHOW MORE brings.
 const PAGE = 30
+const SECTIONS = [
+  { kind: "OUTFIT", title: "SHARED OUTFITS" },
+  { kind: "PIECE", title: "SHARED PIECES" },
+] as const
+
+// How far in from the sides everything on the page is.
+export const gutter = "px-6 sm:px-8"
 
 export function ProfileView({
   username,
-  posting = false,
+  posting = null,
   onPosting,
 }: {
   username: string
-  // NEW POST, which the bar along the bottom opens too.
-  posting?: boolean
-  onPosting?: (open: boolean) => void
+  // NEW POST, which the bar along the bottom opens too, and what it offers
+  // first.
+  posting?: Kind | null
+  onPosting?: (first: Kind | null) => void
 }) {
   const profile = useDeviceQuery(api.profiles.view, { username })
   const [tab, setTab] = useState<Tab>("posts")
@@ -64,59 +74,59 @@ export function ProfileView({
   const shownTab = calendar ? tab : "posts"
   return (
     <div className="mx-auto w-full max-w-[820px]">
-      <div className="flex flex-col gap-4 px-5 pt-3 sm:px-8 sm:pt-8">
-        <div className="flex items-center gap-6 max-[359px]:gap-4 sm:gap-12">
-          <button
-            type="button"
-            disabled={!own}
-            onClick={() => setSheet("edit")}
-            aria-label={own ? "Change your photo" : undefined}
-            aria-hidden={!own}
-            className="relative shrink-0"
-          >
-            <Avatar username={profile.username} url={profile.pictureUrl} className="h-[84px] w-[84px] text-[32px] sm:h-32 sm:w-32 sm:text-[48px]" />
-            {own && (
-              <span className="absolute right-0 bottom-0 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-black text-white sm:right-1.5 sm:bottom-1.5 dark:border-neutral-950 dark:bg-white dark:text-black">
-                <AddIcon className="h-3.5 w-3.5" />
-              </span>
-            )}
+      <div className={`flex flex-col pt-5 sm:pt-9 ${gutter}`}>
+        <div className="flex items-center gap-5 sm:gap-7">
+          <button type="button" disabled={!own} onClick={() => setSheet("edit")} aria-label="Change your photo" aria-hidden={!own} className="shrink-0">
+            <Avatar username={profile.username} url={profile.pictureUrl} className="h-14 w-14 text-[22px] sm:h-20 sm:w-20 sm:text-[32px]" />
           </button>
-          <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-            <h2 className="truncate text-[15px] sm:text-[18px]">{profile.name ?? profile.username}</h2>
-            <div className="grid grid-cols-3 max-[359px]:flex max-[359px]:justify-between sm:max-w-[380px]">
-              <Count n={profile.posts} one="POST" many="POSTS" />
-              <Count n={profile.followers} one="FOLLOWER" many="FOLLOWERS" onClick={profile.canSee ? () => setSheet("followers") : undefined} />
-              <Count n={profile.following} one="FOLLOWING" many="FOLLOWING" onClick={profile.canSee ? () => setSheet("following") : undefined} />
-            </div>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <h2 className="truncate text-[16px] leading-snug sm:text-[19px]">{profile.name ?? profile.username}</h2>
+            <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-black/55 sm:text-[14px] dark:text-white/60">
+              {profile.isPrivate && <LockIcon className="h-[15px] w-[15px] shrink-0 text-black dark:text-white" />}
+              <span className="truncate">@{profile.username}</span>
+              {profile.isPrivate && <span className="sr-only">(private)</span>}
+            </p>
           </div>
         </div>
-        {(profile.bio || profile.followsYou) && (
-          <div className="flex flex-col items-start gap-2">
-            {profile.bio && <p className="text-[14px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{profile.bio}</p>}
-            {profile.followsYou && (
-              <span className="rounded-full border border-black/15 px-2.5 py-1 text-[9px] tracking-[0.18em] text-black/55 dark:border-white/20 dark:text-white/60">
-                FOLLOWS YOU
-              </span>
-            )}
-          </div>
+        {profile.bio && (
+          <p className="pt-3 text-[13px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] sm:pt-4 sm:text-[14px]">{profile.bio}</p>
         )}
+        <p className="flex flex-wrap items-center gap-x-1.5 pt-2.5 text-[11px] tracking-[0.08em] text-black/55 dark:text-white/60">
+          <Count n={profile.followers} one="FOLLOWER" many="FOLLOWERS" onClick={profile.canSee ? () => setSheet("followers") : undefined} />
+          <span aria-hidden>·</span>
+          <Count n={profile.following} one="FOLLOWING" many="FOLLOWING" onClick={profile.canSee ? () => setSheet("following") : undefined} />
+          {profile.followsYou && (
+            <>
+              <span aria-hidden>·</span>
+              <span className="text-black dark:text-white">FOLLOWS YOU</span>
+            </>
+          )}
+        </p>
         {own ? <OwnButtons onOpen={setSheet} /> : <TheirButtons profile={profile} onOpen={setSheet} />}
       </div>
 
-      <div role="tablist" aria-label="Profile" className={`mt-5 grid border-b border-black/10 sm:mt-8 dark:border-white/10 ${calendar ? "grid-cols-2" : "grid-cols-1"}`}>
-        <TabButton on={shownTab === "posts"} label="Posts" onClick={() => setTab("posts")}>
-          <GridIcon className="h-6 w-6" />
-        </TabButton>
-        {calendar && (
-          <TabButton on={shownTab === "calendar"} label="Calendar" onClick={() => setTab("calendar")}>
-            <CalendarIcon className="h-6 w-6" />
+      <div className={`pt-3 sm:pt-6 ${gutter}`}>
+        <div role="tablist" aria-label="Profile" className={`grid border-b border-black/10 dark:border-white/10 ${calendar ? "grid-cols-2" : "grid-cols-1"}`}>
+          <TabButton on={shownTab === "posts"} label="Posts" onClick={() => setTab("posts")}>
+            <GridIcon className="h-[22px] w-[22px]" />
           </TabButton>
-        )}
+          {calendar && (
+            <TabButton on={shownTab === "calendar"} label="Calendar" onClick={() => setTab("calendar")}>
+              <CalendarIcon className="h-[22px] w-[22px]" />
+            </TabButton>
+          )}
+        </div>
       </div>
 
       {shownTab === "posts" ? (
         profile.canSee ? (
-          <Posts username={profile.username} own={own} onPost={() => onPosting?.(true)} />
+          <Posts
+            username={profile.username}
+            own={own}
+            canReact={profile.canFollow}
+            onNeedProfile={() => setSheet("makeToReact")}
+            onPost={(first) => onPosting?.(first)}
+          />
         ) : (
           <div className="flex flex-col items-center gap-3 px-8 pt-16 text-center">
             <span className="flex h-14 w-14 items-center justify-center rounded-full border border-black/25 dark:border-white/30">
@@ -133,42 +143,38 @@ export function ProfileView({
           </div>
         )
       ) : (
-        <div className="animate-fade-in px-5 pt-5 sm:px-8 sm:pt-8">
+        <div className={`animate-fade-in pt-5 sm:pt-8 ${gutter}`}>
           {own ? <OwnCalendar onEdit={() => setSheet("edit")} /> : <FollowerCalendar username={profile.username} />}
         </div>
       )}
 
-      {posting && <NewPostSheet onClose={() => onPosting?.(false)} />}
+      {posting && <NewPostSheet first={posting} onClose={() => onPosting?.(null)} />}
       {sheet === "edit" && <EditSheet onClose={closeSheet} />}
       {sheet === "share" && (
         <ShareProfileSheet username={profile.username} isPrivate={profile.isPrivate} own={own} onClose={closeSheet} />
       )}
-      {sheet === "find" && <FindSheet onClose={closeSheet} />}
       {sheet === "requests" && <RequestsSheet onClose={closeSheet} />}
       {(sheet === "followers" || sheet === "following") && (
         <PeopleSheet username={profile.username} list={sheet} own={own} onClose={closeSheet} />
       )}
       {sheet === "more" && <MoreSheet profile={profile} onClose={closeSheet} />}
       {sheet === "unfollow" && <UnfollowSheet username={profile.username} isPrivate={profile.isPrivate} onClose={closeSheet} />}
-      {sheet === "make" && <MakeOneSheet username={profile.username} onClose={closeSheet} />}
+      {(sheet === "make" || sheet === "makeToReact") && (
+        <MakeOneSheet username={profile.username} toFollow={sheet === "make"} onClose={closeSheet} />
+      )}
     </div>
   )
 }
 
 function Count({ n, one, many, onClick }: { n: number; one: string; many: string; onClick?: () => void }) {
-  const inside = (
-    <>
-      <span className="text-[17px] leading-none font-medium tabular-nums">{n.toLocaleString()}</span>
-      <span className="text-[9px] tracking-[0.1em] text-black/55 max-[359px]:tracking-[0.02em] sm:text-[10px] sm:tracking-[0.14em] dark:text-white/60">{n === 1 ? one : many}</span>
-    </>
-  )
-  const className = "flex flex-col items-start gap-1.5"
+  const said = `${n.toLocaleString()} ${n === 1 ? one : many}`
   return onClick ? (
-    <button type="button" onClick={onClick} className={`${className} transition-opacity hover:opacity-65`}>
-      {inside}
+    // Taller than it looks, to be easy to tap.
+    <button type="button" onClick={onClick} className="-my-2 py-2 tracking-[0.08em] transition-colors hover:text-black dark:hover:text-white">
+      {said}
     </button>
   ) : (
-    <span className={className}>{inside}</span>
+    <span>{said}</span>
   )
 }
 
@@ -186,33 +192,40 @@ function TabButton({ on, label, onClick, children }: { on: boolean; label: strin
       }`}
     >
       {children}
-      <span aria-hidden className={`absolute inset-x-[22%] -bottom-px h-[1.5px] bg-black transition-opacity dark:bg-white ${on ? "opacity-100" : "opacity-0"}`} />
+      <span aria-hidden className={`absolute inset-x-0 -bottom-px h-[2px] bg-black transition-opacity dark:bg-white ${on ? "opacity-100" : "opacity-0"}`} />
     </button>
   )
 }
 
-const buttonRow = "flex gap-2 sm:max-w-[520px]"
+// The page's one button, and beside it the way to share it.
+const mainButton =
+  "flex h-9 min-w-[132px] items-center justify-center rounded-[10px] border px-5 text-[11px] tracking-[0.14em] whitespace-nowrap transition-colors disabled:opacity-40"
+const outlinedButton = `${mainButton} border-black hover:bg-black hover:text-white dark:border-white dark:hover:bg-white dark:hover:text-black`
+const solidButton = `${mainButton} border-black bg-black text-white hover:opacity-85 dark:border-white dark:bg-white dark:text-black`
+const squareButton =
+  "flex h-9 w-10 items-center justify-center rounded-[10px] bg-black/[0.06] transition-colors hover:bg-black/[0.11] dark:bg-white/[0.12] dark:hover:bg-white/[0.18]"
+
+const ShareButton = ({ onClick }: { onClick: () => void }) => (
+  <button type="button" onClick={onClick} aria-label="Share profile" className={squareButton}>
+    <ShareIcon className="h-[18px] w-[18px]" />
+  </button>
+)
 
 function OwnButtons({ onOpen }: { onOpen: (sheet: SheetName) => void }) {
   const waiting = useDeviceQuery(api.follows.waiting) ?? 0
   return (
     <>
-      <div className={buttonRow}>
-        <button type="button" onClick={() => onOpen("edit")} className={`${softButton} min-w-0 flex-1 !px-2 max-[359px]:tracking-[0.06em]`}>
+      <div className="flex gap-4 pt-4 sm:pt-5">
+        <button type="button" onClick={() => onOpen("edit")} className={outlinedButton}>
           EDIT PROFILE
         </button>
-        <button type="button" onClick={() => onOpen("share")} className={`${softButton} min-w-0 flex-1 !px-2 max-[359px]:tracking-[0.06em]`}>
-          SHARE PROFILE
-        </button>
-        <button type="button" onClick={() => onOpen("find")} aria-label="Find someone" className={`${softButton} w-11 shrink-0 !px-0`}>
-          <FindPersonIcon className="h-[18px] w-[18px]" />
-        </button>
+        <ShareButton onClick={() => onOpen("share")} />
       </div>
       {waiting > 0 && (
         <button
           type="button"
           onClick={() => onOpen("requests")}
-          className="flex min-h-11 items-center justify-between rounded-lg border border-black/15 px-4 text-[11px] tracking-[0.14em] transition-colors hover:border-black/40 sm:max-w-[520px] dark:border-white/20 dark:hover:border-white/45"
+          className="mt-4 flex min-h-11 items-center justify-between rounded-[10px] border border-black/15 px-4 text-[11px] tracking-[0.14em] transition-colors hover:border-black/40 sm:max-w-[520px] dark:border-white/20 dark:hover:border-white/45"
         >
           <span className="flex items-center gap-2.5">
             <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-black dark:bg-white" />
@@ -232,95 +245,176 @@ function TheirButtons({ profile, onOpen }: { profile: Profile; onOpen: (sheet: S
   const { busy, problem, attempt } = useAttempt()
   const { username, relation, youBlocked, canFollow } = profile
   const main = youBlocked
-    ? { label: "UNBLOCK", style: softButton, press: () => attempt("main", () => unblock({ username })) }
+    ? { label: "UNBLOCK", style: outlinedButton, press: () => attempt("main", () => unblock({ username })) }
     : relation === "following"
-      ? { label: "FOLLOWING", style: softButton, press: () => onOpen("unfollow") }
+      ? { label: "FOLLOWING", style: outlinedButton, press: () => onOpen("unfollow") }
       : relation === "asked"
-        ? { label: "REQUESTED", style: softButton, press: () => attempt("main", () => unfollow({ username })) }
+        ? { label: "REQUESTED", style: outlinedButton, press: () => attempt("main", () => unfollow({ username })) }
         : {
             label: profile.followsYou ? "FOLLOW BACK" : "FOLLOW",
-            style: filledButton,
+            style: solidButton,
             // Following takes a profile, so they can see who's asking.
             press: () => (canFollow ? attempt("main", () => follow({ username })) : onOpen("make")),
           }
   return (
     <>
-      <div className={buttonRow}>
+      <div className="flex gap-4 pt-4 sm:pt-5">
         <button
           type="button"
           disabled={busy !== null}
           onClick={() => void main.press()}
           title={relation === "asked" ? "TAP TO TAKE IT BACK" : undefined}
-          className={`${main.style} min-w-0 flex-1 !px-2 max-[359px]:tracking-[0.06em]`}
+          className={main.style}
         >
           {main.label}
         </button>
-        <button type="button" onClick={() => onOpen("share")} className={`${softButton} min-w-0 flex-1 !px-2 max-[359px]:tracking-[0.06em]`}>
-          SHARE PROFILE
-        </button>
-        {canFollow && (
-          <button type="button" onClick={() => onOpen("more")} aria-label="More" className={`${softButton} w-11 shrink-0 !px-0`}>
-            <MoreIcon className="h-5 w-5" />
-          </button>
-        )}
+        <span className="flex gap-2.5">
+          <ShareButton onClick={() => onOpen("share")} />
+          {canFollow && (
+            <button type="button" onClick={() => onOpen("more")} aria-label="More" className={squareButton}>
+              <MoreIcon className="h-5 w-5" />
+            </button>
+          )}
+        </span>
       </div>
       <Problem>{problem}</Problem>
     </>
   )
 }
 
-function Posts({ username, own, onPost }: { username: string; own: boolean; onPost: () => void }) {
-  const [limit, setLimit] = useState(PAGE)
-  const fresh = useDeviceQuery(api.posts.list, { username, limit })
-  // What was showing stays while SHOW MORE is on its way.
-  const [last, setLast] = useState(fresh)
-  if (fresh !== undefined && fresh !== last) setLast(fresh)
-  const shown = fresh ?? last
-  const openId = useOpenPost()
+type PostsProps = {
+  username: string
+  own: boolean
+  canReact: boolean
+  onNeedProfile: () => void
+}
 
-  if (shown === undefined) {
+function Posts({ onPost, ...props }: PostsProps & { onPost: (first: Kind) => void }) {
+  const { username, own } = props
+  const outfits = useDeviceQuery(api.posts.list, { username, kind: "OUTFIT", limit: PAGE })
+  const pieces = useDeviceQuery(api.posts.list, { username, kind: "PIECE", limit: PAGE })
+
+  if (outfits === undefined || pieces === undefined) {
     return (
-      <SkeletonPage label="Loading posts" className="grid grid-cols-3 gap-0.5 pt-0.5">
-        {Array.from({ length: 6 }, (_, i) => (
-          <Skeleton key={i} className="aspect-[4/5]" />
-        ))}
+      <SkeletonPage label="Loading posts" className={`flex flex-col gap-5 pt-5 ${gutter}`}>
+        <Skeleton className="h-3 w-32 rounded-full" />
+        <div className="grid grid-cols-3 gap-px">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="aspect-[4/5]" />
+          ))}
+        </div>
       </SkeletonPage>
     )
   }
-  if (!shown || shown.posts.length === 0) {
+  if (!outfits?.total && !pieces?.total) {
     return (
-      <div className="flex flex-col items-center gap-5 px-8 pt-16 text-center">
-        <p className="text-xs tracking-[0.2em]">NO POSTS YET</p>
-        {own && (
-          <>
-            <p className={note}>POST A PIECE OR AN OUTFIT FROM YOUR CLOSET, AND IT SHOWS HERE.</p>
-            <button type="button" onClick={onPost} className={`${filledButton} px-6`}>
-              NEW POST
-            </button>
-          </>
-        )}
+      <div className={`pt-5 ${gutter}`}>
+        <SectionTitle title="SHARED OUTFITS" count={0} />
+        <div className="flex flex-col items-center pt-9 text-center sm:pt-16">
+          <LookbookDrawing className="h-[100px] w-[97px] text-black/75 dark:text-white/75" />
+          {own ? (
+            <>
+              <h3 className="pt-5 text-[14px] tracking-[0.13em]">YOUR LOOKBOOK STARTS HERE</h3>
+              <p className="pt-3 text-[13px] text-black/60 dark:text-white/60">Choose an outfit from your wardrobe to share.</p>
+              <button
+                type="button"
+                onClick={() => onPost("OUTFITS")}
+                className="mt-6 flex h-10 items-center justify-center rounded-xl bg-black px-6 text-[11px] tracking-[0.15em] text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-black"
+              >
+                CHOOSE AN OUTFIT
+              </button>
+              <button
+                type="button"
+                onClick={() => onPost("CLOTHES")}
+                className="mt-2 py-3 text-[13px] text-black/60 underline underline-offset-4 transition-colors hover:text-black dark:text-white/60 dark:hover:text-white"
+              >
+                Or share a single piece
+              </button>
+            </>
+          ) : (
+            <h3 className="pt-6 text-[14px] tracking-[0.13em]">NOTHING SHARED YET</h3>
+          )}
+        </div>
       </div>
     )
   }
-  const open = shown.posts.find((post) => post._id === openId)
   return (
-    <>
-      <ul className="animate-fade-in grid grid-cols-3 gap-0.5 pt-0.5">
-        {shown.posts.map((post) => (
-          <li key={post._id}>
+    <div className="animate-fade-in flex flex-col gap-9">
+      {SECTIONS.map(({ kind, title }) => {
+        const first = kind === "OUTFIT" ? outfits : pieces
+        return first && first.total > 0 ? <Shared key={kind} kind={kind} title={title} first={first} {...props} /> : null
+      })}
+    </div>
+  )
+}
+
+function SectionTitle({ title, count }: { title: string; count: number }) {
+  return (
+    <div className="flex items-baseline justify-between text-[12px]">
+      <h3 className="tracking-[0.14em]">{title}</h3>
+      <span className="text-black/60 tabular-nums dark:text-white/60">{count}</span>
+    </div>
+  )
+}
+
+type Listed = NonNullable<FunctionReturnType<typeof api.posts.list>>
+
+/** SHARED OUTFITS or SHARED PIECES: how many, and a grid of them, a soft line between each. */
+function Shared({
+  username,
+  kind,
+  title,
+  first,
+  canReact,
+  onNeedProfile,
+}: PostsProps & { kind: "OUTFIT" | "PIECE"; title: string; first: Listed }) {
+  const [limit, setLimit] = useState(PAGE)
+  const more = useDeviceQuery(api.posts.list, limit > PAGE ? { username, kind, limit } : "skip")
+  // What was showing stays while SHOW MORE is on its way.
+  const [last, setLast] = useState<Listed>(first)
+  const fresh = limit > PAGE ? more : first
+  if (fresh && fresh !== last) setLast(fresh)
+  const { posts, total } = fresh ?? last
+  const openId = useOpenPost()
+  const open = posts.find((post) => post._id === openId)
+  const lastRow = posts.length - (posts.length % 3 || 3)
+  const line = "border-black/[0.09] dark:border-white/[0.13]"
+
+  return (
+    <section aria-label={title} className="flex flex-col gap-3 pt-5 not-first:pt-0">
+      <div className={gutter}>
+        <SectionTitle title={title} count={total} />
+      </div>
+      <ul className={`mx-6 grid grid-cols-3 border-y sm:mx-8 ${line}`}>
+        {posts.map((post, i) => (
+          <li
+            key={post._id}
+            className={`${line} ${i % 3 < 2 ? "border-r" : ""} ${i < lastRow ? "border-b" : ""}`}
+          >
             <PostTile post={post} onOpen={() => openPost(post._id)} />
           </li>
         ))}
       </ul>
-      {shown.more && (
-        <div className="flex justify-center pt-6">
-          <button type="button" disabled={fresh === undefined} onClick={() => setLimit(limit + PAGE)} className={softButton}>
-            {fresh === undefined ? "LOADING…" : "SHOW MORE"}
+      {posts.length < total && (
+        <div className="flex justify-center pt-3">
+          <button type="button" disabled={!fresh} onClick={() => setLimit(limit + PAGE)} className={softButton}>
+            {fresh ? "SHOW MORE" : "LOADING…"}
           </button>
         </div>
       )}
-      {open && <PostSheet key={open._id} post={open} onClose={closePost} />}
-    </>
+      {open && (
+        <PostSheet
+          key={open._id}
+          post={open}
+          canReact={canReact}
+          onNeedProfile={() => {
+            closePost()
+            onNeedProfile()
+          }}
+          onClose={closePost}
+        />
+      )}
+    </section>
   )
 }
 
@@ -338,7 +432,7 @@ function OwnCalendar({ onEdit }: { onEdit: () => void }) {
   }
   return (
     <div className="flex flex-col gap-6">
-      <WearCalendar outfits={outfits} />
+      <WearCalendar outfits={outfits} look={(worn) => <DayLook {...worn} />} />
       <p className={`${note} text-center`}>
         {mine.showCalendar ? "YOUR FOLLOWERS SEE THE OUTFITS, NEVER THE SELFIES." : "ONLY YOU SEE THIS."}{" "}
         <button type="button" onClick={onEdit} className="tracking-widest underline underline-offset-4">
@@ -439,13 +533,18 @@ function MoreSheet({ profile, onClose }: { profile: Profile; onClose: () => void
   )
 }
 
-/** FOLLOW, without a profile to follow with. */
-function MakeOneSheet({ username, onClose }: { username: string; onClose: () => void }) {
+/** FOLLOW, a like or stars, without a profile to do it with. */
+function MakeOneSheet({ username, toFollow, onClose }: { username: string; toFollow: boolean; onClose: () => void }) {
   const router = useRouter()
   return (
     <Sheet title="MAKE A PROFILE FIRST" onClose={onClose}>
       <div className="flex flex-col gap-4 pb-1">
-        <p className={note}>FOLLOWING TAKES A PROFILE OF YOUR OWN, SO @{username.toUpperCase()} CAN SEE WHO&apos;S ASKING. YOU&apos;LL COME BACK HERE AFTER.</p>
+        <p className={note}>
+          {toFollow
+            ? `FOLLOWING TAKES A PROFILE OF YOUR OWN, SO @${username.toUpperCase()} CAN SEE WHO'S ASKING.`
+            : "LIKES AND STARS TAKE A PROFILE OF YOUR OWN, SO EACH ONE IS A REAL PERSON'S."}{" "}
+          YOU&apos;LL COME BACK HERE AFTER.
+        </p>
         <button
           type="button"
           onClick={() => {
@@ -463,15 +562,16 @@ function MakeOneSheet({ username, onClose }: { username: string; onClose: () => 
 
 export function LoadingProfile() {
   return (
-    <SkeletonPage label="Loading the profile" className="mx-auto flex w-full max-w-[820px] flex-col gap-4 px-5 pt-3 sm:px-8 sm:pt-8">
-      <div className="flex items-center gap-6 sm:gap-12">
-        <Skeleton className="h-[84px] w-[84px] shrink-0 rounded-full sm:h-32 sm:w-32" />
-        <div className="flex flex-1 flex-col gap-4">
-          <Skeleton className="h-3 w-28 rounded-full" />
-          <Skeleton className="h-6 w-full max-w-[300px] rounded-md" />
+    <SkeletonPage label="Loading the profile" className={`mx-auto flex w-full max-w-[820px] flex-col gap-4 pt-6 sm:pt-9 ${gutter}`}>
+      <div className="flex items-center gap-5 sm:gap-7">
+        <Skeleton className="h-14 w-14 shrink-0 rounded-full sm:h-20 sm:w-20" />
+        <div className="flex flex-1 flex-col gap-3">
+          <Skeleton className="h-3 w-24 rounded-full" />
+          <Skeleton className="h-2.5 w-28 rounded-full" />
         </div>
       </div>
-      <Skeleton className="h-10 w-full rounded-lg sm:max-w-[520px]" />
+      <Skeleton className="h-2.5 w-44 rounded-full" />
+      <Skeleton className="h-9 w-[132px] rounded-[10px]" />
     </SkeletonPage>
   )
 }

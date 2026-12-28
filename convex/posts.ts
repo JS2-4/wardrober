@@ -1,4 +1,5 @@
-import { mutation, query, type MutationCtx } from "./_generated/server"
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
+import { internal } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
 import { ConvexError, v } from "convex/values"
 import { tidy } from "./clip"
@@ -8,11 +9,15 @@ import { CAPTION_LINES, LONGEST_PROFILE } from "./profileRules"
 import { NO_PROFILE, profileOf, seenBy } from "./profiles"
 
 // What's on a profile (convex/profiles.ts): pieces and outfits its closet has
-// posted, newest first. A post shows what a shared piece or outfit's page
-// does (convex/pieceShare.ts, convex/outfits.ts sharedOutfit): photos, name,
-// brand, type, and an outfit's description, tags and pieces, plus a caption
-// of its own. Never a price, a wear or a rating. It's of the piece or outfit
-// as it is now: rename it and the post says so, delete it and it's gone.
+// posted, newest first. A post shows photos, name, brand, type, and an
+// outfit's tags and pieces, plus a caption of its own. Never a price, a wear
+// or how AI rated it. It's of the piece or outfit as it is now: rename it and
+// the post says so, delete it and it's gone.
+//
+// Whoever can see a post can like it, or give it 1 to 5 stars, or both, as
+// its closet chose when posting it. That takes a profile, so each is one
+// person's, and can't be the closet's own. Everyone who sees the post sees
+// how many like it; the stars, only its closet, as on a shared link.
 
 /** Puts a piece or an outfit on this closet's profile. */
 export const add = mutation({
@@ -21,6 +26,8 @@ export const add = mutation({
     itemId: v.optional(v.id("items")),
     outfitId: v.optional(v.id("outfits")),
     caption: v.string(),
+    canLike: v.boolean(),
+    canRate: v.boolean(),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -57,6 +64,8 @@ export const add = mutation({
       outfitId: args.outfitId,
       caption: tidy(args.caption, LONGEST_PROFILE.caption, CAPTION_LINES),
       createdAt: Date.now(),
+      canLike: args.canLike,
+      canRate: args.canRate,
     })
     return null
   },
@@ -68,7 +77,7 @@ export const remove = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const post = await ctx.db.get("posts", args.id)
-    if (owns(post, ownerOf(args.device))) await ctx.db.delete("posts", post._id)
+    if (owns(post, ownerOf(args.device))) await drop(ctx, post)
     return null
   },
 })
@@ -83,8 +92,126 @@ async function postsOf(ctx: MutationCtx, { itemId, outfitId }: Of): Promise<Doc<
 
 /** A piece's post, or an outfit's, goes with it. */
 export async function forgetPosts(ctx: MutationCtx, of: Of): Promise<void> {
-  for (const post of await postsOf(ctx, of)) await ctx.db.delete("posts", post._id)
+  for (const post of await postsOf(ctx, of)) await drop(ctx, post)
 }
+
+/** Deletes a post, and what people made of it. */
+export async function drop(ctx: MutationCtx, post: Doc<"posts">): Promise<void> {
+  await ctx.db.delete("posts", post._id)
+  await forgetReactionsTo(ctx, post)
+}
+
+// Reactions that are going are swept up a batch at a time, on their own:
+// there can be more of them than one call can delete.
+const SWEEP = 200
+
+/** For a post that's going. Its counts say if there's anything to sweep. */
+export async function forgetReactionsTo(ctx: MutationCtx, post: Doc<"posts">): Promise<void> {
+  if (post.likes || post.raters) await ctx.scheduler.runAfter(0, internal.posts.sweepPost, { post: post._id })
+}
+
+export const sweepPost = internalMutation({
+  args: { post: v.id("posts") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const rows = await ctx.db
+      .query("reactions")
+      .withIndex("by_post", (q) => q.eq("post", args.post))
+      .take(SWEEP)
+    for (const row of rows) await ctx.db.delete("reactions", row._id)
+    if (rows.length === SWEEP) await ctx.scheduler.runAfter(0, internal.posts.sweepPost, args)
+    return null
+  },
+})
+
+/** For a profile that's going: what they made of everyone's posts. */
+export const sweepPerson = internalMutation({
+  args: { by: v.id("profiles") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const rows = await ctx.db
+      .query("reactions")
+      .withIndex("by_person", (q) => q.eq("by", args.by))
+      .take(SWEEP)
+    for (const row of rows) await change(ctx, row, row.post, args.by, { liked: false, stars: null })
+    if (rows.length === SWEEP) await ctx.scheduler.runAfter(0, internal.posts.sweepPerson, args)
+    return null
+  },
+})
+
+/**
+ * What someone makes of a post from now on. The only thing that changes a
+ * reaction on a post that's staying, so the post's counts always go by them.
+ */
+async function change(
+  ctx: MutationCtx,
+  row: Doc<"reactions"> | null,
+  postId: Id<"posts">,
+  by: Id<"profiles">,
+  to: { liked?: boolean; stars?: number | null }
+): Promise<void> {
+  const was = { liked: row?.liked === true, stars: row?.stars ?? null }
+  const now = { liked: to.liked ?? was.liked, stars: to.stars === undefined ? was.stars : to.stars }
+  if (now.liked === was.liked && now.stars === was.stars) return
+  const fields = { liked: now.liked || undefined, stars: now.stars ?? undefined }
+  if (!now.liked && now.stars === null) await ctx.db.delete("reactions", row!._id)
+  else if (row) await ctx.db.patch("reactions", row._id, fields)
+  else await ctx.db.insert("reactions", { post: postId, by, ...fields })
+
+  const post = await ctx.db.get("posts", postId)
+  if (!post) return
+  const plus = (count: number | undefined, by: number) => Math.max(0, (count ?? 0) + by)
+  await ctx.db.patch("posts", postId, {
+    likes: plus(post.likes, Number(now.liked) - Number(was.liked)),
+    raters: plus(post.raters, Number(now.stars !== null) - Number(was.stars !== null)),
+    stars: plus(post.stars, (now.stars ?? 0) - (was.stars ?? 0)),
+  })
+}
+
+const reactionOf = (ctx: QueryCtx | MutationCtx, post: Id<"posts">, by: Id<"profiles">) =>
+  ctx.db
+    .query("reactions")
+    .withIndex("by_post", (q) => q.eq("post", post).eq("by", by))
+    .first()
+
+/** A post, for someone about to react to it: only one they can see, and not their own. */
+async function toReactTo(ctx: MutationCtx, device: string, id: Id<"posts">) {
+  const me = await profileOf(ctx, ownerOf(device))
+  if (!me) throw new ConvexError(NO_PROFILE)
+  const post = await ctx.db.get("posts", id)
+  const theirs = post && (await profileOf(ctx, post.owner))
+  const seen = theirs && (await seenBy(ctx, device, theirs.username))
+  if (!post || !seen?.canSee) throw new ConvexError("That post isn't here any more")
+  if (seen.you) throw new ConvexError("This one's yours")
+  return { me, post }
+}
+
+/** The heart: on, or off again. */
+export const like = mutation({
+  args: { device: v.string(), id: v.id("posts"), liked: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { me, post } = await toReactTo(ctx, args.device, args.id)
+    if (!post.canLike) throw new ConvexError("Likes are off for this post")
+    await change(ctx, await reactionOf(ctx, post._id, me._id), post._id, me._id, { liked: args.liked })
+    return null
+  },
+})
+
+/** Stars, 1 to 5; again to change them, or null to take them back. */
+export const rate = mutation({
+  args: { device: v.string(), id: v.id("posts"), stars: v.union(v.number(), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    if (args.stars !== null && (!Number.isInteger(args.stars) || args.stars < 1 || args.stars > 5)) {
+      throw new ConvexError("Give it 1 to 5 stars")
+    }
+    const { me, post } = await toReactTo(ctx, args.device, args.id)
+    if (!post.canRate) throw new ConvexError("Star ratings are off for this post")
+    await change(ctx, await reactionOf(ctx, post._id, me._id), post._id, me._id, { stars: args.stars })
+    return null
+  },
+})
 
 /** What this closet's posted already, for NEW POST. */
 export const posted = query({
@@ -101,25 +228,48 @@ export const posted = query({
 })
 
 /**
- * The newest `limit` posts on someone's profile, and whether there are more.
- * null for someone who can't see them.
+ * The newest `limit` outfits, or pieces, on someone's profile, and how many
+ * there are in all. null for someone who can't see them.
  */
 export const list = query({
-  args: { device: v.string(), username: v.string(), limit: v.number() },
+  args: {
+    device: v.string(),
+    username: v.string(),
+    kind: v.union(v.literal("OUTFIT"), v.literal("PIECE")),
+    limit: v.number(),
+  },
   handler: async (ctx, args) => {
     const seen = await seenBy(ctx, args.device, args.username)
     if (!seen?.canSee) return null
     const owner = seen.profile.owner
     const limit = Math.min(LIMITS.posts, Math.max(1, Math.floor(args.limit) || 1))
-    const rows = await ctx.db
-      .query("posts")
-      .withIndex("by_owner", (q) => q.eq("owner", owner))
-      .order("desc")
-      .take(limit + 1)
+    const rows = (
+      await ctx.db
+        .query("posts")
+        .withIndex("by_owner", (q) => q.eq("owner", owner))
+        .order("desc")
+        .collect()
+    ).filter((post) => (post.itemId ? "PIECE" : "OUTFIT") === args.kind)
 
     const posts = []
     for (const post of rows.slice(0, limit)) {
-      const about = { _id: post._id, caption: post.caption ?? null, createdAt: post.createdAt }
+      const reactable = post.canLike || post.canRate
+      const given = reactable && seen.viewer && !seen.you ? await reactionOf(ctx, post._id, seen.viewer._id) : null
+      const about = {
+        _id: post._id,
+        caption: post.caption ?? null,
+        createdAt: post.createdAt,
+        // null when it can't be liked, or given stars.
+        likes: post.canLike ? { count: post.likes ?? 0, yours: given?.liked === true } : null,
+        stars: post.canRate
+          ? {
+              yours: given?.stars ?? null,
+              // Its own closet's to see.
+              raters: seen.you ? (post.raters ?? 0) : null,
+              average: seen.you && post.raters ? (post.stars ?? 0) / post.raters : null,
+            }
+          : null,
+      }
       if (post.itemId) {
         const item = await ctx.db.get("items", post.itemId)
         if (!owns(item, owner)) continue
@@ -146,7 +296,6 @@ export const list = query({
           kind: "OUTFIT" as const,
           source: seen.you ? (outfit._id as string) : null,
           name: outfit.name ?? null,
-          description: outfit.description ?? null,
           tags: outfit.tags ?? [],
           pieces: (await piecesOf(ctx, owner, outfit)).map(({ frontImageId, ...piece }) => {
             void frontImageId
@@ -155,6 +304,6 @@ export const list = query({
         })
       }
     }
-    return { posts, more: rows.length > limit }
+    return { posts, total: rows.length }
   },
 })

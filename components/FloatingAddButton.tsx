@@ -21,7 +21,7 @@ export function FloatingAddButton({
 }) {
   // Dimmed with a solid grey, halfway to the page's colour, rather than see-
   // through, so nothing behind it shows.
-  const className = `flex h-[54px] w-[84px] shrink-0 items-center justify-center rounded-[14px] transition-transform duration-150 ${
+  const className = `flex h-[50px] w-[84px] shrink-0 items-center justify-center rounded-[14px] transition-transform duration-150 ${
     dimmed
       ? "cursor-default bg-[#8c8c8c] text-white dark:bg-[#7a7a7a] dark:text-black"
       : "bg-black text-white active:scale-[0.97] dark:bg-white dark:text-black"

@@ -8,6 +8,7 @@ import { claimUploads, deleteManyFiles, freshUpload } from "./files"
 import { clipDeep, tidy } from "./clip"
 import { CAPTION_LINES, LONGEST_PROFILE } from "./profileRules"
 import { forgetVisitorRatings } from "./outfits"
+import { forgetReactionsTo } from "./posts"
 
 // BACKUP in SETTINGS, modelled on the finance app's: EXPORT saves the whole
 // closet into one file on your device, IMPORT puts a backup's contents back
@@ -34,7 +35,8 @@ import { forgetVisitorRatings } from "./outfits"
 // is (convex/files.ts), which a restore's own uploads get afresh, or who can
 // sign in to it (convex/accounts.ts). Nor a profile, who follows it and who
 // it's blocked (convex/profiles.ts), which stay as they are; what's posted on
-// it is, since a restore makes every piece and outfit anew.
+// it is, since a restore makes every piece and outfit anew, but not the likes
+// and stars people gave it, which were for the one that goes.
 const NOT_BACKED_UP = new Set([
   "backupStatus",
   "unlockedDevices",
@@ -48,6 +50,7 @@ const NOT_BACKED_UP = new Set([
   "profiles",
   "follows",
   "blocks",
+  "reactions",
 ])
 
 // One device's documents in a table. Every backed-up table has a by_owner
@@ -451,6 +454,7 @@ export const restoreBackup = mutation({
       for (const doc of current) {
         filesIn(table, doc, oldFiles)
         await ctx.db.delete(table, doc._id)
+        if (table === "posts") await forgetReactionsTo(ctx, doc as unknown as Doc<"posts">)
         // The restored copy is a new outfit, with no link or stars yet.
         if (table === "outfits") await forgetVisitorRatings(ctx, doc._id as string as Id<"outfits">)
       }
@@ -508,6 +512,10 @@ export const restoreBackup = mutation({
             continue
           }
           if (post.caption) post.caption = tidy(post.caption, LONGEST_PROFILE.caption, CAPTION_LINES)
+          // Nobody's liked this one yet, whatever the file says.
+          delete post.likes
+          delete post.raters
+          delete post.stars
         }
         const id = await ctx.db.insert(table, { ...(value as object), owner } as never)
         ids.set(doc._id, id)

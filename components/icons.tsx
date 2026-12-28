@@ -184,14 +184,6 @@ export const PersonIcon = (p: IconProps) => (
   </Svg>
 )
 
-export const FindPersonIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <circle cx="10" cy="8" r="3.75" />
-    <path d="M3 20c.7-3.7 3.5-5.5 7-5.5 1.2 0 2.3.2 3.3.6" />
-    <path d="M18 14.5v6M15 17.5h6" />
-  </Svg>
-)
-
 export const LockIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="5" y="10.5" width="14" height="10" rx="2" />
@@ -199,16 +191,17 @@ export const LockIcon = (p: IconProps) => (
   </Svg>
 )
 
-export const MenuIcon = (p: IconProps) => (
+// SETTINGS, at the top of PROFILE.
+export const GearIcon = (p: IconProps) => (
   <Svg {...p}>
-    <path d="M4 7h16M4 12h16M4 17h16" />
+    <circle cx="12" cy="12" r="3" />
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
   </Svg>
 )
 
 export const GridIcon = (p: IconProps) => (
   <Svg {...p}>
-    <rect x="4" y="4" width="16" height="16" rx="1.5" />
-    <path d="M9.33 4v16M14.67 4v16M4 9.33h16M4 14.67h16" />
+    <path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z" />
   </Svg>
 )
 
@@ -219,16 +212,26 @@ export const CalendarIcon = (p: IconProps) => (
   </Svg>
 )
 
-// An outfit among a profile's posts: layers, as OUTFITS has.
-export const LayersIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M12 4 3 8.5l9 4.5 9-4.5z" />
-    <path d="m3 13 9 4.5 9-4.5" />
-  </Svg>
-)
-
 export const MoreIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth="2.5" />
   </Svg>
+)
+
+// A tee and trousers on hangers, for a profile with nothing on it yet.
+export const LookbookDrawing = ({ className }: IconProps) => (
+  <svg viewBox="0 0 120 124" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+    {/* The trousers, behind. */}
+    <path d="M91 22.5V20.8c2.7-.6 4.2-2.3 4.2-4.6a4.3 4.3 0 0 0-8.6-.3" />
+    <path d="M91 22.5 71.5 33.5h40z" />
+    <path className="fill-white dark:fill-neutral-950" d="M71 34h41l5 87H97.5L91.8 71 86 121H66.5z" />
+    <path d="M70.7 40.5h41.7M77 34v6.5M106 34v6.5M91.5 40.5v14.5" />
+    <path className="opacity-45" d="M72.5 41c-.2 6-2 10-4 12M110.5 41c.2 6 2 10 4 12M66.8 117.5h19.5M97.2 117.5h19.5" />
+    {/* The tee, in front. */}
+    <path d="M44 14V12.3c2.7-.6 4.2-2.3 4.2-4.6a4.3 4.3 0 0 0-8.6-.3" />
+    <path d="M44 14 31 21.5M44 14l13 7.5" />
+    <path className="fill-white dark:fill-neutral-950" d="M31 21.5 16.5 28 4 49.5l12.5 8 6-8.5V91c14.5 1.5 28.5 1.5 43 0V49l6 8.5 12.5-8L71.5 28 57 21.5c-3 9.5-23 9.5-26 0z" />
+    <path d="M28.8 22.5c3.7 12.5 26.7 12.5 30.4 0" />
+    <path className="opacity-45" d="m6.3 46.2 11.8 7.6M81.7 46.2l-11.8 7.6M22.5 87.5c14.5 1.5 28.5 1.5 43 0M22.5 49c.3-4 .8-7 1.7-9.5M65.5 49c-.3-4-.8-7-1.7-9.5" />
+  </svg>
 )

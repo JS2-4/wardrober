@@ -94,7 +94,7 @@ export function Tips({ page }: { page: TipsPage }) {
       className={`animate-fade-in-up fixed right-4 z-40 flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-4 rounded-2xl border border-black/10 bg-white p-5 shadow-lg dark:border-white/10 dark:bg-neutral-900 ${
         // Over the bar along the bottom on a phone (components/PhoneNav.tsx),
         // on the pages that have it, rather than on top of it.
-        ABOVE_PHONE_NAV.includes(page) ? "bottom-[calc(env(safe-area-inset-bottom,0px)+6.25rem)] sm:bottom-4" : "bottom-4"
+        ABOVE_PHONE_NAV.includes(page) ? "bottom-[calc(86px+max(4px,calc(env(safe-area-inset-bottom,0px)-26px)))] sm:bottom-4" : "bottom-4"
       }`}
       style={{ animationDelay: "600ms" }}
     >

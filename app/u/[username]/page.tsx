@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { api } from "@/convex/_generated/api"
 import { useDeviceQuery } from "@/contexts/device"
-import { ChevronLeftIcon, LockIcon } from "@/components/icons"
+import { ChevronLeftIcon } from "@/components/icons"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { ProfileView } from "../../profile/ProfileView"
 
@@ -27,7 +27,7 @@ export default function SomeonesProfilePage() {
 
   return (
     <main className="flex h-dvh flex-col bg-white text-black dark:bg-neutral-950 dark:text-white">
-      <header className="grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-5 sm:h-[72px] sm:px-8">
+      <header className="mx-6 grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-black/10 sm:mx-8 sm:h-[72px] dark:border-white/10">
         <div className="flex items-center">
           {member === false || profile === null ? (
             <Link href="/" className="text-[10px] tracking-[0.2em] sm:text-xs sm:tracking-[0.3em]">
@@ -45,11 +45,7 @@ export default function SomeonesProfilePage() {
             </button>
           )}
         </div>
-        <h1 className="flex min-w-0 items-center justify-center gap-1.5">
-          {profile?.isPrivate && <LockIcon className="h-4 w-4 shrink-0" />}
-          <span className="truncate text-[17px] font-medium">{profile?.username ?? ""}</span>
-          {profile?.isPrivate && <span className="sr-only">(private)</span>}
-        </h1>
+        <h1 className="text-center text-sm tracking-[0.2em] sm:text-xs">PROFILE</h1>
         <div className="flex items-center justify-end">
           {member === false && (
             <Link

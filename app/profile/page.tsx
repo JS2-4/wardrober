@@ -6,21 +6,22 @@ import { api } from "@/convex/_generated/api"
 import { followNext, SERVICES } from "@/contexts/account"
 import { useDeviceQuery } from "@/contexts/device"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
-import { LockIcon, MenuIcon } from "@/components/icons"
+import { GearIcon } from "@/components/icons"
 import { MenuPanel } from "@/components/MenuPanel"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { SettingsModal } from "@/components/SettingsModal"
 import { SignInButtons } from "@/components/SignInButtons"
 import { profileHref } from "./People"
 import { note, doneButton } from "./parts"
+import type { Kind } from "./NewPost"
 import { ProfileForm } from "./ProfileForm"
 import { LoadingProfile, ProfileView } from "./ProfileView"
 
 // PROFILE: yours, or the way to make one. On a phone it's also where SETTINGS
-// is, from the menu at the top.
+// is, from the gear at the top.
 export default function ProfilePage() {
   const mine = useDeviceQuery(api.profiles.mine)
-  const [posting, setPosting] = useState(false)
+  const [posting, setPosting] = useState<Kind | null>(null)
   const [settings, setSettings] = useState(false)
 
   // ESC closes SETTINGS, as it does opened from the menu (MenuPanel).
@@ -35,7 +36,7 @@ export default function ProfilePage() {
 
   return (
     <main className="flex h-dvh flex-col bg-white text-black dark:bg-neutral-950 dark:text-white">
-      <header className="grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center px-5 sm:h-[72px] sm:px-8">
+      <header className="mx-6 grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-black/10 sm:mx-8 sm:h-[72px] dark:border-white/10">
         <div className="flex items-center">
           {/* On a phone, the bar along the bottom (PhoneNav) is the way
               between sections instead. */}
@@ -43,17 +44,7 @@ export default function ProfilePage() {
             <MenuPanel />
           </div>
         </div>
-        <h1 className="flex min-w-0 items-center justify-center gap-1.5">
-          {mine ? (
-            <>
-              {mine.isPrivate && <LockIcon className="h-4 w-4 shrink-0" />}
-              <span className="truncate text-[17px] font-medium">{mine.username}</span>
-              {mine.isPrivate && <span className="sr-only">(private)</span>}
-            </>
-          ) : (
-            <span className="text-sm tracking-[0.2em] sm:text-xs">PROFILE</span>
-          )}
-        </h1>
+        <h1 className="text-center text-sm tracking-[0.2em] sm:text-xs">PROFILE</h1>
         <div className="flex items-center justify-end">
           <button
             type="button"
@@ -62,11 +53,11 @@ export default function ProfilePage() {
             aria-haspopup="dialog"
             className="-mr-2.5 flex h-11 w-11 items-center justify-center sm:hidden"
           >
-            <MenuIcon className="h-6 w-6" />
+            <GearIcon className="h-[22px] w-[22px]" />
           </button>
           {mine && (
             <div className="hidden sm:block">
-              <HeaderActionButton label="NEW POST" onClick={() => setPosting(true)}>
+              <HeaderActionButton label="NEW POST" onClick={() => setPosting("OUTFITS")}>
                 <PlusIcon />
               </HeaderActionButton>
             </div>
@@ -84,7 +75,7 @@ export default function ProfilePage() {
         )}
       </div>
 
-      <PhoneNav current="profile" add={mine ? { label: "NEW POST", onClick: () => setPosting(true) } : undefined} />
+      <PhoneNav current="profile" add={mine ? { label: "NEW POST", onClick: () => setPosting("OUTFITS") } : undefined} />
       <SettingsModal isOpen={settings} onClose={() => setSettings(false)} />
     </main>
   )
@@ -107,7 +98,7 @@ function MakeProfile() {
 
   if (account === undefined) return <LoadingProfile />
   return (
-    <div className="animate-fade-in mx-auto flex w-full max-w-[440px] flex-col gap-6 px-5 pt-6 sm:pt-12">
+    <div className="animate-fade-in mx-auto flex w-full max-w-[440px] flex-col gap-6 px-6 pt-7 sm:pt-12">
       {started && signedIn ? (
         <ProfileForm profile={null} onDone={done} />
       ) : (

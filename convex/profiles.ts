@@ -9,6 +9,8 @@ import { BIO_LINES, LONGEST_PROFILE, RESERVED, USERNAME, USERNAME_RULE } from ".
 import { SIGN_IN } from "./signInServices"
 import { DAY, MOST_A_DAY } from "./wears"
 import { piecesOf } from "./outfits"
+import { drop } from "./posts"
+import { internal } from "./_generated/api"
 
 // PROFILES: a closet's page for other people (app/profile, app/u/[username]).
 //
@@ -134,15 +136,10 @@ export async function cardOf(ctx: Ctx, profile: Doc<"profiles">) {
 }
 
 async function headerOf(ctx: Ctx, profile: Doc<"profiles">) {
-  const posts = await ctx.db
-    .query("posts")
-    .withIndex("by_owner", (q) => q.eq("owner", profile.owner))
-    .collect()
   return {
     ...(await cardOf(ctx, profile)),
     bio: profile.bio ?? null,
     isPrivate: profile.isPrivate,
-    posts: posts.length,
     followers: profile.followers,
     following: profile.following,
   }
@@ -154,7 +151,6 @@ const header = {
   ...card,
   bio: v.union(v.string(), v.null()),
   isPrivate: v.boolean(),
-  posts: v.number(),
   followers: v.number(),
   following: v.number(),
 }
@@ -315,8 +311,8 @@ export const setPicture = mutation({
 })
 
 /**
- * DELETE PROFILE: the profile, its picture, what's posted on it and who it
- * follows and is followed by. The closet's untouched, and whoever it's
+ * DELETE PROFILE: the profile, its picture, what's posted on it, who it
+ * follows and is followed by, and the likes and stars it's given. The closet's untouched, and whoever it's
  * blocked still is, should it make another.
  */
 export const remove = mutation({
@@ -330,7 +326,8 @@ export const remove = mutation({
       .query("posts")
       .withIndex("by_owner", (q) => q.eq("owner", owner))
       .collect()
-    for (const post of posts) await ctx.db.delete("posts", post._id)
+    for (const post of posts) await drop(ctx, post)
+    await ctx.scheduler.runAfter(0, internal.posts.sweepPerson, { by: profile._id })
     // Not by setFollow, which would keep count on the profile that's going
     // too: there can be thousands, and what one call can do is limited.
     const following = await ctx.db
@@ -389,6 +386,7 @@ export const calendar = query({
       outfits.push({
         _id: outfit._id,
         name: outfit.name ?? null,
+        tags: outfit.tags ?? [],
         pieces: (await piecesOf(ctx, owner, outfit)).map(({ frontImageId, ...piece }) => {
           void frontImageId
           return piece
