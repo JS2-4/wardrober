@@ -9,8 +9,9 @@ import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { api } from "@/convex/_generated/api"
 import { MenuPanel } from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
+import { NotificationBell } from "@/components/NotificationBell"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
-import { CameraIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, PencilIcon, TagIcon } from "@/components/icons"
+import { CameraIcon, ChartIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, PencilIcon, TagIcon } from "@/components/icons"
 import { usePendingUploads } from "./PendingUploadsContext"
 import { ENHANCE_ENABLED, processPhoto, smallJpeg } from "./photoPipeline"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
@@ -1053,11 +1054,11 @@ function HomePageContent() {
           (above, as categoryTabs / filterControl / sortControl) and placed
           differently here.
 
-            Phone      [menu]      WARDROBE      [+]
+            Phone      [analytics]  WARDROBE  [notifications]
                        OUTERWEAR  SHIRTS  PANTS …     ← scrolls sideways
                        ▽ FILTER                SORT BY ⌄
 
-            Desktop    [menu ▽ SORT BY]   OUTERWEAR SHIRTS …   [+]
+            Desktop    [menu ▽ SORT BY]   OUTERWEAR SHIRTS …   [notifications +]
 
           MenuPanel renders once and sits in the first row of both layouts,
           because a second instance would mean a second slide-out panel and a
@@ -1078,7 +1079,9 @@ function HomePageContent() {
           <div className="hidden sm:block">
             <MenuPanel />
           </div>
-          <span aria-hidden className="block h-9 w-9 sm:hidden" />
+          <Link href="/analytics" aria-label="Analytics" className="-ml-2.5 flex h-11 w-11 items-center justify-center sm:hidden">
+            <ChartIcon className="h-[22px] w-[22px]" />
+          </Link>
 
           {/* The page has no title on desktop — the category tabs say where
               you are. A phone shows one row at a time, so it needs one. */}
@@ -1090,9 +1093,9 @@ function HomePageContent() {
           </div>
 
           {/* A phone's ADD ITEM floats above the bar at the bottom
-              (PhoneNav). This and the one before the title hold their places,
-              so WARDROBE stays in the middle. */}
-          <span aria-hidden className="block h-9 w-9 sm:hidden" />
+              (PhoneNav). This and ANALYTICS are as wide as each other, so
+              WARDROBE stays in the middle. */}
+          <NotificationBell className="-mr-2.5 sm:hidden" />
         </div>
 
         {/* The negative margin lets the scroll area run to the screen edges
@@ -1119,7 +1122,10 @@ function HomePageContent() {
           {sortControl("right")}
         </div>
 
-        <div className="hidden items-center justify-end gap-3 sm:flex">{addItemButton}</div>
+        <div className="hidden items-center justify-end gap-3 sm:flex">
+          <NotificationBell />
+          {addItemButton}
+        </div>
       </header>
 
       {/* Subcategory ("TYPE") filter row — always mounted so it can animate

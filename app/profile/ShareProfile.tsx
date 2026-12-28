@@ -19,7 +19,7 @@ export function ShareProfileSheet({ username, isPrivate, own, onClose }: { usern
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      setProblem("SELECT THE LINK ABOVE TO COPY IT")
+      setProblem("Select the link above to copy it.")
     }
   }
 
@@ -29,9 +29,9 @@ export function ShareProfileSheet({ username, isPrivate, own, onClose }: { usern
         <p className={note}>
           {own
             ? isPrivate
-              ? "YOUR PROFILE IS PRIVATE, SO THIS LINK SHOWS YOUR NAME, PHOTO AND BIO. YOUR POSTS TAKE FOLLOWING YOU, AND YOU SAYING YES."
-              : "ANYONE WITH THIS LINK CAN SEE YOUR POSTS."
-            : "THE LINK SHOWS EACH PERSON ONLY WHAT THEY CAN SEE OF THIS PROFILE."}
+              ? "Your profile is private, so this link shows your name, photo and bio. Only followers you approve see your posts."
+              : "Anyone with this link can see your posts."
+            : "The link shows each person only what they can see of this profile."}
         </p>
         <input
           readOnly

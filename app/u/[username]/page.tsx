@@ -1,12 +1,13 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { api } from "@/convex/_generated/api"
 import { useDeviceQuery } from "@/contexts/device"
 import { ChevronLeftIcon } from "@/components/icons"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
+import type { Kind } from "../../profile/NewPost"
 import { ProfileView } from "../../profile/ProfileView"
 
 // Someone's profile, from its link (SHARE PROFILE) or a list of people. For
@@ -20,6 +21,7 @@ export default function SomeonesProfilePage() {
   const profile = useDeviceQuery(api.profiles.view, { username })
   const you = profile?.you === true
   const member = profile ? profile.canFollow : undefined
+  const [posting, setPosting] = useState<Kind | null>(null)
 
   useEffect(() => {
     if (you) router.replace("/profile")
@@ -59,9 +61,10 @@ export default function SomeonesProfilePage() {
       </header>
 
       <div className={`no-scrollbar flex-1 overflow-y-auto ${member ? clearsPhoneNav : "pb-14"}`}>
-        {!you && <ProfileView key={username} username={username} />}
+        {!you && <ProfileView key={username} username={username} posting={posting} onPosting={setPosting} />}
       </div>
-      {member && <PhoneNav current="profile" />}
+      {/* Other people are the feed's; PROFILE is your own. */}
+      {member && <PhoneNav current="feed" add={{ label: "NEW POST", onClick: () => setPosting("OUTFITS") }} />}
     </main>
   )
 }

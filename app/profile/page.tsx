@@ -3,22 +3,23 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { api } from "@/convex/_generated/api"
-import { followNext, SERVICES } from "@/contexts/account"
+import { afterProfile, SERVICES } from "@/contexts/account"
 import { useDeviceQuery } from "@/contexts/device"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { GearIcon } from "@/components/icons"
 import { MenuPanel } from "@/components/MenuPanel"
+import { NotificationBell } from "@/components/NotificationBell"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { SettingsModal } from "@/components/SettingsModal"
 import { SignInButtons } from "@/components/SignInButtons"
-import { profileHref } from "./People"
+import { backPath } from "../pieceHref"
 import { note, doneButton } from "./parts"
 import type { Kind } from "./NewPost"
 import { ProfileForm } from "./ProfileForm"
 import { LoadingProfile, ProfileView } from "./ProfileView"
 
 // PROFILE: yours, or the way to make one. On a phone it's also where SETTINGS
-// is, from the gear at the top.
+// is, from the gear at the top, beside the notifications.
 export default function ProfilePage() {
   const mine = useDeviceQuery(api.profiles.mine)
   const [posting, setPosting] = useState<Kind | null>(null)
@@ -46,6 +47,7 @@ export default function ProfilePage() {
         </div>
         <h1 className="text-center text-sm tracking-[0.2em] sm:text-xs">PROFILE</h1>
         <div className="flex items-center justify-end">
+          <NotificationBell className="sm:mr-3" />
           <button
             type="button"
             onClick={() => setSettings(true)}
@@ -90,10 +92,10 @@ function MakeProfile() {
   const signedIn = SERVICES.length === 0 || !!account
 
   function done() {
-    // Back to whoever they were about to follow.
-    const next = followNext.get()
-    followNext.set(null)
-    if (next) router.push(profileHref(next))
+    // Back to what it was made for: someone to follow, or the feed.
+    const next = backPath(afterProfile.get())
+    afterProfile.set(null)
+    if (next && next !== "/profile") router.push(next)
   }
 
   if (account === undefined) return <LoadingProfile />
@@ -106,8 +108,8 @@ function MakeProfile() {
           <div className="flex flex-col gap-3">
             <h2 className="text-[22px] leading-tight tracking-wide">Make a profile</h2>
             <p className={note}>
-              POST THE PIECES AND OUTFITS YOU WANT SEEN, AND FOLLOW PEOPLE YOU KNOW. IT STARTS PRIVATE: ONLY FOLLOWERS YOU APPROVE SEE YOUR
-              POSTS, AND NOTHING ELSE IN YOUR CLOSET IS ON IT.
+              Share the pieces and outfits you choose, and follow people you know. It starts private: only followers you approve see your
+              posts, and nothing else in your closet is on it.
             </p>
           </div>
           {signedIn ? (
@@ -117,7 +119,7 @@ function MakeProfile() {
           ) : (
             <div className="flex flex-col gap-3">
               <SignInButtons className={doneButton} returnTo="/profile" />
-              <p className={note}>A PROFILE TAKES SIGNING IN, SO NOBODY CAN MAKE HUNDREDS. YOUR NAME, PHOTO AND ADDRESS THERE AREN&apos;T PUT ON IT.</p>
+              <p className={note}>A profile takes signing in, so nobody can make hundreds. Your name, photo and address there aren&apos;t put on it.</p>
             </div>
           )}
         </>

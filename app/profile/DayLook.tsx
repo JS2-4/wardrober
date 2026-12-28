@@ -65,7 +65,7 @@ function Pictures({ name, pieces, picture, selfieUrl }: { name: string; pieces: 
               <FlatLay pieces={pieces} picture={picture} label={`The pieces of ${name}, laid out`} />
             </div>
           ) : (
-            <span className="text-xs tracking-widest text-black/40 dark:text-white/40">NO PHOTOS YET</span>
+            <span className="text-xs tracking-widest text-black/55 dark:text-white/50">NO PHOTOS YET</span>
           )}
         </div>
         {selfieUrl && <img src={selfieUrl} alt={`Your selfie in ${name}`} className="h-full w-full shrink-0 snap-center object-cover" />}

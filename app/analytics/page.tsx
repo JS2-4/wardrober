@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { edgeFade } from "@/components/EdgeFade"
+import { ChevronLeftIcon } from "@/components/icons"
 import { Skeleton } from "@/components/Skeleton"
 import Link from "next/link"
 import { ConvexError } from "convex/values"
@@ -131,10 +132,14 @@ export default function AnalyticsPage() {
           move between them; on a phone, the 60px every page's is. */}
       <header className="sticky top-0 z-30 flex h-[60px] items-center sm:h-[72px] justify-between border-b border-black/10 bg-white px-5 sm:px-8 dark:border-white/10 dark:bg-neutral-950">
         {/* On a phone, the bar along the bottom (PhoneNav) is the way
-            between sections instead. */}
+            between sections instead, and this is back to WARDROBE, whose
+            header leads here. */}
         <div className="hidden sm:block">
           <MenuPanel />
         </div>
+        <Link href="/" aria-label="Back to Wardrobe" className="-ml-2.5 flex h-11 w-11 items-center justify-center sm:hidden">
+          <ChevronLeftIcon className="h-6 w-6" />
+        </Link>
         <h1 className="pointer-events-none absolute inset-x-0 text-center text-sm tracking-[0.2em] sm:text-xs sm:tracking-widest">ANALYTICS</h1>
       </header>
 
@@ -441,8 +446,8 @@ export default function AnalyticsPage() {
 
       {showPrices && <PricesDialog pieces={pieces} symbol={cost.symbol} onClose={() => setShowPrices(false)} />}
 
-      {/* Nothing to add from here, so its add button is dimmed. */}
-      <PhoneNav current="analytics" />
+      {/* It's opened from WARDROBE, so that's the page it counts as. */}
+      <PhoneNav current="wardrobe" add={{ label: "ADD ITEM", href: "/?add=1" }} />
 
       {/* This page's small tutorial (components/Tips.tsx). */}
       <Tips page="analytics" />

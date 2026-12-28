@@ -21,6 +21,7 @@ const ACCOUNTED_FOR = {
   profiles: "profiles",
   posts: "what's posted on one",
   reactions: "likes and stars given to posts",
+  notices: "notifications",
   follows: "who follows whom",
   blocks: "who's blocked",
   // Bookkeeping, about files and backups rather than people.

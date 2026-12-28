@@ -184,6 +184,29 @@ export const PersonIcon = (p: IconProps) => (
   </Svg>
 )
 
+// FEED, in the same bar: a post, its picture over its lines.
+export const FeedIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="4" y="4" width="16" height="11" rx="2" />
+    <path d="M4 18h16M4 21h9" />
+  </Svg>
+)
+
+// ANALYTICS, at the top of WARDROBE.
+export const ChartIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 20v-5M12 20V10M18 20V5" />
+  </Svg>
+)
+
+// Notifications (components/NotificationBell.tsx).
+export const BellIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6.2 9.8a5.8 5.8 0 0 1 11.6 0c0 5.4 2.2 6.9 2.2 6.9H4s2.2-1.5 2.2-6.9z" />
+    <path d="M10 20a2.3 2.3 0 0 0 4 0" />
+  </Svg>
+)
+
 export const LockIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="5" y="10.5" width="14" height="10" rx="2" />

@@ -7,7 +7,8 @@ import { checkRoom, LIMITS, ownerOf, owns } from "./device"
 import { deleteFiles, smallCopyOf } from "./files"
 import { pictureUrlOf, pieceIdsOf, piecesOf } from "./outfits"
 import { CAPTION_LINES, LONGEST_PROFILE } from "./profileRules"
-import { NO_PROFILE, profileOf, seenBy } from "./profiles"
+import { NO_PROFILE, profileOf, seenBy, type Seen } from "./profiles"
+import { forgetNotice, likedNotice, ratedNotice } from "./notices"
 import { claimSelfie } from "./wears"
 
 // What's on a profile (convex/profiles.ts): pieces and outfits its closet has
@@ -131,7 +132,12 @@ export const sweepPost = internalMutation({
       .withIndex("by_post", (q) => q.eq("post", args.post))
       .take(SWEEP)
     for (const row of rows) await ctx.db.delete("reactions", row._id)
-    if (rows.length === SWEEP) await ctx.scheduler.runAfter(0, internal.posts.sweepPost, args)
+    const notices = await ctx.db
+      .query("notices")
+      .withIndex("by_post", (q) => q.eq("post", args.post))
+      .take(SWEEP)
+    for (const notice of notices) await ctx.db.delete("notices", notice._id)
+    if (rows.length === SWEEP || notices.length === SWEEP) await ctx.scheduler.runAfter(0, internal.posts.sweepPost, args)
     return null
   },
 })
@@ -172,6 +178,12 @@ async function change(
 
   const post = await ctx.db.get("posts", postId)
   if (!post) return
+  // Its closet's told (convex/notices.ts): of a like, who by; of a rating,
+  // only that there is one. A rating that's changed isn't news.
+  if (now.liked && !was.liked) await likedNotice(ctx, post, by)
+  if (was.liked && !now.liked) await forgetNotice(ctx, { kind: "liked", post: postId, from: by })
+  if (now.stars !== null && was.stars === null) await ratedNotice(ctx, post)
+  if (now.stars === null && was.stars !== null && (post.raters ?? 0) <= 1) await forgetNotice(ctx, { kind: "rated", post: postId })
   const plus = (count: number | undefined, by: number) => Math.max(0, (count ?? 0) + by)
   await ctx.db.patch("posts", postId, {
     likes: plus(post.likes, Number(now.liked) - Number(was.liked)),
@@ -240,6 +252,84 @@ export const posted = query({
 })
 
 /**
+ * A post as whoever's looking is shown it: what its piece or outfit is now,
+ * and what they, or its own closet, can know of its likes and stars. `seen`
+ * is its profile as they see it (seenBy, convex/profiles.ts), which has to
+ * have said they can. null when there's nothing left to show.
+ */
+export async function shownTo(ctx: QueryCtx, seen: Seen, post: Doc<"posts">) {
+  const owner = seen.profile.owner
+  if (!seen.canSee || post.owner !== owner) return null
+  const reactable = post.canLike || post.canRate
+  const given = reactable && seen.viewer && !seen.you ? await reactionOf(ctx, post._id, seen.viewer._id) : null
+  const about = {
+    _id: post._id,
+    caption: post.caption ?? null,
+    createdAt: post.createdAt,
+    // null when it can't be liked, or given stars.
+    likes: post.canLike ? { count: post.likes ?? 0, yours: given?.liked === true } : null,
+    stars: post.canRate
+      ? {
+          yours: given?.stars ?? null,
+          // Its own closet's to see.
+          raters: seen.you ? (post.raters ?? 0) : null,
+          average: seen.you && post.raters ? (post.stars ?? 0) / post.raters : null,
+        }
+      : null,
+  }
+  if (post.itemId) {
+    const item = await ctx.db.get("items", post.itemId)
+    if (!owns(item, owner)) return null
+    const [frontSmall, backSmall] = [smallCopyOf(item, "front"), smallCopyOf(item, "back")]
+    return {
+      ...about,
+      kind: "PIECE" as const,
+      // Where it is in the closet, for the closet itself.
+      source: seen.you ? (item._id as string) : null,
+      code: item.code,
+      name: item.name ?? null,
+      brand: item.brand ?? null,
+      category: item.category,
+      subcategory: item.subcategory ?? null,
+      frontImageUrl: item.frontImageId ? await ctx.storage.getUrl(item.frontImageId) : null,
+      backImageUrl: item.backImageId ? await ctx.storage.getUrl(item.backImageId) : null,
+      frontSmallUrl: frontSmall ? await ctx.storage.getUrl(frontSmall) : null,
+      backSmallUrl: backSmall ? await ctx.storage.getUrl(backSmall) : null,
+      backFirst: item.backFirst === true,
+      needsFlip: item.needsFlip === true,
+    }
+  }
+  const outfit = post.outfitId ? await ctx.db.get("outfits", post.outfitId) : null
+  if (!owns(outfit, owner)) return null
+  const pieces = await piecesOf(ctx, owner, outfit)
+  return {
+    ...about,
+    kind: "OUTFIT" as const,
+    source: seen.you ? (outfit._id as string) : null,
+    name: outfit.name ?? null,
+    tags: outfit.tags ?? [],
+    ...(post.selfieId ? { selfieUrl: await ctx.storage.getUrl(post.selfieId) } : {}),
+    pictureUrl: await pictureUrlOf(ctx, outfit, pieces),
+    pieces: pieces.map(({ frontImageId, ...piece }) => {
+      void frontImageId
+      return piece
+    }),
+  }
+}
+
+/** One post, to open from a notification or an address. null for anyone who can't see it. */
+export const one = query({
+  args: { device: v.string(), id: v.string() },
+  handler: async (ctx, args) => {
+    const id = ctx.db.normalizeId("posts", args.id)
+    const post = id && (await ctx.db.get("posts", id))
+    const theirs = post && (await profileOf(ctx, post.owner))
+    const seen = theirs && (await seenBy(ctx, args.device, theirs.username))
+    return post && seen?.canSee ? await shownTo(ctx, seen, post) : null
+  },
+})
+
+/**
  * The newest `limit` posts on someone's profile, and how many there are in
  * all. null for someone who can't see them. (`kind`, one or the other alone,
  * is only for pages opened before the profile showed them together.)
@@ -266,62 +356,8 @@ export const list = query({
 
     const posts = []
     for (const post of rows.slice(0, limit)) {
-      const reactable = post.canLike || post.canRate
-      const given = reactable && seen.viewer && !seen.you ? await reactionOf(ctx, post._id, seen.viewer._id) : null
-      const about = {
-        _id: post._id,
-        caption: post.caption ?? null,
-        createdAt: post.createdAt,
-        // null when it can't be liked, or given stars.
-        likes: post.canLike ? { count: post.likes ?? 0, yours: given?.liked === true } : null,
-        stars: post.canRate
-          ? {
-              yours: given?.stars ?? null,
-              // Its own closet's to see.
-              raters: seen.you ? (post.raters ?? 0) : null,
-              average: seen.you && post.raters ? (post.stars ?? 0) / post.raters : null,
-            }
-          : null,
-      }
-      if (post.itemId) {
-        const item = await ctx.db.get("items", post.itemId)
-        if (!owns(item, owner)) continue
-        const [frontSmall, backSmall] = [smallCopyOf(item, "front"), smallCopyOf(item, "back")]
-        posts.push({
-          ...about,
-          kind: "PIECE" as const,
-          // Where it is in the closet, for the closet itself.
-          source: seen.you ? (item._id as string) : null,
-          code: item.code,
-          name: item.name ?? null,
-          brand: item.brand ?? null,
-          category: item.category,
-          subcategory: item.subcategory ?? null,
-          frontImageUrl: item.frontImageId ? await ctx.storage.getUrl(item.frontImageId) : null,
-          backImageUrl: item.backImageId ? await ctx.storage.getUrl(item.backImageId) : null,
-          frontSmallUrl: frontSmall ? await ctx.storage.getUrl(frontSmall) : null,
-          backSmallUrl: backSmall ? await ctx.storage.getUrl(backSmall) : null,
-          backFirst: item.backFirst === true,
-          needsFlip: item.needsFlip === true,
-        })
-      } else if (post.outfitId) {
-        const outfit = await ctx.db.get("outfits", post.outfitId)
-        if (!owns(outfit, owner)) continue
-        const pieces = await piecesOf(ctx, owner, outfit)
-        posts.push({
-          ...about,
-          kind: "OUTFIT" as const,
-          source: seen.you ? (outfit._id as string) : null,
-          name: outfit.name ?? null,
-          tags: outfit.tags ?? [],
-          ...(post.selfieId ? { selfieUrl: await ctx.storage.getUrl(post.selfieId) } : {}),
-          pictureUrl: await pictureUrlOf(ctx, outfit, pieces),
-          pieces: pieces.map(({ frontImageId, ...piece }) => {
-            void frontImageId
-            return piece
-          }),
-        })
-      }
+      const shown = await shownTo(ctx, seen, post)
+      if (shown) posts.push(shown)
     }
     return { posts, total: rows.length }
   },

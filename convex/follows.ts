@@ -1,10 +1,12 @@
-import { mutation, query, type MutationCtx } from "./_generated/server"
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import type { Doc } from "./_generated/dataModel"
 import { ConvexError, v } from "convex/values"
 import { ownerOf } from "./device"
-import { cardOf, hasBlocked, MOST_FOLLOWERS, mustSee, NO_PROFILE, profileOf, seenBy, setFollow, vCard } from "./profiles"
+import { cardOf, followOf, hasBlocked, MOST_FOLLOWERS, mustSee, NO_PROFILE, profileOf, seenBy, setFollow } from "./profiles"
+import { vCard } from "./profileRules"
 
-// Following people's profiles (convex/profiles.ts), and blocking them.
+// Following people's profiles (convex/profiles.ts), finding them (PEOPLE, on
+// the feed), and blocking them.
 //
 // Following a public profile is at once; a private one is asked, and its
 // owner says yes or no. It takes a profile of your own, so whoever's followed
@@ -168,6 +170,101 @@ export const people = query({
       cards.push(await cardOf(ctx, person))
     }
     return cards
+  },
+})
+
+// Someone in PEOPLE: who they are, and what you are to each other.
+const vPerson = v.object({
+  ...vCard.fields,
+  isPrivate: v.boolean(),
+  relation: v.union(v.literal("none"), v.literal("asked"), v.literal("following")),
+  followsYou: v.boolean(),
+})
+
+/** Someone as `me` knows them. null for either of you having blocked the other. */
+async function known(ctx: QueryCtx, me: Doc<"profiles">, them: Doc<"profiles">) {
+  if ((await hasBlocked(ctx, them.owner, me.owner)) || (await hasBlocked(ctx, me.owner, them.owner))) return null
+  return {
+    ...(await cardOf(ctx, them)),
+    isPrivate: them.isPrivate,
+    relation: (await followOf(ctx, me._id, them._id))?.status ?? ("none" as const),
+    followsYou: (await followOf(ctx, them._id, me._id))?.status === "following",
+  }
+}
+
+/**
+ * Your own followers, or who you follow, those you've asked first. null
+ * without a profile.
+ */
+export const circle = query({
+  args: { device: v.string(), list: v.union(v.literal("followers"), v.literal("following")) },
+  returns: v.union(v.null(), v.array(vPerson)),
+  handler: async (ctx, args) => {
+    const me = await profileOf(ctx, ownerOf(args.device))
+    if (!me) return null
+    const mine = (status: "asked" | "following") =>
+      ctx.db
+        .query("follows")
+        .withIndex("by_follower", (q) => q.eq("follower", me._id).eq("status", status))
+        .order("desc")
+        .take(MOST_LISTED)
+    const ids =
+      args.list === "following"
+        ? [...(await mine("asked")), ...(await mine("following"))].map((row) => row.followed)
+        : (
+            await ctx.db
+              .query("follows")
+              .withIndex("by_followed", (q) => q.eq("followed", me._id).eq("status", "following"))
+              .order("desc")
+              .take(MOST_LISTED)
+          ).map((row) => row.follower)
+    const people = []
+    for (const id of ids) {
+      const them = await ctx.db.get("profiles", id)
+      const person = them && (await known(ctx, me, them))
+      if (person) people.push(person)
+    }
+    return people
+  },
+})
+
+// The fewest letters a search takes, and the most people it finds.
+export const SHORTEST_SEARCH = 2
+const MOST_FOUND = 20
+
+/**
+ * PEOPLE's search: those whose username starts with what's typed, then those
+ * with it in their name. It shows no more of anyone than opening their
+ * profile does, takes a profile of your own, and never finds someone who's
+ * blocked you, or you them.
+ */
+export const search = query({
+  args: { device: v.string(), text: v.string() },
+  returns: v.union(v.null(), v.array(vPerson)),
+  handler: async (ctx, args) => {
+    const me = await profileOf(ctx, ownerOf(args.device))
+    if (!me) return null
+    const text = args.text.trim().replace(/^@/, "").slice(0, 60)
+    if (text.length < SHORTEST_SEARCH) return []
+    const start = text.toLowerCase()
+    const byUsername = /^[a-z0-9._]+$/.test(start)
+      ? await ctx.db
+          .query("profiles")
+          .withIndex("by_username", (q) => q.gte("username", start).lt("username", `${start}\uffff`))
+          .take(MOST_FOUND)
+      : []
+    const byName = await ctx.db
+      .query("profiles")
+      .withSearchIndex("by_name", (q) => q.search("name", text))
+      .take(MOST_FOUND)
+    const found = new Map([...byUsername, ...byName].map((them) => [them._id, them]))
+    const people = []
+    for (const them of found.values()) {
+      if (them._id === me._id || people.length === MOST_FOUND) continue
+      const person = await known(ctx, me, them)
+      if (person) people.push(person)
+    }
+    return people
   },
 })
 

@@ -11,7 +11,7 @@ type Inside = React.ReactNode | ((close: () => void) => React.ReactNode)
 // card in the middle of a wider screen, as OUTFIT OPTIONS and a day on the
 // calendar are. It's put up by being rendered, so what's in it starts afresh
 // each time, and `onClose` is called once it's slid away. Its contents can
-// close it too, given as a function of `close`.
+// close it too, given as a function of `close`. `action` goes beside the ×.
 //
 // Drawn at the end of the page (a portal): inside anything that fades in, it
 // would sit under the bar along the bottom, whatever its z-index.
@@ -19,11 +19,13 @@ export function Sheet({
   title,
   onClose,
   width = "sm:w-[440px]",
+  action,
   children,
 }: {
   title: string
   onClose: () => void
   width?: string
+  action?: Inside
   children: Inside
 }) {
   const [open, setOpen] = useState(false)
@@ -86,14 +88,17 @@ export function Sheet({
             <SheetGrabber />
             <div className="flex items-center justify-between gap-4">
               <h2 className="text-sm tracking-[0.2em]">{title}</h2>
-              <button
-                type="button"
-                onClick={close}
-                aria-label="Close"
-                className="-mr-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-black/80 transition-colors hover:bg-black/5 hover:text-black dark:text-white/80 dark:hover:bg-white/10 dark:hover:text-white"
-              >
-                <CloseIcon className="h-5 w-5" />
-              </button>
+              <span className="-my-0.5 -mr-3 flex shrink-0 items-center">
+                {action && <Contents close={close}>{action}</Contents>}
+                <button
+                  type="button"
+                  onClick={close}
+                  aria-label="Close"
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-black/80 transition-colors hover:bg-black/5 hover:text-black dark:text-white/80 dark:hover:bg-white/10 dark:hover:text-white"
+                >
+                  <CloseIcon className="h-5 w-5" />
+                </button>
+              </span>
             </div>
           </div>
           <Contents close={close}>{children}</Contents>

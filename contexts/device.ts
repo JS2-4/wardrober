@@ -1,8 +1,8 @@
 "use client"
 
-import { useCallback, useSyncExternalStore } from "react"
-import { useAction, useMutation, useQuery } from "convex/react"
-import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server"
+import { useCallback, useMemo, useSyncExternalStore } from "react"
+import { useAction, useMutation, useQueries, useQuery } from "convex/react"
+import { getFunctionName, makeFunctionReference, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "convex/server"
 
 // This browser's private key. Every Convex call carries it, and the server
 // only ever shows a browser the closet that goes with its key, so each device
@@ -163,6 +163,27 @@ export function useDeviceQuery<Q extends Ref<"query">>(
   const device = useDevice()
   const ready = device !== null && args !== "skip"
   return useQuery(query as Ref<"query">, (ready ? { ...args, device } : "skip") as never)
+}
+
+/**
+ * useDeviceQuery for a page that says when something went wrong, rather than
+ * stopping altogether: `data` until then, `error` after. Asking again takes
+ * putting whatever uses it up afresh (a new `key`).
+ */
+export function useDeviceResult<Q extends Ref<"query">>(
+  query: Q,
+  ...[args]: ArgList<Q> | ["skip"]
+): { data: FunctionReturnType<Q> | undefined; error: Error | null } {
+  const device = useDevice()
+  // Both by what they say, since they're made anew each time the page draws.
+  const name = getFunctionName(query)
+  const asked = args === "skip" ? null : JSON.stringify(args ?? {})
+  const request = useMemo((): Parameters<typeof useQueries>[0] => {
+    if (device === null || asked === null) return {}
+    return { it: { query: makeFunctionReference<"query">(name), args: { ...JSON.parse(asked), device } } }
+  }, [name, device, asked])
+  const { it } = useQueries(request) as { it?: unknown }
+  return it instanceof Error ? { data: undefined, error: it } : { data: it as FunctionReturnType<Q> | undefined, error: null }
 }
 
 const notReady = () => Promise.reject(new Error("This page is still starting up. Try again in a moment."))

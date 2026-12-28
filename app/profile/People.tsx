@@ -1,33 +1,32 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { api } from "@/convex/_generated/api"
-import { asUsername, USERNAME } from "@/convex/profileRules"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
-import { Avatar, field, filledButton, note, Problem, softButton, useAttempt } from "./parts"
+import { Avatar, doneButton, filledButton, note, Problem, softButton, useAttempt } from "./parts"
 
 // The people a profile knows (convex/follows.ts): its followers, who it
-// follows, and who's asked to follow it, each in a sheet. FOLLOWING, on your
-// own, is also where to find someone by their username. Nobody's suggested to
-// anybody.
+// follows, and who's asked to follow it, each in a sheet, and what PEOPLE on
+// the feed (app/feed) shares with them. Nobody's suggested to anybody.
 
 type Person = { username: string; name: string | null; pictureUrl: string | null }
 
 export const profileHref = (username: string) => `/u/${encodeURIComponent(username)}`
 
-/** Someone in a list, to their profile; `children` are what can be done about them. */
-export function PersonRow({ person, onGo, children }: { person: Person; onGo?: () => void; children?: React.ReactNode }) {
+/** Someone in a list, to their profile; `children` are what can be done about them, `about` a word on them. */
+export function PersonRow({ person, about, onGo, children }: { person: Person; about?: string; onGo?: () => void; children?: React.ReactNode }) {
   return (
     <li className="flex items-center gap-3 py-2.5">
       <Link href={profileHref(person.username)} onClick={onGo} className="flex min-w-0 flex-1 items-center gap-3">
         <Avatar username={person.username} url={person.pictureUrl} className="h-11 w-11 text-base" />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-[14px]">{person.username}</span>
-          {person.name && <span className="truncate text-[12px] text-black/50 dark:text-white/50">{person.name}</span>}
+          {(person.name || about) && (
+            <span className="truncate text-[12px] text-black/55 dark:text-white/55">{[person.name, about].filter(Boolean).join(" · ")}</span>
+          )}
         </span>
       </Link>
       {children && <span className="flex shrink-0 gap-2">{children}</span>}
@@ -35,7 +34,7 @@ export function PersonRow({ person, onGo, children }: { person: Person; onGo?: (
   )
 }
 
-const LoadingPeople = () => (
+export const LoadingPeople = () => (
   <SkeletonPage label="Loading" className="flex flex-col gap-5 py-3">
     {[0, 1, 2].map((i) => (
       <span key={i} className="flex items-center gap-3">
@@ -56,14 +55,16 @@ export function PeopleSheet({ username, list, own, onClose }: { username: string
     <Sheet title={list.toUpperCase()} onClose={onClose}>
       {(close) => (
         <div className="flex min-h-[180px] flex-col">
-          {own && list === "following" && <FindSomeone onGo={close} />}
+          {own && list === "following" && (
+            <Link href="/feed?tab=people" onClick={close} className={`${softButton} mb-2 h-11!`}>
+              FIND PEOPLE
+            </Link>
+          )}
           {people === undefined ? (
             <LoadingPeople />
           ) : !people || people.length === 0 ? (
             <p className={`${note} py-6 text-center`}>
-              {list === "followers" ? "NO FOLLOWERS YET." : own
-                  ? "NOT FOLLOWING ANYONE YET. ASK SOMEONE FOR THEIR USERNAME, OR THEIR PROFILE'S LINK."
-                  : "NOT FOLLOWING ANYONE YET."}
+              {list === "followers" ? "No followers yet." : "Not following anyone yet."}
             </p>
           ) : (
             <ul>
@@ -105,7 +106,7 @@ export function RequestsSheet({ onClose }: { onClose: () => void }) {
           {people === undefined ? (
             <LoadingPeople />
           ) : people.length === 0 ? (
-            <p className={`${note} py-6 text-center`}>NOBODY&apos;S WAITING.</p>
+            <p className={`${note} py-6 text-center`}>Nobody&apos;s waiting.</p>
           ) : (
             <ul>
               {people.map((person) => (
@@ -139,35 +140,67 @@ export function RequestsSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** FIND SOMEONE, by their whole username: there's no list of people to look through. */
-function FindSomeone({ onGo }: { onGo: () => void }) {
-  const router = useRouter()
-  const [typed, setTyped] = useState("")
-  const username = asUsername(typed)
+/** UNFOLLOW?, asked first: following someone private again takes their yes. */
+export function UnfollowSheet({ username, isPrivate, onClose }: { username: string; isPrivate: boolean; onClose: () => void }) {
+  const unfollow = useDeviceMutation(api.follows.unfollow)
+  const { busy, problem, attempt } = useAttempt()
   return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!USERNAME.test(username)) return
-        onGo()
-        router.push(profileHref(username))
-      }}
-      className="flex gap-2 pb-3"
-    >
-      <input
-        value={typed}
-        onChange={(event) => setTyped(event.target.value)}
-        aria-label="Find someone by their username"
-        placeholder="Find a username"
-        autoCapitalize="none"
-        autoCorrect="off"
-        autoComplete="off"
-        spellCheck={false}
-        className={`${field} h-11 flex-1`}
-      />
-      <button type="submit" disabled={!USERNAME.test(username)} className={`${filledButton} h-11!`}>
-        GO
-      </button>
-    </form>
+    <Sheet title="UNFOLLOW?" onClose={onClose}>
+      {(close) => (
+        <div className="flex flex-col gap-4 pb-1">
+          <p className={note}>
+            You&apos;ll stop following @{username}, and their posts will leave your feed.
+            {isPrivate ? " They're private, so following again takes asking." : ""}
+          </p>
+          <Problem>{problem}</Problem>
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={async () => {
+              if (await attempt("unfollow", () => unfollow({ username }))) close()
+            }}
+            className={doneButton}
+          >
+            {busy ? "UNFOLLOWING…" : "UNFOLLOW"}
+          </button>
+        </div>
+      )}
+    </Sheet>
+  )
+}
+
+type Known = Person & { isPrivate: boolean; relation: "none" | "asked" | "following"; followsYou: boolean }
+
+/** Where you stand with someone, and the way to change it: FOLLOW, REQUESTED, FOLLOWING. */
+export function FollowButton({ person, onProblem }: { person: Known; onProblem: (problem: string | null) => void }) {
+  const follow = useDeviceMutation(api.follows.follow)
+  const unfollow = useDeviceMutation(api.follows.unfollow)
+  const { busy, problem, attempt } = useAttempt()
+  const [leaving, setLeaving] = useState(false)
+  const { username, relation } = person
+  useEffect(() => onProblem(problem), [problem, onProblem])
+  return (
+    <>
+      {relation === "none" ? (
+        <button type="button" disabled={busy !== null} onClick={() => attempt("follow", () => follow({ username }))} aria-label={`Follow ${username}`} className={`${filledButton} h-11!`}>
+          {person.followsYou ? "FOLLOW BACK" : "FOLLOW"}
+        </button>
+      ) : relation === "asked" ? (
+        <button
+          type="button"
+          disabled={busy !== null}
+          onClick={() => attempt("unfollow", () => unfollow({ username }))}
+          aria-label={`Take back your request to follow ${username}`}
+          className={`${softButton} h-11!`}
+        >
+          REQUESTED
+        </button>
+      ) : (
+        <button type="button" onClick={() => setLeaving(true)} aria-label={`Following ${username}. Unfollow`} className={`${softButton} h-11!`}>
+          FOLLOWING
+        </button>
+      )}
+      {leaving && <UnfollowSheet username={username} isPrivate={person.isPrivate} onClose={() => setLeaving(false)} />}
+    </>
   )
 }

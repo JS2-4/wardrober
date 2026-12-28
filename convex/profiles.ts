@@ -5,11 +5,12 @@ import { accountOf } from "./accounts"
 import { tidy } from "./clip"
 import { ownerOf } from "./device"
 import { claimUploads, deleteFiles, freshUpload } from "./files"
-import { BIO_LINES, LONGEST_PROFILE, RESERVED, USERNAME, USERNAME_RULE } from "./profileRules"
+import { BIO_LINES, LONGEST_PROFILE, RESERVED, USERNAME, USERNAME_RULE, vCard } from "./profileRules"
 import { SIGN_IN } from "./signInServices"
 import { DAY, MOST_A_DAY } from "./wears"
 import { pictureUrlOf, piecesOf } from "./outfits"
 import { drop } from "./posts"
+import { followNotices } from "./notices"
 import { internal } from "./_generated/api"
 
 // PROFILES: a closet's page for other people (app/profile, app/u/[username]).
@@ -18,7 +19,8 @@ import { internal } from "./_generated/api"
 // it (convex/posts.ts), and who can see it is decided in one place, seenBy
 // below, which every query about someone's profile goes through:
 //
-//   anyone               its username, name, bio, picture and counts
+//   anyone               its username, name, bio, picture and counts (with a
+//                        profile of their own, by searching for it too)
 //   anyone, if public    its posts, and who it follows and is followed by
 //   approved followers   the same when it's private, as every new one is
 //   approved followers   the days on its calendar, if SHOW MY CALENDAR is on
@@ -145,10 +147,8 @@ async function headerOf(ctx: Ctx, profile: Doc<"profiles">) {
   }
 }
 
-const card = { username: v.string(), name: v.union(v.string(), v.null()), pictureUrl: v.union(v.string(), v.null()) }
-export const vCard = v.object(card)
 const header = {
-  ...card,
+  ...vCard.fields,
   bio: v.union(v.string(), v.null()),
   isPrivate: v.boolean(),
   followers: v.number(),
@@ -275,6 +275,7 @@ export async function setFollow(
   if (status === null) await ctx.db.delete("follows", row!._id)
   else if (row) await ctx.db.patch("follows", row._id, { status })
   else await ctx.db.insert("follows", { follower, followed, status })
+  await followNotices(ctx, follower, followed, was, status)
   const by = Number(status === "following") - Number(was === "following")
   if (by === 0) return
   const [from, to] = [await ctx.db.get("profiles", follower), await ctx.db.get("profiles", followed)]
@@ -328,6 +329,7 @@ export const remove = mutation({
       .collect()
     for (const post of posts) await drop(ctx, post)
     await ctx.scheduler.runAfter(0, internal.posts.sweepPerson, { by: profile._id })
+    await ctx.scheduler.runAfter(0, internal.notices.sweep, { profile: profile._id })
     // Not by setFollow, which would keep count on the profile that's going
     // too: there can be thousands, and what one call can do is limited.
     const following = await ctx.db

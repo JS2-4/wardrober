@@ -101,8 +101,8 @@ export default function PrivacyPage() {
             </li>
             <li>
               Your profile, if you make one: its username, name, bio and photo, what you post and any selfie you add to
-              it, who follows you, who you follow,
-              who you&apos;ve blocked, and the likes and stars you give to posts.
+              it, who follows you, who you follow, who you&apos;ve blocked, the likes and stars you give to posts, and your
+              notifications.
             </li>
             {service && (
               <li>
@@ -176,6 +176,7 @@ export default function PrivacyPage() {
           <p>You don&apos;t have a profile unless you make one. If you do:</p>
           <List>
             <li>Anyone can see its username, name, photo and bio, and how many followers and people followed it has.</li>
+            <li>Anyone with a profile of their own can find it by searching for its username or name, private or not.</li>
             <li>
               It starts private: only followers you approve can see your posts, who follows you and who you follow. If you make it
               public, anyone can.
@@ -185,8 +186,9 @@ export default function PrivacyPage() {
               add a selfie to an outfit&apos;s post, everyone who can see the post sees it.
             </li>
             <li>
-              If you turn on likes for a post, everyone who can see it sees how many it has. If you turn on star ratings, only you see
-              the average. You aren&apos;t told who gave them.
+              If you turn on likes for a post, everyone who can see it sees how many it has, and you&apos;re told who liked it. If
+              you turn on star ratings, only you see how many there are and their average. You&apos;re told when there&apos;s a new
+              one, but never who gave it.
             </li>
             <li>
               Only you see your calendar, unless you switch on Show My Calendar. Then your followers see every outfit you wore, and on

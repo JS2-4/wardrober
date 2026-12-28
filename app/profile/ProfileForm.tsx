@@ -54,14 +54,14 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
   const free = useDeviceQuery(api.profiles.usernameFree, real && changed && asked === username ? { username } : "skip")
   const about =
     username === "" || !changed
-      ? "LETTERS, NUMBERS, DOTS AND UNDERSCORES."
+      ? "Letters, numbers, dots and underscores."
       : !real
-        ? "3 TO 20 LETTERS, NUMBERS, DOTS OR UNDERSCORES. A DOT CAN'T BE FIRST OR LAST."
+        ? "3 to 20 letters, numbers, dots or underscores. A dot can't be first or last."
         : free === undefined
-          ? "CHECKING…"
+          ? "Checking…"
           : free
-            ? "THAT ONE'S FREE."
-            : "THAT ONE'S TAKEN."
+            ? "That one's free."
+            : "That one's taken."
 
   async function choose(file: File) {
     setProblem(null)
@@ -69,7 +69,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
       setNewPicture(await squareJpeg(file))
     } catch (error) {
       console.error(error)
-      setProblem("THIS BROWSER CAN'T OPEN THAT PICTURE. TRY A JPEG OR A PNG")
+      setProblem("This browser can't open that picture. Try a JPEG or a PNG.")
     }
   }
 
@@ -137,7 +137,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
       <label className="flex flex-col gap-2">
         <span className="flex items-baseline justify-between">
           <span className={fieldName}>BIO</span>
-          <span className="text-[10px] tabular-nums text-black/40 dark:text-white/40">
+          <span className="text-[10px] tabular-nums text-black/55 dark:text-white/50">
             {bio.length}/{LONGEST_PROFILE.bio}
           </span>
         </span>
@@ -154,13 +154,13 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
       <div className="flex flex-col gap-5 border-t border-black/10 pt-6 dark:border-white/10">
         <Setting label="PRIVATE PROFILE" checked={isPrivate} onChange={setIsPrivate}>
           {isPrivate
-            ? "ONLY FOLLOWERS YOU APPROVE SEE YOUR POSTS. ANYONE CAN SEE YOUR USERNAME, NAME, PHOTO, BIO AND COUNTS."
-            : "ANYONE WITH YOUR LINK SEES YOUR POSTS, AND CAN FOLLOW YOU WITHOUT ASKING."}
+            ? "Only followers you approve see your posts. Anyone can see your username, name, photo, bio and counts."
+            : "Anyone can see your posts, and follow you without asking."}
         </Setting>
         <Setting label="SHOW MY CALENDAR" checked={showCalendar} onChange={setShowCalendar}>
           {showCalendar
-            ? "YOUR FOLLOWERS SEE EVERY OUTFIT YOU WORE AND WHEN, POSTED OR NOT. NEVER YOUR SELFIES."
-            : "ONLY YOU SEE YOUR CALENDAR."}
+            ? "Your followers see every outfit you wore and when, posted or not. Never your selfies."
+            : "Only you see your calendar."}
         </Setting>
       </div>
 
@@ -174,7 +174,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
         {profile &&
           (deleting ? (
             <div className="flex flex-col gap-3 rounded-lg border border-black/10 p-4 dark:border-white/10">
-              <p className={note}>DELETE YOUR PROFILE, ITS POSTS AND ITS FOLLOWERS? YOUR CLOSET STAYS AS IT IS. THIS CAN&apos;T BE UNDONE.</p>
+              <p className={note}>Delete your profile, its posts and its followers? Your closet stays as it is. This can&apos;t be undone.</p>
               <div className="flex gap-2">
                 <button
                   type="button"

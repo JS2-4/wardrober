@@ -1,10 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
-import { followNext } from "@/contexts/account"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
@@ -14,11 +12,12 @@ import { FollowerCalendar } from "./FollowerCalendar"
 import { DayLook } from "./DayLook"
 import { NewPostSheet, type Kind } from "./NewPost"
 import { closePost, openPost, useOpenPost } from "./openPost"
-import { PeopleSheet, RequestsSheet } from "./People"
-import { PostSheet, PostTile } from "./Post"
+import { NeedProfileSheet } from "./NeedProfile"
+import { PeopleSheet, RequestsSheet, UnfollowSheet } from "./People"
+import { PostSheet, PostTile, useShownPost } from "./Post"
 import { ProfileForm } from "./ProfileForm"
 import { ShareProfileSheet } from "./ShareProfile"
-import { Avatar, doneButton, note, Problem, softButton, useAttempt } from "./parts"
+import { Avatar, doneButton, note, Problem, softButton, tapRoom, useAttempt } from "./parts"
 
 // A profile (convex/profiles.ts): who it is, what can be done, and under
 // that, two tabs: the grid of what's posted, and the calendar. Your own (app/profile/page.tsx) has EDIT PROFILE; anyone else's
@@ -57,8 +56,8 @@ export function ProfileView({
     return (
       <div className="flex flex-col items-center gap-4 px-6 pt-32 text-center">
         <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">THIS PROFILE ISN&apos;T HERE</p>
-        <p className="max-w-sm text-[11px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
-          CHECK THE USERNAME. IT MAY HAVE CHANGED, OR THE PROFILE MAY HAVE BEEN DELETED.
+        <p className={`max-w-sm ${note}`}>
+          Check the username. It may have changed, or the profile may have been deleted.
         </p>
       </div>
     )
@@ -130,10 +129,10 @@ export function ProfileView({
             <p className="pt-1 text-xs tracking-[0.2em]">{profile.youBlocked ? "YOU'VE BLOCKED THEM" : "THIS PROFILE IS PRIVATE"}</p>
             <p className={note}>
               {profile.youBlocked
-                ? "UNBLOCK THEM TO SEE THEIR POSTS."
+                ? "Unblock them to see their posts."
                 : profile.relation === "asked"
-                  ? "YOU'LL SEE THEIR POSTS ONCE THEY ACCEPT."
-                  : "FOLLOW THEM TO SEE THEIR POSTS."}
+                  ? "You'll see their posts once they accept."
+                  : "Follow them to see their posts."}
             </p>
           </div>
         )
@@ -155,7 +154,7 @@ export function ProfileView({
       {sheet === "more" && <MoreSheet profile={profile} onClose={closeSheet} />}
       {sheet === "unfollow" && <UnfollowSheet username={profile.username} isPrivate={profile.isPrivate} onClose={closeSheet} />}
       {(sheet === "make" || sheet === "makeToReact") && (
-        <MakeOneSheet username={profile.username} toFollow={sheet === "make"} onClose={closeSheet} />
+        <NeedProfileSheet reason={sheet === "make" ? "follow" : "react"} onClose={closeSheet} />
       )}
     </div>
   )
@@ -164,8 +163,7 @@ export function ProfileView({
 function Count({ n, one, many, onClick }: { n: number; one: string; many: string; onClick?: () => void }) {
   const said = `${n.toLocaleString()} ${n === 1 ? one : many}`
   return onClick ? (
-    // Taller than it looks, to be easy to tap.
-    <button type="button" onClick={onClick} className="-my-2 py-2 tracking-[0.08em] transition-colors hover:text-black dark:hover:text-white">
+    <button type="button" onClick={onClick} className={`${tapRoom} tracking-[0.08em] transition-colors hover:text-black dark:hover:text-white`}>
       {said}
     </button>
   ) : (
@@ -183,7 +181,7 @@ function TabButton({ on, label, onClick, children }: { on: boolean; label: strin
       title={label.toUpperCase()}
       onClick={onClick}
       className={`relative flex h-12 items-center justify-center transition-colors ${
-        on ? "text-black dark:text-white" : "text-black/35 hover:text-black/70 dark:text-white/40 dark:hover:text-white/75"
+        on ? "text-black dark:text-white" : "text-black/45 hover:text-black/70 dark:text-white/40 dark:hover:text-white/75"
       }`}
     >
       {children}
@@ -194,11 +192,11 @@ function TabButton({ on, label, onClick, children }: { on: boolean; label: strin
 
 // The page's one button, and beside it the way to share it.
 const mainButton =
-  "flex h-9 min-w-[132px] items-center justify-center rounded-[10px] border px-5 text-[11px] tracking-[0.14em] whitespace-nowrap transition-colors disabled:opacity-40"
+  `${tapRoom} flex h-9 min-w-[132px] items-center justify-center rounded-[10px] border px-5 text-[11px] tracking-[0.14em] whitespace-nowrap transition-colors disabled:opacity-40`
 const outlinedButton = `${mainButton} border-black hover:bg-black hover:text-white dark:border-white dark:hover:bg-white dark:hover:text-black`
 const solidButton = `${mainButton} border-black bg-black text-white hover:opacity-85 dark:border-white dark:bg-white dark:text-black`
 const squareButton =
-  "flex h-9 w-10 items-center justify-center rounded-[10px] bg-black/[0.06] transition-colors hover:bg-black/[0.11] dark:bg-white/[0.12] dark:hover:bg-white/[0.18]"
+  `${tapRoom} flex h-9 w-10 items-center justify-center rounded-[10px] bg-black/[0.06] transition-colors hover:bg-black/[0.11] dark:bg-white/[0.12] dark:hover:bg-white/[0.18]`
 
 const ShareButton = ({ onClick }: { onClick: () => void }) => (
   <button type="button" onClick={onClick} aria-label="Share profile" className={squareButton}>
@@ -258,7 +256,7 @@ function TheirButtons({ profile, onOpen }: { profile: Profile; onOpen: (sheet: S
           type="button"
           disabled={busy !== null}
           onClick={() => void main.press()}
-          title={relation === "asked" ? "TAP TO TAKE IT BACK" : undefined}
+          title={relation === "asked" ? "Tap to take it back" : undefined}
           className={main.style}
         >
           {main.label}
@@ -297,7 +295,7 @@ function Posts({
   const [last, setLast] = useState(fresh)
   if (fresh !== undefined && fresh !== last) setLast(fresh)
   const shown = fresh ?? last
-  const openId = useOpenPost()
+  const open = useShownPost(useOpenPost(), shown?.posts)
 
   if (shown === undefined) {
     return (
@@ -311,18 +309,19 @@ function Posts({
     )
   }
   if (!shown?.total) {
+    // Closer together on a short phone, to be all above the bar.
     return (
-      <div className={`pt-5 ${gutter}`}>
-        <div className="flex flex-col items-center pt-9 text-center sm:pt-16">
-          <LookbookDrawing className="h-[100px] w-[97px] text-black/75 dark:text-white/75" />
+      <div className={`pt-5 [@media(max-height:700px)]:pt-1 ${gutter}`}>
+        <div className="flex flex-col items-center pt-9 text-center sm:pt-16 [@media(max-height:700px)]:pt-4">
+          <LookbookDrawing className="h-[100px] w-[97px] text-black/75 dark:text-white/75 [@media(max-height:700px)]:h-[72px] [@media(max-height:700px)]:w-[70px]" />
           {own ? (
             <>
-              <h3 className="pt-5 text-[14px] tracking-[0.13em]">YOUR LOOKBOOK STARTS HERE</h3>
+              <h3 className="pt-5 text-[14px] tracking-[0.13em] [@media(max-height:700px)]:pt-4">YOUR LOOKBOOK STARTS HERE</h3>
               <p className="pt-3 text-[13px] text-black/60 dark:text-white/60">Choose an outfit from your wardrobe to share.</p>
               <button
                 type="button"
                 onClick={() => onPost("OUTFITS")}
-                className="mt-6 flex h-10 items-center justify-center rounded-xl bg-black px-6 text-[11px] tracking-[0.15em] text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-black"
+                className="mt-6 flex h-11 items-center justify-center rounded-xl bg-black px-6 [@media(max-height:700px)]:mt-4 text-[11px] tracking-[0.15em] text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-black"
               >
                 CHOOSE AN OUTFIT
               </button>
@@ -343,7 +342,6 @@ function Posts({
   }
 
   const { posts, total } = shown
-  const open = posts.find((post) => post._id === openId)
   const lastRow = posts.length - (posts.length % 3 || 3)
   const line = "border-black/[0.12] dark:border-white/[0.16]"
   return (
@@ -394,9 +392,9 @@ function OwnCalendar({ onEdit }: { onEdit: () => void }) {
     <div className="flex flex-col gap-6">
       <WearCalendar outfits={outfits} look={(worn) => <DayLook {...worn} />} />
       <p className={`${note} text-center`}>
-        {mine.showCalendar ? "YOUR FOLLOWERS SEE THE OUTFITS, NEVER THE SELFIES." : "ONLY YOU SEE THIS."}{" "}
-        <button type="button" onClick={onEdit} className="tracking-widest underline underline-offset-4">
-          CHANGE
+        {mine.showCalendar ? "Your followers see the outfits, never the selfies." : "Only you see this."}{" "}
+        <button type="button" onClick={onEdit} className={`${tapRoom} underline underline-offset-4`}>
+          Change
         </button>
       </p>
     </div>
@@ -409,33 +407,6 @@ function EditSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="EDIT PROFILE" onClose={onClose}>
       {(close) => <ProfileForm profile={mine} onDone={close} onDeleted={close} />}
-    </Sheet>
-  )
-}
-
-function UnfollowSheet({ username, isPrivate, onClose }: { username: string; isPrivate: boolean; onClose: () => void }) {
-  const unfollow = useDeviceMutation(api.follows.unfollow)
-  const { busy, problem, attempt } = useAttempt()
-  return (
-    <Sheet title="UNFOLLOW?" onClose={onClose}>
-      {(close) => (
-        <div className="flex flex-col gap-4 pb-1">
-          <p className={note}>
-            YOU&apos;LL STOP FOLLOWING @{username.toUpperCase()}.{isPrivate ? " THEY'RE PRIVATE, SO FOLLOWING AGAIN TAKES ASKING." : ""}
-          </p>
-          <Problem>{problem}</Problem>
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={async () => {
-              if (await attempt("unfollow", () => unfollow({ username }))) close()
-            }}
-            className={doneButton}
-          >
-            {busy ? "UNFOLLOWING…" : "UNFOLLOW"}
-          </button>
-        </div>
-      )}
     </Sheet>
   )
 }
@@ -460,9 +431,9 @@ function MoreSheet({ profile, onClose }: { profile: Profile; onClose: () => void
         return blocking ? (
           <div className="flex flex-col gap-4 pb-1">
             <p className={note}>
-              THEY WON&apos;T FIND YOUR PROFILE, AND NEITHER OF YOU WILL FOLLOW THE OTHER. THEY AREN&apos;T TOLD. YOU CAN UNBLOCK THEM IN EDIT
-              PROFILE.
-              {open && " YOURS IS PUBLIC, SO THEY COULD STILL OPEN ITS LINK SIGNED OUT, IN ANOTHER BROWSER."}
+              They won&apos;t find your profile, and neither of you will follow the other. They aren&apos;t told. You can unblock them in Edit
+              Profile.
+              {open && " Yours is public, so they could still open its link signed out, in another browser."}
             </p>
             <Problem>{problem}</Problem>
             <button type="button" disabled={busy !== null} onClick={() => run("block", () => block({ username }))} className={doneButton}>
@@ -489,33 +460,6 @@ function MoreSheet({ profile, onClose }: { profile: Profile; onClose: () => void
           </div>
         )
       }}
-    </Sheet>
-  )
-}
-
-/** FOLLOW, a like or stars, without a profile to do it with. */
-function MakeOneSheet({ username, toFollow, onClose }: { username: string; toFollow: boolean; onClose: () => void }) {
-  const router = useRouter()
-  return (
-    <Sheet title="MAKE A PROFILE FIRST" onClose={onClose}>
-      <div className="flex flex-col gap-4 pb-1">
-        <p className={note}>
-          {toFollow
-            ? `FOLLOWING TAKES A PROFILE OF YOUR OWN, SO @${username.toUpperCase()} CAN SEE WHO'S ASKING.`
-            : "LIKES AND STARS TAKE A PROFILE OF YOUR OWN, SO EACH ONE IS A REAL PERSON'S."}{" "}
-          YOU&apos;LL COME BACK HERE AFTER.
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            followNext.set(username)
-            router.push("/profile")
-          }}
-          className={doneButton}
-        >
-          MAKE A PROFILE
-        </button>
-      </div>
     </Sheet>
   )
 }

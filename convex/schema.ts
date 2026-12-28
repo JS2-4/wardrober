@@ -630,9 +630,14 @@ export default defineSchema({
     followers: v.number(),
     following: v.number(),
     createdAt: v.number(),
+    // When its notifications were last looked at (convex/notices.ts): any
+    // since are new.
+    noticesSeenAt: v.optional(v.number()),
   })
     .index("by_owner", ["owner"])
-    .index("by_username", ["username"]),
+    .index("by_username", ["username"])
+    // For PEOPLE's search (convex/follows.ts).
+    .searchIndex("by_name", { searchField: "name" }),
 
   // Who follows whom, or has asked to (convex/follows.ts). Not part of a
   // backup.
@@ -644,6 +649,21 @@ export default defineSchema({
     .index("by_pair", ["follower", "followed"])
     .index("by_follower", ["follower", "status"])
     .index("by_followed", ["followed", "status"]),
+
+  // A profile's notifications (convex/notices.ts), but for follow requests,
+  // which are read off `follows`. `from`: who did it. One of a rating has
+  // nobody: whoever's rated isn't told who by, so that isn't even kept here.
+  // Each goes when what it's about does. Not part of a backup.
+  notices: defineTable({
+    to: v.id("profiles"),
+    kind: v.union(v.literal("followed"), v.literal("accepted"), v.literal("liked"), v.literal("rated")),
+    from: v.optional(v.id("profiles")),
+    post: v.optional(v.id("posts")),
+    at: v.number(),
+  })
+    .index("by_to", ["to", "at"])
+    .index("by_from", ["from", "to"])
+    .index("by_post", ["post", "kind"]),
 
   // Who's blocked whom (convex/follows.ts). By closet rather than profile, so
   // deleting a profile and making another doesn't get round it. Not part of a

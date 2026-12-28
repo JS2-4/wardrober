@@ -7,6 +7,7 @@ import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import MenuPanel from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
+import { NotificationBell } from "@/components/NotificationBell"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { OutfitModel } from "@/components/OutfitModel"
 import { FlatLay } from "@/components/FlatLay"
@@ -581,10 +582,13 @@ export default function OutfitsPage() {
         {/* The add action, matching the closet's ADD ITEM. An outfit's
             DELETE is in its card's ••• menu. A phone's floats above the bar
             at the bottom (PhoneNav); the title keeps the middle. */}
-        <div className="hidden items-center justify-end gap-3 sm:flex">
-          <HeaderActionButton label="NEW OUTFIT" href="/outfits/new">
-            <PlusIcon />
-          </HeaderActionButton>
+        <div className="flex items-center justify-end gap-3">
+          <NotificationBell className="max-sm:-mr-2.5" />
+          <span className="hidden sm:block">
+            <HeaderActionButton label="NEW OUTFIT" href="/outfits/new">
+              <PlusIcon />
+            </HeaderActionButton>
+          </span>
         </div>
       </header>
 

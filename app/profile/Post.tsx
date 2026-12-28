@@ -1,26 +1,37 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
-import { useDeviceMutation } from "@/contexts/device"
+import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { FlatLay } from "@/components/FlatLay"
 import { Sheet } from "@/components/Sheet"
+import { ChevronRightIcon, MoreIcon } from "@/components/icons"
 import { categoryDisplayName, PieceRow, Viewer } from "../outfits/OutfitParts"
 import { smallBack, smallFront } from "../smallPhotos"
+import { closePost } from "./openPost"
 import { Reactions } from "./Reactions"
-import { note, Problem, quietButton, softButton, useAttempt } from "./parts"
+import { note, Problem, softButton, useAttempt } from "./parts"
 
-// A post on a profile (convex/posts.ts): its tile in the grid, and opened,
-// what a shared piece's or outfit's page shows of it, with its caption.
+// A post (convex/posts.ts): its tile in a profile's grid, and opened, the
+// same for a piece and an outfit, there or on the feed: its picture first,
+// then what it is, its caption, what people make of it, and when.
 
 export type Post = NonNullable<FunctionReturnType<typeof api.posts.list>>["posts"][number]
 type OutfitPieces = Extract<Post, { kind: "OUTFIT" }>["pieces"]
 
 export const postTitle = (post: Post) => post.name ?? (post.kind === "PIECE" ? post.code : "Untitled outfit")
 
-/** A piece's photo or an outfit laid flat, filling a tile. */
+/** What it is, under its name: "OUTFIT", or a piece's brand and type. */
+export const postKind = (post: Post) =>
+  post.kind === "OUTFIT" ? "Outfit" : [post.brand, post.subcategory ?? categoryDisplayName(post.category)].filter(Boolean).join(" · ")
+
+/**
+ * A piece's photo or an outfit laid flat, filling a tile. Every photo has a
+ * margin of its own (12% all round, app/photoProcessing.worker.ts), so it's
+ * given next to none here, and a piece is drawn a little over its tile.
+ */
 export function TilePicture({
   photo,
   flip = false,
@@ -36,17 +47,17 @@ export function TilePicture({
 }) {
   if (pieces) {
     return (
-      <span className="absolute inset-[7%]">
+      <span className="absolute inset-[1%]">
         <FlatLay pieces={pieces} picture={picture} label={label} />
       </span>
     )
   }
   return photo ? (
-    <img src={photo} alt={label} loading="lazy" className={`absolute inset-0 h-full w-full object-contain p-[11%] ${flip ? "-scale-x-100" : ""}`} />
+    <img src={photo} alt={label} loading="lazy" className={`absolute inset-0 h-full w-full scale-108 object-contain p-[3%] ${flip ? "-scale-x-108" : ""}`} />
   ) : null
 }
 
-const frontOf = (post: Extract<Post, { kind: "PIECE" }>) => {
+export const frontOf = (post: Extract<Post, { kind: "PIECE" }>) => {
   const back = post.backFirst || !post.frontImageUrl
   return { photo: (back && smallBack(post)) || smallFront(post), flip: post.needsFlip && !(back && post.backImageUrl) }
 }
@@ -54,13 +65,13 @@ const frontOf = (post: Extract<Post, { kind: "PIECE" }>) => {
 export const tileClass =
   "group relative block aspect-[4/5] w-full overflow-hidden bg-black/[0.035] transition-colors hover:bg-black/[0.06] dark:bg-white/[0.05] dark:hover:bg-white/[0.09]"
 
-/** Tags, each in a pill. */
+/** Tags, each in a small pill. */
 export function TagPills({ tags }: { tags: string[] }) {
   if (tags.length === 0) return null
   return (
     <ul aria-label="Tags" className="flex flex-wrap gap-1.5">
       {tags.map((tag) => (
-        <li key={tag} className="rounded-full border border-black/20 px-3 py-1 text-[10px] tracking-[0.12em] uppercase dark:border-white/25">
+        <li key={tag} className="rounded-full border border-black/15 px-2.5 py-[3px] text-[9.5px] tracking-[0.1em] text-black/65 uppercase dark:border-white/20 dark:text-white/70">
           {tag}
         </li>
       ))}
@@ -82,18 +93,97 @@ export function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
   )
 }
 
-/** An outfit's pictures and its pieces, for anyone: nothing in it links into a closet. */
-function OutfitShown({ name, pieces, picture, selfieUrl }: { name: string; pieces: OutfitPieces; picture: string | null; selfieUrl?: string | null }) {
+/** Its owner's ••• beside the ×: REMOVE POST, asked twice. */
+function PostMenu({ post, onRemoved }: { post: Post; onRemoved: () => void }) {
+  const remove = useDeviceMutation(api.posts.remove)
+  const { busy, problem, attempt } = useAttempt()
+  const [open, setOpen] = useState(false)
+  const [sure, setSure] = useState(false)
+  const box = useRef<HTMLSpanElement>(null)
+  // Closed by a tap anywhere else, or ESC, which leaves the post open.
+  useEffect(() => {
+    if (!open) return
+    const away = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return
+      event.stopImmediatePropagation()
+      setOpen(false)
+    }
+    document.addEventListener("pointerdown", away)
+    document.addEventListener("keydown", onKey, true)
+    return () => {
+      document.removeEventListener("pointerdown", away)
+      document.removeEventListener("keydown", onKey, true)
+    }
+  }, [open])
   return (
-    <div className="flex flex-col items-center gap-5">
-      <Viewer outfit={{ pieces, pictureUrl: picture }} title={name} selfieUrl={selfieUrl} linked={false} />
-      <ul className="w-full">
-        {pieces.map((piece) => (
-          <PieceRow key={piece._id} piece={piece} linked={false} />
-        ))}
-      </ul>
-    </div>
+    <span ref={box} className="relative">
+      <button
+        type="button"
+        onClick={() => {
+          setSure(false)
+          setOpen(!open)
+        }}
+        aria-label="Post options"
+        aria-expanded={open}
+        className="flex h-11 w-11 items-center justify-center rounded-full text-black/80 transition-colors hover:bg-black/5 hover:text-black dark:text-white/80 dark:hover:bg-white/10 dark:hover:text-white"
+      >
+        <MoreIcon className="h-5 w-5" />
+      </button>
+      {open && (
+        <span className="animate-fade-in absolute top-11 right-0 z-20 flex w-60 flex-col rounded-xl border border-black/10 bg-white p-1.5 shadow-lg dark:border-white/15 dark:bg-neutral-800">
+          {sure ? (
+            <span className="flex flex-col gap-3 p-2.5">
+              <span className={note}>Remove this post, and its likes and ratings? It stays in your closet.</span>
+              <Problem>{problem}</Problem>
+              <span className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={async () => {
+                    if (await attempt("remove", () => remove({ id: post._id }))) onRemoved()
+                  }}
+                  className="flex h-11 flex-1 items-center justify-center rounded-lg bg-red-600 text-[11px] tracking-[0.14em] text-white disabled:opacity-40"
+                >
+                  {busy ? "REMOVING…" : "REMOVE"}
+                </button>
+                <button type="button" onClick={() => setOpen(false)} className={`${softButton} h-11! flex-1 px-0!`}>
+                  KEEP IT
+                </button>
+              </span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSure(true)}
+              className="flex h-11 items-center rounded-lg px-3 text-left text-[11px] tracking-[0.14em] text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400"
+            >
+              REMOVE POST
+            </button>
+          )}
+        </span>
+      )}
+    </span>
   )
+}
+
+/**
+ * The post that's open: from those the page has, or asked for on its own,
+ * when it's older than those or opened from a notification. One that isn't
+ * there any more, as when it's just been removed, is taken out of the address.
+ */
+export function useShownPost(id: string | null, posts: Post[] | undefined): Post | null | undefined {
+  const here = id === null ? undefined : posts?.find((post) => post._id === id)
+  const fetched = useDeviceQuery(api.posts.one, id !== null && posts && !here ? { id } : "skip")
+  const gone = id !== null && !here && fetched === null
+  useEffect(() => {
+    if (!gone) return
+    const timer = setTimeout(closePost)
+    return () => clearTimeout(timer)
+  }, [gone])
+  return id === null ? null : (here ?? fetched)
 }
 
 export function PostSheet({
@@ -107,66 +197,47 @@ export function PostSheet({
   onNeedProfile: () => void
   onClose: () => void
 }) {
-  const remove = useDeviceMutation(api.posts.remove)
-  const { busy, problem, attempt } = useAttempt()
-  const [removing, setRemoving] = useState(false)
   const title = postTitle(post)
-  const kind =
-    post.kind === "OUTFIT"
-      ? "OUTFIT"
-      : [post.brand, post.subcategory ?? categoryDisplayName(post.category)].filter(Boolean).join(" · ")
-
   return (
-    <Sheet title="POST" onClose={onClose} width="sm:w-[520px]">
+    <Sheet title="POST" onClose={onClose} width="sm:w-[520px]" action={post.source ? (close) => <PostMenu post={post} onRemoved={close} /> : undefined}>
       <div className="flex flex-col gap-5 pb-1">
-        {post.kind === "PIECE" && <PiecePhotos post={post} />}
-        <div className={`flex flex-col gap-2.5 ${post.kind === "OUTFIT" ? "order-first" : ""}`}>
-          <h3 className="text-[22px] leading-tight tracking-wide">{title}</h3>
-          <p className="text-[11px] tracking-[0.15em] text-black/55 uppercase dark:text-white/55">{kind}</p>
-          {post.caption && <p className="pt-1 text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
+        {post.kind === "PIECE" ? (
+          <PiecePhotos post={post} />
+        ) : (
+          // Nothing in it links into a closet.
+          <div className="flex justify-center">
+            <Viewer outfit={{ pieces: post.pieces, pictureUrl: post.pictureUrl }} title={title} selfieUrl={post.selfieUrl} linked={false} />
+          </div>
+        )}
+        <div className="flex flex-col gap-2.5">
+          <h3 className="text-[21px] leading-tight tracking-wide [overflow-wrap:anywhere]">{title}</h3>
+          <p className="text-[11px] tracking-[0.15em] text-black/60 uppercase dark:text-white/60">{postKind(post)}</p>
           {post.kind === "OUTFIT" && <TagPills tags={post.tags} />}
+          {post.caption && <p className="pt-1 text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
           <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} />
-          <p className={note}>
-            {new Date(post.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }).toUpperCase()}
-          </p>
+          <time dateTime={new Date(post.createdAt).toISOString()} className="text-[12px] text-black/55 dark:text-white/50">
+            {new Date(post.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
+          </time>
         </div>
-        {post.kind === "OUTFIT" && <OutfitShown name={title} pieces={post.pieces} picture={post.pictureUrl} selfieUrl={post.selfieUrl} />}
-
+        {post.kind === "OUTFIT" && post.pieces.length > 0 && (
+          <div className="flex flex-col border-t border-black/10 pt-4 dark:border-white/10">
+            <h4 className="pb-1 text-[11px] tracking-[0.18em] text-black/60 dark:text-white/60">PIECES</h4>
+            <ul className="w-full">
+              {post.pieces.map((piece) => (
+                <PieceRow key={piece._id} piece={piece} linked={false} />
+              ))}
+            </ul>
+          </div>
+        )}
         {/* Only the closet it's from is told where it is there. */}
         {post.source && (
-          <div className="flex flex-col gap-2 border-t border-black/10 pt-4 dark:border-white/10">
-            <Problem>{problem}</Problem>
-            {removing ? (
-              <>
-                <p className={note}>TAKE IT OFF YOUR PROFILE? IT STAYS IN YOUR CLOSET.</p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={async () => {
-                      // The post's gone from the grid, and this sheet with it.
-                      if (await attempt("remove", () => remove({ id: post._id }))) onClose()
-                    }}
-                    className={`${softButton} flex-1`}
-                  >
-                    {busy ? "REMOVING…" : "REMOVE POST"}
-                  </button>
-                  <button type="button" onClick={() => setRemoving(false)} className={`${softButton} flex-1`}>
-                    KEEP IT
-                  </button>
-                </div>
-              </>
-            ) : (
-              <div className="flex items-center justify-between gap-4">
-                <Link href={`/${post.kind === "PIECE" ? "item" : "outfits"}/${post.source}`} className={`${quietButton} flex items-center`}>
-                  OPEN IN YOUR CLOSET
-                </Link>
-                <button type="button" onClick={() => setRemoving(true)} className={quietButton}>
-                  REMOVE POST
-                </button>
-              </div>
-            )}
-          </div>
+          <Link
+            href={`/${post.kind === "PIECE" ? "item" : "outfits"}/${post.source}`}
+            className="flex min-h-12 items-center justify-between rounded-lg border border-black/15 px-4 text-[12px] tracking-[0.12em] transition-colors hover:border-black/40 dark:border-white/20 dark:hover:border-white/45"
+          >
+            OPEN IN YOUR CLOSET
+            <ChevronRightIcon className="h-4 w-4 text-black/60 dark:text-white/60" />
+          </Link>
         )}
       </div>
     </Sheet>
@@ -179,7 +250,7 @@ function PiecePhotos({ post }: { post: Extract<Post, { kind: "PIECE" }> }) {
   const photo = side === "back" ? post.backImageUrl : post.frontImageUrl
   return (
     <div className="flex flex-col items-center gap-3">
-      <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl bg-black/[0.03] p-[9%] dark:bg-white/[0.04]">
+      <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl bg-black/[0.03] p-[2%] dark:bg-white/[0.04]">
         {photo && (
           <img
             key={side}
@@ -198,7 +269,7 @@ function PiecePhotos({ post }: { post: Extract<Post, { kind: "PIECE" }> }) {
               role="radio"
               aria-checked={side === which}
               onClick={() => setSide(which)}
-              className={`rounded-full border px-4 py-1.5 text-[10px] tracking-[0.18em] transition-colors ${
+              className={`h-11 rounded-full border px-5 text-[10px] tracking-[0.18em] transition-colors ${
                 side === which
                   ? "border-black bg-black text-white dark:border-neutral-200 dark:bg-neutral-200 dark:text-black"
                   : "border-black/15 text-black/55 hover:text-black dark:border-white/15 dark:text-white/55 dark:hover:text-white"

@@ -7,6 +7,7 @@ import { SettingsModal } from "./SettingsModal"
 const links = [
   { href: "/", label: "CLOTHING" },
   { href: "/outfits", label: "OUTFITS" },
+  { href: "/feed", label: "FEED" },
   { href: "/analytics", label: "ANALYTICS" },
   { href: "/sizing", label: "SIZING HELP" },
   { href: "/profile", label: "PROFILE" },

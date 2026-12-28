@@ -2,24 +2,22 @@
 
 import Link from "next/link"
 import { useEffect, useState } from "react"
-import { api } from "@/convex/_generated/api"
-import { useDeviceQuery } from "@/contexts/device"
 import { FloatingAddButton } from "./FloatingAddButton"
-import { PersonIcon } from "./icons"
+import { FeedIcon, PersonIcon } from "./icons"
 
 // On a phone, the way between the app's sections: a bar along the bottom with
-// WARDROBE and OUTFITS, the add button in the middle, then ANALYTICS and
-// PROFILE, in place of the slide-out menu (MenuPanel), which wider screens
-// keep. SETTINGS is at the top of PROFILE, and SIZING HELP in SETTINGS. The
-// page you're on is drawn darker, with its name under it (PROFILE for SIZING
-// HELP, which it leads to). A dot on PROFILE says someone's asked to follow
-// you. The add button (FloatingAddButton) is ADD ITEM on WARDROBE, NEW OUTFIT
-// on OUTFITS and NEW POST on PROFILE, and dimmed on the pages with nothing to
-// add from it. Each of the four pages renders the bar with its own add
-// action, and pads its scrolling content with clearsPhoneNav so the last of
-// it clears the bar.
+// WARDROBE and OUTFITS, the add button in the middle, then FEED and PROFILE,
+// in place of the slide-out menu (MenuPanel), which wider screens keep.
+// ANALYTICS is at the top of WARDROBE, SETTINGS at the top of PROFILE, and
+// SIZING HELP in SETTINGS. The page you're on is drawn darker, with its name
+// under it (the one that leads to it, for a page that isn't one of the four:
+// WARDROBE for ANALYTICS). The add button (FloatingAddButton) is ADD ITEM on
+// WARDROBE, NEW OUTFIT on OUTFITS and NEW POST on FEED and PROFILE, and dimmed
+// on the pages with nothing to add from it. Each page renders the bar with
+// its own add action, and pads its scrolling content with clearsPhoneNav so
+// the last of it clears the bar.
 
-export type NavPage = "wardrobe" | "outfits" | "analytics" | "profile"
+export type NavPage = "wardrobe" | "outfits" | "feed" | "profile"
 
 // The bar's 66px, the 8px the add button rises over it, 24px more so the last
 // row isn't tight against it, and what's under the bar (UNDER, below). Wider
@@ -60,12 +58,7 @@ const PAGES: { page: NavPage; href: string; label: string; icon: React.ReactNode
       </>
     ),
   },
-  {
-    page: "analytics",
-    href: "/analytics",
-    label: "ANALYTICS",
-    icon: icon(<path d="M6 20v-5M12 20V10M18 20V5" />),
-  },
+  { page: "feed", href: "/feed", label: "FEED", icon: <FeedIcon className="h-6 w-6" /> },
   { page: "profile", href: "/profile", label: "PROFILE", icon: <PersonIcon className="h-6 w-6" /> },
 ]
 
@@ -111,18 +104,20 @@ const UNDER = "pb-[max(4px,calc(env(safe-area-inset-bottom,0px)-26px))]"
 
 const spotClass = (on: boolean) =>
   `flex h-full w-full flex-col items-center justify-center gap-2 pt-0.5 transition-colors duration-150 ${
-    on ? "text-black dark:text-white" : "text-black/40 hover:text-black/70 dark:text-white/45 dark:hover:text-white/75"
+    on ? "text-black dark:text-white" : "text-black/45 hover:text-black/70 dark:text-white/45 dark:hover:text-white/75"
   }`
 
 export function PhoneNav({
   current,
   add,
+  onAgain,
 }: {
   current: NavPage
+  // Tapping the page you're on: FEED goes back to its top.
+  onAgain?: () => void
   // What the add button does on this page; without one it's dimmed.
   add?: { label: string; href?: string; onClick?: () => void }
 }) {
-  const waiting = useDeviceQuery(api.follows.waiting) ?? 0
   const [arrived] = useState(() => shownOn !== null && shownOn !== current)
   useEffect(() => {
     shownOn = current
@@ -132,18 +127,9 @@ export function PhoneNav({
     const on = page === current
     return (
       <li key={page}>
-        <Link href={href} aria-current={on ? "page" : undefined} className={spotClass(on)}>
+        <Link href={href} onClick={on ? onAgain : undefined} aria-current={on ? "page" : undefined} className={spotClass(on)}>
           <Spot on={on} arriving={on && arrived} label={label}>
-            {page === "profile" && waiting > 0 ? (
-              <span className="relative">
-                {icon}
-                <span className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-black ring-2 ring-white dark:bg-white dark:ring-neutral-950">
-                  <span className="sr-only">{waiting === 1 ? "1 follow request" : `${waiting} follow requests`}</span>
-                </span>
-              </span>
-            ) : (
-              icon
-            )}
+            {icon}
           </Spot>
         </Link>
       </li>
@@ -155,7 +141,7 @@ export function PhoneNav({
       aria-label="Sections"
       className={`fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white sm:hidden dark:border-white/10 dark:bg-neutral-950 ${UNDER}`}
     >
-      {/* The middle's wider, to keep ANALYTICS off the add button. */}
+      {/* The middle's wider, to keep the names either side off the add button. */}
       <ul className="grid h-[66px] grid-cols-[1fr_1fr_1.2fr_1fr_1fr] px-5 max-[359px]:px-2">
         {PAGES.slice(0, 2).map(spot)}
         {/* The add button, raised 8px over the bar's top edge. */}

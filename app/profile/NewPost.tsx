@@ -144,15 +144,15 @@ export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => v
             {/* What people can do with it. */}
             <div className="flex flex-col gap-5 border-y border-black/10 py-5 dark:border-white/10">
               <Setting label="LIKES" checked={canLike} onChange={setCanLike}>
-                {canLike ? "PEOPLE CAN LIKE IT, AND SEE HOW MANY DO." : "NOBODY CAN LIKE IT."}
+                {canLike ? "People can like it, and see how many do." : "Nobody can like it."}
               </Setting>
               <Setting label="STAR RATINGS" checked={canRate} onChange={setCanRate}>
-                {canRate ? "PEOPLE CAN GIVE IT 1 TO 5 STARS. ONLY YOU SEE THEM." : "NOBODY CAN RATE IT."}
+                {canRate ? "People can give it 1 to 5 stars. Only you see them." : "Nobody can rate it."}
               </Setting>
             </div>
             <p className={note}>
-              SHOWS ITS PHOTOS, NAME AND BRAND{choice.of && "outfitId" in choice.of ? ", ITS PIECES AND TAGS" : ""}. NEVER WHAT IT COST OR
-              HOW OFTEN IT&apos;S WORN.{selfie ? " WHOEVER CAN SEE YOUR POSTS SEES THE SELFIE TOO." : ""}
+              Shows its photos, name and brand{"outfitId" in choice.of ? ", its pieces and tags" : ""}. Never what it cost or how
+              often it&apos;s worn.{selfie ? " Whoever can see your posts sees the selfie too." : ""}
             </p>
             <Problem>{problem}</Problem>
             <button type="submit" disabled={busy !== null} className={doneButton}>
@@ -171,7 +171,7 @@ export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => v
                   className={`flex-1 rounded-md py-2 text-[10px] tracking-widest transition-colors duration-200 ${
                     kind === option
                       ? "bg-black text-white dark:bg-neutral-200 dark:text-black"
-                      : "text-black/50 hover:text-black dark:text-white/50 dark:hover:text-white"
+                      : "text-black/55 hover:text-black dark:text-white/50 dark:hover:text-white"
                   }`}
                 >
                   {option}
@@ -187,10 +187,8 @@ export function NewPostSheet({ first, onClose }: { first: Kind; onClose: () => v
             ) : choices.length === 0 ? (
               <div className="flex flex-col items-center gap-4 py-10 text-center">
                 <p className={note}>
-                  {kind === "CLOTHES"
-                    ? "ADD A PIECE OF YOUR OWN TO POST IT."
-                    : "MAKE AN OUTFIT OF YOUR OWN PIECES TO POST IT."}
-                  {examples.size > 0 ? " THE EXAMPLE PIECES CAN'T BE." : ""}
+                  {kind === "CLOTHES" ? "Add a piece of your own to post it." : "Make an outfit of your own pieces to post it."}
+                  {examples.size > 0 ? " The example pieces can't be posted." : ""}
                 </p>
                 <Link href={kind === "CLOTHES" ? "/?add=1" : "/outfits/new"} className="text-[11px] tracking-[0.2em] underline underline-offset-4">
                   {kind === "CLOTHES" ? "ADD A PIECE" : "NEW OUTFIT"}
@@ -259,7 +257,7 @@ function SelfieTile({ selfie, onPick, disabled }: { selfie: File | null; onPick:
             <CameraIcon className="h-6 w-6" />
             <span className="flex flex-col gap-1 text-center">
               <span className="text-[10px] tracking-[0.18em]">ADD SELFIE</span>
-              <span className="text-[10px] tracking-[0.12em] text-black/45 dark:text-white/45">OPTIONAL</span>
+              <span className="text-[10px] tracking-[0.12em] text-black/55 dark:text-white/50">OPTIONAL</span>
             </span>
           </>
         )}

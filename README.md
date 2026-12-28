@@ -40,11 +40,18 @@ Built with Next.js, Convex and the Anthropic API.
   both or neither, chosen as it's posted: everyone sees the likes, and only
   you the stars. It starts private: people ask to follow it, and only those
   you accept see the posts. SHOW MY CALENDAR lets followers see the outfits
-  worn each day too, never the calendar's selfies. Nobody's suggested to anybody: people are
-  found by their link or their whole username (in FOLLOWING), and can be
-  blocked. Making one
-  takes signing in, while that's on. On a phone it's in the bar along the
-  bottom, and SETTINGS is the gear at its top.
+  worn each day too, never the calendar's selfies. Nobody's suggested to
+  anybody, and anyone can be blocked. Making one takes signing in, while
+  that's on. SETTINGS is the gear at its top.
+- **Feed.** FEED is what the people you follow have posted, newest first and
+  in no other order. PEOPLE, beside it, finds someone by their username or
+  name, and lists who you follow and who follows you.
+- **Notifications.** The bell at the top of each section has a dot when
+  there's something new: a request to follow you (answered there), a yes to
+  yours, a new follower, a like, a rating. A rating's never says whose it is.
+- **Getting around on a phone.** The bar along the bottom has WARDROBE,
+  OUTFITS, FEED and PROFILE, and a + that adds whatever the section's made of:
+  a piece, an outfit or a post. ANALYTICS is the chart at the top of WARDROBE.
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. Where the model
   cuts a hole in the piece (a sneaker's white stripes, read as backdrop
@@ -357,8 +364,8 @@ What keeps one closet from another, besides the key:
 - Text is kept to a length (`convex/clip.ts`), since it's sent to AI on your
   account and shown on shared pages.
 - What someone can see of a profile is decided in one place, `seenBy` in
-  `convex/profiles.ts`, on the server, and `tests/profiles.test.ts` tries to
-  get round it. A closet's key is never sent to anyone else: people are known
+  `convex/profiles.ts`, on the server, the feed and notifications included,
+  and `tests/profiles.test.ts` and `tests/feed.test.ts` try to get round it. A closet's key is never sent to anyone else: people are known
   to each other by username.
 - Pages may only load from and talk to the site and its Convex deployment, and
   can't be shown inside another site (`next.config.ts`).

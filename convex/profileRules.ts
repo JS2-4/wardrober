@@ -1,5 +1,14 @@
+import { v } from "convex/values"
+
 // What a profile's username, name and bio, and a post's caption, can be: for
 // the server (convex/profiles.ts, convex/posts.ts) and the forms that ask.
+
+/**
+ * A person as others are shown them (cardOf in convex/profiles.ts). Here,
+ * rather than there, since the modules about profiles import one another, and
+ * whichever's loaded first would find it missing.
+ */
+export const vCard = v.object({ username: v.string(), name: v.union(v.string(), v.null()), pictureUrl: v.union(v.string(), v.null()) })
 
 /** Lowercase letters, numbers, dots and underscores; a dot only between others. */
 export const USERNAME = /^(?!\.)(?!.*\.\.)(?!.*\.$)[a-z0-9._]{3,20}$/

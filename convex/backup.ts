@@ -36,7 +36,8 @@ import { forgetReactionsTo } from "./posts"
 // sign in to it (convex/accounts.ts). Nor a profile, who follows it and who
 // it's blocked (convex/profiles.ts), which stay as they are; what's posted on
 // it is, since a restore makes every piece and outfit anew, but not the likes
-// and stars people gave it, which were for the one that goes.
+// and stars people gave it, which were for the one that goes, nor the
+// notifications of them.
 const NOT_BACKED_UP = new Set([
   "backupStatus",
   "unlockedDevices",
@@ -51,6 +52,7 @@ const NOT_BACKED_UP = new Set([
   "follows",
   "blocks",
   "reactions",
+  "notices",
 ])
 
 // Not in a backup either: small copies of photos and outfits' pictures, which

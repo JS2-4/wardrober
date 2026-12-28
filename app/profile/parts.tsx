@@ -15,11 +15,14 @@ export const filledButton =
 export const doneButton =
   "flex min-h-12 w-full items-center justify-center rounded-lg bg-black text-xs tracking-[0.2em] text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-white dark:text-black"
 export const quietButton =
-  "min-h-11 text-[10px] tracking-[0.2em] text-black/50 transition-colors hover:text-black disabled:opacity-40 dark:text-white/50 dark:hover:text-white"
-export const note = "text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
-export const fieldName = "text-[11px] tracking-[0.2em] text-black/50 dark:text-white/50"
+  "min-h-11 text-[10px] tracking-[0.2em] text-black/55 transition-colors hover:text-black disabled:opacity-40 dark:text-white/50 dark:hover:text-white"
+export const note = "text-[12.5px] leading-relaxed text-black/60 dark:text-white/60"
+export const fieldName = "text-[11px] tracking-[0.2em] text-black/55 dark:text-white/50"
 export const field =
-  "min-w-0 rounded-lg border border-black/15 bg-transparent px-3 text-base text-black outline-none placeholder:text-black/30 focus:border-black/40 sm:text-sm dark:border-white/15 dark:text-white dark:placeholder:text-white/30 dark:focus:border-white/40"
+  "min-w-0 rounded-lg border border-black/15 bg-transparent px-3 text-base text-black outline-none placeholder:text-black/55 focus:border-black/40 sm:text-sm dark:border-white/15 dark:text-white dark:placeholder:text-white/50 dark:focus:border-white/40"
+
+// Small, with room round it to be tapped: 44px of it, whatever its size.
+export const tapRoom = "relative after:absolute after:top-1/2 after:left-1/2 after:h-11 after:w-full after:min-w-11 after:-translate-1/2"
 
 /** Someone's picture, or their initial. */
 export function Avatar({ username, url, className }: { username: string; url: string | null; className: string }) {
@@ -28,7 +31,7 @@ export function Avatar({ username, url, className }: { username: string; url: st
   ) : (
     <span
       aria-hidden
-      className={`flex shrink-0 items-center justify-center rounded-full border border-black/10 bg-black/[0.04] font-light text-black/45 uppercase dark:border-white/10 dark:bg-white/[0.07] dark:text-white/50 ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-full border border-black/10 bg-black/[0.04] font-light text-black/55 uppercase dark:border-white/10 dark:bg-white/[0.07] dark:text-white/50 ${className}`}
     >
       {username.replace(/[._]/g, "").slice(0, 1)}
     </span>
@@ -51,7 +54,7 @@ export function useAttempt() {
     } catch (caught) {
       const said = caught instanceof ConvexError && typeof caught.data === "string" ? caught.data : null
       if (!said) console.error(caught)
-      setProblem(said ? said.toUpperCase() : "THAT DIDN'T WORK. TRY AGAIN")
+      setProblem(said ? `${said}.` : "That didn't work. Try again.")
       return false
     } finally {
       setBusy(null)
@@ -63,7 +66,7 @@ export function useAttempt() {
 export function Problem({ children }: { children: string | null }) {
   if (!children) return null
   return (
-    <p role="alert" className="text-[10px] leading-relaxed tracking-widest text-red-500">
+    <p role="alert" className="text-[12.5px] leading-relaxed text-red-600 dark:text-red-400">
       {children}
     </p>
   )
