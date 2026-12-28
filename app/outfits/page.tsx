@@ -17,6 +17,8 @@ import { AddToCollection, CollectionEditor, DeleteCollection, type Collection } 
 import { collectionTabs, sortOutfits, SORTS, type OutfitSort } from "./collections"
 import { LoadingBar } from "./OutfitParts"
 import { OutfitOptions } from "./OutfitOptions"
+import { edgeFade } from "@/components/EdgeFade"
+import { Skeleton, SkeletonPage, SkeletonTile } from "@/components/Skeleton"
 
 // The outfits page: the outfits as cards, each its picture (its pieces laid
 // out flat, components/FlatLay.tsx) over its name and how many pieces it has,
@@ -408,9 +410,10 @@ export default function OutfitsPage() {
         <aside className="shrink-0 lg:no-scrollbar lg:w-[272px] lg:overflow-y-auto lg:border-r lg:border-black/10 lg:px-6 lg:py-8 dark:lg:border-white/10">
           <p className="mb-4 hidden px-1 text-[11px] tracking-[0.2em] text-black/50 lg:block dark:text-white/50">COLLECTIONS</p>
           <div
+            ref={edgeFade}
             role="tablist"
             aria-label="Collections"
-            className="no-scrollbar flex gap-2 overflow-x-auto px-5 pt-5 sm:px-8 lg:flex-col lg:gap-1.5 lg:overflow-visible lg:px-0 lg:pt-0"
+            className="edge-fade no-scrollbar flex gap-2 overflow-x-auto px-5 pt-5 sm:px-8 lg:flex-col lg:gap-1.5 lg:overflow-visible lg:px-0 lg:pt-0"
           >
             {tabs.map((t) => {
               const on = t.key === current?.key
@@ -579,18 +582,41 @@ export default function OutfitsPage() {
         </div>
       </header>
 
-      {/* Nothing while the outfits load: they fade in when they're here. */}
-      {outfits === undefined || (outfits.length === 0 && closetPieces === undefined) ? null : outfits.length === 0 ? (
+      {outfits === undefined || (outfits.length === 0 && closetPieces === undefined) ? (
+        // Until they're here: the tabs' row, and quiet cards where the
+        // outfits will be.
+        <SkeletonPage label="Loading outfits" className="flex min-h-0 flex-1 flex-col">
+          <div className="mx-5 flex shrink-0 gap-6 border-b border-black/10 pt-1 pb-[19px] sm:mx-8 sm:justify-center sm:gap-16 sm:pt-4 dark:border-white/10">
+            {["w-24", "w-20", "w-24"].map((width, i) => (
+              <Skeleton key={i} className={`h-2.5 rounded-full ${width}`} />
+            ))}
+          </div>
+          <div className="overflow-hidden px-5 pt-6 sm:px-8 sm:pt-8">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {Array.from({ length: 10 }, (_, i) => (
+                <SkeletonTile key={i} aspect="aspect-[4/5]" lines={2} />
+              ))}
+            </div>
+          </div>
+        </SkeletonPage>
+      ) : outfits.length === 0 ? (
         <div className={`no-scrollbar flex-1 overflow-y-auto px-5 sm:px-8 ${clearsPhoneNav}`}>
           <EmptyOutfits closetEmpty={closetPieces?.length === 0} />
         </div>
       ) : (
         <>
           {/* The tabs: sideways only, like the closet's categories on a phone,
-              and like them, the one shown is underlined just under its name. */}
+              and like them, the one shown is underlined just under its name.
+              Close enough together on a phone that the next one shows at the
+              screen's edge, which fades while there's more
+              (components/EdgeFade.ts); the rule under them is the wrapper's,
+              so it doesn't fade, and they scroll out to the screen's edges
+              past it, as the closet's categories do. */}
+          <div className="mx-5 shrink-0 border-b border-black/10 sm:mx-8 dark:border-white/10">
           <nav
+            ref={edgeFade}
             aria-label="Outfits"
-            className="no-scrollbar mx-5 flex shrink-0 justify-start gap-8 overflow-x-auto overflow-y-hidden border-b border-black/10 sm:mx-8 sm:justify-center sm:gap-16 dark:border-white/10"
+            className="edge-fade no-scrollbar -mx-5 flex justify-start gap-6 overflow-x-auto overflow-y-hidden px-5 sm:mx-0 sm:justify-center sm:gap-16 sm:px-0"
           >
             {TABS.map(({ key, label }) => (
               <button
@@ -615,6 +641,7 @@ export default function OutfitsPage() {
               </button>
             ))}
           </nav>
+          </div>
 
           {tab === "COLLECTIONS" ? (
             collectionsView()

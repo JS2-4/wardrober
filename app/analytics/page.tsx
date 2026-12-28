@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
+import { edgeFade } from "@/components/EdgeFade"
+import { Skeleton } from "@/components/Skeleton"
 import Link from "next/link"
 import { ConvexError } from "convex/values"
 import { api } from "@/convex/_generated/api"
@@ -146,7 +148,7 @@ export default function AnalyticsPage() {
         {/* The three numbers. On a phone the rating has the row to itself. */}
         <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-6 ${riseIn}`}>
           {loading ? (
-            [0, 1, 2].map((key) => <LoadingBar key={key} label="" className={`h-[124px] rounded-xl lg:h-[150px] ${key === 0 ? "col-span-2 sm:col-span-1" : ""}`} />)
+            [0, 1, 2].map((key) => <Skeleton key={key} fade className={`h-[124px] rounded-xl lg:h-[150px] ${key === 0 ? "col-span-2 sm:col-span-1" : ""}`} />)
           ) : (
             <>
               <Stat
@@ -194,7 +196,7 @@ export default function AnalyticsPage() {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-6">
           <Card title="MOST WORN" id="most-worn" enter={ENTER.mostWorn}>
             {/* Underlined like the outfit page's tabs; a phone scrolls them. */}
-            <div role="tablist" className="-mx-1 flex gap-5 overflow-x-auto px-1 [scrollbar-width:none] lg:gap-7 [&::-webkit-scrollbar]:hidden">
+            <div ref={edgeFade} role="tablist" className="edge-fade -mx-1 flex gap-5 overflow-x-auto px-1 [scrollbar-width:none] lg:gap-7 [&::-webkit-scrollbar]:hidden">
               {TABS.map((key) => (
                 <button
                   key={key}
@@ -218,7 +220,7 @@ export default function AnalyticsPage() {
             </div>
             {(() => {
               const worn = mostWorn(pieces, tab, 3)
-              if (loading) return <LoadingBar label="" className="aspect-[3/1.35] w-full rounded-lg" />
+              if (loading) return <Skeleton fade className="aspect-[3/1.35] w-full rounded-lg" />
               if (worn.length === 0) {
                 return (
                   <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 text-center">
@@ -306,7 +308,7 @@ export default function AnalyticsPage() {
                 ))}
               </ul>
             ) : (
-              <LoadingBar label="" className="h-[320px] w-full rounded-lg" />
+              <Skeleton fade className="h-[320px] w-full rounded-lg" />
             )}
 
             {/* What the saved outfits should cover, for BALANCE. */}
@@ -367,7 +369,7 @@ export default function AnalyticsPage() {
           <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
             <Card title="LEAST WORN" id="least-worn" enter={ENTER.leastWorn}>
               {loading ? (
-                <LoadingBar label="" className="h-[300px] w-full rounded-lg" />
+                <Skeleton fade className="h-[300px] w-full rounded-lg" />
               ) : pieces.length === 0 ? (
                 <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 text-center">
                   <p className="text-[11px] tracking-[0.15em]">NO PIECES YET</p>
@@ -392,7 +394,7 @@ export default function AnalyticsPage() {
               enter={ENTER.prices}
             >
               {loading ? (
-                <LoadingBar label="" className="h-[300px] w-full rounded-lg" />
+                <Skeleton fade className="h-[300px] w-full rounded-lg" />
               ) : prices.length === 0 ? (
                 <div className="flex min-h-[140px] flex-col items-center justify-center gap-2 text-center">
                   <p className="text-[11px] tracking-[0.15em]">NO PRICES YET</p>

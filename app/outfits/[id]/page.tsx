@@ -23,6 +23,7 @@ import {
   TrashIcon,
 } from "@/components/icons"
 import { ShareDialog } from "../ShareDialog"
+import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 
 // An outfit's page. On a wide screen: the picture (its pieces laid out flat,
 // components/FlatLay.tsx) and its pieces on the left, and on the right its name, tags, when it's for, its pieces and
@@ -115,12 +116,52 @@ export default function OutfitDetailPage() {
     }
   }
 
-  if (outfit === undefined || outfit === null) {
+  if (outfit === null) {
     return (
       <main className="min-h-screen bg-white text-black dark:bg-neutral-950 dark:text-white">
-        <p className="p-8 text-sm text-black/40 dark:text-white/40">
-          {outfit === undefined ? "Loading..." : "Outfit not found."}
-        </p>
+        <p className="p-8 text-sm text-black/40 dark:text-white/40">Outfit not found.</p>
+      </main>
+    )
+  }
+
+  // Until it's here: the page as it will be, quietly. Its picture and the
+  // pieces under it, then its name, what it is, its tags and when it's for.
+  if (outfit === undefined) {
+    return (
+      <main className="relative flex h-dvh flex-col overflow-hidden bg-white text-black dark:bg-neutral-950 dark:text-white">
+        <header className="flex shrink-0 items-center justify-between px-3 py-2 lg:border-b lg:border-black/10 lg:px-6 lg:py-3 dark:lg:border-white/10">
+          <Link href="/outfits" aria-label="Back to outfits" className={iconButton}>
+            <ChevronLeftIcon className="h-6 w-6 lg:hidden" />
+            <CloseIcon className="hidden h-6 w-6 lg:block" />
+          </Link>
+        </header>
+        <SkeletonPage label="Loading the outfit" className="flex flex-1 flex-col overflow-hidden lg:flex-row">
+          <div className="flex shrink-0 flex-col items-center gap-4 px-5 pb-6 lg:w-[44%] lg:justify-center lg:border-r lg:border-black/10 lg:px-10 lg:py-8 dark:lg:border-white/10">
+            <Skeleton className="aspect-[4/5] w-full rounded-2xl lg:h-[min(62vh,640px)] lg:w-auto lg:max-w-full" />
+            <div className="flex gap-2.5">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-14 w-14 rounded-xl lg:h-[72px] lg:w-[72px]" />
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-4 px-5 lg:flex-1 lg:px-14 lg:pt-10">
+            <Skeleton className="h-2.5 w-16 rounded-full" />
+            <Skeleton className="h-7 w-2/3 max-w-[420px] rounded-md lg:h-10" />
+            <Skeleton className="h-3 w-1/2 max-w-[320px] rounded-full" />
+            <div className="flex gap-2">
+              <Skeleton className="h-9 w-24 rounded-full" />
+              <Skeleton className="h-9 w-24 rounded-full" />
+            </div>
+            <div className="mt-4 hidden max-w-[900px] grid-cols-3 gap-6 border-y border-black/10 py-5 lg:grid dark:border-white/10">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex flex-col gap-2.5">
+                  <Skeleton className="h-2 w-16 rounded-full" />
+                  <Skeleton className="h-3 w-28 rounded-full" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </SkeletonPage>
       </main>
     )
   }

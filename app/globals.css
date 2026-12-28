@@ -397,6 +397,71 @@ main {
   );
 }
 
+/* A page's skeleton while it loads (components/Skeleton.tsx): the faintest
+   block, with a slow, soft sweep, quieter than .animate-shimmer, which says
+   something is being worked out rather than just arriving. */
+.skeleton {
+  background-color: rgba(0, 0, 0, 0.045);
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0) 35%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 65%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  background-size: 250% 100%;
+  animation: shimmerSweep 2.4s ease-in-out infinite;
+}
+
+.dark .skeleton {
+  background-color: rgba(255, 255, 255, 0.05);
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0) 35%,
+    rgba(255, 255, 255, 0.05) 50%,
+    rgba(255, 255, 255, 0) 65%,
+    rgba(255, 255, 255, 0) 100%
+  );
+}
+
+/* A skeleton fades in after a beat, so a quick load never flashes it. */
+@keyframes skeletonIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.skeleton-in {
+  animation: skeletonIn 300ms ease-out 180ms both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    background-image: none;
+  }
+}
+
+/* A row that scrolls sideways (useEdgeFade in components/EdgeFade.ts): its
+   edge fades where there's more beyond it, so a label cut off there reads
+   as one that goes on. */
+.edge-fade[data-more-end] {
+  mask-image: linear-gradient(to right, black calc(100% - 44px), transparent);
+}
+
+.edge-fade[data-more-start] {
+  mask-image: linear-gradient(to right, transparent, black 44px);
+}
+
+.edge-fade[data-more-start][data-more-end] {
+  mask-image: linear-gradient(to right, transparent, black 44px, black calc(100% - 44px), transparent);
+}
+
 /* The loading tile's outline, sweeping in the same rhythm as the shape
    inside it (same keyframe, duration and animation-delay as
    .animate-shimmer). A ring laid over the card's own 1px border: the

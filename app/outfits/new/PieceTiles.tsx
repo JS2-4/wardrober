@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useRef, type CSSProperties } from "react"
+import { useCallback, useEffect, useRef, type CSSProperties } from "react"
+import { edgeFade } from "@/components/EdgeFade"
 import type { SliderEntry } from "@/components/OutfitSlider"
 
 // BUILD OUTFIT's sheet on a phone (./page.tsx): a row's pieces as tiles to
@@ -114,6 +115,11 @@ function Tile({
  *  its name along its bottom, kept with the picked one in view. */
 export function PieceStrip({ row, className = "" }: { row: TileRow; className?: string }) {
   const strip = useRef<HTMLDivElement | null>(null)
+  // Its edges fade where there's more beyond them (components/EdgeFade.ts).
+  const stripRow = useCallback((box: HTMLDivElement | null) => {
+    strip.current = box
+    return edgeFade(box)
+  }, [])
   const pickedAt = row.entries.findIndex((_, index) => row.isPicked(index))
 
   // The picked tile into view, when the row or its pick changes. Only the
@@ -130,8 +136,8 @@ export function PieceStrip({ row, className = "" }: { row: TileRow; className?: 
 
   return (
     <div
-      ref={strip}
-      className={`no-scrollbar flex touch-pan-x items-center gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 [mask-image:linear-gradient(to_right,black_calc(100%_-_40px),transparent)] ${className}`}
+      ref={stripRow}
+      className={`edge-fade no-scrollbar flex touch-pan-x items-center gap-2.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 ${className}`}
     >
       {row.entries.map((entry, index) => (
         <Tile

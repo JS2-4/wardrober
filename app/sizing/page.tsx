@@ -11,6 +11,7 @@ import { GARMENT_OPTIONS, describeProfile, INPUT_CLASS, FIELD_CLASS } from "./sh
 import { StatsPanel } from "./StatsPanel"
 import { ChartDetail, ChartSwitcher } from "./ChartDetail"
 import { Tips } from "@/components/Tips"
+import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 
 // The laptop breakpoint, read as an external store rather than mirrored into
 // state. Same 1024px as Tailwind's `lg:` and as .stats-dock in globals.css —
@@ -362,6 +363,7 @@ export default function SizingPage() {
           {profile === undefined ? (
             <div className="rounded-lg border border-black/10 p-5 dark:border-white/10">
               <h2 className="text-xs tracking-widest">YOUR STATS</h2>
+              <Skeleton fade className="mt-4 h-3 w-3/4 rounded-full" />
             </div>
           ) : (
             <>
@@ -399,8 +401,23 @@ export default function SizingPage() {
             every one of them was cramped into a third of the width it needed.
             The switcher under the add button is how you move between them. */}
         <section className="flex min-w-0 flex-1 flex-col">
+          {/* Until they're here: a chart, quietly, as it will be. */}
           {charts === undefined && (
-            <p className="text-sm text-black/40 dark:text-white/40">Loading…</p>
+            <SkeletonPage label="Loading your size charts" className="flex flex-col gap-6">
+              <div className="flex items-center gap-4">
+                <Skeleton className="h-24 w-24 shrink-0 rounded-lg" />
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                  <Skeleton className="h-4 w-3/4 rounded-md" />
+                  <Skeleton className="h-2.5 w-1/2 rounded-full" />
+                </div>
+              </div>
+              <Skeleton className="h-28 w-full rounded-lg" />
+              <Skeleton className="h-10 w-20 rounded-md" />
+              <div className="grid grid-cols-2 gap-6">
+                <Skeleton className="h-16 w-full rounded-md" />
+                <Skeleton className="h-16 w-full rounded-md" />
+              </div>
+            </SkeletonPage>
           )}
 
           {charts !== undefined && charts.length === 0 && (

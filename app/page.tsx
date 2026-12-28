@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useEffect, useLayoutEffect, useRef, useState, ViewTransition } from "react"
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, ViewTransition } from "react"
 import { useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ConvexError } from "convex/values"
@@ -22,6 +22,8 @@ import { Tips, useTutorials } from "@/components/Tips"
 import { FirstPhotoTutorial } from "./FirstPhotoTutorial"
 import { hasOwnPiece } from "./firstPiece"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
+import { edgeFade } from "@/components/EdgeFade"
+import { SkeletonPage, SkeletonTile } from "@/components/Skeleton"
 
 // Whether this browser has been given the example pieces yet (see the
 // effect in HomePageContent), so it only happens once, on a new device.
@@ -258,6 +260,16 @@ function HomePageContent() {
   // phone, where they start at the left like the tabs above them.
   const tabsRef = useRef<HTMLElement>(null)
   const typeRowRef = useRef<HTMLElement>(null)
+  // On a phone both rows scroll sideways, and fade at an edge with more
+  // beyond it (components/EdgeFade.ts).
+  const tabsRow = useCallback((row: HTMLElement | null) => {
+    tabsRef.current = row
+    return edgeFade(row)
+  }, [])
+  const typeRow = useCallback((row: HTMLElement | null) => {
+    typeRowRef.current = row
+    return edgeFade(row)
+  }, [])
   const typeListRef = useRef<HTMLDivElement>(null)
   const [typeListCentre, setTypeListCentre] = useState<number | null>(null)
   useLayoutEffect(() => {
@@ -1093,8 +1105,8 @@ function HomePageContent() {
             all. A vertical swipe on it does nothing, and a sideways one that
             runs off the end doesn't carry on into the page. */}
         <nav
-          ref={tabsRef}
-          className="no-scrollbar -mx-5 -mb-0.5 flex shrink-0 touch-pan-x gap-9 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pb-0.5 sm:mx-0 sm:mb-0 sm:touch-auto sm:gap-12 sm:overflow-visible sm:px-0 sm:pb-0"
+          ref={tabsRow}
+          className="edge-fade no-scrollbar -mx-5 -mb-0.5 flex shrink-0 touch-pan-x gap-9 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pb-0.5 sm:mx-0 sm:mb-0 sm:touch-auto sm:gap-12 sm:overflow-visible sm:px-0 sm:pb-0"
         >
           {categoryTabs}
         </nav>
@@ -1132,8 +1144,8 @@ function HomePageContent() {
               above it was already being paid for twice. The bottom keeps its
               full padding because nothing below is contributing any. */}
           <nav
-            ref={typeRowRef}
-            className="no-scrollbar relative flex touch-pan-x items-center gap-6 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pt-1 pb-3 sm:px-8"
+            ref={typeRow}
+            className="edge-fade no-scrollbar relative flex touch-pan-x items-center gap-6 overflow-x-auto overflow-y-hidden overscroll-x-contain px-5 pt-1 pb-3 sm:px-8"
           >
             {/* Centred under the category tabs on a wide screen (see
                 typeListCentre); top-1 and h-5 line it up with the search
@@ -1329,6 +1341,18 @@ function HomePageContent() {
             showSubcategoryMenu ? "pt-1 sm:pt-2" : "pt-4 sm:pt-6"
           } ${closetEmpty ? "hidden" : ""}`}
         >
+        {/* Until the closet's here, quiet tiles where it will be (not
+            when coming back from a piece, which shows that one). */}
+        {items === undefined && !showReturnPlaceholder && (
+          <SkeletonPage
+            label="Loading your closet"
+            className="col-span-full grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-[22px] md:grid-cols-5"
+          >
+            {Array.from({ length: 10 }, (_, i) => (
+              <SkeletonTile key={i} />
+            ))}
+          </SkeletonPage>
+        )}
         {showReturnPlaceholder && returnHint && (
           <Link
             key={returnHint.id}

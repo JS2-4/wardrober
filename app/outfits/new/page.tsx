@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react"
+import { edgeFade } from "@/components/EdgeFade"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
@@ -1039,7 +1040,10 @@ export default function NewOutfitPage() {
           {/* Scrolls sideways only, like the closet's category tabs. A dot:
               something's picked; a ring: needed before it can be saved.
               The lit row's tab, tapped again, pulls the sheet up or down. */}
-          <div className="no-scrollbar flex shrink-0 touch-pan-x gap-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pt-3 [mask-image:linear-gradient(to_right,black_calc(100%_-_40px),transparent)]">
+          <div
+            ref={edgeFade}
+            className="edge-fade no-scrollbar flex shrink-0 touch-pan-x gap-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pt-3"
+          >
             {rows.map(({ row }) => {
               const on = sheet.row.key === row.key
               const has = row.multi ? accessories.length > 0 : picked(row.key as Slot) !== null

@@ -4,6 +4,7 @@ import { useRef, useState } from "react"
 import Link from "next/link"
 import { FlatLay } from "@/components/FlatLay"
 import { ChevronRightIcon } from "@/components/icons"
+import { edgeFade } from "@/components/EdgeFade"
 import { pieceHref } from "../pieceHref"
 
 // The parts of an outfit's page that show it, shared by its own page
@@ -133,7 +134,7 @@ export function Viewer({ outfit, title, linked = true, from }: { outfit: OutfitV
       </div>
 
       {/* The pieces: each shows its photo above. */}
-      <div className="no-scrollbar flex max-w-full gap-2.5 overflow-x-auto px-1 py-1 lg:flex-wrap lg:justify-center lg:gap-3 lg:overflow-visible">
+      <div ref={edgeFade} className="edge-fade no-scrollbar flex max-w-full gap-2.5 overflow-x-auto px-1 py-1 lg:flex-wrap lg:justify-center lg:gap-3 lg:overflow-visible">
         {outfit.pieces.map((piece, i) => (
           <button
             key={piece._id}

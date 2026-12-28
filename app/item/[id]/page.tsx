@@ -17,6 +17,7 @@ import { Tips } from "@/components/Tips"
 import { AddIcon, ShareIcon } from "@/components/icons"
 import { PieceShareDialog } from "./PieceShareDialog"
 import { backPath } from "../../pieceHref"
+import { Skeleton } from "@/components/Skeleton"
 
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up — lives in app/photoPipeline.ts, shared with
@@ -721,7 +722,11 @@ function ItemDetailPageContent() {
                 </span>
               )}
 
-              {photos.length === 0 ? (
+              {photos.length === 0 && !item ? (
+                // Until it's here, and with no photo from the closet to show
+                // meanwhile: where its photo will be.
+                <Skeleton fade className="absolute inset-[10%] rounded-2xl lg:inset-[11%]" />
+              ) : photos.length === 0 ? (
                 <span className="absolute inset-0 flex items-center justify-center text-xs tracking-widest text-black/20 dark:text-white/20">
                   {item ? categoryDisplayName(item.category) : ""}
                 </span>
@@ -805,11 +810,11 @@ function ItemDetailPageContent() {
                         {item.subcategory ? ` / ${item.subcategory}` : ""}
                       </>
                     ) : (
-                      "···"
+                      <Skeleton fade className="my-[3px] h-2.5 w-32 rounded-full" />
                     )}
                   </p>
                   <h1 className="mt-2 text-[26px] font-medium leading-[1.18] lg:mt-[10px] lg:text-[34px] lg:leading-[1.17]">
-                    {item ? item.name ?? item.code : "···"}
+                    {item ? item.name ?? item.code : <Skeleton fade className="my-1 h-7 w-3/5 rounded-md lg:h-9" />}
                   </h1>
 
                   {/* The brand, when analysis found one or it was set by hand. */}
