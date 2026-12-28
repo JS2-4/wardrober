@@ -298,7 +298,7 @@ export default function OutfitDetailPage() {
               </button>
             </div>
             {rated.description ? (
-              <p className="max-w-[720px] text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">{rated.description}</p>
+              <p className="as-typed max-w-[720px] text-[15px] leading-relaxed text-black/60 dark:text-white/60">{rated.description}</p>
             ) : (
               analyzing && (
                 <div className="flex flex-col gap-2">
@@ -327,7 +327,7 @@ export default function OutfitDetailPage() {
               <h2 className="text-[13px] tracking-[0.15em]">PIECES ({outfit.pieces.length})</h2>
               <ul className="flex flex-col">
                 {outfit.pieces.map((piece) => (
-                  <PieceRow key={piece._id} piece={piece} from={`/outfits/${id}`} />
+                  <PieceRow key={piece._id} piece={piece} asTyped from={`/outfits/${id}`} />
                 ))}
               </ul>
             </div>

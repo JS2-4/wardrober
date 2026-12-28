@@ -75,7 +75,10 @@
 }
 
 /* What a person wrote, or that has to be read letter for letter: usernames
-   (in capitals a 0 and an O look the same), names, bios, captions, links. */
+   (in capitals a 0 and an O look the same), names, bios, captions, links,
+   how long ago a post was (5m, not 5M).
+   And, to read easily, what an outfit's page says of it: its description,
+   its vibe, its suggestions, when to wear it, and its pieces' names. */
 @utility as-typed {
   text-transform: none;
   letter-spacing: normal;

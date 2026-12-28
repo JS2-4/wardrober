@@ -260,8 +260,19 @@ export function WhenFor({ outfit, analyzing, stacked = false }: { outfit: Outfit
 
 
 // A row of PIECES: its photo, name and brand (or what it is), to its page,
-// unless `linked` is false (a shared outfit's page).
-export function PieceRow({ piece, linked = true, from }: { piece: PieceView; linked?: boolean; from?: string }) {
+// unless `linked` is false (a shared outfit's page). `asTyped`: its name as
+// it was given, not in capitals, as an outfit's own page has it.
+export function PieceRow({
+  piece,
+  linked = true,
+  asTyped = false,
+  from,
+}: {
+  piece: PieceView
+  linked?: boolean
+  asTyped?: boolean
+  from?: string
+}) {
   const row = "group flex items-center gap-4 border-b border-black/10 py-2.5 dark:border-white/10"
   const body = (
     <>
@@ -269,7 +280,7 @@ export function PieceRow({ piece, linked = true, from }: { piece: PieceView; lin
           {piece.frontImageUrl && <img src={smallFront(piece) ?? undefined} alt="" className="h-full w-full object-contain" />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate text-[13px] tracking-[0.08em]">{piece.name ?? piece.code}</span>
+          <span className={`truncate ${asTyped ? "as-typed text-[15px]" : "text-[13px] tracking-[0.08em]"}`}>{piece.name ?? piece.code}</span>
           <span className="truncate text-[11px] tracking-[0.15em] text-black/50 uppercase dark:text-white/50">
             {piece.brand ?? categoryDisplayName(piece.category)}
           </span>
@@ -339,7 +350,7 @@ export function Vibe({ outfit, wide = false }: { outfit: OutfitView; wide?: bool
   return (
     <div className="flex flex-col gap-3">
       {wide ? <h2 className={heading}>THE VIBE</h2> : <p className={heading}>THE VIBE</p>}
-      <p className={wide ? "text-[12px] leading-relaxed tracking-[0.06em] text-black/75 dark:text-white/75" : "text-[12px] leading-relaxed tracking-[0.06em]"}>{outfit.vibe}</p>
+      <p className={`as-typed leading-relaxed ${wide ? "text-[14px] text-black/75 dark:text-white/75" : "text-[15px]"}`}>{outfit.vibe}</p>
       {outfit.vibes && outfit.vibes.length > 0 && (
         <ul aria-label="Its vibe, in a few words" className="flex flex-wrap gap-1.5">
           {outfit.vibes.map((vibe) => (
@@ -369,14 +380,14 @@ export function TabBody({ tab, outfit, analyzing, from }: { tab: Tab; outfit: Ou
             <p className={label}>PIECES ({outfit.pieces.length})</p>
             <ul className="flex flex-col">
               {outfit.pieces.map((piece) => (
-                <PieceRow key={piece._id} piece={piece} from={from} />
+                <PieceRow key={piece._id} piece={piece} asTyped from={from} />
               ))}
             </ul>
           </div>
         </>
       )}
       {tab === "suggestions" && (
-        <ol className="flex flex-col gap-3 text-[12px] leading-relaxed tracking-[0.06em]">
+        <ol className="as-typed flex flex-col gap-3 text-[15px] leading-snug">
           {outfit.suggestions?.map((suggestion, i) => (
             <li key={i} className="flex gap-3">
               <span className="w-5 shrink-0 text-black/45 tabular-nums dark:text-white/45">{i + 1}.</span>
@@ -388,7 +399,7 @@ export function TabBody({ tab, outfit, analyzing, from }: { tab: Tab; outfit: Ou
       {tab === "whenToWear" && (
         <>
           {/* A fragrance's scent is weighed into this, not given apart. */}
-          {outfit.whenToWear && <p className="text-[12px] leading-relaxed tracking-[0.06em]">{outfit.whenToWear}</p>}
+          {outfit.whenToWear && <p className="as-typed text-[15px] leading-relaxed">{outfit.whenToWear}</p>}
           <div className="lg:hidden">
             <WhenFor outfit={outfit} analyzing={analyzing} stacked />
           </div>

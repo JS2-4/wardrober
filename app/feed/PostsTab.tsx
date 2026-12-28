@@ -204,7 +204,7 @@ function PostCard({ post, canReact, onNeedProfile, onAbout }: { post: FeedPost; 
         <time
           dateTime={new Date(post.createdAt).toISOString()}
           title={new Date(post.createdAt).toLocaleString()}
-          className="shrink-0 text-[12px] text-black/55 dark:text-white/50"
+          className="as-typed shrink-0 text-[12px] text-black/55 dark:text-white/50"
         >
           {agoOf(post.createdAt)}
         </time>

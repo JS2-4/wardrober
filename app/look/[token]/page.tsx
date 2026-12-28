@@ -71,7 +71,7 @@ export default function SharedOutfitPage() {
             <p className={label}>SHARED OUTFIT</p>
             <h1 className="text-[21px] leading-snug tracking-[0.08em] lg:text-[32px] lg:font-light">{title}</h1>
             {outfit.description && (
-              <p className="max-w-[720px] text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">{outfit.description}</p>
+              <p className="as-typed max-w-[720px] text-[15px] leading-relaxed text-black/60 dark:text-white/60">{outfit.description}</p>
             )}
             {outfit.tags && outfit.tags.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
@@ -99,7 +99,7 @@ export default function SharedOutfitPage() {
             <h2 className="text-[13px] tracking-[0.15em]">PIECES ({outfit.pieces.length})</h2>
             <ul className="flex flex-col">
               {outfit.pieces.map((piece) => (
-                <PieceRow key={piece._id} piece={piece} linked={false} />
+                <PieceRow key={piece._id} piece={piece} linked={false} asTyped />
               ))}
             </ul>
           </div>
