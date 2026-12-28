@@ -329,17 +329,18 @@ export default function SizingPage() {
           flex-centred title would sit off-centre. */}
       <header className="relative flex h-[60px] items-center justify-between border-b border-black/10 px-5 dark:border-white/10 sm:h-[72px] sm:px-8">
         {/* On a phone, the bar along the bottom (PhoneNav) is the way
-            between sections instead, and this keeps ADD CHART on the right. */}
+            between sections instead, and its + is ADD CHART. */}
         <div className="hidden sm:block">
           <MenuPanel />
         </div>
-        <span aria-hidden className="sm:hidden" />
         <h1 className="pointer-events-none absolute inset-x-0 text-center text-sm tracking-[0.2em] sm:text-xs sm:tracking-widest">
           SIZING HELP
         </h1>
-        <HeaderActionButton label="ADD CHART" onClick={() => setShowAdd(true)}>
-          <PlusIcon />
-        </HeaderActionButton>
+        <div className="hidden sm:block">
+          <HeaderActionButton label="ADD CHART" onClick={() => setShowAdd(true)}>
+            <PlusIcon />
+          </HeaderActionButton>
+        </div>
       </header>
 
       {/* min-h-0 is what lets the two panes scroll independently: without it a
@@ -655,9 +656,9 @@ export default function SizingPage() {
         </button>
       )}
       {/* This page's small tutorial (components/Tips.tsx). */}
-      {/* SIZING HELP is opened from SETTINGS on a phone, so that's lit; and
-          its add button is dimmed (ADD CHART is in the header). */}
-      <PhoneNav current="settings" />
+      {/* SIZING HELP is opened from SETTINGS on a phone, so that's lit; its +
+          is ADD CHART, in place of the header's. */}
+      <PhoneNav current="settings" add={{ label: "ADD CHART", onClick: () => setShowAdd(true) }} />
 
       <Tips page="sizing" />
     </main>
