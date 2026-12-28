@@ -25,26 +25,29 @@ import { SERVICE_NAMES, SIGN_IN, type Service } from "@/convex/signInServices"
 const UPDATED = "December 27, 2026"
 
 export const metadata: Metadata = {
-  title: "Privacy · Wardrober",
+  title: "Privacy policy · Wardrober",
   description: "What Wardrober keeps about you, who else sees it, and how to delete it.",
 }
 
 const services = (Object.keys(SIGN_IN) as Service[]).filter((service) => SIGN_IN[service]).map((service) => SERVICE_NAMES[service])
 const service = services.join(" or ")
 
+// Solid black (white in the dark), and one size throughout: a heading is set
+// apart by being bold, not bigger or by paler text around it.
+const heading = "font-bold tracking-wide text-balance"
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3 border-t border-black/10 pt-7 dark:border-white/10">
-      <h2 className="text-xs tracking-[0.2em] text-black dark:text-white">{title}</h2>
+      <h2 className={heading}>{title}</h2>
       {children}
     </section>
   )
 }
 
-const List = ({ children }: { children: ReactNode }) => <ul className="flex list-disc flex-col gap-2 pl-5 marker:text-black/30 dark:marker:text-white/30">{children}</ul>
-const Strong = ({ children }: { children: ReactNode }) => <strong className="font-medium text-black dark:text-white">{children}</strong>
+const List = ({ children }: { children: ReactNode }) => <ul className="flex list-disc flex-col gap-2 pl-5">{children}</ul>
 const Out = ({ href, children }: { href: string; children: ReactNode }) => (
-  <a href={href} target="_blank" rel="noopener noreferrer" className="underline decoration-black/30 underline-offset-4 hover:decoration-black dark:decoration-white/30 dark:hover:decoration-white">
+  <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:no-underline">
     {children}
   </a>
 )
@@ -57,10 +60,10 @@ export default function PrivacyPage() {
           WARDROBER
         </Link>
       </header>
-      <article className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-5 pt-6 pb-24 text-[15px] leading-relaxed text-black/70 dark:text-white/70">
+      <article className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-5 pt-6 pb-24 text-base leading-relaxed">
         <div className="flex flex-col gap-3">
-          <h1 className="text-[26px] leading-tight tracking-wide text-black dark:text-white">Privacy</h1>
-          <p className="text-[13px] text-black/50 dark:text-white/50">Updated {UPDATED}</p>
+          <h1 className={heading}>PRIVACY POLICY</h1>
+          <p>Last updated: {UPDATED}</p>
           <p>
             Wardrober is a personal project by Joseph Son. This page says what it keeps about you, who else sees it, and how to
             delete it.
@@ -76,25 +79,25 @@ export default function PrivacyPage() {
         <Section title="WHAT IT KEEPS">
           <List>
             <li>
-              <Strong>Your clothes and outfits:</Strong> their photos, what you or the AI write about them (such as name, brand,
+              Your clothes and outfits: their photos, what you or the AI write about them (such as name, brand,
               color, size and price), your collections, and how often you&apos;ve worn them.
             </li>
             <li>
-              <Strong>Your calendar:</Strong> the days you wore each outfit, and any selfies you add.
+              Your calendar: the days you wore each outfit, and any selfies you add.
             </li>
             <li>
-              <Strong>Your measurements, if you enter them</Strong> in Sizing Help: height, weight, sex and body measurements, and
+              Your measurements, if you enter them in Sizing Help: height, weight, sex and body measurements, and
               the size charts you add.
             </li>
             <li>
-              <Strong>Stars</Strong> you give to outfits and pieces other people share with you.
+              Stars you give to outfits and pieces other people share with you.
             </li>
             <li>
-              <Strong>A daily count</Strong> of how much AI your closet has used, which is cleared out in the days after.
+              A daily count of how much AI your closet has used, which is cleared out in the days after.
             </li>
             {service && (
               <li>
-                <Strong>If you sign in with {service}:</Strong> an ID that {service} gives your account, and part of your email
+                If you sign in with {service}: an ID that {service} gives your account, and part of your email
                 address, like &ldquo;jo&bull;&bull;&bull;&bull;@gmail.com&rdquo;, to tell one account from another. Your name,
                 picture and full address may be sent to Wardrober when you sign in, but they aren&apos;t kept. They&apos;re only
                 used to sign you in.
@@ -114,15 +117,15 @@ export default function PrivacyPage() {
         <Section title="WHO ELSE SEES IT">
           <List>
             <li>
-              <Strong>Convex</Strong> stores your closet and its photos, encrypted, and runs Wardrober&apos;s server. (
+              Convex stores your closet and its photos, encrypted, and runs Wardrober&apos;s server. (
               <Out href="https://www.convex.dev/security">Convex&apos;s security</Out>)
             </li>
             <li>
-              <Strong>Vercel</Strong> hosts the site. Like any web host, it sees your IP address and which browser you use. (
+              Vercel hosts the site. Like any web host, it sees your IP address and which browser you use. (
               <Out href="https://vercel.com/legal/privacy-policy">Vercel&apos;s privacy policy</Out>)
             </li>
             <li>
-              <Strong>Anthropic</Strong> makes the AI that names, describes and rates your clothes. It&apos;s sent photos of your
+              Anthropic makes the AI that names, describes and rates your clothes. It&apos;s sent photos of your
               pieces, the pieces in your outfits, your size charts, and what&apos;s written about your clothes, and it looks
               fragrances up on the web. When you add a
               piece, it&apos;s also sent a small copy of the photo as you took it, background included, to suggest its category.
@@ -130,18 +133,18 @@ export default function PrivacyPage() {
               longer, such as for safety or the law. (<Out href="https://www.anthropic.com/legal/privacy">Anthropic&apos;s privacy policy</Out>)
             </li>
             <li>
-              <Strong>Google</Strong> makes the AI behind Enhance Photos, which is on unless you switch it off when you add a photo.
+              Google makes the AI behind Enhance Photos, which is on unless you switch it off when you add a photo.
               It&apos;s sent the photo with its background removed. Google says it doesn&apos;t use this to improve its products,
               and keeps it for a limited time only to catch misuse. (
               <Out href="https://policies.google.com/privacy">Google&apos;s privacy policy</Out>)
             </li>
             {service && (
               <li>
-                <Strong>{service}</Strong> knows you use Wardrober if you sign in with it, but not what&apos;s in your closet.
+                {service} knows you use Wardrober if you sign in with it, but not what&apos;s in your closet.
               </li>
             )}
             <li>
-              <Strong>Me.</Strong> I run the database, so I&apos;m able to see what&apos;s in it. I only look when something&apos;s
+              Me. I run the database, so I&apos;m able to see what&apos;s in it. I only look when something&apos;s
               broken or you ask me for help.
             </li>
           </List>
