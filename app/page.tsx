@@ -13,6 +13,7 @@ import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { CameraIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, PencilIcon, TagIcon } from "@/components/icons"
 import { usePendingUploads } from "./PendingUploadsContext"
 import { ENHANCE_ENABLED, processPhoto, smallJpeg } from "./photoPipeline"
+import { EnhancesLeft } from "@/components/EnhancesLeft"
 import { useObjectUrl } from "./useObjectUrl"
 import { type Category, categories, categoryPrefix, categoryDisplayName, subcategoryOptions, getSubcategoryTemplateImage, getImageScale } from "./closetCatalog"
 import { ClosetTile, LoadingTile } from "./closetTiles"
@@ -1730,8 +1731,9 @@ function HomePageContent() {
                         app/photoPipeline.ts). When it can't run, the piece
                         keeps its plain cut-out. */}
                     {ENHANCE_ENABLED && (
-                      <div className="flex flex-col gap-3 border-t border-black/10 pt-4 dark:border-white/10">
+                      <div className="flex flex-col gap-2 border-t border-black/10 pt-4 dark:border-white/10">
                         <SwitchRow label="ENHANCE PHOTOS" checked={enhancePhotos} onChange={setEnhancePhotos} />
+                        <EnhancesLeft on={showAddForm && enhancePhotos} />
                       </div>
                     )}
                   </div>

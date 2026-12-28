@@ -12,6 +12,7 @@ import { StatsPanel } from "./StatsPanel"
 import { ChartDetail, ChartSwitcher } from "./ChartDetail"
 import { Tips } from "@/components/Tips"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
+import { withoutCameraData } from "../photoPipeline"
 
 // The laptop breakpoint, read as an external store rather than mirrored into
 // state. Same 1024px as Tailwind's `lg:` and as .stats-dock in globals.css —
@@ -296,11 +297,18 @@ export default function SizingPage() {
     if (!newFile) return
     setIsUploading(true)
     try {
+      let picture: Blob
+      try {
+        picture = await withoutCameraData(newFile)
+      } catch {
+        alert("This browser can't open that picture. Save it as a PNG or JPEG first.")
+        return
+      }
       const uploadUrl = await generateUploadUrl()
       const result = await fetch(uploadUrl, {
         method: "POST",
-        headers: { "Content-Type": newFile.type },
-        body: newFile,
+        headers: { "Content-Type": picture.type },
+        body: picture,
       })
       const { storageId } = await result.json()
       const id = await createChart({

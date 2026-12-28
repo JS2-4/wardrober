@@ -8,15 +8,16 @@
 //      clean-up (app/photoMath.ts), resize, edge hardening and framing. All on
 //      the device; nothing leaves it.
 //   2. Optionally, the AI clean-up (convex/enhance.ts): a small copy of the
-//      cut-out goes to Cloudflare's FLUX.2 [klein] 9B, which redraws it as
+//      cut-out goes to Google's Nano Banana 3, which redraws it as
 //      the product photo a store would show of that side of the piece (laid
 //      flat, front or back up), and the result comes back through the worker
 //      to be cut out and framed like any other photo.
 //
 // The plain cut-out from step 1 is always kept. The AI step is allowed to fail
-// — not set up, the day's free allowance used up, a picture that won't cut out
+// — not set up, the day's photos used up (convex/aiBudget.ts), a picture that won't cut out
 // — and when it does, the piece simply keeps its plain cut-out.
 
+import { ConvexError } from "convex/values"
 import type { Id } from "@/convex/_generated/dataModel"
 import type { PhotoSide } from "@/convex/enhance"
 import type { Backdrop } from "./photoMath"
@@ -59,11 +60,25 @@ function bgRemovalPath(): string {
 }
 
 /**
+ * A picture as it's to be kept, without what a camera writes into one: where
+ * it was taken, and on what. For the ones that aren't cut out, which leaves
+ * that behind anyway: a photo of a size chart. A PNG, most likely a
+ * screenshot, stays one, so its small print stays sharp.
+ */
+export async function withoutCameraData(file: Blob): Promise<Blob> {
+  return await smallCopy(file, 3000, file.type === "image/png" ? "image/png" : "image/jpeg")
+}
+
+/**
  * A small JPEG copy of a photo, for a quick look by AI before anything is
  * saved: the Add Item form's category check (checkCategory in
  * convex/analyze.ts). On white, in case the photo has transparent parts.
  */
 export async function smallJpeg(file: Blob, maxSide = 640): Promise<Blob> {
+  return await smallCopy(file, maxSide, "image/jpeg")
+}
+
+async function smallCopy(file: Blob, maxSide: number, type: "image/jpeg" | "image/png"): Promise<Blob> {
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement("canvas")
@@ -78,7 +93,7 @@ export async function smallJpeg(file: Blob, maxSide = 640): Promise<Blob> {
   return await new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("Couldn't make a small copy of the photo"))),
-      "image/jpeg",
+      type,
       0.85
     )
   )
@@ -137,6 +152,15 @@ export function plausibleCutout(original: Shape, cleaned: Shape): boolean {
   const aspect = cleaned.aspect / original.aspect
   return coverage >= 0.4 && coverage <= 2.5 && aspect >= 0.33 && aspect <= 3
 }
+
+// Why the server wouldn't, in its own words where it gave some (the day's
+// enhanced photos are used up, convex/aiBudget.ts).
+export const reasonOf = (error: unknown): string =>
+  error instanceof ConvexError && typeof error.data === "string"
+    ? error.data
+    : error instanceof Error
+      ? error.message
+      : String(error)
 
 async function cleanUp(
   aiInput: AiInput,
@@ -204,7 +228,7 @@ export async function processPhoto(
     console.error("Photo clean-up failed; keeping the plain cut-out.", err)
     return {
       imageId: originalImageId,
-      enhanceError: err instanceof Error ? err.message : String(err),
+      enhanceError: reasonOf(err),
     }
   }
 }

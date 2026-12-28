@@ -38,7 +38,8 @@ async function running(ctx: QueryCtx, job: Id<"_scheduled_functions"> | undefine
 // as its pieces laid out flat instead (components/FlatLay.tsx), and Settings
 // has SWITCH TO MODELS as COMING SOON. Nothing's asked of Cloudflare while
 // it's off, and the pictures outfits already have are kept. To turn it back
-// on: npx convex env set OUTFIT_MODELS on
+// on: npx convex env set OUTFIT_MODELS on, and add Cloudflare to PRIVACY
+// (app/privacy/page.tsx), since it'd be sent the pieces' photos.
 export function modelsOn(): boolean {
   return process.env.OUTFIT_MODELS === "on"
 }

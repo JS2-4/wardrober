@@ -7,7 +7,7 @@ import { ConvexError } from "convex/values"
 import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
-import { ENHANCE_ENABLED, enhanceSavedPhoto, processPhoto } from "../../photoPipeline"
+import { ENHANCE_ENABLED, enhanceSavedPhoto, processPhoto, reasonOf } from "../../photoPipeline"
 import { useObjectUrl } from "../../useObjectUrl"
 import { categoryDisplayName, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, formatDate, colorWords, titleCase, pairWords } from "./pieceInfo"
 import { isFragrance, WHEN_TO_APPLY_CATEGORIES, FragrancePanel } from "./fragrance"
@@ -18,6 +18,7 @@ import { AddIcon, ShareIcon } from "@/components/icons"
 import { PieceShareDialog } from "./PieceShareDialog"
 import { backPath } from "../../pieceHref"
 import { Skeleton } from "@/components/Skeleton"
+import { EnhancesLeft } from "@/components/EnhancesLeft"
 
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up — lives in app/photoPipeline.ts, shared with
@@ -464,7 +465,7 @@ function ItemDetailPageContent() {
       // Read the message out before the updater closes over it: capturing a
       // catch binding inside a closure trips an invariant in the React
       // Compiler, which then skips linting this whole component.
-      const message = err instanceof Error ? err.message : String(err)
+      const message = reasonOf(err)
       setPhotoError((prev) => ({ ...prev, [side]: message }))
     }
     // After the try rather than in a finally: the catch above never rethrows,
@@ -480,7 +481,7 @@ function ItemDetailPageContent() {
       // Read the message out before the updater closes over it: capturing a
       // catch binding inside a closure trips an invariant in the React
       // Compiler, which then skips linting this whole component.
-      const message = err instanceof Error ? err.message : String(err)
+      const message = reasonOf(err)
       setPhotoError((prev) => ({ ...prev, [side]: message }))
     }
   }
@@ -1633,7 +1634,10 @@ function ItemDetailPageContent() {
 
               {/* Only when there's a new photo for it to apply to. */}
               {ENHANCE_ENABLED && (editFrontImageFile || editBackImageFile) && (
-                <EditSwitch label="ENHANCE NEW PHOTOS" checked={editEnhance} onChange={setEditEnhance} />
+                <div className="flex flex-col gap-2">
+                  <EditSwitch label="ENHANCE NEW PHOTOS" checked={editEnhance} onChange={setEditEnhance} />
+                  <EnhancesLeft on={showEditForm && editEnhance} />
+                </div>
               )}
 
               {/* The Add Item modal's ADDITIONAL DETAILS row, folding open

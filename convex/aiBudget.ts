@@ -1,7 +1,7 @@
-import { internalMutation, type ActionCtx, type MutationCtx } from "./_generated/server"
+import { internalMutation, query, type ActionCtx, type QueryCtx } from "./_generated/server"
 import { internal } from "./_generated/api"
 import { ConvexError, v } from "convex/values"
-import { keyFromCode } from "./device"
+import { keyFromCode, ownerOf } from "./device"
 
 // The AI features run on the owner's Anthropic, Google and Cloudflare
 // accounts, and the site is public, so anyone passing through could run up
@@ -15,7 +15,7 @@ import { keyFromCode } from "./device"
 //
 //   npx convex env set AI_OWNER_CODES "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
 
-export type AiKind = "claude" | "image"
+export type AiKind = "claude" | "image" | "enhance"
 
 // A day's uses, for one visitor's device and for all of them together.
 export const AI_DAILY: Record<AiKind, { device: number; visitors: number }> = {
@@ -25,20 +25,32 @@ export const AI_DAILY: Record<AiKind, { device: number; visitors: number }> = {
   // visitors cost about $20 a day at the very most, if every use were a
   // rating.
   claude: { device: 50, visitors: 500 },
-  // Pictures: outfit pictures on Cloudflare (paused). ENHANCE PHOTOS
-  // (convex/enhance.ts) isn't counted here: it has no limit, by choice.
+  // Pictures: outfit pictures on Cloudflare (paused).
   image: { device: 10, visitors: 50 },
+  // ENHANCE PHOTOS (convex/enhance.ts), a photo each: a piece's front and
+  // back are two. About 3.4 cents each on the owner's Google account, so
+  // visitors cost about $3.40 a day at the very most.
+  enhance: { device: 20, visitors: 100 },
 }
 
 /** What a device that's used its share of today's AI is told. */
 export const DEVICE_LIMIT_REACHED = "This device has used today's AI in the demo — it resets at midnight UTC."
 /** What anyone's told once all visitors together have used today's AI. */
 export const DEMO_LIMIT_REACHED = "Today's AI for the demo is used up — it resets at midnight UTC."
+/** The same two for ENHANCE PHOTOS, whose photos keep their plain cut-out. */
+export const ENHANCED_ENOUGH = `That's today's ${AI_DAILY.enhance.device} enhanced photos used. There are more tomorrow, from midnight UTC.`
+export const EVERYONE_ENHANCED_ENOUGH = "Everyone's enhanced photos for today are used up. There are more tomorrow, from midnight UTC."
+
+const REFUSALS: Record<AiKind, { device: string; visitors: string }> = {
+  claude: { device: DEVICE_LIMIT_REACHED, visitors: DEMO_LIMIT_REACHED },
+  image: { device: DEVICE_LIMIT_REACHED, visitors: DEMO_LIMIT_REACHED },
+  enhance: { device: ENHANCED_ENOUGH, visitors: EVERYONE_ENHANCED_ENOUGH },
+}
 
 // The row for all visitors together. Not a key, so no device can be it.
 const VISITORS = "visitors"
 
-const aiKind = v.union(v.literal("claude"), v.literal("image"))
+const aiKind = v.union(v.literal("claude"), v.literal("image"), v.literal("enhance"))
 
 /** The owner's devices, from AI_OWNER_CODES. */
 function ownerDevices(): Set<string> {
@@ -46,7 +58,9 @@ function ownerDevices(): Set<string> {
   return new Set(codes.map(keyFromCode).filter((key): key is string => key !== null))
 }
 
-async function usage(ctx: MutationCtx, day: string, owner: string, kind: AiKind) {
+const today = () => new Date().toISOString().slice(0, 10)
+
+async function usage(ctx: QueryCtx, day: string, owner: string, kind: AiKind) {
   return await ctx.db
     .query("aiUse")
     .withIndex("by_day_owner_kind", (q) => q.eq("day", day).eq("owner", owner).eq("kind", kind))
@@ -62,11 +76,11 @@ export const spend = internalMutation({
   returns: v.null(),
   handler: async (ctx, { owner, kind }) => {
     if (ownerDevices().has(owner)) return null
-    const day = new Date().toISOString().slice(0, 10)
+    const day = today()
     const mine = await usage(ctx, day, owner, kind)
     const everyone = await usage(ctx, day, VISITORS, kind)
-    if ((mine?.count ?? 0) >= AI_DAILY[kind].device) throw new ConvexError(DEVICE_LIMIT_REACHED)
-    if ((everyone?.count ?? 0) >= AI_DAILY[kind].visitors) throw new ConvexError(DEMO_LIMIT_REACHED)
+    if ((mine?.count ?? 0) >= AI_DAILY[kind].device) throw new ConvexError(REFUSALS[kind].device)
+    if ((everyone?.count ?? 0) >= AI_DAILY[kind].visitors) throw new ConvexError(REFUSALS[kind].visitors)
     for (const [row, who] of [
       [mine, owner],
       [everyone, VISITORS],
@@ -85,7 +99,26 @@ export const spend = internalMutation({
   },
 })
 
-/** For an action: spend (above), before it asks Anthropic or Cloudflare. */
+/**
+ * How many more photos this closet can enhance today, for the ENHANCE PHOTOS
+ * switch to say when they're running out; null for one with no limit.
+ */
+export const enhancesLeft = query({
+  args: { device: v.string() },
+  returns: v.union(v.number(), v.null()),
+  handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
+    if (ownerDevices().has(owner)) return null
+    const mine = await usage(ctx, today(), owner, "enhance")
+    const everyone = await usage(ctx, today(), VISITORS, "enhance")
+    return Math.max(
+      0,
+      Math.min(AI_DAILY.enhance.device - (mine?.count ?? 0), AI_DAILY.enhance.visitors - (everyone?.count ?? 0))
+    )
+  },
+})
+
+/** For an action: spend (above), before it asks Anthropic, Google or Cloudflare. */
 export async function spendAi(ctx: ActionCtx, owner: string, kind: AiKind): Promise<void> {
   await ctx.runMutation(internal.aiBudget.spend, { owner, kind })
 }

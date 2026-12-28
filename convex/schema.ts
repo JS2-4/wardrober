@@ -542,7 +542,7 @@ export default defineSchema({
     owner: v.string(),
     // "selfie": fit selfies added to the calendar that day (convex/wears.ts),
     // which aren't AI but are capped the same way.
-    kind: v.union(v.literal("claude"), v.literal("image"), v.literal("selfie")),
+    kind: v.union(v.literal("claude"), v.literal("image"), v.literal("enhance"), v.literal("selfie")),
     count: v.number(),
   }).index("by_day_owner_kind", ["day", "owner", "kind"]),
 

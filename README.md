@@ -242,9 +242,9 @@ key.
   Cloudflare accounts, so they're rationed by the day (`convex/aiBudget.ts`): each
   visitor's device gets 50 Claude uses and 10 outfit pictures, and all visitors
   together 500 and 50, renewed at midnight UTC: at most about $20 a day for
-  Claude. ENHANCE PHOTOS has no limit, by choice: each photo costs about 3.4
-  cents on your Google account, so a budget alert in Google Cloud is the
-  backstop there. Your own devices aren't
+  Claude. ENHANCE PHOTOS is 20 photos a day each and 100 together, at about 3.4
+  cents a photo on your Google account: at most about $3.40 a day. Your own
+  devices aren't
   counted once their recovery codes are set, comma-separated:
   `npx convex env set AI_OWNER_CODES "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"`. A
   monthly spend limit in the Anthropic console is a good backstop. Each
@@ -290,7 +290,9 @@ them: on a Convex deployment of your own, either set them or turn Google off in
    make a project if there isn't one, fill in the app's name and your email
    under Branding, and under Audience choose External. It can stay in Testing:
    asking only for a name and email address, it works for anyone. Publishing it
-   takes a home page and a privacy policy.
+   takes a home page and a privacy policy, which are the site's address and
+   `/privacy` on it (`app/privacy/page.tsx`, which is about this deployment and
+   its owner: change it for yours).
 2. Under Clients, create a client of type **Web application**, with one
    authorized redirect URI: the address `npx convex env get CONVEX_SITE_URL`
    gives, followed by `/oauth/google/callback`.

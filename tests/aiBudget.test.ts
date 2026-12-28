@@ -6,7 +6,7 @@ import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import schema from "../convex/schema"
 import { api, internal } from "../convex/_generated/api"
-import { AI_DAILY, DEMO_LIMIT_REACHED, DEVICE_LIMIT_REACHED } from "../convex/aiBudget"
+import { AI_DAILY, DEMO_LIMIT_REACHED, DEVICE_LIMIT_REACHED, ENHANCED_ENOUGH, EVERYONE_ENHANCED_ENOUGH } from "../convex/aiBudget"
 import { encodePng } from "../convex/lookImages"
 
 const modules = import.meta.glob("../convex/**/*.*s")
@@ -15,13 +15,13 @@ type T = ReturnType<typeof convexTest>
 // Visitors: not in AI_OWNER_CODES (setup.ts). Enough of them to use up
 // every kind's total between them, and one more.
 const visitorCount = Math.max(
-  ...(["claude", "image"] as const).map((kind) => Math.ceil(AI_DAILY[kind].visitors / AI_DAILY[kind].device) + 1)
+  ...(["claude", "image", "enhance"] as const).map((kind) => Math.ceil(AI_DAILY[kind].visitors / AI_DAILY[kind].device) + 1)
 )
 const visitors = Array.from({ length: visitorCount }, (_, i) => `V${String(i).padStart(24, "0")}`)
 const [V, W] = visitors
 const OWNER = "A".repeat(25)
 
-const spend = (t: T, owner: string, kind: "claude" | "image") => t.mutation(internal.aiBudget.spend, { owner, kind })
+const spend = (t: T, owner: string, kind: "claude" | "image" | "enhance") => t.mutation(internal.aiBudget.spend, { owner, kind })
 const rows = (t: T) => t.run((ctx) => ctx.db.query("aiUse").collect())
 
 beforeEach(() => {
@@ -115,17 +115,50 @@ describe("what a visitor sees once it's used up", () => {
     return asked
   }
 
-  test("but ENHANCE PHOTOS has no limit: past the day's pictures, it still asks Google", async () => {
+  const enhance = (t: T, device: string) =>
+    t.action(api.enhance.enhancePhoto, { device, image: tinyPng(), backdrop: "WHITE", category: "SHIRTS", side: "FRONT" })
+
+  test("ENHANCE PHOTOS is 20 photos a day for a closet, counted apart from the rest", async () => {
     const asked = services()
     const t = convexTest(schema, modules)
-    for (let i = 0; i < AI_DAILY.image.visitors; i++) await spend(t, `${"V".repeat(24)}${i % 10}`, "image")
-    for (let i = 0; i < AI_DAILY.image.device; i++) await spend(t, V, "image").catch(() => {})
-    const failure = await t
-      .action(api.enhance.enhancePhoto, { device: V, image: tinyPng(), backdrop: "WHITE", category: "SHIRTS", side: "FRONT" })
-      .catch((error: unknown) => String(error))
-    expect(failure).not.toContain(DEVICE_LIMIT_REACHED)
-    expect(failure).not.toContain(DEMO_LIMIT_REACHED)
-    expect(asked.some((url) => url.startsWith("https://generativelanguage.googleapis.com/"))).toBe(true)
+    for (let i = 0; i < AI_DAILY.claude.device; i++) await spend(t, V, "claude")
+    expect(await t.query(api.aiBudget.enhancesLeft, { device: V })).toBe(20)
+    // Each photo asked for counts, whatever Google makes of it.
+    for (let i = 0; i < 20; i++) await expect(enhance(t, V)).rejects.toThrow("Nothing should be asked")
+    expect(asked).toHaveLength(20)
+    expect(await t.query(api.aiBudget.enhancesLeft, { device: V })).toBe(0)
+    // The 21st never reaches Google, and says why.
+    await expect(enhance(t, V)).rejects.toThrow(ENHANCED_ENOUGH)
+    expect(asked).toHaveLength(20)
+    // Someone else's closet has its own, and the owner's isn't counted.
+    expect(await t.query(api.aiBudget.enhancesLeft, { device: W })).toBe(20)
+    expect(await t.query(api.aiBudget.enhancesLeft, { device: OWNER })).toBeNull()
+    for (let i = 0; i < 25; i++) await expect(enhance(t, OWNER)).rejects.toThrow("Nothing should be asked")
+    // And tomorrow there are 20 more.
+    vi.setSystemTime(new Date("2026-12-11T00:00:01Z"))
+    expect(await t.query(api.aiBudget.enhancesLeft, { device: V })).toBe(20)
+  })
+
+  test("and a new closet doesn't get round what all visitors together have", async () => {
+    const asked = services()
+    const t = convexTest(schema, modules)
+    for (let i = 0; i < AI_DAILY.enhance.visitors; i++) {
+      await spend(t, visitors[Math.floor(i / AI_DAILY.enhance.device)], "enhance")
+      if (i === AI_DAILY.enhance.visitors - 4) expect(await t.query(api.aiBudget.enhancesLeft, { device: "J".repeat(25) })).toBe(3)
+    }
+    const fresh = "J".repeat(25)
+    expect(await t.query(api.aiBudget.enhancesLeft, { device: fresh })).toBe(0)
+    await expect(enhance(t, fresh)).rejects.toThrow(EVERYONE_ENHANCED_ENOUGH)
+    expect(asked).toEqual([])
+  })
+
+  test("a photo that couldn't be sent anyway doesn't use one", async () => {
+    services()
+    const t = convexTest(schema, modules)
+    await expect(
+      t.action(api.enhance.enhancePhoto, { device: V, image: new Uint8Array([1, 2, 3]).buffer, backdrop: "WHITE", category: "SHIRTS" })
+    ).rejects.toThrow(/PNG or JPEG/)
+    expect(await t.query(api.aiBudget.enhancesLeft, { device: V })).toBe(20)
   })
 
   test("the Add Item form's category check just has no answer", async () => {

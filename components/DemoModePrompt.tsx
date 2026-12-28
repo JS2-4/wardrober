@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useSyncExternalStore } from "react"
+import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
 import { api } from "@/convex/_generated/api"
@@ -103,9 +104,10 @@ export function DemoModePrompt() {
   const onComputer = useOnComputer()
 
   // Not over someone's shared outfit or piece (app/look/[token],
-  // app/piece/[token]): those pages aren't about this closet. TRY
+  // app/piece/[token]), or PRIVACY: those pages aren't about this closet. TRY
   // WARDROBER, from one, asks.
-  const watching = splashGone && current === "waiting" && !pathname.startsWith("/look/") && !pathname.startsWith("/piece/")
+  const elsewhere = pathname.startsWith("/look/") || pathname.startsWith("/piece/") || pathname === "/privacy"
+  const watching = splashGone && current === "waiting" && !elsewhere
   const mode = useDeviceQuery(api.examples.demoMode, watching ? {} : "skip")
 
   useEffect(() => {
@@ -124,7 +126,8 @@ export function DemoModePrompt() {
     return () => window.removeEventListener("keydown", onKey)
   }, [open, leaving])
 
-  if (!open) return null
+  // Asking already, and off to read PRIVACY: it's still here on the way back.
+  if (!open || elsewhere) return null
 
   async function startOwnCloset() {
     setLeaving(true)
@@ -295,6 +298,12 @@ export function DemoModePrompt() {
             ALREADY HAVE A CLOSET? LOG BACK IN
           </button>
         </div>
+        <Link
+          href="/privacy"
+          className="-mt-3 self-center text-[10px] tracking-widest text-black/40 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/40 dark:hover:text-white"
+        >
+          PRIVACY
+        </Link>
         {error && (
           <p role="alert" className="text-[10px] tracking-widest text-red-500">
             {error}

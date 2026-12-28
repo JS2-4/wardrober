@@ -663,6 +663,13 @@ function SettingsModal({
         <div className="border-t border-black/10 dark:border-white/10" />
         <AccountSection isOpen={isOpen} />
         <KeepingSection isOpen={isOpen} />
+        <Link
+          href="/privacy"
+          onClick={onClose}
+          className="-my-2 self-center py-2 text-[10px] tracking-widest text-black/40 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/40 dark:hover:text-white"
+        >
+          PRIVACY
+        </Link>
       </div>
     </div>
   )
