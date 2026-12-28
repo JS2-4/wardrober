@@ -103,8 +103,11 @@ Built with Next.js, Convex and the Anthropic API.
   score. Its picture, on its card and its page, is
   its pieces' own photos laid out flat the way resale apps show outfits:
   worn top to bottom, cap over the hood, the top's hem over the pants, the
-  shoes over the hems, and a second layer, a bag and the smaller accessories
-  in a column beside (`app/outfits/flatLay.ts`). Nothing is generated for
+  shoes over the hems, and beside it the jacket (a little bigger than the
+  hoodie it goes over) and the shirt, with the bag and the smaller
+  accessories in two columns under them (`app/outfits/flatLay.ts`). The
+  accessories share the room that's left, so they never make the clothes
+  smaller, short of ten or so of them. Nothing is generated for
   it, so it's there the moment the outfit's saved and always matches the
   pieces. Pictures of the outfit on the model are paused for now (Settings
   shows SWITCH TO MODELS as COMING SOON); see below.

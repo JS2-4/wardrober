@@ -2,8 +2,10 @@
 // pieces' own photos arranged as if worn, with a cap on top, the top under
 // it, the pants a little below, and a pair of the shoes over their hems
 // (the closet has a photo of one shoe, so it's shown twice, one behind the
-// other); and what isn't worn that way (a second layer, a bag, the smaller
-// accessories, a fragrance last of all) in a column beside. Only arranged, nothing drawn or generated: it's the closet's own
+// other); and what isn't worn that way beside it: a second layer or two, as
+// big as they'd be worn, and under them the accessories (a bag, the smaller
+// things, a fragrance last of all) in two columns, sharing the room that's
+// left. Only arranged, nothing drawn or generated: it's the closet's own
 // photos, placed. components/FlatLay.tsx draws it.
 //
 // Worked out on a 100 x 125 board (the outfit picture's 4:5), then handed
@@ -70,10 +72,10 @@ const EDGE = 3
 // overlaps below are larger than how much the garments themselves overlap.
 type Box = { w: number; h: number }
 
-const TOP_SIZE: Record<string, Box> = {
-  SHIRT: { w: 60, h: 48 },
-  OUTER: { w: 66, h: 54 },
-}
+// A jacket a little bigger than a hoodie, as it goes over one.
+const SHIRT: Box = { w: 60, h: 48 }
+const HOODIE: Box = { w: 66, h: 54 }
+const JACKET: Box = { w: 68, h: 56.5 }
 const LONG_PANTS: Box = { w: 46, h: 70 }
 const SHORTS: Box = { w: 46, h: 38 }
 // The pair: each shoe this much of the pair's box, the far one up and to
@@ -90,14 +92,12 @@ const TOP_INTO_PANTS = 8
 const PANTS_INTO_SHOES = 14
 const SHORTS_TO_SHOES = -4
 
-// The column beside: a second layer, a bag, then the smaller things. In
-// the same units as the worn column, and on the same scale as it, so each
-// is the right size beside the rest: a jacket about three quarters the
-// width of the top, a pair of sunglasses under a third of it. A second
-// layer wider than the column has room for shrinks the whole outfit to
-// match, rather than being drawn smaller than it is; the columns are set so
-// that's no more than about 7%.
-const SIDE_LAYER: Box = { w: 44, h: 40 }
+// Beside: the layers that aren't what's worn, then a bag and the smaller
+// things. In the same units as the worn column, and on the same scale as
+// it, so each is the right size beside the rest: a jacket a little bigger
+// than the hoodie it goes over, a pair of sunglasses under a third of it.
+// The layers are never made smaller for the accessories; the accessories
+// share what room the layers leave.
 const BAG: Box = { w: 30, h: 28 }
 const SMALL: Record<string, Box> = {
   SUNGLASSES: { w: 18, h: 11 },
@@ -108,16 +108,27 @@ const SMALL: Record<string, Box> = {
   BAGS: { w: 22, h: 20 },
 }
 const SMALL_DEFAULT: Box = { w: 18, h: 16 }
-const SIDE_GAP = 4
 
-// The worn column's middle, and the side column's span, when there's a side
-// column; the worn column is centred when there isn't.
+// The worn column's middle, and the span of what's beside it, when there's
+// anything beside; the worn column is centred when there isn't.
 const WORN_CENTER_WITH_SIDE = 31
-const SIDE_LEFT = 56
+const SIDE_LEFT = 50
 const SIDE_RIGHT = BOARD_W - EDGE
-// The side column starts a little way down, clear of the corner an outfit's
-// card has its ••• menu in.
-const SIDE_TOP = 12
+// What's beside is spaced by the garments themselves, not their boxes: their
+// photos' margins would leave wide gaps, and there's a lot to fit. The first
+// starts a little way down, clear of the corner an outfit's card has its •••
+// menu in.
+const SIDE_TOP = 10
+const SIDE_BOTTOM = BOARD_H - 4
+// The least room between one garment and the next, and the most: so two
+// things aren't pushed to the corners.
+const SIDE_GAP = 3
+const SIDE_GAP_MOST = 15
+// Between the accessories' two columns.
+const COLUMN_GAP = 2
+// The accessories get no smaller than this for the layers' sake: past about
+// eight of them, the layers give up some of their room after all.
+const SMALLEST = 0.4
 
 // A garment's photo in its box, by the garment's measured bounds: fitted as
 // a photo framed the standard way would be (the garment with a margin of
@@ -125,6 +136,17 @@ const SIDE_TOP = 12
 // placed by `position` as object-position places a photo, and given back
 // as where the whole photo goes.
 const MARGIN = 0.12
+const FRAMED = 1 + 2 * MARGIN
+
+// How big a garment comes out in a box this size: the box but for the
+// photo's margin, one way or the other, whichever its shape fills first.
+function garmentIn(box: Box, bounds?: PhotoBounds | null): Box {
+  if (!bounds) return { w: box.w / FRAMED, h: box.h / FRAMED }
+  const aspect = (bounds.aspect * (bounds.right - bounds.left)) / (bounds.bottom - bounds.top)
+  const h = Math.min(box.h, box.w / aspect) / FRAMED
+  return { w: h * aspect, h }
+}
+
 function framed(
   box: { x: number; y: number; w: number; h: number },
   position: string,
@@ -135,8 +157,8 @@ function framed(
   // The standard frame round the garment, in fractions of its photo.
   const x0 = bounds.left - MARGIN * gw
   const y0 = bounds.top - MARGIN * gh
-  const fw = gw * (1 + 2 * MARGIN)
-  const fh = gh * (1 + 2 * MARGIN)
+  const fw = gw * FRAMED
+  const fh = gh * FRAMED
   const aspect = (bounds.aspect * fw) / fh
   const [w, h] = aspect > box.w / box.h ? [box.w, box.w / aspect] : [box.h * aspect, box.h]
   const [px, py] = position.split(" ").map((part) => parseFloat(part) / 100)
@@ -177,6 +199,56 @@ function kindOf(piece: FlatLayPiece): "shirt" | "inner" | "outer" | "pants" | "s
   }
 }
 
+function layerSize(piece: FlatLayPiece): Box {
+  switch (kindOf(piece)) {
+    case "outer":
+      return JACKET
+    case "inner":
+      return HOODIE
+    default:
+      return SHIRT
+  }
+}
+
+type Beside = { piece: FlatLayPiece; role: Role; box: Box }
+// Things side by side, centred on a line, each in its box at the size it's
+// drawn; and how tall the tallest of the garments is.
+type Row = { items: (Beside & { x: number })[]; height: number }
+
+// Where what's beside goes: the line it's centred on, and how wide a box
+// it has room for.
+type Column = { middle: number; width: number }
+
+// Things in rows of one or two, each at this scale, or as big as its column
+// is wide.
+function inRows(things: Beside[], columns: 1 | 2, scale: number, column: Column): Row[] {
+  const width = (column.width - (columns - 1) * COLUMN_GAP) / columns
+  const rows: Row[] = []
+  for (let i = 0; i < things.length; i += columns) {
+    const items = things.slice(i, i + columns).map((thing, n, row) => ({
+      ...thing,
+      box: { w: Math.min(thing.box.w * scale, width), h: thing.box.h * scale },
+      // One on its own in a row goes in the middle.
+      x: row.length === 1 ? column.middle : column.middle + (n === 0 ? -1 : 1) * ((width + COLUMN_GAP) / 2),
+    }))
+    rows.push({ items, height: Math.max(...items.map((item) => garmentIn(item.box, item.piece.bounds).h)) })
+  }
+  return rows
+}
+
+const heightOf = (rows: Row[]) => rows.reduce((sum, row) => sum + row.height, 0) + SIDE_GAP * Math.max(0, rows.length - 1)
+
+// Things in rows, as big as fits this height, up to `most`.
+function fitted(things: Beside[], columns: 1 | 2, height: number, most: number, column: Column): { rows: Row[]; scale: number } {
+  let scale = most
+  let rows = inRows(things, columns, scale, column)
+  while (heightOf(rows) > height && scale > 0.1) {
+    scale *= 0.98
+    rows = inRows(things, columns, scale, column)
+  }
+  return { rows, scale }
+}
+
 export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   const first = (kind: ReturnType<typeof kindOf>) => pieces.find((piece) => kindOf(piece) === kind)
   const shirt = first("shirt")
@@ -197,8 +269,8 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   // outer layer first, as it's what you'd put on over it.
   const top = inner ?? shirt ?? outer
   const sideLayers = [outer, shirt].filter((piece): piece is FlatLayPiece => !!piece && piece !== top)
-  const beside: { piece: FlatLayPiece; role: Role; box: Box }[] = [
-    ...sideLayers.map((piece) => ({ piece, role: "layer" as Role, box: SIDE_LAYER })),
+  const beside: Beside[] = [
+    ...sideLayers.map((piece) => ({ piece, role: "layer" as Role, box: layerSize(piece) })),
     ...(bag ? [{ piece: bag, role: "bag" as Role, box: BAG }] : []),
     ...smalls.map((piece) => ({ piece, role: "small" as Role, box: SMALL[piece.subcategory ?? ""] ?? SMALL_DEFAULT })),
   ]
@@ -209,8 +281,7 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   const worn: { piece: FlatLayPiece; role: Role; box: Box; into: number; position: string }[] = []
   if (hat) worn.push({ piece: hat, role: "hat", box: HAT, into: HAT_INTO_TOP, position: "50% 100%" })
   if (top) {
-    const box = top === shirt ? TOP_SIZE.SHIRT : TOP_SIZE.OUTER
-    worn.push({ piece: top, role: "top", box, into: TOP_INTO_PANTS, position: "50% 100%" })
+    worn.push({ piece: top, role: "top", box: layerSize(top), into: TOP_INTO_PANTS, position: "50% 100%" })
   }
   if (pants) {
     worn.push({ piece: pants, role: "pants", box: shorts ? SHORTS : LONG_PANTS, into: shorts ? SHORTS_TO_SHOES : PANTS_INTO_SHOES, position: "50% 0%" })
@@ -224,23 +295,42 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   const loose = worn.length > 0 ? [] : beside
 
   const placed: Placed[] = []
-  const center = side.length > 0 ? WORN_CENTER_WITH_SIDE : BOARD_W / 2
+  let center = side.length > 0 ? WORN_CENTER_WITH_SIDE : BOARD_W / 2
   const wornWidth = side.length > 0 ? 2 * (center - EDGE) + 6 : BOARD_W - 2 * EDGE
 
   // The worn column's scale, which the column beside shares.
   let wornScale = 1
+  // Where what's beside goes, and a jacket, which may need more (below).
+  const sideColumn: Column = { middle: (SIDE_LEFT + SIDE_RIGHT) / 2, width: SIDE_RIGHT - SIDE_LEFT }
+  const jacketColumn = { ...sideColumn }
   if (worn.length > 0) {
     const height = worn.reduce((sum, row) => sum + row.box.h - row.into, 0)
     const widest = Math.max(...worn.map((row) => row.box.w))
-    // As big as fits, but a few pieces aren't blown up to fill the board,
-    // and small enough for a second layer beside it to be its own size.
-    const layerBeside = side.some((row) => row.role === "layer")
-    const scale = Math.min(
-      (BOARD_H - 2 * EDGE) / height,
-      wornWidth / widest,
-      1.25,
-      layerBeside ? (SIDE_RIGHT - SIDE_LEFT) / SIDE_LAYER.w : Infinity
-    )
+    // As big as fits, but a few pieces aren't blown up to fill the board.
+    let scale = Math.min((BOARD_H - 2 * EDGE) / height, wornWidth / widest, 1.25)
+    // A jacket photographed with its sleeves out can be wider than the
+    // column beside, and it's to come out bigger than the hoodie, not
+    // smaller. So it gets the room it needs: what's free to its right, then
+    // the worn column moves over, and only then is the whole outfit smaller.
+    const jacket = side.find((item) => item.role === "layer" && item.piece === outer)
+    if (jacket?.piece.bounds && worn.every((row) => row.piece.bounds)) {
+      const drawn = (row: { box: Box; piece: FlatLayPiece }) =>
+        garmentIn({ w: row.box.w * scale, h: row.box.h * scale }, row.piece.bounds).w
+      for (; scale > 0.5; scale *= 0.98) {
+        const wants = drawn(jacket)
+        if (wants <= sideColumn.width / FRAMED) break
+        const half = Math.max(...worn.filter((row) => row.role !== "shoes").map((row) => drawn(row) / 2), 0)
+        // The shoes are off to the left of the middle.
+        const shoesLeft = shoes ? (SHOES.w / 2 + 4) * scale : 0
+        const least = EDGE + Math.max(half, shoesLeft)
+        const middle = Math.min(center, SIDE_RIGHT - wants - SIDE_GAP - half)
+        if (middle < least) continue
+        center = middle
+        jacketColumn.width = wants * FRAMED
+        jacketColumn.middle = Math.min((center + half + BOARD_W) / 2, SIDE_RIGHT - wants / 2)
+        break
+      }
+    }
     wornScale = scale
     let y = (BOARD_H - height * scale) / 2
     worn.forEach((row, i) => {
@@ -295,50 +385,72 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
     })
   }
 
-  // Beside it: one column, spaced out down the board, smaller all round if
-  // it wouldn't fit.
-  const column = side.length > 0 ? side : loose
-  if (column.length > 0) {
-    const left = side.length > 0 ? SIDE_LEFT : EDGE
-    const right = side.length > 0 ? SIDE_RIGHT : BOARD_W - EDGE
-    const span = right - left
-    const top = side.length > 0 ? SIDE_TOP : EDGE
-    const room = BOARD_H - top - EDGE
-    const boxes = column.reduce((sum, row) => sum + row.box.h, 0)
-    const widest = Math.max(...column.map((row) => row.box.w))
-    const scale = Math.min(
-      room / (boxes + SIDE_GAP * (column.length - 1)),
-      span / widest,
-      // Beside the worn column, on its scale (smaller only if they don't
-      // fit); laid out on their own, they can be bigger.
-      side.length > 0 ? wornScale : 2,
-    )
-    // What room's left is shared out between them and above and below, up
-    // to a point, so two things aren't pushed to the corners.
-    const free = room - boxes * scale
-    const gap = Math.min(12, Math.max(SIDE_GAP * scale, free / (column.length + 1)))
-    const used = boxes * scale + gap * (column.length - 1)
-    let y = top + Math.max(0, (room - used) / 2)
-    column.forEach((row, i) => {
-      const w = row.box.w * scale
-      const h = row.box.h * scale
-      const x = left + (span - w) / 2
-      placed.push({
-        id: row.piece.id,
-        url: row.piece.url,
-        role: row.role,
-        left: x,
-        top: y,
-        width: w,
-        height: h,
-        ...(row.piece.bounds ? { image: framed({ x, y, w, h }, "50% 50%", row.piece.bounds) } : {}),
-        z: 2,
-        // Alternately a touch one way and the other.
-        rotate: row.role === "layer" ? 0 : i % 2 === 0 ? 4 : -4,
-        position: "50% 50%",
-        flip: row.piece.flip === true,
-      })
-      y += h + gap
+  const put = (item: Beside, x: number, middle: number, rotate: number) => {
+    const box = { x: x - item.box.w / 2, y: middle - item.box.h / 2, w: item.box.w, h: item.box.h }
+    placed.push({
+      id: item.piece.id,
+      url: item.piece.url,
+      role: item.role,
+      left: box.x,
+      top: box.y,
+      width: box.w,
+      height: box.h,
+      ...(item.piece.bounds ? { image: framed(box, "50% 50%", item.piece.bounds) } : {}),
+      z: 2,
+      rotate,
+      position: "50% 50%",
+      flip: item.piece.flip === true,
+    })
+  }
+
+  // Beside it, from the top: the layers, on the worn column's scale, then
+  // the accessories, on it too or as big as fits under the layers.
+  if (side.length > 0) {
+    const over = side.filter((item) => item.role === "layer")
+    const things = side.filter((item) => item.role !== "layer")
+    const room = SIDE_BOTTOM - SIDE_TOP
+    // All down the one line, wherever the jacket has it.
+    const column = { ...sideColumn, middle: jacketColumn.middle }
+    const layersAt = (scale: number) =>
+      over.flatMap((item) => inRows([item], 1, scale, item.piece === outer ? jacketColumn : column))
+    let layerScale = wornScale
+    let layers = layersAt(layerScale)
+    const left = () => room - layers.reduce((sum, row) => sum + row.height + SIDE_GAP, 0)
+    // In two columns under a layer. With nothing over them they've the whole
+    // height, so they're in one, unless there are so many that they'd be
+    // bigger in two.
+    let two = fitted(things, 2, left(), wornScale, column)
+    while (over.length > 0 && two.scale < SMALLEST && layerScale > wornScale / 2) {
+      layerScale *= 0.98
+      layers = layersAt(layerScale)
+      two = fitted(things, 2, left(), wornScale, column)
+    }
+    const one = fitted(things, 1, left(), wornScale, column)
+    const rows = [...layers, ...(over.length > 0 || two.scale > one.scale ? two : one).rows]
+    const used = rows.reduce((sum, row) => sum + row.height, 0)
+    const gap = Math.min(SIDE_GAP_MOST, Math.max(SIDE_GAP, (room - used) / (rows.length + 1)))
+    let y = SIDE_TOP + Math.max(0, (room - used - gap * (rows.length - 1)) / 2)
+    let n = 0
+    for (const row of rows) {
+      // Alternately a touch one way and the other; the layers straight.
+      for (const item of row.items) put(item, item.x, y + row.height / 2, item.role === "layer" ? 0 : n++ % 2 === 0 ? 4 : -4)
+      y += row.height + gap
+    }
+  }
+
+  // Only accessories: down the middle, bigger, as there's nothing for them
+  // to be in scale with.
+  if (loose.length > 0) {
+    const room = BOARD_H - 2 * EDGE
+    const boxes = loose.reduce((sum, item) => sum + item.box.h, 0)
+    const widest = Math.max(...loose.map((item) => item.box.w))
+    const scale = Math.min(room / (boxes + 4 * (loose.length - 1)), (BOARD_W - 2 * EDGE) / widest, 2)
+    const gap = Math.min(12, Math.max(4 * scale, (room - boxes * scale) / (loose.length + 1)))
+    let y = EDGE + Math.max(0, (room - boxes * scale - gap * (loose.length - 1)) / 2)
+    loose.forEach((item, i) => {
+      const box = { w: item.box.w * scale, h: item.box.h * scale }
+      put({ ...item, box }, BOARD_W / 2, y + box.h / 2, item.role === "layer" ? 0 : i % 2 === 0 ? 4 : -4)
+      y += box.h + gap
     })
   }
 

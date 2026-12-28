@@ -14,9 +14,10 @@ import { usePhotoBounds } from "./photoBounds"
 // it on top and the shirt beside) and fades a new piece in.
 //
 // Each piece is sized by the garment in its photo, measured in the browser
-// (./photoBounds.ts), since photos aren't all framed alike. A piece shows
-// once its photo's measured (straight away when it was before), so it
-// doesn't jump to its size.
+// (./photoBounds.ts), since photos aren't all framed alike. Where one goes
+// depends on the shapes of the rest, so they all show together, once every
+// photo's measured (straight away when they were before), and none jumps to
+// its place. In the builder, where they glide, each shows once its own is.
 export type FlatLayInput = {
   _id: string
   frontImageUrl: string | null
@@ -56,6 +57,7 @@ export function FlatLay({
     )
   )
   if (placed.length === 0) return null
+  const measured = placed.every((piece) => boundsOf(piece.url) !== undefined)
 
   // Each piece keyed by its id, and which of its copies it is (a pair of
   // shoes is one photo twice), so it keeps its element as the outfit
@@ -84,7 +86,7 @@ export function FlatLay({
               className={`flat-lay-piece absolute object-contain transition-opacity duration-200 ${
                 piece.behind ? "flat-lay-behind" : ""
               } ${moving ? "flat-lay-moving" : ""} ${lit?.has(piece.id) ? "flat-lay-lit" : ""} ${
-                boundsOf(piece.url) === undefined ? "opacity-0" : ""
+                (moving ? boundsOf(piece.url) !== undefined : measured) ? "" : "opacity-0"
               }`}
               style={{
                 left: `${(piece.image ?? piece).left}%`,

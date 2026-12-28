@@ -51,7 +51,7 @@ describe("laying an outfit out flat", () => {
     expect(at.hoodie.role).toBe("top")
     for (const id of ["jacket", "shirt", "bag"]) {
       expect(at[id].role).not.toBe("top")
-      expect(at[id].left).toBeGreaterThan(55)
+      expect(at[id].left).toBeGreaterThanOrEqual(50)
     }
     // The jacket first, then the shirt, then the bag, down the column.
     expect(at.jacket.top).toBeLessThan(at.shirt.top)
@@ -106,7 +106,7 @@ describe("laying an outfit out flat", () => {
   })
 
   test("a fragrance goes at the very bottom of the column beside", () => {
-    const column = arrangeFlatLay([shirt, pants, shoes, scent, chain, bag, glasses]).filter((p) => p.left > 55)
+    const column = arrangeFlatLay([shirt, pants, shoes, scent, chain, bag, glasses]).filter((p) => p.left > 50)
     expect(column.sort((a, b) => a.top - b.top).map((p) => p.id)).toEqual(["bag", "chain", "glasses", "scent"])
   })
 
@@ -127,19 +127,89 @@ describe("laying an outfit out flat", () => {
     expect(arrangeFlatLay([])).toEqual([])
   })
 
-  test("each beside the rest at its own size: a jacket three quarters of the top, sunglasses under a third", () => {
-    const at = byId(arrangeFlatLay([shirt, pants, shoes, jacket, glasses]))
-    expect(at.jacket.width / at.shirt.width).toBeGreaterThan(0.68)
-    expect(at.jacket.width / at.shirt.width).toBeLessThan(0.8)
-    expect(at.glasses.width / at.shirt.width).toBeGreaterThan(0.25)
-    expect(at.glasses.width / at.shirt.width).toBeLessThan(0.35)
-    // With only small things beside, they aren't blown up past the worn
-    // column's scale either.
-    const small = byId(arrangeFlatLay([shirt, pants, glasses]))
-    expect(small.glasses.width / small.shirt.width).toBeLessThan(0.35)
-    // A jacket beside doesn't shrink the outfit much: the top's box at
-    // least 90% of the board's worn width it would have anyway.
-    expect(at.shirt.width).toBeGreaterThan(0.9 * 60 * 0.975)
+  // How a measured garment comes out, as percentages of the board. Each
+  // photo framed the standard way, its garment `aspect` wide to tall.
+  const shaped = (p: FlatLayPiece, aspect: number): FlatLayPiece => ({
+    ...p,
+    bounds: { left: 0.12 / 1.24, top: 0.12 / 1.24, right: 1.12 / 1.24, bottom: 1.12 / 1.24, aspect },
+  })
+  const garment = (p: ReturnType<typeof arrangeFlatLay>[number]) => {
+    const { left, top, width, height } = p.image!
+    const margin = 0.12 / 1.24
+    return { left: left + margin * width, right: left + (1 - margin) * width, top: top + margin * height, bottom: top + (1 - margin) * height }
+  }
+  const garments = (pieces: FlatLayPiece[]) =>
+    Object.fromEntries(arrangeFlatLay(pieces).map((p) => [p.id, garment(p)]))
+  const wide = (g: ReturnType<typeof garment>) => g.right - g.left
+  const tall = (g: ReturnType<typeof garment>) => g.bottom - g.top
+
+  const worn = [shaped(shirt, 1.24), shaped(hoodie, 0.86), shaped(jacket, 0.93), shaped(pants, 0.63), shaped(shoes, 2.05), shaped(hat, 1.05)]
+  const things = [bag, piece("belt", "ACCESSORY", "BELTS"), chain, glasses, piece("ring", "ACCESSORY", "JEWELRY"), scent].map((p) => shaped(p, 1))
+
+  test("accessories don't make the jacket and the shirt beside smaller", () => {
+    const without = garments(worn)
+    for (let n = 1; n <= things.length; n++) {
+      const withThem = garments([...worn, ...things.slice(0, n)])
+      for (const id of ["jacket", "shirt", "hoodie", "pants"]) {
+        expect(wide(withThem[id])).toBeCloseTo(wide(without[id]), 5)
+        expect(tall(withThem[id])).toBeCloseTo(tall(without[id]), 5)
+      }
+    }
+  })
+
+  test("the accessories are in two columns, from under the shirt, a fragrance last", () => {
+    const at = garments([...worn, ...things])
+    const [x1, x2] = [at.bag, at.belt].map((g) => (g.left + g.right) / 2)
+    expect(x2 - x1).toBeGreaterThan(15)
+    for (const [i, thing] of things.entries()) {
+      expect((at[thing.id].left + at[thing.id].right) / 2).toBeCloseTo(i % 2 === 0 ? x1 : x2, 5)
+      expect(at[thing.id].top).toBeGreaterThan(at.shirt.bottom)
+      // The fragrance in the last row.
+      expect(at[thing.id].top + at[thing.id].bottom).toBeLessThanOrEqual(at.scent.top + at.scent.bottom + 0.01)
+    }
+    // Two of them side by side; one on its own under the middle of the shirt.
+    const three = garments([...worn, ...things.slice(0, 3)])
+    expect((three.chain.left + three.chain.right) / 2).toBeCloseTo((three.shirt.left + three.shirt.right) / 2, 5)
+    // With no layer to be under, a few are one column, as big as they'd be.
+    const plain = arrangeFlatLay([shirt, pants, shoes, bag, chain, glasses]).filter((p) => p.left > 50)
+    expect(new Set(plain.map((p) => middle(p).toFixed(3))).size).toBe(1)
+  })
+
+  test("a jacket's a little bigger than the hoodie under it, whatever shape its photo is", () => {
+    const usual = garments(worn)
+    expect(tall(usual.jacket) / tall(usual.hoodie)).toBeGreaterThan(1.02)
+    expect(tall(usual.jacket) / tall(usual.hoodie)).toBeLessThan(1.1)
+    for (const a of [0.7, 0.86, 1, 1.2, 1.4]) {
+      // The same shape as the hoodie, sleeves down or spread wide.
+      const at = garments([shaped(hoodie, a), shaped(jacket, a), ...worn.filter((p) => p !== worn[1] && p !== worn[2])])
+      expect(wide(at.jacket) / wide(at.hoodie)).toBeGreaterThan(1.02)
+      expect(wide(at.jacket) / wide(at.hoodie)).toBeLessThan(1.1)
+      // Not over the hoodie, and all on the board.
+      expect(at.jacket.left).toBeGreaterThan(at.hoodie.right)
+      for (const g of Object.values(at)) {
+        expect(g.left).toBeGreaterThanOrEqual(0)
+        expect(g.right).toBeLessThanOrEqual(100)
+      }
+    }
+  })
+
+  test("nothing's lost or off the board with as many accessories as an outfit can have", () => {
+    const many = Array.from({ length: 20 }, (_, i) => shaped(piece(`thing${i}`, "ACCESSORY", ["JEWELRY", "BAGS", "BELTS"][i % 3]), 1))
+    const placed = arrangeFlatLay([...worn, ...many])
+    expect(placed).toHaveLength(worn.length + 1 + many.length)
+    for (const g of placed.map(garment)) {
+      expect(g.top).toBeGreaterThanOrEqual(0)
+      expect(g.bottom).toBeLessThanOrEqual(100)
+      expect(wide(g)).toBeGreaterThan(2)
+    }
+  })
+
+  test("small things are on the same scale as what's worn: sunglasses under a third of the top", () => {
+    for (const pieces of [[shirt, pants, shoes, jacket, glasses], [shirt, pants, glasses]]) {
+      const at = byId(arrangeFlatLay(pieces))
+      expect(at.glasses.width / at.shirt.width).toBeGreaterThan(0.25)
+      expect(at.glasses.width / at.shirt.width).toBeLessThan(0.35)
+    }
   })
 
   test("a photo with a wide margin is drawn as if framed the standard way", () => {
