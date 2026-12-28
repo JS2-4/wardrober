@@ -37,6 +37,7 @@ import type * as sizingRead from "../sizingRead.js";
 import type * as tone from "../tone.js";
 import type * as wardrobeReview from "../wardrobeReview.js";
 import type * as wardrobeSummary from "../wardrobeSummary.js";
+import type * as wears from "../wears.js";
 
 import type {
   ApiFromModules,
@@ -74,6 +75,7 @@ declare const fullApi: ApiFromModules<{
   tone: typeof tone;
   wardrobeReview: typeof wardrobeReview;
   wardrobeSummary: typeof wardrobeSummary;
+  wears: typeof wears;
 }>;
 
 /**

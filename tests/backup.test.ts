@@ -219,7 +219,7 @@ describe("backup and restore", () => {
     const manifest = JSON.parse(await (await entries.get("backup.json")!.read()).text())
     expect(manifest.app).toBe("wardrober")
     expect(manifest.missingPhotos).toHaveLength(1)
-    expect(Object.keys(manifest.tables)).toEqual(["items", "outfits", "collections", "bodyProfile", "sizeCharts"])
+    expect(Object.keys(manifest.tables)).toEqual(["items", "outfits", "wears", "collections", "bodyProfile", "sizeCharts"])
     for (const p of Object.values(manifest.photos) as { path: string }[]) expect(entries.has(p.path)).toBe(true)
 
     // Change everything after the backup: delete a piece, add one, edit the
@@ -244,6 +244,7 @@ describe("backup and restore", () => {
     expect(result.restored).toEqual([
       { table: "items", count: 5 },
       { table: "outfits", count: 2 },
+      { table: "wears", count: 0 },
       { table: "collections", count: 1 },
       { table: "bodyProfile", count: 1 },
       { table: "sizeCharts", count: 1 },
@@ -386,6 +387,7 @@ describe("backup and restore", () => {
     expect(counts).toEqual([
       { table: "items", count: 5, more: false, photos: 5 },
       { table: "outfits", count: 2, more: false, photos: 0 },
+      { table: "wears", count: 0, more: false, photos: 0 },
       { table: "collections", count: 1, more: false, photos: 0 },
       { table: "bodyProfile", count: 1, more: false, photos: 0 },
       { table: "sizeCharts", count: 2, more: false, photos: 2 },

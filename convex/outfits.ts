@@ -7,6 +7,7 @@ import {
   type QueryCtx,
 } from "./_generated/server"
 import { ConvexError, v } from "convex/values"
+import { forgetWears, logWear, unlogWear } from "./wears"
 import { internal } from "./_generated/api"
 import { Doc, Id } from "./_generated/dataModel"
 import { ownerOf, owns } from "./device"
@@ -359,10 +360,11 @@ export const toggleFavorite = mutation({
   },
 })
 
-// WORE IT TODAY on an outfit's page, and pressing it again to take it back.
-// Wearing an outfit is a wear for each of its pieces too (their Times worn).
-// `today` is when the day began where you are, so that a day's wear counts
-// once however often it's pressed.
+// WORE IT TODAY on an outfit's page, and pressing it again to take it back:
+// today on the calendar (convex/wears.ts). Wearing an outfit is a wear for
+// each of its pieces too (their Times worn). `today` is when the day began
+// where you are, so that a day's wear counts once however often it's
+// pressed.
 export const setWornToday = mutation({
   args: { device: v.string(), id: v.id("outfits"), today: v.number(), worn: v.boolean() },
   returns: v.null(),
@@ -375,20 +377,13 @@ export const setWornToday = mutation({
     if (args.today > now + 5 * 60 * 1000 || args.today < now - 26 * 60 * 60 * 1000) {
       throw new ConvexError("That isn't today")
     }
-    const wornToday = outfit.lastWornAt !== undefined && outfit.lastWornAt >= args.today
-    if (args.worn === wornToday) return null
-    await ctx.db.patch(
-      "outfits",
-      args.id,
-      args.worn
-        ? { lastWornAt: now, previousWornAt: outfit.lastWornAt, timesWorn: (outfit.timesWorn ?? 0) + 1 }
-        : { lastWornAt: outfit.previousWornAt, previousWornAt: undefined, timesWorn: Math.max(0, (outfit.timesWorn ?? 0) - 1) }
-    )
-    for (const piece of await piecesOf(ctx, owner, outfit)) {
-      const item = await ctx.db.get(piece._id)
-      if (!item) continue
-      await ctx.db.patch(piece._id, { timesWorn: Math.max(0, (item.timesWorn ?? 0) + (args.worn ? 1 : -1)) })
-    }
+    // Today, as a day on the calendar (convex/wears.ts): `today` is midnight
+    // where the phone is, so the UTC day half a day on is that day, and how
+    // far it is from that day's UTC midnight is the phone's time zone.
+    const day = new Date(args.today + 12 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const tzOffset = Math.round((args.today - Date.parse(`${day}T00:00:00Z`)) / 60_000)
+    if (args.worn) await logWear(ctx, owner, outfit, day, tzOffset)
+    else await unlogWear(ctx, owner, outfit, day, tzOffset)
     return null
   },
 })
@@ -674,6 +669,8 @@ export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
   await deleteFiles(ctx, [outfit.lookImageId])
   await ctx.db.delete(outfit._id)
   await forgetVisitorRatings(ctx, outfit._id)
+  // Its days on the calendar, and their selfies (convex/wears.ts).
+  await forgetWears(ctx, outfit._id)
   // Out of any collection of yours it was in (convex/collections.ts).
   const collections = await ctx.db
     .query("collections")

@@ -54,3 +54,14 @@ export function useSheetDrag(onClose: () => void) {
 export function SheetGrabber() {
   return <span aria-hidden className="mx-auto block h-[5px] w-10 shrink-0 rounded-full bg-black/15 sm:hidden dark:bg-white/20" />
 }
+
+/**
+ * The box of a sheet that's a card in the middle of a wider screen: on a
+ * phone it rises from the bottom edge, rounded along its top, clear of the
+ * home indicator; on a wider screen it's `width` wide and eases in.
+ */
+export function sheetCardClass(open: boolean, width = "sm:w-[440px]"): string {
+  return `max-h-[88dvh] w-full flex-col overflow-y-auto overscroll-contain rounded-t-[28px] bg-white px-5 pt-2.5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] shadow-lg transition-[translate,scale,opacity] duration-300 ease-out sm:max-h-[85vh] ${width} sm:max-w-full sm:rounded-2xl sm:p-7 sm:duration-200 dark:bg-neutral-900 ${
+    open ? "sm:scale-100 sm:opacity-100" : "max-sm:translate-y-full sm:scale-95 sm:opacity-0"
+  }`
+}

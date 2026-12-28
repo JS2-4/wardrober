@@ -319,9 +319,10 @@ export default defineSchema({
     lookVersion: v.optional(v.number()),
     // Bookmarked: FAVORITES on the outfits page.
     favorite: v.optional(v.boolean()),
-    // WORE IT TODAY (outfits.setWornToday): how many times, when it was last
-    // worn (RECENTLY WORN on the outfits page), and when before that, so that
-    // taking back today's wear puts it back.
+    // How many times it's been worn, when it was last worn (RECENTLY WORN on
+    // the outfits page), and when before that: kept up with its days in
+    // `wears` (convex/wears.ts) since there's a calendar; an outfit worn
+    // before then has only these two, until its days are written from them.
     timesWorn: v.optional(v.number()),
     lastWornAt: v.optional(v.number()),
     previousWornAt: v.optional(v.number()),
@@ -335,6 +336,21 @@ export default defineSchema({
   })
     .index("by_owner", ["owner"])
     .index("by_shareToken", ["shareToken"]),
+
+  // Each day an outfit was worn: the CALENDAR on the outfits page
+  // (convex/wears.ts), from WORE IT TODAY or a day picked on it. `day` is the
+  // day where it was worn, "YYYY-MM-DD", as the phone saw it; `at` when, for
+  // RECENTLY WORN: then, for today, or midday, for a day logged afterwards.
+  // `selfieId`: a photo of the fit that day, private to the closet.
+  wears: defineTable({
+    owner: v.string(),
+    outfitId: v.id("outfits"),
+    day: v.string(),
+    at: v.number(),
+    selfieId: v.optional(v.id("_storage")),
+  })
+    .index("by_owner", ["owner", "day"])
+    .index("by_outfit", ["outfitId", "day"]),
 
   // The stars (1-5) people who opened an outfit's share link gave it
   // (outfits.rateShared), one per browser, which can change its mind. Only
@@ -524,7 +540,9 @@ export default defineSchema({
   aiUse: defineTable({
     day: v.string(),
     owner: v.string(),
-    kind: v.union(v.literal("claude"), v.literal("image")),
+    // "selfie": fit selfies added to the calendar that day (convex/wears.ts),
+    // which aren't AI but are capped the same way.
+    kind: v.union(v.literal("claude"), v.literal("image"), v.literal("selfie")),
     count: v.number(),
   }).index("by_day_owner_kind", ["day", "owner", "kind"]),
 

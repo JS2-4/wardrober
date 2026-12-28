@@ -17,6 +17,7 @@ import { AddToCollection, CollectionEditor, DeleteCollection, type Collection } 
 import { collectionTabs, sortOutfits, SORTS, type OutfitSort } from "./collections"
 import { LoadingBar } from "./OutfitParts"
 import { OutfitOptions } from "./OutfitOptions"
+import { WearCalendar } from "./WearCalendar"
 import { edgeFade } from "@/components/EdgeFade"
 import { Skeleton, SkeletonPage, SkeletonTile } from "@/components/Skeleton"
 
@@ -25,14 +26,16 @@ import { Skeleton, SkeletonPage, SkeletonTile } from "@/components/Skeleton"
 // in four tabs. FAVORITES are the hearted ones; COLLECTIONS has a side tab
 // for each style their analysis gave them, then each collection of your own
 // (+ OTHER makes one), showing one at a time; RECENTLY WORN are the ones
-// you've pressed WORE IT TODAY on, last worn first.
-type Tab = "ALL" | "FAVORITES" | "COLLECTIONS" | "WORN"
+// you've pressed WORE IT TODAY on, last worn first; CALENDAR is the days you
+// wore them, month by month (./WearCalendar.tsx).
+type Tab = "ALL" | "FAVORITES" | "COLLECTIONS" | "WORN" | "CALENDAR"
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "ALL", label: "ALL OUTFITS" },
   { key: "FAVORITES", label: "FAVORITES" },
   { key: "COLLECTIONS", label: "COLLECTIONS" },
   { key: "WORN", label: "RECENTLY WORN" },
+  { key: "CALENDAR", label: "CALENDAR" },
 ]
 
 type Outfit = NonNullable<ReturnType<typeof useDeviceQuery<typeof api.outfits.getAllOutfits>>>[number]
@@ -390,6 +393,7 @@ export default function OutfitsPage() {
         ? grid(worn, (outfit) => `WORN ${wornWhen(outfit.lastWornAt!, today)}`)
         : <EmptyTab title="NOTHING WORN YET" hint="Press WORE IT TODAY on an outfit's page, and it'll show up here." />
     }
+    if (tab === "CALENDAR") return <WearCalendar outfits={newestFirst} />
     return grid(newestFirst)
   }
 
