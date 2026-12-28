@@ -1,28 +1,33 @@
 "use client"
 
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { FloatingAddButton } from "./FloatingAddButton"
 import { FeedIcon, PersonIcon } from "./icons"
 
-// On a phone, the way between the app's sections: a bar along the bottom with
-// WARDROBE and OUTFITS, the add button in the middle, then FEED and PROFILE,
-// in place of the slide-out menu (MenuPanel), which wider screens keep.
-// ANALYTICS is at the top of WARDROBE, SETTINGS at the top of PROFILE, and
-// SIZING HELP in SETTINGS. The page you're on is drawn darker, with its name
-// under it (the one that leads to it, for a page that isn't one of the four:
-// WARDROBE for ANALYTICS). The add button (FloatingAddButton) is ADD ITEM on
-// WARDROBE, NEW OUTFIT on OUTFITS and NEW POST on FEED and PROFILE, and dimmed
-// on the pages with nothing to add from it. Each page renders the bar with
-// its own add action, and pads its scrolling content with clearsPhoneNav so
-// the last of it clears the bar.
+// On a phone, the way between the app's sections: a pill of glass floating
+// over the bottom of the page, with WARDROBE and OUTFITS, the add button in
+// the middle, then FEED and PROFILE, in place of the slide-out menu
+// (MenuPanel), which wider screens keep. ANALYTICS is at the top of WARDROBE,
+// SETTINGS at the top of PROFILE, and SIZING HELP in SETTINGS.
+//
+// Icons only: each one's name is for a screen reader. The page you're on (the
+// one that leads to it, for a page that isn't one of the four: WARDROBE for
+// ANALYTICS) has a smaller pill behind its icon, which slides to the next one
+// as you tap it. Nothing else in the bar ever moves. The add button
+// (FloatingAddButton) is ADD ITEM on WARDROBE, NEW OUTFIT on OUTFITS and NEW
+// POST on FEED and PROFILE, and dimmed on the pages with nothing to add from
+// it. Each page renders the bar with its own add action, and pads its
+// scrolling content with clearsPhoneNav so the last of it clears the bar.
 
 export type NavPage = "wardrobe" | "outfits" | "feed" | "profile"
 
-// The bar's 66px, the 8px the add button rises over it, 24px more so the last
-// row isn't tight against it, and what's under the bar (UNDER, below). Wider
-// screens keep their pb-14.
-export const clearsPhoneNav = "pb-[calc(98px+max(4px,calc(env(safe-area-inset-bottom,0px)-26px)))] sm:pb-14"
+// How far up the bar floats: over what an iPhone keeps along its bottom, or
+// as far as it is from the sides on a phone that keeps nothing. Then its 64px,
+// and 24 more so the last row isn't tight against it. Wider screens keep
+// their pb-14. (Tips sits over the bar by the same sums.)
+const floats = "bottom-[max(16px,env(safe-area-inset-bottom,0px))]"
+export const clearsPhoneNav = "pb-[calc(88px+max(16px,env(safe-area-inset-bottom,0px)))] sm:pb-14"
 
 const icon = (paths: React.ReactNode) => (
   <svg
@@ -39,15 +44,18 @@ const icon = (paths: React.ReactNode) => (
   </svg>
 )
 
-const PAGES: { page: NavPage; href: string; label: string; icon: React.ReactNode }[] = [
+// `at`: which of the bar's five places it has. The add button has the third.
+const PAGES: { page: NavPage; at: number; href: string; label: string; icon: React.ReactNode }[] = [
   {
     page: "wardrobe",
+    at: 0,
     href: "/",
     label: "WARDROBE",
     icon: icon(<path d="M8.5 4.5 4.6 6.3 2.6 10.2l2.9 1.6 1.5-1.4V20h10v-9.6l1.5 1.4 2.9-1.6-2-3.9-3.9-1.8c-.6 1.2-1.9 2-3.5 2s-2.9-.8-3.5-2z" />),
   },
   {
     page: "outfits",
+    at: 1,
     href: "/outfits",
     label: "OUTFITS",
     icon: icon(
@@ -58,54 +66,18 @@ const PAGES: { page: NavPage; href: string; label: string; icon: React.ReactNode
       </>
     ),
   },
-  { page: "feed", href: "/feed", label: "FEED", icon: <FeedIcon className="h-6 w-6" /> },
-  { page: "profile", href: "/profile", label: "PROFILE", icon: <PersonIcon className="h-6 w-6" /> },
+  { page: "feed", at: 3, href: "/feed", label: "FEED", icon: <FeedIcon className="h-6 w-6" /> },
+  { page: "profile", at: 4, href: "/profile", label: "PROFILE", icon: <PersonIcon className="h-6 w-6" /> },
 ]
 
-// One spot in the bar: its icon, and its name under it, shown only for the
-// page you're on (it's there, unseen, for the rest, so every icon sits at the
-// same height and a screen reader still reads each one's name). `arriving`:
-// the name animates in, rising into place as its letters close up
-// (.nav-label-in, app/globals.css), for a page you've just come to from
-// another in the bar. The letters start wide apart, so the one that moves is
-// laid over the name's own place: in it, it pushed the rest of the bar aside,
-// the add button most of all.
-function Spot({ on, arriving = false, label, children }: { on: boolean; arriving?: boolean; label: string; children: React.ReactNode }) {
-  return (
-    <>
-      {children}
-      <span
-        className={`relative text-[10px] leading-none tracking-[0.14em] whitespace-nowrap max-[359px]:tracking-[0.04em] ${
-          on ? "" : "opacity-0"
-        }`}
-      >
-        <span className={on && arriving ? "opacity-0" : ""}>{label}</span>
-        {on && arriving && (
-          <span aria-hidden className="absolute inset-0 flex justify-center">
-            <span className="nav-label-in">{label}</span>
-          </span>
-        )}
-      </span>
-    </>
-  )
-}
+// How the small pill slides on from one page's bar to the next's, the same as
+// it does within one (.nav-pill in app/globals.css).
+const SLIDE = { duration: 380, easing: "cubic-bezier(0.32, 0.72, 0, 1)" }
 
-// The page the bar was last shown on this visit. Coming to another page with
-// the bar from it, the new page's name animates in; not on the first page of
-// a visit, nor coming back to the same one (from a piece or an outfit, say).
-let shownOn: NavPage | null = null
-
-// How low the bar sits: as low as an iPhone's rounded corners let it. The
-// phone keeps 34px along its bottom, more than the bar needs. Its first and
-// last names are in from the sides by enough (px-5) to clear the corners from
-// about 19px up, which 8px under the bar comes to: by 6px on a 15 Pro, and 2
-// on the rounder ones since.
-const UNDER = "pb-[max(4px,calc(env(safe-area-inset-bottom,0px)-26px))]"
-
-const spotClass = (on: boolean) =>
-  `flex h-full w-full flex-col items-center justify-center gap-2 pt-0.5 transition-colors duration-150 ${
-    on ? "text-black dark:text-white" : "text-black/45 hover:text-black/70 dark:text-white/45 dark:hover:text-white/75"
-  }`
+// Where on the screen the small pill was last seen. Each page draws a bar of
+// its own, so a new page's starts from there and carries on to its place,
+// part-way through a slide or not. Not on the first page of a visit.
+let lastSeen: number | null = null
 
 export function PhoneNav({
   current,
@@ -118,37 +90,58 @@ export function PhoneNav({
   // What the add button does on this page; without one it's dimmed.
   add?: { label: string; href?: string; onClick?: () => void }
 }) {
-  const [arrived] = useState(() => shownOn !== null && shownOn !== current)
-  useEffect(() => {
-    shownOn = current
-  }, [current])
+  // The one that's been tapped, till its page is here: the pill sets off at
+  // once rather than waiting for it.
+  const [going, setGoing] = useState<NavPage | null>(null)
+  const on = going ?? current
+  const at = PAGES.find(({ page }) => page === on)!.at
 
-  const spot = ({ page, href, label, icon }: (typeof PAGES)[number]) => {
-    const on = page === current
-    return (
-      <li key={page}>
-        <Link href={href} onClick={on ? onAgain : undefined} aria-current={on ? "page" : undefined} className={spotClass(on)}>
-          <Spot on={on} arriving={on && arrived} label={label}>
-            {icon}
-          </Spot>
-        </Link>
-      </li>
-    )
-  }
+  const pill = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const drawn = pill.current
+    if (!drawn) return
+    const from = lastSeen === null ? 0 : lastSeen - drawn.getBoundingClientRect().left
+    if (Math.abs(from) > 1 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      drawn.animate({ translate: [`${from}px`, "0px"] }, SLIDE)
+    }
+    return () => {
+      // Nowhere, on a screen too wide for the bar.
+      if (drawn.offsetWidth > 0) lastSeen = drawn.getBoundingClientRect().left
+    }
+  }, [])
+
+  const spot = ({ page, href, label, icon }: (typeof PAGES)[number]) => (
+    <li key={page}>
+      <Link
+        href={href}
+        onClick={page === current ? onAgain : undefined}
+        onNavigate={() => setGoing(page)}
+        aria-label={label}
+        aria-current={page === current ? "page" : undefined}
+        className={`flex h-full w-full items-center justify-center rounded-full transition-colors duration-200 [-webkit-tap-highlight-color:transparent] ${
+          page === on ? "text-black dark:text-white" : "text-black/60 hover:text-black/80 dark:text-white/65 dark:hover:text-white/85"
+        }`}
+      >
+        {icon}
+      </Link>
+    </li>
+  )
 
   return (
-    <nav
-      aria-label="Sections"
-      className={`fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white sm:hidden dark:border-white/10 dark:bg-neutral-950 ${UNDER}`}
-    >
-      {/* The middle's wider, to keep the names either side off the add button. */}
-      <ul className="grid h-[66px] grid-cols-[1fr_1fr_1.2fr_1fr_1fr] px-5 max-[359px]:px-2">
+    <nav aria-label="Sections" className={`nav-glass fixed inset-x-4 z-30 h-16 rounded-full border sm:hidden ${floats}`}>
+      {/* A fifth of the bar wide, as each place in it is, so moving it by its
+          own width puts it on the next, however wide the phone. 5px in from
+          the bar's 1px edge: 6 all round. */}
+      <span
+        ref={pill}
+        aria-hidden
+        className="nav-pill absolute inset-y-[5px] left-[5px] w-[calc((100%-10px)/5)] rounded-full"
+        style={{ transform: `translateX(${at * 100}%)` }}
+      />
+      <ul className="relative grid h-full grid-cols-5 px-[5px]">
         {PAGES.slice(0, 2).map(spot)}
-        {/* The add button, raised 8px over the bar's top edge. */}
-        <li className="flex items-start justify-center">
-          <span className="-mt-2">
-            <FloatingAddButton label={add?.label ?? "ADD"} href={add?.href} onClick={add?.onClick} dimmed={!add} />
-          </span>
+        <li className="flex items-center justify-center">
+          <FloatingAddButton label={add?.label ?? "ADD"} href={add?.href} onClick={add?.onClick} dimmed={!add} />
         </li>
         {PAGES.slice(2).map(spot)}
       </ul>

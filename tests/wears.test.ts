@@ -57,6 +57,47 @@ async function counts(t: T, c: Awaited<ReturnType<typeof closet>>) {
 const days = async (t: T, device = A, from = "2026-01-01", to = "2026-12-31") =>
   (await t.query(api.wears.getWears, { device, from, to })).map((wear) => wear.day)
 
+describe("an outfit made for a day", () => {
+  // What NEW OUTFIT on a day of the calendar saves.
+  async function pieces(t: T, device = A) {
+    return await t.run(async (ctx) => {
+      const piece = (category: string, code: string) => ctx.db.insert("items", { owner: device, category, code, createdAt: 1 } as never)
+      return { shirtId: await piece("SHIRTS", "SH-01"), pantsId: await piece("PANTS", "PA-01"), shoesId: await piece("SHOES", "SO-01"), accessoryIds: [] }
+    })
+  }
+  const saved = (t: T) => t.run(async (ctx) => await ctx.db.query("outfits").collect())
+
+  test("is on the day as it's saved, worn once, and so are its pieces", async () => {
+    const t = convexTest(schema, modules)
+    const made = await pieces(t)
+    const id = await t.mutation(api.outfits.createOutfit, { device: A, ...made, wornOn: { day: "2026-06-10", tzOffset: LA } })
+    expect((await t.query(api.wears.getWears, { device: A, from: "2026-06-01", to: "2026-06-30" })).map(({ day, outfitId }) => [day, outfitId])).toEqual([
+      ["2026-06-10", id],
+    ])
+    expect((await saved(t))[0]).toMatchObject({ timesWorn: 1, lastWornAt: Date.parse("2026-06-10T19:00:00Z") })
+    expect((await t.run((ctx) => ctx.db.get(made.shirtId)))?.timesWorn).toBe(1)
+  })
+
+  test("isn't saved at all if the day can't take it", async () => {
+    const t = convexTest(schema, modules)
+    const made = await pieces(t)
+    const make = (day: string) => t.mutation(api.outfits.createOutfit, { device: A, ...made, wornOn: { day, tzOffset: LA } })
+    await expect(make("2026-06-16")).rejects.toThrow("That day hasn't happened yet")
+    await expect(make("2026-02-30")).rejects.toThrow("That isn't a day")
+    expect(await saved(t)).toEqual([])
+    for (let i = 0; i < MOST_A_DAY; i++) await make("2026-06-10")
+    await expect(make("2026-06-10")).rejects.toThrow("A day can have up to")
+    expect(await saved(t)).toHaveLength(MOST_A_DAY)
+  })
+
+  test("without a day, isn't worn", async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(api.outfits.createOutfit, { device: A, ...(await pieces(t)) })
+    expect(await days(t)).toEqual([])
+    expect((await saved(t))[0].timesWorn).toBeUndefined()
+  })
+})
+
 describe("logging a day", () => {
   test("counts once for the outfit and each of its pieces, and is taken back", async () => {
     const t = convexTest(schema, modules)

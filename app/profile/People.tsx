@@ -17,15 +17,33 @@ type Person = { username: string; name: string | null; pictureUrl: string | null
 export const profileHref = (username: string) => `/u/${encodeURIComponent(username)}`
 
 /** Someone in a list, to their profile; `children` are what can be done about them, `about` a word on them. */
-export function PersonRow({ person, about, onGo, children }: { person: Person; about?: string; onGo?: () => void; children?: React.ReactNode }) {
+export function PersonRow({
+  person,
+  about,
+  onGo,
+  className = "",
+  style,
+  children,
+}: {
+  person: Person
+  about?: string
+  onGo?: () => void
+  className?: string
+  style?: React.CSSProperties
+  children?: React.ReactNode
+}) {
   return (
-    <li className="flex items-center gap-3 py-2.5">
+    <li className={`flex items-center gap-3 py-2.5 ${className}`} style={style}>
       <Link href={profileHref(person.username)} onClick={onGo} className="flex min-w-0 flex-1 items-center gap-3">
         <Avatar username={person.username} url={person.pictureUrl} className="h-11 w-11 text-base" />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-[14px]">{person.username}</span>
           {(person.name || about) && (
-            <span className="truncate text-[12px] text-black/55 dark:text-white/55">{[person.name, about].filter(Boolean).join(" · ")}</span>
+            <span className="truncate text-[12px] text-black/55 dark:text-white/55">
+              {person.name}
+              {person.name && about && " · "}
+              {about && <span className="text-[10.5px] tracking-[0.1em]">{about}</span>}
+            </span>
           )}
         </span>
       </Link>

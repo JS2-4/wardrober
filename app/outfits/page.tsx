@@ -18,6 +18,7 @@ import { AddToCollection, CollectionEditor, DeleteCollection, type Collection } 
 import { collectionTabs, sortOutfits, SORTS, type OutfitSort } from "./collections"
 import { LoadingBar } from "./OutfitParts"
 import { OutfitOptions } from "./OutfitOptions"
+import { useDayAsked } from "./dayAsked"
 import { WearCalendar } from "./WearCalendar"
 import { useOutfitPictures } from "../smallPhotos"
 import { edgeFade } from "@/components/EdgeFade"
@@ -313,6 +314,13 @@ export default function OutfitsPage() {
   const today = useToday()
 
   const [tab, setTab] = useState<Tab>("ALL")
+  // Back from making an outfit for a day of the CALENDAR (./dayAsked.ts).
+  const asked = useDayAsked()
+  const [answered, setAnswered] = useState<string | null>(null)
+  if (asked && asked !== answered) {
+    setAnswered(asked)
+    setTab("CALENDAR")
+  }
   // The outfit whose DELETE (in its ••• menu) is waiting on the confirm.
   const [outfitPendingDelete, setOutfitPendingDelete] = useState<Outfit | null>(null)
   // The card whose ••• menu is open, if any: one at a time. On a phone it's

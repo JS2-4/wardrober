@@ -7,7 +7,7 @@ import { ChevronRightIcon, CloseIcon, SearchIcon } from "@/components/icons"
 import { NeedProfile } from "../profile/NeedProfile"
 import { FollowButton, LoadingPeople, PersonRow, RequestsSheet } from "../profile/People"
 import { note, Problem } from "../profile/parts"
-import { left } from "./left"
+import { left, useLastShown } from "./left"
 import { column, DidntLoad, useSlow } from "./parts"
 
 // PEOPLE: finding someone by their username or name, and your own followers
@@ -18,7 +18,7 @@ import { column, DidntLoad, useSlow } from "./parts"
 // (SHORTEST_SEARCH in convex/follows.ts).
 const FEWEST = 2
 
-export function PeopleTab({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
+export function PeopleTab({ scroller, enter }: { scroller: RefObject<HTMLDivElement | null>; enter: string }) {
   const mine = useDeviceQuery(api.profiles.mine)
   const waiting = useDeviceQuery(api.follows.waiting) ?? 0
   const [typed, setTyped] = useState(left.people.typed)
@@ -47,9 +47,9 @@ export function PeopleTab({ scroller }: { scroller: RefObject<HTMLDivElement | n
       onScroll={(event) => {
         if (restored.current) left.people.top = event.currentTarget.scrollTop
       }}
-      className="no-scrollbar flex-1 overflow-y-auto"
+      className="no-scrollbar flex-1 overflow-x-hidden overflow-y-auto"
     >
-      <div className={`${column} pt-4`}>
+      <div className={`${column} pt-4 ${enter}`}>
         {mine === undefined ? (
           <LoadingPeople />
         ) : mine === null ? (
@@ -66,13 +66,13 @@ export function PeopleTab({ scroller }: { scroller: RefObject<HTMLDivElement | n
                 enterKeyHint="search"
                 value={typed}
                 onChange={(event) => setTyped(event.target.value)}
-                placeholder="Search username or name"
+                placeholder="SEARCH USERNAME OR NAME"
                 aria-label="Search by username or name"
                 autoCapitalize="none"
                 autoCorrect="off"
                 autoComplete="off"
                 spellCheck={false}
-                className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-black/55 dark:placeholder:text-white/50 [&::-webkit-search-cancel-button]:hidden"
+                className="h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[12px] placeholder:tracking-[0.12em] placeholder:text-black/55 dark:placeholder:text-white/50 [&::-webkit-search-cancel-button]:hidden"
               />
               {typed && (
                 <button type="button" onClick={() => setTyped("")} aria-label="Clear the search" className="flex h-11 w-11 shrink-0 items-center justify-center text-black/55 dark:text-white/60">
@@ -137,8 +137,15 @@ function Rows({ people, onReady }: { people: People; onReady: () => void }) {
     <>
       <Problem>{problem}</Problem>
       <ul>
-        {people.map((person) => (
-          <PersonRow key={person.username} person={person} about={person.followsYou ? "follows you" : undefined}>
+        {people.map((person, i) => (
+          <PersonRow
+            key={person.username}
+            // One after another, a list that's just come.
+            className="rise-in"
+            style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
+            person={person}
+            about={person.followsYou ? "FOLLOWS YOU" : undefined}
+          >
             <FollowButton person={person} onProblem={setProblem} />
           </PersonRow>
         ))}
@@ -175,7 +182,8 @@ function Circle({ list, onReady }: { list: "following" | "followers"; onReady: (
 }
 
 function CircleNow({ list, onReady, onRetry }: { list: "following" | "followers"; onReady: () => void; onRetry: () => void }) {
-  const { data, error } = useDeviceResult(api.follows.circle, { list })
+  const { data: fresh, error } = useDeviceResult(api.follows.circle, { list })
+  const data = useLastShown(list, fresh)
   const slow = useSlow(data === undefined && !error)
   if (error || slow) return <DidntLoad what="The list" slow={slow} onRetry={onRetry} />
   if (data === undefined) return <LoadingPeople />

@@ -241,6 +241,15 @@ export const MoreIcon = (p: IconProps) => (
   </Svg>
 )
 
+// A hanger with nothing on it yet: where a picture's on its way (app/feed),
+// as on the outfits page with no outfits (app/outfits/page.tsx).
+export const HangerDrawing = ({ className = "" }: { className?: string }) => (
+  <svg viewBox="0 0 120 72" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+    <path d="M52 13a8 8 0 1 1 11.2 7.3c-1.9.9-3.2 2.6-3.2 4.7V28" />
+    <path d="M60 28 111 61.5c2.6 1.7 1.4 5.5-1.6 5.5H10.6c-3 0-4.2-3.8-1.6-5.5z" />
+  </svg>
+)
+
 // A tee and trousers on hangers, for a profile with nothing on it yet.
 export const LookbookDrawing = ({ className }: IconProps) => (
   <svg viewBox="0 0 120 124" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">

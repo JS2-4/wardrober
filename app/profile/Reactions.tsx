@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { api } from "@/convex/_generated/api"
 import { useDeviceMutation } from "@/contexts/device"
 import { HeartIcon, StarIcon } from "@/components/icons"
@@ -8,18 +8,22 @@ import type { Post } from "./Post"
 import { note, Problem, useAttempt } from "./parts"
 
 // Under a post (convex/posts.ts), here and on the feed: the like on the left
-// and the rating on the right, whichever its closet chose. What you tap shows
-// at once, and goes back if it doesn't go through. The closet itself sees
-// what the post's been given instead, once there's anything to see.
+// and five stars on the right, whichever its closet chose. What you tap shows
+// at once, and goes back if it doesn't go through; tapping the star you gave
+// takes it back. The closet itself sees what the post's been given instead,
+// once there's anything to see.
 export function Reactions({
   post,
   canReact,
   onNeedProfile,
+  explain = false,
 }: {
   post: Post
   /** Whether whoever's looking has a profile to do it with. */
   canReact: boolean
   onNeedProfile: () => void
+  /** Says who sees a rating, where there's room to. */
+  explain?: boolean
 }) {
   const like = useDeviceMutation(api.posts.like)
   const rate = useDeviceMutation(api.posts.rate)
@@ -27,10 +31,6 @@ export function Reactions({
   // Tapped, and not yet what the server says.
   const [liking, setLiking] = useState<boolean | null>(null)
   const [rating, setRating] = useState<{ stars: number | null } | null>(null)
-  const [choosing, setChoosing] = useState(false)
-  // The stars fold away a moment after one's picked.
-  const folding = useRef<number | undefined>(undefined)
-  useEffect(() => () => window.clearTimeout(folding.current), [])
   const { likes, stars } = post
 
   if (post.source) {
@@ -68,18 +68,17 @@ export function Reactions({
     await attempt("like", () => like({ id: post._id, liked: !liked }))
     setLiking(null)
   }
-  async function give(next: number | null) {
+  async function tapStar(n: number) {
+    if (!canReact) return onNeedProfile()
+    const next = given === n ? null : n
     setRating({ stars: next })
-    window.clearTimeout(folding.current)
-    folding.current = window.setTimeout(() => setChoosing(false), 500)
     await attempt("rate", () => rate({ id: post._id, stars: next }))
     setRating(null)
   }
 
-  const what = post.kind === "OUTFIT" ? "look" : "piece"
   return (
     <div className="flex flex-col">
-      <div className="-mx-2.5 flex min-h-11 items-center justify-between gap-4">
+      <div className="-mr-2 -ml-2.5 flex min-h-11 items-center justify-between gap-1">
         {likes ? (
           <button
             type="button"
@@ -95,51 +94,30 @@ export function Reactions({
           <span />
         )}
         {stars && (
-          <button
-            type="button"
-            onClick={() => (canReact ? setChoosing(!choosing) : onNeedProfile())}
-            aria-expanded={choosing}
-            className="flex h-11 items-center gap-2 px-2.5 text-[12.5px] text-black/75 transition-colors hover:text-black dark:text-white/80 dark:hover:text-white"
-          >
-            <StarIcon filled={given !== null} className={`h-[22px] w-[22px] ${given === null ? "" : "text-black dark:text-white"}`} />
-            {given === null ? `Rate this ${what}` : `You rated it ${given}`}
-          </button>
+          <div role="group" aria-label={`Rate this ${post.kind === "OUTFIT" ? "look" : "piece"}`} className="flex">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={given === n}
+                aria-label={n === 1 ? "1 star" : `${n} stars`}
+                title={given === n ? "TAP AGAIN TO TAKE IT BACK" : undefined}
+                onClick={() => tapStar(n)}
+                className="flex h-11 w-10 items-center justify-center transition-transform active:scale-90"
+              >
+                <StarIcon
+                  filled={n <= (given ?? 0)}
+                  className={`h-6 w-6 transition-colors ${n <= (given ?? 0) ? "text-black dark:text-white" : "text-black/45 dark:text-white/45"}`}
+                />
+              </button>
+            ))}
+          </div>
         )}
       </div>
-
-      {stars && choosing && (
-        <div className="animate-fade-in flex flex-col gap-1.5 pt-1 pb-2">
-          <div className="flex items-center justify-between">
-            <div role="radiogroup" aria-label={`Rate this ${what}`} className="-ml-2 flex">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  role="radio"
-                  aria-checked={given === n}
-                  aria-label={n === 1 ? "1 star" : `${n} stars`}
-                  onClick={() => give(n)}
-                  className="flex h-11 w-11 items-center justify-center transition-transform active:scale-90"
-                >
-                  <StarIcon
-                    filled={n <= (given ?? 0)}
-                    className={`h-7 w-7 transition-colors ${n <= (given ?? 0) ? "text-black dark:text-white" : "text-black/45 dark:text-white/40"}`}
-                  />
-                </button>
-              ))}
-            </div>
-            {given !== null && (
-              <button
-                type="button"
-                onClick={() => give(null)}
-                className="h-11 px-1 text-[12.5px] text-black/60 underline underline-offset-4 hover:text-black dark:text-white/60 dark:hover:text-white"
-              >
-                Remove
-              </button>
-            )}
-          </div>
-          <p className={note}>Only whoever posted it sees ratings, and never who gave them.</p>
-        </div>
+      {explain && stars && (
+        <p className={`${note} pt-0.5`}>
+          Only whoever posted it sees ratings, and never who gave them.{given !== null && " Tap your star again to take it back."}
+        </p>
       )}
       <Problem>{problem}</Problem>
     </div>

@@ -41,7 +41,7 @@ export default function SomeonesProfilePage() {
               // Opened by its link, there's nothing to go back to.
               onClick={() => (window.history.length > 1 ? router.back() : router.push("/profile"))}
               aria-label="Back"
-              className="-ml-2.5 flex h-11 w-11 items-center justify-center"
+              className="-ml-3.5 flex h-11 w-11 items-center justify-center"
             >
               <ChevronLeftIcon className="h-6 w-6" />
             </button>

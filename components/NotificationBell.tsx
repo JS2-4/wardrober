@@ -43,7 +43,14 @@ export function NotificationBell({ className = "" }: { className?: string }) {
       </button>
       {open && (
         <Sheet title="NOTIFICATIONS" onClose={() => setOpen(false)}>
-          {(close) => <List key={turn} close={close} onRetry={() => setTurn(turn + 1)} />}
+          {(close) => (
+            // All of it in capitals, names and usernames too, to the eye: a
+            // screen reader still has them as they're written. (A button
+            // doesn't take it from what it's in, so its words say so too.)
+            <div className="tracking-[0.06em] uppercase">
+              <List key={turn} close={close} onRetry={() => setTurn(turn + 1)} />
+            </div>
+          )}
         </Sheet>
       )}
     </>
@@ -112,7 +119,7 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
                   className="flex min-h-11 items-center gap-3 text-left"
                 >
                   <Avatar username={person.username} url={person.pictureUrl} className="h-11 w-11 text-base" />
-                  <span className="min-w-0 flex-1 text-[13.5px] leading-snug [overflow-wrap:anywhere]">
+                  <span className="min-w-0 flex-1 text-[12px] leading-relaxed uppercase [overflow-wrap:anywhere]">
                     <b className="font-medium">{person.username}</b> wants to follow you <Ago at={at} />
                   </span>
                   {isNew(at) && <New />}
@@ -155,7 +162,7 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
                     <StarIcon className="h-5 w-5" />
                   </span>
                 )}
-                <span className="min-w-0 flex-1 text-[13.5px] leading-snug [overflow-wrap:anywhere]">
+                <span className="min-w-0 flex-1 text-[12px] leading-relaxed uppercase [overflow-wrap:anywhere]">
                   <Said notice={notice} /> <Ago at={notice.at} />
                 </span>
                 {isNew(notice.at) && <New />}

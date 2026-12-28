@@ -49,9 +49,10 @@ Built with Next.js, Convex and the Anthropic API.
 - **Notifications.** The bell at the top of each section has a dot when
   there's something new: a request to follow you (answered there), a yes to
   yours, a new follower, a like, a rating. A rating's never says whose it is.
-- **Getting around on a phone.** The bar along the bottom has WARDROBE,
-  OUTFITS, FEED and PROFILE, and a + that adds whatever the section's made of:
-  a piece, an outfit or a post. ANALYTICS is the chart at the top of WARDROBE.
+- **Getting around on a phone.** A glass bar floats over the bottom of the
+  page with WARDROBE, OUTFITS, FEED and PROFILE, and a + that adds whatever the
+  section's made of: a piece, an outfit or a post. ANALYTICS is the chart at
+  the top of WARDROBE.
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. Where the model
   cuts a hole in the piece (a sneaker's white stripes, read as backdrop

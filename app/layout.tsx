@@ -34,8 +34,8 @@ export const metadata: Metadata = {
 
 // Out to the edges of an iPhone's screen, and with that, how far in its
 // rounded corners and the bar along its bottom come: without "cover", every
-// env(safe-area-inset-…) is 0, and the names under the icons in the bar along
-// the bottom (components/PhoneNav.tsx) were cut off by the corners. In
+// env(safe-area-inset-…) is 0, and the bar along the bottom
+// (components/PhoneNav.tsx) wouldn't know to float over the phone's own. In
 // landscape, the body keeps clear of the sides (app/globals.css).
 export const viewport: Viewport = {
   viewportFit: "cover",

@@ -19,7 +19,8 @@ import { ProfileForm } from "./ProfileForm"
 import { LoadingProfile, ProfileView } from "./ProfileView"
 
 // PROFILE: yours, or the way to make one. On a phone it's also where SETTINGS
-// is, from the gear at the top, beside the notifications.
+// is, from the gear at the top left. The notifications are on the right, as
+// they are on every page.
 export default function ProfilePage() {
   const mine = useDeviceQuery(api.profiles.mine)
   const [posting, setPosting] = useState<Kind | null>(null)
@@ -40,23 +41,26 @@ export default function ProfilePage() {
       <header className="mx-6 grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-black/10 sm:mx-8 sm:h-[72px] dark:border-white/10">
         <div className="flex items-center">
           {/* On a phone, the bar along the bottom (PhoneNav) is the way
-              between sections instead. */}
+              between sections instead, and this is SETTINGS, which the menu
+              has on a wider screen. */}
           <div className="hidden sm:block">
             <MenuPanel />
           </div>
-        </div>
-        <h1 className="text-center text-sm tracking-[0.2em] sm:text-xs">PROFILE</h1>
-        <div className="flex items-center justify-end">
-          <NotificationBell className="sm:mr-3" />
           <button
             type="button"
             onClick={() => setSettings(true)}
             aria-label="Settings"
             aria-haspopup="dialog"
-            className="-mr-2.5 flex h-11 w-11 items-center justify-center sm:hidden"
+            className="-ml-3.5 flex h-11 w-11 items-center justify-center sm:hidden"
           >
             <GearIcon className="h-[22px] w-[22px]" />
           </button>
+        </div>
+        <h1 className="text-center text-sm tracking-[0.2em] sm:text-xs">PROFILE</h1>
+        <div className="flex items-center justify-end">
+          {/* As far from the edge as every other page's: this header's line
+              stops short of it, so the header does too. */}
+          <NotificationBell className="-mr-3.5 sm:mr-3" />
           {mine && (
             <div className="hidden sm:block">
               <HeaderActionButton label="NEW POST" onClick={() => setPosting("OUTFITS")}>

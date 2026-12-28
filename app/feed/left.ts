@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react"
+
 // How the feed was left, for coming back to it from a profile or another
 // section: each page is put up afresh, so without this it'd be back at its
 // top. Only for this visit; and a closet that's changed reloads the page,
@@ -12,4 +14,18 @@ export const left = {
   // than how far it's scrolled, since newer ones may have come in above.
   posts: { limit: PAGE, at: null as { id: string; from: number } | null },
   people: { typed: "", list: "following" as "following" | "followers", top: 0 },
+}
+
+// What was last shown, by what it was: put straight back up on returning,
+// while what it is now is on its way.
+const shown = new Map<string, unknown>()
+
+/** What's just been given, or what was there before it. */
+export function useLastShown<T>(what: string, fresh: T | undefined): T | undefined {
+  const [last, setLast] = useState(() => shown.get(what) as T | undefined)
+  if (fresh !== undefined && fresh !== last) setLast(fresh)
+  useEffect(() => {
+    if (fresh !== undefined) shown.set(what, fresh)
+  }, [what, fresh])
+  return fresh === undefined ? last : fresh
 }

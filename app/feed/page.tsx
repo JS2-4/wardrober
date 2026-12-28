@@ -32,6 +32,15 @@ const TABS = [
 
 function Feed() {
   const tab = useSearchParams().get("tab") === "people" ? "people" : "posts"
+  // Going from one to the other, it comes in from its own side. Arriving on
+  // the page, it doesn't.
+  const [was, setWas] = useState(tab)
+  const [moved, setMoved] = useState(false)
+  if (tab !== was) {
+    setWas(tab)
+    setMoved(true)
+  }
+  const enter = !moved ? "" : tab === "people" ? "tab-from-right" : "tab-from-left"
   const mine = useDeviceQuery(api.profiles.mine)
   const [posting, setPosting] = useState(false)
   const [needs, setNeeds] = useState<Reason | null>(null)
@@ -60,28 +69,37 @@ function Feed() {
         </div>
       </header>
 
-      <nav aria-label="Feed" className="mx-5 grid shrink-0 grid-cols-2 border-b border-black/10 sm:mx-auto sm:w-full sm:max-w-[520px] dark:border-white/10">
+      <nav aria-label="Feed" className="relative mx-5 grid shrink-0 grid-cols-2 border-b border-black/10 sm:mx-auto sm:w-full sm:max-w-[520px] dark:border-white/10">
         {TABS.map(({ key, label, href }) => (
           <Link
             key={key}
             href={href}
-            replace
-            scroll={false}
+            // Only the address changes, so it's there at once: nothing's asked
+            // of the server for it.
+            onNavigate={(event) => {
+              event.preventDefault()
+              window.history.replaceState(null, "", href)
+            }}
             aria-current={tab === key ? "page" : undefined}
-            className={`relative flex h-11 items-center justify-center text-[11px] tracking-[0.18em] transition-colors ${
+            className={`flex h-11 items-center justify-center text-[11px] tracking-[0.18em] transition-colors duration-300 ${
               tab === key ? "text-black dark:text-white" : "text-black/55 hover:text-black/75 dark:text-white/50 dark:hover:text-white/80"
             }`}
           >
             {label}
-            <span aria-hidden className={`absolute inset-x-0 -bottom-px h-[2px] bg-black transition-opacity dark:bg-white ${tab === key ? "opacity-100" : "opacity-0"}`} />
           </Link>
         ))}
+        <span
+          aria-hidden
+          className={`absolute -bottom-px left-0 h-[2px] w-1/2 bg-black transition-transform duration-[340ms] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none dark:bg-white ${
+            tab === "people" ? "translate-x-full" : ""
+          }`}
+        />
       </nav>
 
       {tab === "posts" ? (
-        <PostsTab scroller={scroller} canReact={!!mine} onNeedProfile={() => setNeeds("react")} />
+        <PostsTab scroller={scroller} enter={enter} canReact={!!mine} onNeedProfile={() => setNeeds("react")} />
       ) : (
-        <PeopleTab scroller={scroller} />
+        <PeopleTab scroller={scroller} enter={enter} />
       )}
 
       <PhoneNav current="feed" add={{ label: "NEW POST", onClick: newPost }} onAgain={() => scroller.current?.scrollTo({ top: 0, behavior: "smooth" })} />

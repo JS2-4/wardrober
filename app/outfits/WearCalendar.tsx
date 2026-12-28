@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { createPortal } from "react-dom"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
 import { ConvexError } from "convex/values"
@@ -12,14 +14,15 @@ import { SheetGrabber, sheetCardClass, useSheetDrag } from "@/components/BottomS
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { AddIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/icons"
 import { smallJpeg } from "../photoPipeline"
+import { buildFor, forgetDay, useDayAsked } from "./dayAsked"
 import type { PieceView } from "./OutfitParts"
 
 // CALENDAR on the outfits page: a month of the days you wore an outfit, each
 // with the outfit laid flat, or, switched to SELFIES, the selfie you took of
 // it (a day without one still shows its outfit). A day tapped
 // opens it: what you wore, a fit selfie on each (taken or from your photos;
-// only this closet sees it), and the outfits to add, for today or a day
-// before. The days are kept in convex/wears.ts.
+// only this closet sees it), and the outfits to add, or a new one to make for
+// it, for today or a day before. The days are kept in convex/wears.ts.
 //
 // A selfie is made a JPEG of at most SELFIE_SIDE on its longer side on the
 // phone first, which also leaves behind what the camera wrote into it
@@ -46,6 +49,9 @@ type Shows = (typeof SHOWS)[number]
 const useShows = storedSetting<Shows>("calendarShows", "OUTFITS", (stored) => (stored === "SELFIES" ? "SELFIES" : "OUTFITS"))
 
 export const SELFIE_SIDE = 1600
+// The most outfits a day can have, as the server has it (MOST_A_DAY in
+// convex/wears.ts).
+const MOST_A_DAY = 6
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
 
 /** A date's day, where you are: "2026-06-15". */
@@ -54,14 +60,14 @@ export function dayOf(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
-/** "SATURDAY, JUNE 13", and the year when it isn't this one. */
-export function dayTitle(day: string): string {
+/** "SATURDAY, JUNE 13", or "SAT, JUN 13", and the year when it isn't this one. */
+export function dayTitle(day: string, length: "long" | "short" = "long"): string {
   const [year, month, date] = day.split("-").map(Number)
   const at = new Date(year, month - 1, date)
   return at
     .toLocaleDateString(undefined, {
-      weekday: "long",
-      month: "long",
+      weekday: length,
+      month: length,
       day: "numeric",
       ...(year === new Date().getFullYear() ? {} : { year: "numeric" }),
     })
@@ -84,6 +90,10 @@ export function useMonth() {
     step(by: number) {
       const next = new Date(year, month + by, 1)
       setMonth({ year: next.getFullYear(), month: next.getMonth() })
+    },
+    /** To the month a day's in. */
+    show(day: string) {
+      setMonth({ year: Number(day.slice(0, 4)), month: Number(day.slice(5, 7)) - 1 })
     },
   }
 }
@@ -219,6 +229,20 @@ export function WearCalendar({
     setShownDay(day)
   }
 
+  // Back from the builder, with an outfit made for a day (./dayAsked.ts).
+  const asked = useDayAsked()
+  const [answered, setAnswered] = useState<string | null>(null)
+  if (asked && asked !== answered) {
+    setAnswered(asked)
+    if (asked <= today) {
+      month.show(asked)
+      edit(asked)
+    }
+  }
+  useEffect(() => {
+    if (answered) forgetDay()
+  }, [answered])
+
   const wears = useDeviceQuery(api.wears.getWears, { from: month.from, to: month.to })
   const byId = new Map(outfits.map((outfit) => [outfit._id as string, outfit]))
 
@@ -331,6 +355,7 @@ function DaySheet({
 }) {
   const drag = useSheetDrag(onClose)
   const hydrated = useHydrated()
+  const pathname = usePathname()
   const logWear = useDeviceMutation(api.wears.logWearOn)
   const unlogWear = useDeviceMutation(api.wears.unlogWearOn)
   const setSelfie = useDeviceMutation(api.wears.setWearSelfie)
@@ -536,14 +561,28 @@ function DaySheet({
           </p>
         )}
 
-        {/* What else to add, worn lately first. */}
-        {toAdd.length > 0 &&
+        {/* What else to add: a new one, or one there is, worn lately first. */}
+        {day && worn.length < MOST_A_DAY &&
           (adding || worn.length === 0 ? (
             <div className="flex flex-col pt-4">
               <p className="pb-1 text-[11px] tracking-[0.2em] text-black/50 dark:text-white/50">
                 {worn.length === 0 ? "WHAT DID YOU WEAR?" : "ADD AN OUTFIT"}
               </p>
               <ul className="flex flex-col divide-y divide-black/[0.07] dark:divide-white/[0.08]">
+                <li>
+                  <Link href={buildFor(day, pathname)} className={row}>
+                    <span className="flex h-[55px] w-11 shrink-0 items-center justify-center rounded-lg border border-dashed border-black/30 dark:border-white/30">
+                      <AddIcon className="h-4 w-4" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="text-[12px] tracking-[0.15em]">NEW OUTFIT</span>
+                      <span className="text-[10px] tracking-[0.12em] text-black/55 dark:text-white/55">BUILD IT, AND IT GOES ON THIS DAY</span>
+                    </span>
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center text-black/55 dark:text-white/55">
+                      <ChevronRightIcon className="h-4 w-4" />
+                    </span>
+                  </Link>
+                </li>
                 {toAdd.map((outfit) => (
                   <li key={outfit._id}>
                     <button
@@ -583,12 +622,6 @@ function DaySheet({
               ADD AN OUTFIT
             </button>
           ))}
-
-        {outfits.length === 0 && (
-          <p className="pt-4 text-[11px] leading-relaxed tracking-[0.15em] text-black/50 dark:text-white/50">
-            MAKE AN OUTFIT FIRST, AND YOU CAN LOG IT HERE.
-          </p>
-        )}
       </div>
 
       {/* A selfie, big, with the way to take it off. */}

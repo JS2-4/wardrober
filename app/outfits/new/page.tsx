@@ -21,6 +21,8 @@ import { PieceGrid, PieceStrip, type TileRow } from "./PieceTiles"
 import { categoryIconSrc } from "../../closetCatalog"
 import { byRank, typeRank } from "../../closetSort"
 import { smallFront } from "../../smallPhotos"
+import { dayFor } from "../dayAsked"
+import { dayTitle } from "../WearCalendar"
 import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit, tagsOf, type ShufflePreferences } from "./shuffle"
 
 // BUILD OUTFIT. Every part of an outfit has its own slider, so there's no
@@ -297,6 +299,8 @@ export default function NewOutfitPage() {
   const editId = query.get("edit") as Id<"outfits"> | null
   const fromId = editId ?? (query.get("copy") as Id<"outfits"> | null)
   const fromOutfit = useDeviceQuery(api.outfits.getOutfit, fromId ? { id: fromId } : "skip")
+  // The day of the calendar it's for, opened from there (../dayAsked.ts).
+  const forDay = fromId ? null : dayFor(query)
   // Its pieces, row by row: what each untouched row starts on. The HAT row
   // takes its hat, and ACCESSORIES the rest of its accessories.
   const fromPieces: Partial<Record<Slot, Id<"items">>> = {}
@@ -595,8 +599,11 @@ export default function NewOutfitPage() {
         // The copy's own page.
         router.push(`/outfits/${await createOutfit(pieces)}`)
       } else {
-        await createOutfit(pieces)
-        router.push("/outfits")
+        await createOutfit({
+          ...pieces,
+          ...(forDay && { wornOn: { day: forDay.day, tzOffset: new Date().getTimezoneOffset() } }),
+        })
+        router.push(forDay ? forDay.back : "/outfits")
       }
     } catch (error) {
       // The server's own refusals are said on screen; anything else is a bug.
@@ -800,7 +807,7 @@ export default function NewOutfitPage() {
       <header className="shrink-0 border-b border-black/10 dark:border-white/10">
         <div className="relative mx-auto flex w-full items-center justify-between px-2 py-2 lg:max-w-[var(--layout-width)] lg:px-[var(--layout-gutter)] lg:py-4">
           <Link
-            href={fromId ? `/outfits/${fromId}` : "/outfits"}
+            href={fromId ? `/outfits/${fromId}` : (forDay?.back ?? "/outfits")}
             aria-label="Close"
             className="z-10 flex h-11 w-11 items-center justify-center text-3xl leading-none text-black/70 hover:text-black lg:-ml-3 dark:text-white/70 dark:hover:text-white"
           >
@@ -809,6 +816,7 @@ export default function NewOutfitPage() {
 
           <span className="pointer-events-none absolute inset-x-0 text-center text-xs tracking-[0.3em] text-black/60 lg:tracking-[0.2em] dark:text-white/60">
             {editId ? "EDIT OUTFIT" : fromId ? "COPY OUTFIT" : "BUILD OUTFIT"}
+            {forDay && <span className="block pt-1 text-[10px] tracking-[0.18em]">FOR {dayTitle(forDay.day, "short")}</span>}
           </span>
 
           {/* SAVE OUTFIT: a square with a tick, like the closet's ADD ITEM.

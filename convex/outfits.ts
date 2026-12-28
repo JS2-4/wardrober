@@ -413,8 +413,10 @@ async function checkPieces(ctx: QueryCtx, owner: string, args: Pieces): Promise<
   }
 }
 
+// `wornOn`: made for a day of the calendar, and on it as soon as it's made.
+// Both or neither: a day that can't take it says so, and nothing's saved.
 export const createOutfit = mutation({
-  args: { device: v.string(), ...pieceArgs },
+  args: { device: v.string(), ...pieceArgs, wornOn: v.optional(v.object({ day: v.string(), tzOffset: v.number() })) },
   returns: v.id("outfits"),
   handler: async (ctx, args) => {
     const owner = ownerOf(args.device)
@@ -429,6 +431,7 @@ export const createOutfit = mutation({
       accessoryIds: args.accessoryIds,
       createdAt: Date.now(),
     })
+    if (args.wornOn) await logWear(ctx, owner, (await ctx.db.get(id))!, args.wornOn.day, args.wornOn.tzOffset)
     // Rated and pictured straight away, in the background: saving doesn't
     // wait for either, and both carry on if the page is closed.
     await startAnalysis(ctx, id)

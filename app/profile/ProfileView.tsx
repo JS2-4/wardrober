@@ -7,6 +7,7 @@ import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { CalendarIcon, ChevronRightIcon, GridIcon, LockIcon, LookbookDrawing, MoreIcon, ShareIcon } from "@/components/icons"
+import { useDayAsked } from "../outfits/dayAsked"
 import { WearCalendar } from "../outfits/WearCalendar"
 import { FollowerCalendar } from "./FollowerCalendar"
 import { DayLook } from "./DayLook"
@@ -48,6 +49,13 @@ export function ProfileView({
 }) {
   const profile = useDeviceQuery(api.profiles.view, { username })
   const [tab, setTab] = useState<Tab>("posts")
+  // Back from making an outfit for a day of the calendar (../outfits/dayAsked.ts).
+  const asked = useDayAsked()
+  const [answered, setAnswered] = useState<string | null>(null)
+  if (asked && asked !== answered) {
+    setAnswered(asked)
+    setTab("calendar")
+  }
   const [sheet, setSheet] = useState<SheetName | null>(null)
   const closeSheet = () => setSheet(null)
 
@@ -68,24 +76,24 @@ export function ProfileView({
   const shownTab = calendar ? tab : "posts"
   return (
     <div className="mx-auto w-full max-w-[820px]">
-      <div className={`flex flex-col pt-5 sm:pt-9 ${gutter}`}>
+      <div className={`flex flex-col pt-6 sm:pt-9 ${gutter}`}>
         <div className="flex items-center gap-5 sm:gap-7">
           <button type="button" disabled={!own} onClick={() => setSheet("edit")} aria-label="Change your photo" aria-hidden={!own} className="shrink-0">
-            <Avatar username={profile.username} url={profile.pictureUrl} className="h-14 w-14 text-[22px] sm:h-20 sm:w-20 sm:text-[32px]" />
+            <Avatar username={profile.username} url={profile.pictureUrl} className="h-[70px] w-[70px] text-[27px] sm:h-24 sm:w-24 sm:text-[38px]" />
           </button>
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 className="truncate text-[16px] leading-snug sm:text-[19px]">{profile.name ?? profile.username}</h2>
-            <p className="flex min-w-0 items-center gap-1.5 text-[13px] text-black/55 sm:text-[14px] dark:text-white/60">
-              {profile.isPrivate && <LockIcon className="h-[15px] w-[15px] shrink-0 text-black dark:text-white" />}
+            <h2 className="truncate text-[18.5px] leading-snug sm:text-[22px]">{profile.name ?? profile.username}</h2>
+            <p className="flex min-w-0 items-center gap-1.5 text-[14.5px] text-black/55 sm:text-[16px] dark:text-white/60">
+              {profile.isPrivate && <LockIcon className="h-4 w-4 shrink-0 text-black dark:text-white" />}
               <span className="truncate">@{profile.username}</span>
               {profile.isPrivate && <span className="sr-only">(private)</span>}
             </p>
           </div>
         </div>
         {profile.bio && (
-          <p className="pt-3 text-[13px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] sm:pt-4 sm:text-[14px]">{profile.bio}</p>
+          <p className="pt-3.5 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] sm:pt-4 sm:text-[15.5px]">{profile.bio}</p>
         )}
-        <p className="flex flex-wrap items-center gap-x-1.5 pt-2.5 text-[11px] tracking-[0.08em] text-black/55 dark:text-white/60">
+        <p className="flex flex-wrap items-center gap-x-1.5 pt-3 text-[12px] tracking-[0.08em] text-black/55 dark:text-white/60">
           <Count n={profile.followers} one="FOLLOWER" many="FOLLOWERS" onClick={profile.canSee ? () => setSheet("followers") : undefined} />
           <span aria-hidden>·</span>
           <Count n={profile.following} one="FOLLOWING" many="FOLLOWING" onClick={profile.canSee ? () => setSheet("following") : undefined} />
@@ -192,15 +200,15 @@ function TabButton({ on, label, onClick, children }: { on: boolean; label: strin
 
 // The page's one button, and beside it the way to share it.
 const mainButton =
-  `${tapRoom} flex h-9 min-w-[132px] items-center justify-center rounded-[10px] border px-5 text-[11px] tracking-[0.14em] whitespace-nowrap transition-colors disabled:opacity-40`
+  `${tapRoom} flex h-10 min-w-[146px] items-center justify-center rounded-[11px] border px-5 text-[12px] tracking-[0.14em] whitespace-nowrap transition-colors disabled:opacity-40`
 const outlinedButton = `${mainButton} border-black hover:bg-black hover:text-white dark:border-white dark:hover:bg-white dark:hover:text-black`
 const solidButton = `${mainButton} border-black bg-black text-white hover:opacity-85 dark:border-white dark:bg-white dark:text-black`
 const squareButton =
-  `${tapRoom} flex h-9 w-10 items-center justify-center rounded-[10px] bg-black/[0.06] transition-colors hover:bg-black/[0.11] dark:bg-white/[0.12] dark:hover:bg-white/[0.18]`
+  `${tapRoom} flex h-10 w-11 items-center justify-center rounded-[11px] bg-black/[0.06] transition-colors hover:bg-black/[0.11] dark:bg-white/[0.12] dark:hover:bg-white/[0.18]`
 
 const ShareButton = ({ onClick }: { onClick: () => void }) => (
   <button type="button" onClick={onClick} aria-label="Share profile" className={squareButton}>
-    <ShareIcon className="h-[18px] w-[18px]" />
+    <ShareIcon className="h-5 w-5" />
   </button>
 )
 
@@ -313,22 +321,22 @@ function Posts({
     return (
       <div className={`pt-5 [@media(max-height:700px)]:pt-1 ${gutter}`}>
         <div className="flex flex-col items-center pt-9 text-center sm:pt-16 [@media(max-height:700px)]:pt-4">
-          <LookbookDrawing className="h-[100px] w-[97px] text-black/75 dark:text-white/75 [@media(max-height:700px)]:h-[72px] [@media(max-height:700px)]:w-[70px]" />
+          <LookbookDrawing className="h-[100px] w-[97px] text-black/75 dark:text-white/75 [@media(max-height:700px)]:h-[58px] [@media(max-height:700px)]:w-[56px]" />
           {own ? (
             <>
-              <h3 className="pt-5 text-[14px] tracking-[0.13em] [@media(max-height:700px)]:pt-4">YOUR LOOKBOOK STARTS HERE</h3>
-              <p className="pt-3 text-[13px] text-black/60 dark:text-white/60">Choose an outfit from your wardrobe to share.</p>
+              <h3 className="pt-5 text-[14px] tracking-[0.13em] [@media(max-height:700px)]:pt-3">YOUR LOOKBOOK STARTS HERE</h3>
+              <p className="pt-3 text-[13px] text-black/60 dark:text-white/60 [@media(max-height:700px)]:pt-2">Choose an outfit from your wardrobe to share.</p>
               <button
                 type="button"
                 onClick={() => onPost("OUTFITS")}
-                className="mt-6 flex h-11 items-center justify-center rounded-xl bg-black px-6 [@media(max-height:700px)]:mt-4 text-[11px] tracking-[0.15em] text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-black"
+                className="mt-6 flex h-11 items-center justify-center rounded-xl bg-black px-6 [@media(max-height:700px)]:mt-3 text-[11px] tracking-[0.15em] text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-black"
               >
                 CHOOSE AN OUTFIT
               </button>
               <button
                 type="button"
                 onClick={() => onPost("CLOTHES")}
-                className="mt-2 py-3 text-[13px] text-black/60 underline underline-offset-4 transition-colors hover:text-black dark:text-white/60 dark:hover:text-white"
+                className="mt-2 py-3 text-[13px] [@media(max-height:700px)]:mt-0 text-black/60 underline underline-offset-4 transition-colors hover:text-black dark:text-white/60 dark:hover:text-white"
               >
                 Or share a single piece
               </button>
@@ -468,14 +476,14 @@ export function LoadingProfile() {
   return (
     <SkeletonPage label="Loading the profile" className={`mx-auto flex w-full max-w-[820px] flex-col gap-4 pt-6 sm:pt-9 ${gutter}`}>
       <div className="flex items-center gap-5 sm:gap-7">
-        <Skeleton className="h-14 w-14 shrink-0 rounded-full sm:h-20 sm:w-20" />
+        <Skeleton className="h-[70px] w-[70px] shrink-0 rounded-full sm:h-24 sm:w-24" />
         <div className="flex flex-1 flex-col gap-3">
           <Skeleton className="h-3 w-24 rounded-full" />
           <Skeleton className="h-2.5 w-28 rounded-full" />
         </div>
       </div>
       <Skeleton className="h-2.5 w-44 rounded-full" />
-      <Skeleton className="h-9 w-[132px] rounded-[10px]" />
+      <Skeleton className="h-10 w-[146px] rounded-[11px]" />
     </SkeletonPage>
   )
 }

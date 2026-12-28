@@ -52,6 +52,10 @@ const headers = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // No badge in the corner while developing: at a phone's size it's on top of
+  // the bar along the bottom (components/PhoneNav.tsx), whichever corner it's
+  // in. What goes wrong is still shown.
+  devIndicators: false,
   // Photos are shown as they are, so Next.js's own image resizing, which
   // anyone could otherwise call, is off.
   images: { unoptimized: true },

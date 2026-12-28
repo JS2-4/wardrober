@@ -1,11 +1,11 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react"
 import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
 import { useDeviceResult } from "@/contexts/device"
-import { FeedIcon, MoreIcon, PersonIcon } from "@/components/icons"
+import { FeedIcon, HangerDrawing, MoreIcon, PersonIcon } from "@/components/icons"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { NeedProfile } from "../profile/NeedProfile"
@@ -15,7 +15,7 @@ import { frontOf, PostSheet, postKind, postTitle, TilePicture, useShownPost } fr
 import { Avatar, doneButton, note } from "../profile/parts"
 import { Reactions } from "../profile/Reactions"
 import { agoOf } from "./ago"
-import { left, PAGE } from "./left"
+import { left, PAGE, useLastShown } from "./left"
 import { column, DidntLoad, Quiet, useSlow } from "./parts"
 
 // POSTS: everything the people you follow have posted (convex/feed.ts),
@@ -23,7 +23,7 @@ import { column, DidntLoad, Quiet, useSlow } from "./parts"
 // left (./left.ts).
 
 type FeedPost = NonNullable<FunctionReturnType<typeof api.feed.list>>["posts"][number]
-type Props = { scroller: RefObject<HTMLDivElement | null>; canReact: boolean; onNeedProfile: () => void }
+type Props = { scroller: RefObject<HTMLDivElement | null>; enter: string; canReact: boolean; onNeedProfile: () => void }
 
 export function PostsTab(props: Props) {
   // Asking again is putting it up afresh.
@@ -31,13 +31,14 @@ export function PostsTab(props: Props) {
   return <Posts key={turn} {...props} onRetry={() => setTurn(turn + 1)} />
 }
 
-function Posts({ scroller, canReact, onNeedProfile, onRetry }: Props & { onRetry: () => void }) {
+function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { onRetry: () => void }) {
   const [limit, setLimit] = useState(left.posts.limit)
   const { data: fresh, error } = useDeviceResult(api.feed.list, { limit })
   // What was showing stays while more are on their way.
-  const [last, setLast] = useState(fresh)
-  if (fresh !== undefined && fresh !== last) setLast(fresh)
-  const feed = fresh ?? last
+  const feed = useLastShown("posts", fresh)
+  // The posts put back up on returning to the feed are just there; any other
+  // rises into place, the first few one after another.
+  const [back] = useState(() => new Set(feed?.posts.map((post) => post._id)))
   const slow = useSlow(feed === undefined && !error)
   const posts = feed?.posts
   const open = useShownPost(useOpenPost(), posts)
@@ -83,9 +84,9 @@ function Posts({ scroller, canReact, onNeedProfile, onRetry }: Props & { onRetry
       onScroll={(event) => {
         if (placed.current) left.posts.at = lookingAt(event.currentTarget, list.current)
       }}
-      className="no-scrollbar flex-1 overflow-y-auto [overflow-anchor:none]"
+      className="no-scrollbar flex-1 overflow-x-hidden overflow-y-auto [overflow-anchor:none]"
     >
-      <div className={column}>
+      <div className={`${column} ${enter}`}>
         {error ? (
           <DidntLoad what="Your feed" onRetry={onRetry} />
         ) : feed === undefined ? (
@@ -116,17 +117,20 @@ function Posts({ scroller, canReact, onNeedProfile, onRetry }: Props & { onRetry
         ) : (
           <>
             <ul ref={list}>
-              {feed.posts.map((post) => (
+              {feed.posts.map((post, i) => (
                 <li key={post._id} data-post={post._id} className="border-b border-black/10 pt-3 pb-4 last:border-b-0 dark:border-white/10">
-                  <PostCard post={post} canReact={canReact} onNeedProfile={onNeedProfile} onAbout={() => setAbout(post)} />
+                  <div className={back.has(post._id) ? "" : "rise-in"} style={{ animationDelay: `${Math.min(i, 3) * 90}ms` }}>
+                    <PostCard post={post} canReact={canReact} onNeedProfile={onNeedProfile} onAbout={() => setAbout(post)} />
+                  </div>
                 </li>
               ))}
             </ul>
             <div ref={end} />
             {feed.more ? (
-              <p role="status" className={`${note} pt-6 text-center`}>
-                Loading more…
-              </p>
+              <div role="status" className="flex justify-center pt-7">
+                <span className="sr-only">Loading more</span>
+                <HangerDrawing className="breathe w-11" />
+              </div>
             ) : (
               <p className={`${note} pt-6 text-center`}>You&apos;re all caught up.</p>
             )}
@@ -217,13 +221,15 @@ function PostCard({ post, canReact, onNeedProfile, onAbout }: { post: FeedPost; 
           post.kind === "OUTFIT" ? "aspect-[4/5]" : "aspect-square"
         }`}
       >
-        {post.kind === "OUTFIT" ? <TilePicture pieces={post.pieces} picture={post.pictureUrl} label="" /> : <TilePicture {...frontOf(post)} label="" />}
+        <Arriving>
+          {post.kind === "OUTFIT" ? <TilePicture pieces={post.pieces} picture={post.pictureUrl} label="" /> : <TilePicture {...frontOf(post)} label="" />}
+        </Arriving>
       </button>
 
       <div className="flex flex-col">
         <h2>
           <button type="button" onClick={show} className="block w-full pt-3 text-left">
-            <span className="line-clamp-2 text-[16px] leading-snug tracking-wide [overflow-wrap:anywhere]">{title}</span>
+            <span className="line-clamp-2 text-[14px] leading-snug tracking-[0.12em] uppercase [overflow-wrap:anywhere]">{title}</span>
             <span className="block pt-1 text-[10.5px] tracking-[0.14em] text-black/60 uppercase dark:text-white/60">{postKind(post)}</span>
           </button>
         </h2>
@@ -236,15 +242,60 @@ function PostCard({ post, canReact, onNeedProfile, onAbout }: { post: FeedPost; 
   )
 }
 
+/** A tile's picture: a hanger, breathing, till it's all here, and then it fades in. */
+function Arriving({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<"coming" | "came" | "there">("coming")
+  const all = (box: HTMLElement) => {
+    const pictures = [...box.querySelectorAll("img")]
+    return pictures.length > 0 && pictures.every((picture) => picture.complete)
+  }
+  // The browser may have it already, and then it's simply there.
+  const drawn = useCallback((box: HTMLElement | null) => {
+    if (box && all(box)) setState("there")
+  }, [])
+  const look = (event: SyntheticEvent<HTMLElement>) => {
+    if (state === "coming" && all(event.currentTarget)) setState("came")
+  }
+  // If it never comes, whatever there is shows all the same.
+  useEffect(() => {
+    const enough = setTimeout(() => setState((now) => (now === "coming" ? "came" : now)), 12_000)
+    return () => clearTimeout(enough)
+  }, [])
+  return (
+    <>
+      {state === "coming" && (
+        <span className="absolute inset-0 flex items-center justify-center">
+          <HangerDrawing className="breathe w-[22%]" />
+        </span>
+      )}
+      <span
+        ref={drawn}
+        onLoadCapture={look}
+        onErrorCapture={look}
+        className={`absolute inset-0 duration-500 ease-out ${state === "there" ? "" : "transition-[opacity,scale] motion-reduce:transition-opacity"} ${
+          state === "coming" ? "scale-[0.97] opacity-0" : ""
+        }`}
+      >
+        {children}
+      </span>
+    </>
+  )
+}
+
 const LoadingPosts = () => (
   <SkeletonPage label="Loading your feed" className="flex flex-col gap-8 pt-4">
     {[0, 1].map((i) => (
-      <span key={i} className="flex flex-col gap-3">
+      <span key={i} className="rise-in flex flex-col gap-3" style={{ animationDelay: `${180 + i * 90}ms` }}>
         <span className="flex items-center gap-2.5">
           <Skeleton className="h-8 w-8 rounded-full" />
           <Skeleton className="h-2.5 w-24 rounded-full" />
         </span>
-        <Skeleton className="aspect-[4/5] w-full rounded-xl" />
+        <span className="relative block">
+          <Skeleton className="aspect-[4/5] w-full rounded-xl" />
+          <span className="absolute inset-0 flex items-center justify-center">
+            <HangerDrawing className="breathe w-[22%]" />
+          </span>
+        </span>
         <Skeleton className="h-3 w-40 rounded-full" />
       </span>
     ))}
