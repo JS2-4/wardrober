@@ -1,7 +1,7 @@
 "use client"
 
 import { SERVICE_NAMES } from "@/convex/signInServices"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
 import { useConvex, useMutation } from "convex/react"
 import { useOauth } from "@convex-dev/auth/methods/oauth/react"
@@ -19,6 +19,7 @@ import {
 } from "@/contexts/account"
 import { formatRecoveryCode, keyOnItsWay, settleKeyChange, useDevice, useDeviceQuery } from "@/contexts/device"
 import { useHydrated } from "@/contexts/storedSetting"
+import { DrawnTick, Popup, PopupItems, useLinger, usePopupExit } from "./Popup"
 import { useSplashGone } from "./SplashScreen"
 import { SignInButtons } from "./SignInButtons"
 
@@ -38,6 +39,26 @@ type Dialog =
   | { kind: "conflict"; closet: string; pieces: number }
   | { kind: "taken" }
   | { kind: "failed"; message: string }
+
+// Whether it's signing in, or saying what came of it, for what would
+// otherwise open over it (components/InstallPrompt.tsx).
+let speaking = false
+const listeners = new Set<() => void>()
+function setSpeaking(next: boolean) {
+  if (next === speaking) return
+  speaking = next
+  for (const listener of listeners) listener()
+}
+export function useAccountSpeaking(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      listeners.add(onChange)
+      return () => listeners.delete(onChange)
+    },
+    () => speaking,
+    () => false
+  )
+}
 
 const FLOW_ERRORS = {
   EXPIRED: "That took too long. Try again.",
@@ -170,30 +191,53 @@ export function AccountSync() {
     return () => window.clearTimeout(giveUp)
   }, [waiting])
 
-  if (dialog) {
-    return (
-      <AccountDialog
-        dialog={dialog}
-        device={device}
-        account={account ? `${SERVICE_NAMES[account.service]}${account.label ? ` (${account.label})` : ""}` : null}
-        onClose={() => {
-          setDialog(null)
-          // On to what signing in was for.
-          const next = afterSignIn.get()
-          afterSignIn.set(null)
-          if (next && (dialog.kind === "kept" || dialog.kind === "opened")) router.push(next)
-        }}
-        onStay={async () => {
-          await endSession()
-          setDialog(null)
-        }}
-      />
-    )
-  }
-  if (!waiting) return null
+  const busy = waiting || dialog !== null
+  useEffect(() => {
+    setSpeaking(busy)
+    return () => setSpeaking(false)
+  }, [busy])
+
+  // It fades off whatever it was covering.
+  const cover = useLinger(waiting, 320)
+
   return (
-    <div role="status" className="fixed inset-0 z-[65] flex items-center justify-center bg-white dark:bg-neutral-950">
-      <p className="animate-pulse text-[10px] tracking-[0.25em] text-black/50 dark:text-white/50">SIGNING IN</p>
+    <>
+      {cover && <SigningIn leaving={cover === "out"} />}
+      {dialog && (
+        <AccountDialog
+          dialog={dialog}
+          device={device}
+          account={account ? `${SERVICE_NAMES[account.service]}${account.label ? ` (${account.label})` : ""}` : null}
+          onClose={() => {
+            setDialog(null)
+            // On to what signing in was for.
+            const next = afterSignIn.get()
+            afterSignIn.set(null)
+            if (next && (dialog.kind === "kept" || dialog.kind === "opened")) router.push(next)
+          }}
+          onStay={endSession}
+        />
+      )}
+    </>
+  )
+}
+
+// SIGNING IN, over everything: the splash screen's icon, just where that
+// leaves it, breathing, with the words under it.
+function SigningIn({ leaving }: { leaving: boolean }) {
+  return (
+    <div
+      role="status"
+      className={`fixed inset-0 z-[65] flex items-center justify-center bg-white transition-opacity duration-300 ease-out motion-reduce:transition-none dark:bg-neutral-950 ${
+        leaving ? "pointer-events-none opacity-0" : ""
+      }`}
+    >
+      <div className="relative">
+        <img src="/icon-512.png" alt="" width={512} height={512} draggable={false} className="icon-breathes h-24 w-24 select-none sm:h-28 sm:w-28" />
+        <p className="animate-fade-in absolute left-1/2 top-full -translate-x-1/2 pt-7 text-[10px] tracking-[0.25em] whitespace-nowrap text-black/50 dark:text-white/50">
+          SIGNING IN
+        </p>
+      </div>
     </div>
   )
 }
@@ -213,6 +257,9 @@ function AccountDialog({
 }) {
   const [copied, setCopied] = useState(false)
   const [shown, setShown] = useState(false)
+  const [leaving, leave] = usePopupExit()
+  const close = () => leave(onClose)
+  const worked = dialog.kind === "kept" || dialog.kind === "opened"
   const conflict = dialog.kind === "conflict" ? dialog : null
   const pieces = conflict ? `${conflict.pieces} ${conflict.pieces === 1 ? "piece" : "pieces"}` : ""
   const code = device ? formatRecoveryCode(device) : ""
@@ -245,15 +292,9 @@ function AccountDialog({
   }
 
   return (
-    <div className="animate-fade-in fixed inset-0 z-[70] flex items-center justify-center bg-black/20 p-4" onClick={conflict ? undefined : onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="account-title"
-        aria-describedby="account-detail"
-        onClick={(event) => event.stopPropagation()}
-        className="flex w-[360px] max-w-full flex-col gap-5 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
-      >
+    <Popup labelledBy="account-title" describedBy="account-detail" leaving={leaving} onDismiss={conflict ? undefined : close} layer="z-[70]">
+      <PopupItems>
+        {worked && <DrawnTick className="-mb-1 h-10 w-10" />}
         <div className="flex flex-col gap-2">
           <h2 id="account-title" className="text-xs tracking-widest">
             {title}
@@ -277,7 +318,10 @@ function AccountDialog({
             </button>
             <button
               type="button"
-              onClick={() => void onStay()}
+              onClick={async () => {
+                await onStay()
+                close()
+              }}
               className="min-h-11 text-[10px] tracking-widest text-black/55 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/55 dark:hover:text-white"
             >
               STAY IN THIS ONE, SIGNED OUT
@@ -285,16 +329,16 @@ function AccountDialog({
           </div>
         ) : (
           <>
-            {account && (dialog.kind === "kept" || dialog.kind === "opened") && <p className={`-mt-3 ${text}`}>{account}</p>}
+            {account && worked && <p className={`-mt-3 ${text}`}>{account}</p>}
             <div className="flex flex-col gap-2">
               {dialog.kind === "signedOut" && <SignInButtons className={filled} />}
-              <button type="button" autoFocus onClick={onClose} className={dialog.kind === "signedOut" ? outlined : filled}>
+              <button type="button" autoFocus onClick={close} className={dialog.kind === "signedOut" ? outlined : filled}>
                 {dialog.kind === "signedOut" ? "NOT NOW" : "OK"}
               </button>
             </div>
           </>
         )}
-      </div>
-    </div>
+      </PopupItems>
+    </Popup>
   )
 }

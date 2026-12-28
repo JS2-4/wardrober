@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
@@ -9,6 +9,7 @@ import { parseRecoveryCode, switchDevice, useDevice, useDeviceMutation, useDevic
 import { storedSetting } from "@/contexts/storedSetting"
 import { useSplashGone } from "./SplashScreen"
 import { PhoneQr, useOnComputer } from "./PhoneQr"
+import { Popup, PopupItems, usePopupExit } from "./Popup"
 import { BackupControls } from "./BackupControls"
 import { SignInButtons } from "./SignInButtons"
 import { SERVICES } from "@/contexts/account"
@@ -77,10 +78,6 @@ export function useDemoPromptDone(): boolean {
   return usePhase() === "done"
 }
 
-// Into the window as it opens, rather than onto one of its buttons, which
-// would have a ring round it before anyone's touched a key.
-const takeFocus = (window: HTMLElement | null) => window?.focus({ preventScroll: true })
-
 function OrLine() {
   return (
     <div aria-hidden className="flex items-center gap-3 text-[10px] tracking-widest text-black/40 dark:text-white/40">
@@ -95,10 +92,15 @@ export function DemoModePrompt() {
   const splashGone = useSplashGone()
   const [examplesGiven] = useExamplesGiven()
   const current = usePhase()
-  const [leaving, setLeaving] = useState(false)
+  // While START MY WARDROBE takes the example pieces away.
+  const [clearing, setClearing] = useState(false)
+  const [leaving, leave] = usePopupExit()
   const [error, setError] = useState<string | null>(null)
   // The first screen, or LOG IN, and the recovery code typed there.
-  const [loggingIn, setLoggingIn] = useState(false)
+  // null until LOG IN's been opened, and so for how the first screen comes in.
+  const [screen, setScreen] = useState<"welcome" | "login" | null>(null)
+  const loggingIn = screen === "login"
+  const card = useRef<HTMLDivElement>(null)
   const [code, setCode] = useState("")
   const [codeError, setCodeError] = useState<string | null>(null)
   const device = useDevice()
@@ -125,28 +127,40 @@ export function DemoModePrompt() {
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !leaving) moveTo("done")
+      if (event.key === "Escape" && !clearing) leave(() => moveTo("done"))
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [open, leaving])
+  })
+
+  // Into the window as it opens, and on each screen of it, rather than onto
+  // one of its buttons, which would have a ring round it before anyone's
+  // touched a key.
+  const showing = open && !elsewhere
+  useEffect(() => {
+    if (showing && !card.current?.contains(document.activeElement)) card.current?.focus({ preventScroll: true })
+  }, [showing, screen])
 
   // Asking already, and off to read PRIVACY: it's still here on the way back.
-  if (!open || elsewhere) return null
+  if (!showing) return null
+
+  const dismiss = () => leave(() => moveTo("done"))
 
   async function startOwnCloset() {
-    setLeaving(true)
+    setClearing(true)
     setError(null)
     try {
       await removeExamples()
-      moveTo("done")
-      // An example piece's or outfit's own page has nothing left to show.
-      if (pathname !== "/") router.push("/")
+      leave(() => {
+        setClearing(false)
+        moveTo("done")
+        // An example piece's or outfit's own page has nothing left to show.
+        if (pathname !== "/") router.push("/")
+      })
     } catch (caught) {
       if (!(caught instanceof ConvexError)) console.error(caught)
       setError("Couldn't clear the demo. Try again.")
-    } finally {
-      setLeaving(false)
+      setClearing(false)
     }
   }
 
@@ -167,24 +181,25 @@ export function DemoModePrompt() {
 
   // A backup's in place of the demo: the closet is the restored one now.
   function restored() {
-    moveTo("done")
-    if (pathname !== "/") router.push("/")
+    leave(() => {
+      moveTo("done")
+      if (pathname !== "/") router.push("/")
+    })
   }
 
   const field =
     "h-11 min-w-0 rounded-lg border border-black/15 bg-transparent px-3 font-mono text-xs tracking-wider text-black outline-none placeholder:text-black/30 focus:border-black/40 dark:border-white/15 dark:text-white dark:placeholder:text-white/30 dark:focus:border-white/40"
 
-  if (loggingIn) {
-    return (
-      <div className="animate-fade-in fixed inset-0 z-[60] flex items-center justify-center bg-black/20 p-4" onClick={() => moveTo("done")}>
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="log-back-in-title"
-          aria-describedby="log-back-in-detail"
-          onClick={(event) => event.stopPropagation()}
-          className="flex w-[360px] max-w-full flex-col gap-5 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
-        >
+  return (
+    <Popup
+      labelledBy={loggingIn ? "log-back-in-title" : "demo-mode-title"}
+      describedBy={loggingIn ? "log-back-in-detail" : "demo-mode-detail"}
+      leaving={leaving}
+      onDismiss={() => !clearing && dismiss()}
+      cardRef={card}
+    >
+      {loggingIn ? (
+        <PopupItems key="login" from="right">
           <div className="flex flex-col gap-2">
             <h2 id="log-back-in-title" className="text-xs tracking-widest">
               LOG IN
@@ -238,92 +253,76 @@ export function DemoModePrompt() {
           <button
             type="button"
             onClick={() => {
-              setLoggingIn(false)
+              setScreen("welcome")
               setCodeError(null)
             }}
             className="-mt-1 min-h-11 text-[10px] tracking-widest text-black/50 transition-colors hover:text-black dark:text-white/50 dark:hover:text-white"
           >
             BACK
           </button>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div
-      className="animate-fade-in fixed inset-0 z-[60] flex items-center justify-center bg-black/20 p-4"
-      onClick={() => !leaving && moveTo("done")}
-    >
-      <div
-        ref={takeFocus}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="demo-mode-title"
-        aria-describedby="demo-mode-detail"
-        onClick={(event) => event.stopPropagation()}
-        className="outline-none flex w-[360px] max-w-full flex-col gap-5 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
-      >
-        <div className="flex flex-col gap-2">
-          <h2 id="demo-mode-title" className="text-xs tracking-widest">
-            TRY WARDROBER
-          </h2>
-          <p id="demo-mode-detail" className="sentence pt-1 text-[14px] text-balance">
-            Explore a sample wardrobe and build your first outfit.
-          </p>
-          <p className="sentence text-black/60 dark:text-white/60">
-            Demo changes stay on this device. Starting your wardrobe replaces the samples.
-          </p>
-        </div>
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            disabled={leaving}
-            onClick={startOwnCloset}
-            className="min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
-          >
-            {leaving ? "CLEARING…" : "START MY WARDROBE"}
-          </button>
-          <button
-            type="button"
-            disabled={leaving}
-            onClick={() => moveTo("done")}
-            className="min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 disabled:opacity-40 dark:border-white/10 dark:hover:border-white/30"
-          >
-            EXPLORE DEMO
-          </button>
-          {/* For someone with a closet already, on a device new to them. */}
-          <button
-            type="button"
-            disabled={leaving}
-            onClick={() => setLoggingIn(true)}
-            className="min-h-11 self-center px-4 text-[11px] tracking-widest text-black/65 underline underline-offset-4 transition-colors hover:text-black disabled:opacity-40 dark:text-white/65 dark:hover:text-white"
-          >
-            LOG IN
-          </button>
-        </div>
-        <Link
-          href="/privacy"
-          className="-mt-3 self-center text-[10px] tracking-widest text-black/40 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/40 dark:hover:text-white"
-        >
-          PRIVACY
-        </Link>
-        {error && (
-          <p role="alert" className="sentence text-red-500">
-            {error}
-          </p>
-        )}
-        {/* On a computer: the way to the phone it's made for. */}
-        {onComputer && (
-          <div className="flex items-center gap-4 border-t border-black/10 pt-4 dark:border-white/10">
-            <PhoneQr size={80} />
+        </PopupItems>
+      ) : (
+        <PopupItems key="welcome" from={screen === null ? "below" : "left"}>
+          <div className="flex flex-col gap-2">
+            <h2 id="demo-mode-title" className="text-xs tracking-widest">
+              TRY WARDROBER
+            </h2>
+            <p id="demo-mode-detail" className="sentence pt-1 text-[14px] text-balance">
+              Explore a sample wardrobe and build your first outfit.
+            </p>
             <p className="sentence text-black/60 dark:text-white/60">
-              It&apos;s made for a phone. Point yours at the code to try it there.
+              Demo changes stay on this device. Starting your wardrobe replaces the samples.
             </p>
           </div>
-        )}
-      </div>
-    </div>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              disabled={clearing}
+              onClick={startOwnCloset}
+              className="min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
+            >
+              {clearing ? "CLEARING…" : "START MY WARDROBE"}
+            </button>
+            <button
+              type="button"
+              disabled={clearing}
+              onClick={dismiss}
+              className="min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 disabled:opacity-40 dark:border-white/10 dark:hover:border-white/30"
+            >
+              EXPLORE DEMO
+            </button>
+            {/* For someone with a closet already, on a device new to them. */}
+            <button
+              type="button"
+              disabled={clearing}
+              onClick={() => setScreen("login")}
+              className="min-h-11 self-center px-4 text-[11px] tracking-widest text-black/65 underline underline-offset-4 transition-colors hover:text-black disabled:opacity-40 dark:text-white/65 dark:hover:text-white"
+            >
+              LOG IN
+            </button>
+          </div>
+          <Link
+            href="/privacy"
+            className="-mt-3 self-center text-[10px] tracking-widest text-black/40 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/40 dark:hover:text-white"
+          >
+            PRIVACY
+          </Link>
+          {error && (
+            <p role="alert" className="sentence text-red-500">
+              {error}
+            </p>
+          )}
+          {/* On a computer: the way to the phone it's made for. */}
+          {onComputer && (
+            <div className="flex items-center gap-4 border-t border-black/10 pt-4 dark:border-white/10">
+              <PhoneQr size={80} />
+              <p className="sentence text-black/60 dark:text-white/60">
+                It&apos;s made for a phone. Point yours at the code to try it there.
+              </p>
+            </div>
+          )}
+        </PopupItems>
+      )}
+    </Popup>
   )
 }

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { storedSetting } from "@/contexts/storedSetting"
 import { useSplashGone } from "./SplashScreen"
 import { useDemoPromptDone } from "./DemoModePrompt"
+import { useAccountSpeaking } from "./AccountSync"
+import { Popup, PopupItems, usePopupExit } from "./Popup"
 
 // ADD IT TO YOUR HOME SCREEN. Wardrober is made for a phone, and opened from
 // its own icon it fills the screen like an app (app/manifest.ts). So on a
@@ -122,36 +124,40 @@ const OTHER_STEPS: Record<"iphoneOther" | "android", React.ReactNode[]> = {
 export function InstallPrompt() {
   const splashGone = useSplashGone()
   const demoDone = useDemoPromptDone()
+  const accountSpeaking = useAccountSpeaking()
   const phone = usePhone()
   const [done, setDone] = useDone()
   const installOffer = useOffer()
   const [open, setOpen] = useState(false)
   const [installing, setInstalling] = useState(false)
+  const [leaving, leave] = usePopupExit()
 
-  // A moment after DEMO MODE goes, so the two don't run together.
+  // A moment after DEMO MODE goes, or SIGNED IN, so they don't run together.
   useEffect(() => {
-    if (!splashGone || !demoDone || !phone || done || askedThisVisit() || installed()) return
+    if (!splashGone || !demoDone || accountSpeaking || !phone || done || askedThisVisit() || installed()) return
     const timer = window.setTimeout(() => {
       markAsked()
       setOpen(true)
     }, 450)
     return () => window.clearTimeout(timer)
-  }, [splashGone, demoDone, phone, done])
+  }, [splashGone, demoDone, accountSpeaking, phone, done])
 
   useEffect(() => {
     if (!open) return
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false)
+      if (event.key === "Escape") leave(() => setOpen(false))
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [open])
+  })
 
   if (!open || !phone) return null
 
   function gotIt() {
-    setDone(true)
-    setOpen(false)
+    leave(() => {
+      setDone(true)
+      setOpen(false)
+    })
   }
 
   async function install() {
@@ -173,15 +179,8 @@ export function InstallPrompt() {
   const oneTap = phone === "android" && installOffer !== null
 
   return (
-    <div className="animate-fade-in fixed inset-0 z-[60] flex items-center justify-center bg-black/20 p-4" onClick={() => setOpen(false)}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="install-title"
-        aria-describedby="install-detail"
-        onClick={(event) => event.stopPropagation()}
-        className="flex max-h-full w-[360px] max-w-full flex-col gap-5 overflow-y-auto rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
-      >
+    <Popup labelledBy="install-title" describedBy="install-detail" leaving={leaving} onDismiss={() => leave(() => setOpen(false))} scrolls>
+      <PopupItems>
         <div className="flex flex-col gap-2">
           <h2 id="install-title" className="text-xs tracking-widest">
             ADD IT TO YOUR HOME SCREEN
@@ -233,8 +232,8 @@ export function InstallPrompt() {
             GOT IT
           </button>
         </div>
-      </div>
-    </div>
+      </PopupItems>
+    </Popup>
   )
 }
 
