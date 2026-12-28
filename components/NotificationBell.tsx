@@ -170,7 +170,9 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
         data.requests.length === 0 && (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
             <BellIcon className="h-7 w-7 text-black/45 dark:text-white/45" />
-            <p className={note}>Nothing yet. New followers, likes and ratings show up here.</p>
+            <p className="text-[9.5px] leading-relaxed tracking-[0.08em] text-balance text-black/60 dark:text-white/60">
+              Nothing yet. New followers, likes and ratings show up here.
+            </p>
           </div>
         )
       )}

@@ -22,6 +22,7 @@ export type OwnProfile = {
   pictureUrl: string | null
   isPrivate: boolean
   showCalendar: boolean
+  showFitPics: boolean
   suggest: boolean
 }
 
@@ -37,6 +38,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
   const [bio, setBio] = useState(profile?.bio ?? "")
   const [isPrivate, setIsPrivate] = useState(profile?.isPrivate ?? true)
   const [showCalendar, setShowCalendar] = useState(profile?.showCalendar ?? false)
+  const [showFitPics, setShowFitPics] = useState(profile?.showFitPics ?? false)
   const [suggest, setSuggest] = useState(profile?.suggest ?? true)
   // A new picture chosen, null for the one there taken off, undefined for no change.
   const [picture, setNewPicture] = useState<Blob | null | undefined>(undefined)
@@ -78,7 +80,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     const done = await attempt("save", async () => {
-      await save({ username, name, bio, isPrivate, showCalendar, suggest })
+      await save({ username, name, bio, isPrivate, showCalendar, showFitPics: showCalendar && showFitPics, suggest })
       if (picture === undefined) return
       const refused = await setPicture({ picture: picture && (await uploadImage(generateUploadUrl, picture)) })
       if (refused) throw new Error(refused)
@@ -159,11 +161,21 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
             ? "Only followers you approve see your posts. Anyone can see your username, name, photo, bio and counts."
             : "Anyone can see your posts, and follow you without asking."}
         </Setting>
-        <Setting label="SHOW MY CALENDAR" checked={showCalendar} onChange={setShowCalendar}>
-          {showCalendar
-            ? "Your followers see every outfit you wore and when, posted or not. Never your selfies."
-            : "Only you see your calendar."}
+        <Setting label="SHOW MY CALENDAR" checked={showCalendar} onChange={(next) => {
+            setShowCalendar(next)
+            if (!next) setShowFitPics(false)
+          }}>
+          {showCalendar ? "Your followers see every outfit you wore and when, posted or not." : "Only you see your calendar."}
         </Setting>
+        {/* The calendar's selfies are on its days, so there's nowhere to show
+            them without it: off with it, and off again once it's back. */}
+        {showCalendar && (
+          <Setting label="SHOW MY FIT PICTURES" checked={showFitPics} onChange={setShowFitPics}>
+            {showFitPics
+              ? "Your followers see the selfies on your calendar too, including the ones already there."
+              : "Only you see the selfies on your calendar."}
+          </Setting>
+        )}
         <Setting label="SUGGEST MY PROFILE" checked={suggest} onChange={setSuggest}>
           {!suggest
             ? "You're never suggested to anyone. People can still find you by searching."

@@ -1,122 +1,103 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
-import { CloseIcon, ShuffleIcon, SlidersIcon } from "@/components/icons"
-import {
-  MOST_TAGS,
-  LONGEST_TAG,
-  NO_PREFERENCES,
-  PALETTES,
-  SILHOUETTES,
-  cleanTag,
-  type ShufflePreferences,
-} from "./shuffle"
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react"
+import { ChevronDownIcon, CloseIcon, SearchIcon, ShuffleIcon, SlidersIcon, TagIcon } from "@/components/icons"
+import { LONGEST_OCCASION, MOST_PICK_TAGS, tagsFrom } from "@/convex/stylist"
+import { Problem } from "../../profile/parts"
 
-// GUIDED SHUFFLE's panel (the choosing is in ./shuffle.ts): a style tag, a
-// silhouette and a colour palette, one of each or none, and tags of your own.
-// The style tags are the ones the closet's pieces are tagged with; the
-// silhouette and palette choose the shirt, and the rest is picked to go with
-// it. GENERATE OUTFIT shuffles to them; RESET clears them. What's chosen is
-// kept in this browser for next time (./page.tsx).
+// GUIDED SHUFFLE's menu: where the outfit's being worn, in your own words,
+// and under it TAGS, folded away until it's wanted, for how it should look:
+// typed with commas between them, or tapped from a few the closet suggests.
+// GENERATE OUTFIT has AI pick one from the closet (convex/pickOutfit.ts); the
+// menu stays while it does, and closes on the outfit (./page.tsx). Closed
+// before then, what comes back is let go.
 //
 // On a wide screen it opens just above the GUIDED SHUFFLE button, over the
 // model; on a phone it's a sheet from the bottom, like the rows' sheet.
 // Like the app's other dialogs, ESC or a click outside closes it.
 
-const sectionHeading = "text-[10px] tracking-[0.2em] text-black/40 dark:text-white/40"
+const heading = "text-[10px] tracking-[0.2em] text-black/55 dark:text-white/55"
+const aside = "text-black/40 dark:text-white/40"
 
-function Chip({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={`h-8 rounded-full border px-3.5 text-[11px] tracking-[0.12em] transition-colors duration-150 ${
-        on
-          ? "border-black bg-black text-white dark:border-white/80 dark:bg-white/90 dark:text-black"
-          : "border-black/15 text-black/70 hover:border-black/35 hover:text-black dark:border-white/15 dark:text-white/70 dark:hover:border-white/35 dark:hover:text-white"
-      }`}
-    >
-      {label}
-    </button>
-  )
-}
-
-function Section<T extends string>({
-  heading,
-  options,
+// A search bar: its icon, what's typed, and a × once something is.
+function Bar({
+  id,
+  icon,
   value,
   onChange,
-  note,
-  limit,
+  placeholder,
+  longest,
+  clearLabel,
+  inputRef,
 }: {
-  heading: string
-  options: { key: T; label: string }[]
-  value: T | null
-  onChange: (value: T | null) => void
-  // Beside the heading, smaller still.
-  note?: string
-  // Shows this many (and the one chosen) until ALL is pressed: the phone's
-  // sheet, kept short.
-  limit?: number
+  id: string
+  icon: ReactNode
+  value: string
+  onChange: (value: string) => void
+  placeholder: string
+  longest: number
+  clearLabel: string
+  inputRef?: RefObject<HTMLInputElement | null>
 }) {
-  const [all, setAll] = useState(false)
-  const folded = limit !== undefined && !all && options.length > limit + 1
-  const shown = folded
-    ? options.filter((option, index) => index < limit || option.key === value)
-    : options
   return (
-    <div role="group" aria-label={heading} className="flex flex-col gap-2.5">
-      <span className={sectionHeading}>
-        {heading}
-        {note && <span className="ml-2 text-black/30 dark:text-white/30">· {note}</span>}
-      </span>
-      <div className="flex flex-wrap gap-2">
-        {/* One at a time; pressed again, it's off. */}
-        {shown.map((option) => (
-          <Chip
-            key={option.key}
-            label={option.label}
-            on={value === option.key}
-            onClick={() => onChange(value === option.key ? null : option.key)}
-          />
-        ))}
-        {folded && (
-          <button
-            type="button"
-            onClick={() => setAll(true)}
-            className="h-8 rounded-full border border-dashed border-black/20 px-3 text-[11px] tracking-[0.12em] text-black/55 transition-colors hover:text-black dark:border-white/25 dark:text-white/55 dark:hover:text-white"
-          >
-            ALL {options.length}
-          </button>
-        )}
-      </div>
+    <div className="flex h-12 items-center gap-2.5 rounded-xl border border-black/15 pl-3.5 transition-colors focus-within:border-black/45 dark:border-white/20 dark:focus-within:border-white/50">
+      <span className="shrink-0 text-black/50 dark:text-white/50">{icon}</span>
+      {/* 16px on a phone: any smaller and iOS zooms the page in on it. */}
+      <input
+        ref={inputRef}
+        id={id}
+        value={value}
+        maxLength={longest}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        enterKeyHint="go"
+        autoComplete="off"
+        className="h-full min-w-0 flex-1 bg-transparent pr-3 text-base text-ellipsis outline-none placeholder:text-[14px] placeholder:text-black/40 placeholder:normal-case lg:text-sm dark:placeholder:text-white/40"
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label={clearLabel}
+          className="flex h-11 w-11 shrink-0 items-center justify-center text-black/55 dark:text-white/60"
+        >
+          <CloseIcon className="h-4 w-4" />
+        </button>
+      )}
     </div>
   )
 }
 
 export function GuidedShufflePanel({
-  preferences,
-  styles,
-  tagging,
-  onChange,
-  onGenerate,
+  occasion,
+  tags,
+  suggestions,
+  picking,
+  problem,
+  onOccasion,
+  onTags,
+  onPick,
   onClose,
   anchor,
 }: {
-  preferences: ShufflePreferences
-  // The style tags to offer: the ones the closet's pieces have.
-  styles: { key: string; label: string }[]
-  // While the closet's untagged pieces are being tagged.
-  tagging: boolean
-  onChange: (preferences: ShufflePreferences) => void
-  onGenerate: () => void
+  occasion: string
+  // As typed, with commas between them.
+  tags: string
+  // Tags to tap instead of typing.
+  suggestions: string[]
+  // While AI's choosing.
+  picking: boolean
+  problem: string | null
+  onOccasion: (occasion: string) => void
+  onTags: (tags: string) => void
+  onPick: () => void
   onClose: () => void
   // The GUIDED SHUFFLE button on a wide screen, which it opens above.
   anchor: RefObject<HTMLElement | null>
 }) {
   const panelRef = useRef<HTMLDivElement | null>(null)
-  const [tag, setTag] = useState("")
+  const occasionRef = useRef<HTMLInputElement | null>(null)
+  const [tagsOpen, setTagsOpen] = useState(false)
   // Where it sits on a wide screen: over the button. null on a phone, where
   // it's the bottom sheet the classes alone make it.
   const [place, setPlace] = useState<CSSProperties | null>(null)
@@ -141,10 +122,13 @@ export function GuidedShufflePanel({
     return () => window.removeEventListener("resize", measure)
   }, [anchor])
 
-  // Focus comes into the panel, and goes back to the button after.
+  // Focus comes into the menu, and goes back to the button after: ready to
+  // type on a wide screen, but not on a phone, where the keyboard would
+  // cover the rest of it before it's been read.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
-    panelRef.current?.focus()
+    const wide = window.matchMedia("(min-width: 1024px)").matches
+    ;(wide ? occasionRef.current : panelRef.current)?.focus()
     return () => opener?.focus?.()
   }, [])
 
@@ -159,13 +143,9 @@ export function GuidedShufflePanel({
     return () => document.removeEventListener("keydown", onKey)
   }, [onClose])
 
-  const full = preferences.tags.length >= MOST_TAGS
-  function addTag() {
-    const clean = cleanTag(tag)
-    if (!clean || full) return
-    if (!preferences.tags.includes(clean)) onChange({ ...preferences, tags: [...preferences.tags, clean] })
-    setTag("")
-  }
+  const chosen = tagsFrom(tags)
+  const full = chosen.length >= MOST_PICK_TAGS
+  const ready = occasion.trim() !== "" || chosen.length > 0
 
   return (
     <div className="animate-fade-in fixed inset-0 z-50 bg-black/30 lg:bg-black/20" onClick={onClose}>
@@ -174,145 +154,154 @@ export function GuidedShufflePanel({
         role="dialog"
         aria-modal="true"
         aria-labelledby="guided-shuffle-title"
+        aria-busy={picking}
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         style={place ?? undefined}
-        className={`no-scrollbar absolute flex flex-col gap-5 overflow-y-auto border-black/10 bg-white text-black shadow-lg outline-none dark:border-white/10 dark:bg-neutral-900 dark:text-white ${
+        className={`no-scrollbar absolute overflow-y-auto border-black/10 bg-white text-black shadow-lg outline-none dark:border-white/10 dark:bg-neutral-900 dark:text-white ${
           place
             ? "animate-pop-in rounded-2xl border p-6"
             : "sheet-up inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[20px] border-t px-5 pt-2.5"
         }`}
       >
-        {!place && <span aria-hidden className="mx-auto -mb-2 block h-1 w-10 shrink-0 rounded-full bg-black/15 dark:bg-white/20" />}
+        {!place && <span aria-hidden className="mx-auto mb-3 block h-1 w-10 rounded-full bg-black/15 dark:bg-white/20" />}
 
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="guided-shuffle-title" className="flex items-center gap-2.5 text-xs tracking-widest">
-              <SlidersIcon className="h-[18px] w-[18px]" />
-              GUIDED SHUFFLE
-            </h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="guided-shuffle-title" className="flex items-center gap-2.5 text-xs tracking-widest">
+            <SlidersIcon className="h-[18px] w-[18px]" />
+            GUIDED SHUFFLE
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="-my-1.5 -mr-3 flex h-11 w-11 items-center justify-center text-black/50 transition-colors hover:text-black dark:text-white/50 dark:hover:text-white"
+          >
+            <CloseIcon className="h-4 w-4" />
+          </button>
+        </div>
+        <p className="as-typed pt-1 text-[13px] leading-relaxed text-black/55 dark:text-white/55">
+          AI picks an outfit from your closet. Pieces you picked yourself stay.
+        </p>
+
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (ready && !picking) onPick()
+          }}
+        >
+          <fieldset disabled={picking} className={`flex min-w-0 flex-col pt-5 transition-opacity duration-200 ${picking ? "opacity-50" : ""}`}>
+            <label htmlFor="guided-occasion" className={`${heading} pb-2.5`}>
+              OCCASION <span className={`ml-1 ${aside}`}>· TIME, PLACE, SEASON</span>
+            </label>
+            <Bar
+              id="guided-occasion"
+              inputRef={occasionRef}
+              icon={<SearchIcon className="h-[18px] w-[18px]" />}
+              value={occasion}
+              onChange={onOccasion}
+              placeholder="Rooftop dinner, summer night"
+              longest={LONGEST_OCCASION}
+              clearLabel="Clear the occasion"
+            />
+
+            {/* TAGS, folded: what's in it is said beside its name. */}
             <button
               type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="-mr-1 flex h-8 w-8 items-center justify-center text-black/50 transition-colors hover:text-black dark:text-white/50 dark:hover:text-white"
+              onClick={() => setTagsOpen(!tagsOpen)}
+              aria-expanded={tagsOpen}
+              aria-controls="guided-tags-fold"
+              className={`mt-2 flex h-12 items-center gap-2 text-left ${heading}`}
             >
-              <CloseIcon className="h-4 w-4" />
+              TAGS
+              <span className={`min-w-0 flex-1 truncate ${!tagsOpen && chosen.length > 0 ? "text-black dark:text-white" : aside}`}>
+                · {tagsOpen ? "SEPARATED BY COMMAS" : chosen.length > 0 ? chosen.join(", ") : "OPTIONAL"}
+              </span>
+              <ChevronDownIcon className={`h-4 w-4 shrink-0 transition-transform duration-300 ${tagsOpen ? "rotate-180" : ""}`} />
             </button>
-          </div>
-          <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/55">
-            An outfit from your closet that goes together, to your liking. Pieces you picked yourself stay.
-          </p>
-        </div>
-
-        <Section
-          heading="AESTHETIC"
-          note={tagging ? "TAGGING YOUR PIECES…" : undefined}
-          options={styles}
-          value={preferences.style}
-          onChange={(style) => onChange({ ...preferences, style })}
-          limit={place ? undefined : 8}
-        />
-        <Section
-          heading="SILHOUETTE"
-          note="OF THE SHIRT"
-          options={SILHOUETTES}
-          value={preferences.silhouette}
-          onChange={(silhouette) => onChange({ ...preferences, silhouette })}
-        />
-        <Section
-          heading="COLOR PALETTE"
-          note="OF THE SHIRT"
-          options={PALETTES}
-          value={preferences.palette}
-          onChange={(palette) => onChange({ ...preferences, palette })}
-        />
-
-        <div className="flex flex-col gap-2.5">
-          <label htmlFor="guided-shuffle-tag" className={sectionHeading}>
-            CUSTOM TAG (OPTIONAL)
-          </label>
-          <form
-            className="flex gap-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              addTag()
-            }}
-          >
-            <input
-              id="guided-shuffle-tag"
-              value={tag}
-              maxLength={LONGEST_TAG}
-              disabled={full}
-              onChange={(event) => setTag(event.target.value)}
-              placeholder={full ? `Up to ${MOST_TAGS} tags` : "Add a tag (e.g. technical, layered)…"}
-              autoComplete="off"
-              className="h-10 min-w-0 flex-1 rounded-lg border border-black/15 bg-transparent px-3 text-[12px] tracking-[0.08em] uppercase outline-none placeholder:text-black/35 focus:border-black/40 disabled:opacity-50 dark:border-white/15 dark:placeholder:text-white/35 dark:focus:border-white/40"
-            />
-            <button
-              type="submit"
-              aria-label="Add tag"
-              disabled={!cleanTag(tag) || full}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-black/15 text-black/80 transition-colors hover:border-black/40 disabled:opacity-40 dark:border-white/15 dark:text-white/80 dark:hover:border-white/40"
+            <div
+              id="guided-tags-fold"
+              inert={!tagsOpen}
+              className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${
+                tagsOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+              }`}
             >
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" className="h-4 w-4" aria-hidden>
-                <path strokeLinecap="round" d="M12 5v14M5 12h14" />
-              </svg>
-            </button>
-          </form>
-          {preferences.tags.length > 0 && (
-            <ul aria-label="Your tags" className="flex flex-wrap gap-2">
-              {preferences.tags.map((own) => (
-                <li key={own}>
-                  <button
-                    type="button"
-                    onClick={() => onChange({ ...preferences, tags: preferences.tags.filter((other) => other !== own) })}
-                    aria-label={`Remove ${own}`}
-                    className="flex h-8 items-center gap-1.5 rounded-full border border-black bg-black pr-2.5 pl-3.5 text-[11px] tracking-[0.12em] text-white dark:border-white/80 dark:bg-white/90 dark:text-black"
-                  >
-                    {own.toUpperCase()}
-                    <CloseIcon className="h-3 w-3 opacity-70" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+              <div className="min-h-0 overflow-hidden">
+                <Bar
+                  id="guided-tags"
+                  icon={<TagIcon className="h-[18px] w-[18px]" />}
+                  value={tags}
+                  onChange={onTags}
+                  placeholder="Techwear, all black, layered"
+                  longest={260}
+                  clearLabel="Clear the tags"
+                />
+                <div role="group" aria-label="Suggested tags" className="flex flex-wrap gap-2 pt-3">
+                  {suggestions.map((tag) => {
+                    const on = chosen.includes(tag)
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        aria-pressed={on}
+                        disabled={full && !on}
+                        onClick={() => onTags((on ? chosen.filter((other) => other !== tag) : [...chosen, tag]).join(", "))}
+                        className={`h-9 rounded-full border px-3.5 text-[10px] tracking-[0.12em] transition-colors duration-150 disabled:opacity-40 ${
+                          on
+                            ? "border-black bg-black text-white dark:border-white/80 dark:bg-white/90 dark:text-black"
+                            : "border-black/15 text-black/70 hover:border-black/35 hover:text-black dark:border-white/15 dark:text-white/70 dark:hover:border-white/35 dark:hover:text-white"
+                        }`}
+                      >
+                        {tag}
+                      </button>
+                    )
+                  })}
+                </div>
+                {full && <p className={`pt-2.5 text-[10px] tracking-[0.12em] ${aside}`}>{MOST_PICK_TAGS} TAGS AT MOST</p>}
+              </div>
+            </div>
+          </fieldset>
 
-        {/* On a phone it stays at the foot of the sheet as the choices
-            scroll under it, its two buttons sharing the width. */}
-        <div
-          className={`border-t border-black/10 pt-5 dark:border-white/10 ${
-            place
-              ? "flex items-center justify-between gap-4"
-              : "sticky bottom-0 -mx-5 grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2.5 bg-white px-5 pt-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] dark:bg-neutral-900"
-          }`}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              onChange(NO_PREFERENCES)
-              setTag("")
-            }}
-            className={
-              place
-                ? "text-[11px] tracking-[0.2em] text-black/55 underline underline-offset-4 transition-colors hover:text-black dark:text-white/55 dark:hover:text-white"
-                : "h-[46px] rounded-xl border border-black/15 text-[10px] tracking-[0.2em] dark:border-white/20"
-            }
-          >
-            RESET
-          </button>
-          <button
-            type="button"
-            onClick={onGenerate}
-            className={`flex items-center gap-2.5 bg-black text-white transition-opacity hover:opacity-85 dark:bg-neutral-200 dark:text-black ${
-              place ? "h-11 rounded-lg px-5 text-[11px] tracking-[0.2em]" : "h-[46px] justify-center rounded-xl text-[10px] tracking-[0.2em]"
+          {/* On a phone it stays at the foot of the sheet as the rest scrolls
+              under it, its two buttons sharing the width. */}
+          <div
+            className={`flex flex-col gap-3 pt-4 ${
+              place ? "" : "sticky bottom-0 -mx-5 bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] dark:bg-neutral-900"
             }`}
           >
-            <ShuffleIcon className="h-4 w-4" />
-            GENERATE OUTFIT
-          </button>
-        </div>
+            <Problem>{problem}</Problem>
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2.5">
+              <button
+                type="button"
+                disabled={picking || (!occasion && !tags)}
+                onClick={() => {
+                  onOccasion("")
+                  onTags("")
+                }}
+                className="h-[46px] rounded-xl border border-black/15 text-[10px] tracking-[0.2em] transition-opacity disabled:opacity-40 dark:border-white/20"
+              >
+                RESET
+              </button>
+              {picking ? (
+                <p
+                  role="status"
+                  className="animate-shimmer flex h-[46px] items-center justify-center rounded-xl bg-neutral-200 text-[10px] tracking-[0.2em] text-black/70 dark:bg-neutral-800 dark:text-white/75"
+                >
+                  PICKING YOUR OUTFIT
+                </p>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!ready}
+                  className="flex h-[46px] items-center justify-center gap-2.5 rounded-xl bg-black text-[10px] tracking-[0.2em] text-white transition-opacity hover:opacity-85 disabled:opacity-35 dark:bg-neutral-200 dark:text-black"
+                >
+                  <ShuffleIcon className="h-4 w-4" />
+                  GENERATE OUTFIT
+                </button>
+              )}
+            </div>
+          </div>
+        </form>
       </div>
     </div>
   )

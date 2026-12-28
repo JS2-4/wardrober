@@ -1,12 +1,13 @@
-// SHUFFLE and GUIDED SHUFFLE in BUILD OUTFIT (./page.tsx): putting an outfit
-// together on this device, with no AI of its own. Kept apart from the page so
-// the rules can be tested on their own (tests/shuffle.test.ts).
+// SHUFFLE in BUILD OUTFIT (./page.tsx): putting an outfit together on this
+// device, with no AI of its own. (GUIDED SHUFFLE asks AI for one instead:
+// ./GuidedShuffle.tsx.) Kept apart from the page so the rules can be tested
+// on their own (tests/shuffle.test.ts).
 //
-// Both leave your own picks alone. They fill the rows you haven't picked
+// It leaves your own picks alone. It fills the rows you haven't picked
 // anything in, and the rows a shuffle filled before (pressing again picks
 // those afresh), around the pieces you have picked.
 //
-// Neither throws pieces together at random. The first piece (the shirt,
+// It doesn't throw pieces together at random. The first piece (the shirt,
 // unless you picked one) is where the chance comes in; every piece after it
 // is one that goes with what's there already:
 //
@@ -27,14 +28,11 @@
 // but not the same one every time. A shirt, pants and footwear go in every
 // time (an outfit can't be saved without them); a hoodie, jacket, hat and an
 // accessory each go in some of the time, and only when one goes well.
-//
-// GUIDED SHUFFLE adds what you chose. A style tag, and tags of your own, are
-// looked for in every piece. A colour palette and a silhouette choose the
-// shirt only; the rest go with the shirt, as above.
 
-import { OUTFIT_TAGS, scentTags } from "../../../convex/outfitTags"
+import { scentTags } from "../../../convex/outfitTags"
+import { takesBelt, type PickRow } from "../../../convex/stylist"
 
-export type ShuffleRowKey = "hoodie" | "jacket" | "shirt" | "pants" | "shoes" | "hat" | "accessories"
+export type ShuffleRowKey = PickRow
 
 export type ShuffleItem = {
   _id: string
@@ -58,88 +56,6 @@ export type ShuffleItem = {
   beltLoops?: boolean
 }
 
-export type Silhouette = "RELAXED" | "OVERSIZED" | "STRUCTURED" | "BALANCED"
-export type Palette = "MONOCHROME" | "NEUTRAL" | "EARTH" | "TONAL"
-
-export type ShufflePreferences = {
-  // One of the style tags, lowercase.
-  style: string | null
-  // For the shirt.
-  silhouette: Silhouette | null
-  palette: Palette | null
-  // Words of your own ("technical", "layered"), matched against each piece's
-  // tags first, then its name, material and description.
-  tags: string[]
-}
-
-export const NO_PREFERENCES: ShufflePreferences = { style: null, silhouette: null, palette: null, tags: [] }
-
-// The choices in the panel, in its order, with what each is called there.
-export const STYLES: { key: string; label: string }[] = OUTFIT_TAGS.map((tag) => ({
-  key: tag.toLowerCase(),
-  label: tag.toUpperCase(),
-}))
-export const SILHOUETTES: { key: Silhouette; label: string }[] = [
-  { key: "RELAXED", label: "RELAXED" },
-  { key: "OVERSIZED", label: "OVERSIZED" },
-  { key: "STRUCTURED", label: "STRUCTURED" },
-  { key: "BALANCED", label: "BALANCED" },
-]
-export const PALETTES: { key: Palette; label: string }[] = [
-  { key: "MONOCHROME", label: "MONOCHROME" },
-  { key: "NEUTRAL", label: "NEUTRAL" },
-  { key: "EARTH", label: "EARTH TONES" },
-  { key: "TONAL", label: "TONAL" },
-]
-
-// A tag of your own: trimmed, lower case, at most this long, and at most
-// this many of them.
-export const LONGEST_TAG = 24
-export const MOST_TAGS = 5
-
-// The aesthetics an earlier version offered, as the style tags they became.
-const OLD_AESTHETICS: Record<string, string> = {
-  STREETWEAR: "streetwear",
-  MINIMALIST: "minimalist",
-  WORKWEAR: "workwear",
-  UTILITARIAN: "utility",
-}
-
-// The preferences as kept in this browser (a JSON string), read back
-// guardedly: anything an older version left, or that isn't one of the
-// choices, is no choice.
-export function parsePreferences(stored: string | null): ShufflePreferences {
-  if (!stored) return NO_PREFERENCES
-  try {
-    const raw = JSON.parse(stored) as Partial<Record<keyof ShufflePreferences | "aesthetic", unknown>>
-    const one = <T extends string>(value: unknown, options: { key: T }[]): T | null =>
-      options.find((option) => option.key === value)?.key ?? null
-    return {
-      style: one(raw.style, STYLES) ?? (typeof raw.aesthetic === "string" ? (OLD_AESTHETICS[raw.aesthetic] ?? null) : null),
-      silhouette: one(raw.silhouette, SILHOUETTES),
-      palette: one(raw.palette, PALETTES),
-      tags: Array.isArray(raw.tags)
-        ? [...new Set(raw.tags.filter((tag): tag is string => typeof tag === "string").map(cleanTag).filter(Boolean))].slice(0, MOST_TAGS)
-        : [],
-    }
-  } catch {
-    return NO_PREFERENCES
-  }
-}
-
-export function cleanTag(tag: string): string {
-  return tag.trim().toLowerCase().replace(/\s+/g, " ").slice(0, LONGEST_TAG)
-}
-
-export function hasPreferences(preferences: ShufflePreferences): boolean {
-  return (
-    preferences.style !== null ||
-    preferences.silhouette !== null ||
-    preferences.palette !== null ||
-    preferences.tags.length > 0
-  )
-}
-
 // ——— What a piece is ———
 
 const isFragrance = (item: ShuffleItem) => item.category === "ACCESSORIES" && item.subcategory === "FRAGRANCES"
@@ -159,36 +75,6 @@ const isOpenShoe = (item: ShuffleItem) =>
   item.category === "SHOES" && (item.subcategory === "SANDALS" || item.subcategory === "SLIDES")
 const isCoat = (item: ShuffleItem) => item.category === "OUTERWEAR" && item.subcategory === "COATS"
 const isBelt = (item: ShuffleItem) => item.category === "ACCESSORIES" && item.subcategory === "BELTS"
-
-/** Whether pants can take a belt: their analysis says, or for pants analysed
- *  before it asked, their words do (a drawstring or elastic waist, joggers
- *  and sweatpants can't; jeans, chinos, trousers and the like can). null
- *  when nothing says. */
-export function takesBelt(pants: ShuffleItem): boolean | null {
-  if (typeof pants.beltLoops === "boolean") return pants.beltLoops
-  const words = wordsOf(pants)
-  if (/drawstring|draw-string|elastic|jogger|sweatpant|sweat pant|track ?pant|pull-on|lounge|no belt loops/.test(words)) return false
-  if (/belt loop|jean|denim|chino|trouser|carpenter|cargo|work pant|slacks|khaki/.test(words)) return true
-  return null
-}
-
-// A piece's words: its name, type, silhouette, material, description and
-// brand, lower case.
-function wordsOf(item: ShuffleItem): string {
-  return [item.name, item.subcategory, item.silhouette, item.material, item.description, item.brand]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase()
-}
-
-// How many of these words a piece's words have, each counted once, weighted.
-function count(words: string, cues: [string, number][]): number {
-  let total = 0
-  for (const [cue, weight] of cues) {
-    if (new RegExp(`(^|[^a-z])${cue.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&")}`).test(words)) total += weight
-  }
-  return total
-}
 
 function colorsOf(item: ShuffleItem): string[] {
   const colors = item.colors && item.colors.length > 0 ? item.colors : item.primaryColor ? [item.primaryColor] : []
@@ -322,15 +208,6 @@ const RELATED: Record<string, string[]> = {
 }
 const related = (a: string, b: string) => a === b || (RELATED[a]?.includes(b) ?? false) || (RELATED[b]?.includes(a) ?? false)
 
-// How well a piece's tags fit one style: 1 its own, 0.6 a related one, 0
-// neither; untagged pieces are an unknown.
-function styleFit(item: ShuffleItem, style: string): number {
-  const tags = tagsOf(item)
-  if (tags.length === 0) return 0.35
-  if (tags.includes(style)) return 1
-  return tags.some((tag) => related(tag, style)) ? 0.6 : 0
-}
-
 // How well a piece's style goes with the outfit so far: sharing a tag with
 // each tagged piece, or a related one.
 function styleTogether(item: ShuffleItem, worn: ShuffleItem[]): number {
@@ -345,69 +222,7 @@ function styleTogether(item: ShuffleItem, worn: ShuffleItem[]): number {
   return total / tagged.length
 }
 
-// Tags of your own: a piece's own tag counts fully, the words in its name,
-// material or description nearly as much.
-function ownTagsFit(item: ShuffleItem, tags: string[]): number {
-  if (tags.length === 0) return 0
-  const words = wordsOf(item)
-  let total = 0
-  for (const tag of tags) {
-    const stem = tag.length > 3 && tag.endsWith("s") ? tag.slice(0, -1) : tag
-    if (tagsOf(item).some((own) => own === tag || own === stem)) total += 1
-    else if (words.includes(tag) || words.includes(stem)) total += 0.85
-  }
-  return total / tags.length
-}
-
-// ——— Shape, and sense ———
-
-const SILHOUETTE_CUES: Record<Exclude<Silhouette, "BALANCED">, [string, number][]> = {
-  RELAXED: [
-    ["relaxed", 1], ["loose", 1], ["baggy", 0.75], ["wide", 0.75], ["straight", 0.5], ["easy", 0.5],
-    ["roomy", 1], ["dropped shoulder", 0.75], ["drop shoulder", 0.75], ["slim", -1], ["skinny", -1.5],
-    ["fitted", -0.75], ["tight", -1],
-  ],
-  OVERSIZED: [
-    ["oversized", 1.25], ["boxy", 1], ["baggy", 1], ["wide", 0.75], ["longline", 0.75], ["dropped shoulder", 0.75],
-    ["drop shoulder", 0.75], ["voluminous", 1], ["roomy", 0.5], ["slim", -1.25], ["skinny", -1.5], ["fitted", -1],
-  ],
-  STRUCTURED: [
-    ["structured", 1.25], ["tailored", 1], ["fitted", 0.75], ["slim", 0.75], ["crisp", 1], ["sharp", 1],
-    ["collar", 0.5], ["button", 0.5], ["heavyweight", 0.5], ["boxy", 0.25], ["slouchy", -1], ["loose", -0.5],
-  ],
-}
-
-// How much room a piece has: +1 roomy, -1 close, 0 neither (or both).
-function volumeOf(item: ShuffleItem): number {
-  const words = wordsOf(item)
-  const roomy = count(words, [["oversized", 1], ["boxy", 1], ["baggy", 1], ["wide", 1], ["relaxed", 0.75], ["loose", 1], ["puffer", 1], ["longline", 0.5]])
-  const close = count(words, [["slim", 1], ["fitted", 1], ["tapered", 1], ["skinny", 1], ["tailored", 0.75], ["cropped", 0.5], ["straight", 0.5]])
-  return roomy > close ? 1 : close > roomy ? -1 : 0
-}
-
-// The shirt for a silhouette, 0..1.
-function silhouetteFit(item: ShuffleItem, silhouette: Silhouette): number {
-  if (silhouette === "BALANCED") return volumeOf(item) !== 0 ? 1 : 0.5
-  const raw = count(wordsOf(item), SILHOUETTE_CUES[silhouette])
-  if (raw === 0) return item.silhouette ? 0.15 : 0.35
-  return Math.max(0, Math.min(1, raw / 1.25))
-}
-
-// The shirt for a palette, 0..1. TONAL takes any colour: the rest follow it.
-const PALETTE_COLORS: Record<Exclude<Palette, "TONAL">, Record<string, number>> = {
-  MONOCHROME: { BLACK: 1, WHITE: 1, GRAY: 1, SILVER: 1, CREAM: 0.4 },
-  NEUTRAL: { BLACK: 1, WHITE: 1, GRAY: 1, CREAM: 1, BEIGE: 1, TAN: 1, NAVY: 0.9, BROWN: 0.8, OLIVE: 0.6, SILVER: 1, GOLD: 0.6 },
-  EARTH: { BROWN: 1, TAN: 1, BEIGE: 0.9, OLIVE: 1, CREAM: 0.7, MAROON: 0.6, ORANGE: 0.5, YELLOW: 0.4, GREEN: 0.6, GOLD: 0.7 },
-}
-function paletteFit(item: ShuffleItem, palette: Palette): number {
-  const colors = colorsOf(item)
-  if (colors.length === 0) return 0.35
-  if (palette === "TONAL") return 0.8
-  const table = PALETTE_COLORS[palette]
-  const main = table[colors[0]] ?? 0
-  const rest = colors.slice(1).map((name) => table[name] ?? 0)
-  return rest.length === 0 ? main : 0.7 * main + 0.3 * Math.min(...rest)
-}
+// ——— Sense ———
 
 // Whether a piece makes sense with the outfit so far: 1 yes, less for a
 // pairing people don't wear.
@@ -454,18 +269,14 @@ const ESSENTIAL: ShuffleRowKey[] = ["shirt", "pants", "shoes"]
 const FILL_ORDER: ShuffleRowKey[] = ["shirt", "pants", "shoes", "hoodie", "jacket", "hat", "accessories"]
 
 // How likely each extra is to go in, when one goes well: about half the
-// time, so outfits vary in how many layers they have, and less for a
-// minimalist's hat and accessory.
+// time, so outfits vary in how many layers they have.
 const EXTRA_CHANCE = 0.5
-const MINIMAL_EXTRA_CHANCE = 0.3
 // How well an extra has to go with the outfit to go in at all.
 const EXTRA_GOES = 0.6
 
 // How close to the best a piece has to score to be among the ones picked
 // from: the chance in it.
 const NEAR_BEST = 0.1
-
-type Scored<T> = { item: T; score: number; goes: number; wanted: number | null }
 
 export type ShuffleResult = {
   // What each row gets: a piece's id, or null for nothing.
@@ -474,88 +285,28 @@ export type ShuffleResult = {
   accessories?: string[]
   // The rows shuffled, whatever they got: the next shuffle picks them afresh.
   shuffled: ShuffleRowKey[]
-  // Essentials nothing fitted the choices in: the best of the rest went in.
-  unmatched: ShuffleRowKey[]
 }
 
 /**
  * Picks pieces for the rows in `fill`, around what's `kept` (your own picks,
- * which aren't changed), from `items`. Without preferences it's plain
- * SHUFFLE. `random` is Math.random but for tests.
+ * which aren't changed), from `items`. `random` is Math.random but for tests.
  */
 export function shuffleOutfit<T extends ShuffleItem>({
   rows,
   items,
   kept,
   fill,
-  preferences = NO_PREFERENCES,
   random = Math.random,
 }: {
   rows: { key: ShuffleRowKey; holds: (item: T) => boolean }[]
   items: T[]
   kept: T[]
   fill: ShuffleRowKey[]
-  preferences?: ShufflePreferences
   random?: () => number
 }): ShuffleResult {
-  const result: ShuffleResult = { picks: {}, shuffled: [], unmatched: [] }
+  const result: ShuffleResult = { picks: {}, shuffled: [] }
   const worn: ShuffleItem[] = [...kept]
-  const { style, silhouette, palette, tags } = preferences
   const pickFrom = <U>(list: U[]): U => list[Math.min(list.length - 1, Math.floor(random() * list.length))]
-
-  // The shirt, once there is one: TONAL's colour, and BALANCED's shape.
-  const shirtOf = () => worn.find((piece) => piece.category === "SHIRTS") ?? null
-
-  function score(item: T, key: ShuffleRowKey): Scored<T> {
-    // How well it goes with what's there: colour, sense and style.
-    const goes = worn.length === 0 ? 0.6 : colorFit(item, worn) * sense(item, worn) * 0.7 + styleTogether(item, worn) * 0.3
-
-    // What you chose, for this row: 0..1, or null for nothing chosen here.
-    let wanted = 0
-    let most = 0
-    if (style) {
-      wanted += 2 * styleFit(item, style)
-      most += 2
-    }
-    if (tags.length > 0) {
-      wanted += 3 * ownTagsFit(item, tags)
-      most += 3
-    }
-    const shirt = shirtOf()
-    if (key === "shirt") {
-      if (palette) {
-        wanted += 2 * paletteFit(item, palette)
-        most += 2
-      }
-      if (silhouette) {
-        wanted += 1.5 * silhouetteFit(item, silhouette)
-        most += 1.5
-      }
-    } else if (shirt) {
-      // The shirt's palette and shape, carried on where they mean something
-      // for the rest: a tonal outfit is one colour's shades, and a balanced
-      // one pairs a roomy shirt with close pants, or the other way round.
-      const shirtColor = mainColor(shirt)
-      const color = mainColor(item)
-      if (palette === "TONAL" && shirtColor && !isFragrance(item)) {
-        wanted += 1.5 * (color ? Math.max(sameFamily(shirtColor, color), color === "BLACK" || color === "WHITE" ? 0.4 : 0) : 0.35)
-        most += 1.5
-      }
-      if (silhouette === "BALANCED" && key === "pants") {
-        const shirtVolume = volumeOf(shirt)
-        const volume = volumeOf(item)
-        wanted += 1 * (shirtVolume === 0 ? 0.5 : volume === -shirtVolume ? 1 : volume === 0 ? 0.5 : 0.1)
-        most += 1
-      }
-    }
-    const want = most > 0 ? wanted / most : null
-    return {
-      item,
-      goes,
-      wanted: want,
-      score: want === null ? goes : key === "shirt" && worn.length === 0 ? want : 0.55 * want + 0.45 * goes,
-    }
-  }
 
   for (const key of FILL_ORDER) {
     if (!fill.includes(key)) continue
@@ -563,23 +314,20 @@ export function shuffleOutfit<T extends ShuffleItem>({
     if (!row) continue
     result.shuffled.push(key)
     const choices = items.filter(row.holds)
-    const essential = ESSENTIAL.includes(key)
 
     let chosen: T | null = null
     if (choices.length > 0) {
-      const scored = choices.map((item) => score(item, key))
-      const best = Math.max(...scored.map((entry) => entry.score))
-      const nearBest = scored.filter((entry) => entry.score >= best - NEAR_BEST)
-      if (essential) {
+      // How well each goes with what's there: colour, sense and style.
+      const scored = choices.map((item) => ({ item, goes: worn.length === 0 ? 0.6 : goesWith(item, worn) }))
+      const best = Math.max(...scored.map((entry) => entry.goes))
+      const nearBest = scored.filter((entry) => entry.goes >= best - NEAR_BEST)
+      if (ESSENTIAL.includes(key)) {
         chosen = pickFrom(nearBest).item
-        const wantedBest = Math.max(...scored.map((entry) => entry.wanted ?? 1))
-        if (wantedBest === 0) result.unmatched.push(key)
       } else {
-        // An extra goes in only when one goes well with the outfit, and fits
-        // what you chose; then only some of the time.
-        const good = nearBest.filter((entry) => entry.goes >= EXTRA_GOES && (entry.wanted === null || entry.wanted >= 0.5))
-        const chance = style === "minimalist" && (key === "hat" || key === "accessories") ? MINIMAL_EXTRA_CHANCE : EXTRA_CHANCE
-        if (good.length > 0 && random() < chance) chosen = pickFrom(good).item
+        // An extra goes in only when one goes well with the outfit, and then
+        // only some of the time.
+        const good = nearBest.filter((entry) => entry.goes >= EXTRA_GOES)
+        if (good.length > 0 && random() < EXTRA_CHANCE) chosen = pickFrom(good).item
       }
     }
 

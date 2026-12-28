@@ -22,7 +22,7 @@ const photo = (seed = 1) => new Blob([new Uint8Array(400).fill(seed)], { type: "
 const account = (t: T, closet: string) =>
   t.run(async (ctx) => void (await ctx.db.insert("users", { service: "google", closet, createdAt: 1 })))
 
-type Fields = { username: string; name: string; bio: string; isPrivate: boolean; showCalendar: boolean }
+type Fields = { username: string; name: string; bio: string; isPrivate: boolean; showCalendar: boolean; showFitPics?: boolean }
 const save = (t: T, device: string, username: string, more: Partial<Fields> = {}) =>
   t.mutation(api.profiles.save, { device, username, name: "", bio: "", isPrivate: true, showCalendar: false, ...more })
 
@@ -213,6 +213,39 @@ describe("what gets out", () => {
     await save(t, ANN, "ann", { isPrivate: true, showCalendar: true })
     await follow(t, CAT, "ann")
     expect(await month(t, CAT, "ann")).toBeNull()
+  })
+
+  test("the selfies on it, only to followers, and only once those are switched on too", async () => {
+    const { t, ann } = await town({ isPrivate: false })
+    await follow(t, BEN, "ann")
+    const says = async (device: string) => JSON.stringify(await month(t, device, "ann"))
+    const fitPics = async () => (await t.query(api.profiles.mine, { device: ANN }))!.showFitPics
+    // The calendar on, but not them: not even that there's one.
+    await save(t, ANN, "ann", { isPrivate: false, showCalendar: true })
+    expect(await fitPics()).toBe(false)
+    expect(await says(BEN)).not.toContain("selfie")
+    // On: a follower sees the ones already there, each on its own day.
+    await save(t, ANN, "ann", { isPrivate: false, showCalendar: true, showFitPics: true })
+    expect((await month(t, BEN, "ann"))!.wears).toEqual([
+      { day: "2026-12-09", outfitId: ann.other },
+      { day: TODAY, outfitId: ann.outfit, selfieUrl: ann.selfieUrl },
+    ])
+    // Nobody else does, though her profile's public.
+    expect(await month(t, STRANGER, "ann")).toBeNull()
+    expect(await month(t, CAT, "ann")).toBeNull()
+    // A page from before it was there, saving: left as it is.
+    await save(t, ANN, "ann", { isPrivate: false, showCalendar: true })
+    expect(await fitPics()).toBe(true)
+    // Off with the calendar, whatever's asked, and not back with it.
+    await save(t, ANN, "ann", { isPrivate: false, showCalendar: false, showFitPics: true })
+    expect(await fitPics()).toBe(false)
+    expect(await month(t, BEN, "ann")).toBeNull()
+    await save(t, ANN, "ann", { isPrivate: false, showCalendar: true })
+    expect(await says(BEN)).not.toContain("selfie")
+    // And off for someone she blocks.
+    await save(t, ANN, "ann", { isPrivate: false, showCalendar: true, showFitPics: true })
+    await t.mutation(api.follows.block, { device: ANN, username: "ben" })
+    expect(await month(t, BEN, "ann")).toBeNull()
   })
 })
 

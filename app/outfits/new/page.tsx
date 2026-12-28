@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react"
 import { edgeFade } from "@/components/EdgeFade"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -24,7 +24,8 @@ import { smallFront } from "../../smallPhotos"
 import { backToPosting } from "../../profile/postAsked"
 import { dayFor } from "../dayAsked"
 import { dayTitle } from "../WearCalendar"
-import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit, tagsOf, type ShufflePreferences } from "./shuffle"
+import { tagsFrom } from "@/convex/stylist"
+import { shuffleOutfit, tagsOf } from "./shuffle"
 
 // BUILD OUTFIT. Every part of an outfit has its own slider, so there's no
 // category to pick first: pick a piece in any row and that row lights up,
@@ -58,9 +59,12 @@ import { NO_PREFERENCES, STYLES, hasPreferences, parsePreferences, shuffleOutfit
 // (the copy icon), the same, saved as a new one.
 //
 // SHUFFLE and GUIDED SHUFFLE, under the model, put together an outfit that
-// goes together, in the rows you haven't picked in yourself (see
-// ./shuffle.ts). They go by the pieces' style tags; a closet with pieces not
-// tagged yet has them tagged when this page opens (convex/pieceTags.ts).
+// goes together, in the rows you haven't picked in yourself. SHUFFLE does it
+// on this device (./shuffle.ts), by the pieces' colours and style tags; a
+// closet with pieces not tagged yet has them tagged when this page opens
+// (convex/pieceTags.ts). GUIDED SHUFFLE has AI pick for where you're wearing
+// it (./GuidedShuffle.tsx, convex/pickOutfit.ts), and says why under the
+// outfit, until a piece of it's changed.
 
 type Item = FunctionReturnType<typeof api.items.getAllItems>[number]
 type RowKey = "hoodie" | "jacket" | "shirt" | "pants" | "shoes" | "hat" | "accessories"
@@ -188,9 +192,24 @@ const NEEDED: { slot: Slot; words: string; name: string }[] = [
   { slot: "shoes", words: "FOOTWEAR", name: "FOOTWEAR" },
 ]
 
-// GUIDED SHUFFLE's choices, kept in this browser for next time (a JSON
-// string, read guardedly by parsePreferences).
-const useStoredPreferences = storedSetting<string>("guidedShuffle", "", (stored) => stored ?? "")
+// GUIDED SHUFFLE's tags, as typed, kept in this browser for next time. The
+// occasion isn't: next time is another one.
+const useStoredTags = storedSetting<string>("guidedTags", "", (stored) => stored ?? "")
+
+// Tags it suggests: the closet's own styles, commonest first, then a few for
+// the shape and the colours.
+const MOST_STYLES_SUGGESTED = 6
+const LOOKS = ["oversized", "relaxed", "monochrome", "earth tones"]
+
+// How many of the outfits it's picked for one ask it's told of, so another is
+// another (MOST_SHOWN in convex/pickOutfit.ts).
+const MOST_SHOWN = 5
+
+// Today, here: "2026-12-28".
+function todayHere(): string {
+  const now = new Date()
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0")).join("-")
+}
 
 // What the right of a wide screen shows: the outfit laid flat with the model
 // small in the corner, or the big model as it was. Kept in this browser.
@@ -236,6 +255,9 @@ function errorText(error: unknown, fallback: string): string {
   return fallback
 }
 
+// The same for the same pieces, whatever order they're in.
+const outfitKey = (ids: string[]) => [...ids].sort().join(" ")
+
 // "A SHIRT", "A SHIRT AND PANTS", "A SHIRT, PANTS AND FOOTWEAR"
 function listWords(words: string[]): string {
   if (words.length <= 1) return words.join("")
@@ -269,6 +291,18 @@ export default function NewOutfitPage() {
   // them afresh. A pick of your own in one takes it off.
   const [shuffled, setShuffled] = useState<RowKey[]>([])
   const [guidedOpen, setGuidedOpen] = useState(false)
+  const pickOutfit = useDeviceAction(api.pickOutfit.pickOutfit)
+  const [occasion, setOccasion] = useState("")
+  const [guidedTags, setGuidedTags] = useStoredTags()
+  const [picking, setPicking] = useState(false)
+  const [pickProblem, setPickProblem] = useState<string | null>(null)
+  // Counts the picks asked for: one that comes back after the menu's been
+  // closed, or another asked for, is let go.
+  const pickAsked = useRef(0)
+  // Why AI picked the outfit it did, and which pieces that was said of.
+  const [reason, setReason] = useState<{ why: string; of: string } | null>(null)
+  // What it's picked for the same ask, for another to be another.
+  const pickShown = useRef<{ ask: string; outfits: Id<"items">[][] }>({ ask: "", outfits: [] })
   // The phone's sheet, pulled up to show all of a row's pieces.
   const [sheetOpen, setSheetOpen] = useState(false)
   // Whether the last press on the sheet's top was a swipe (see swipeStart).
@@ -276,13 +310,8 @@ export default function NewOutfitPage() {
   const guidedButton = useRef<HTMLButtonElement | null>(null)
   const tagPieces = useDeviceAction(api.pieceTags.tagPieces)
   // Tagging the closet's untagged pieces: once a visit, when there are any.
-  const [tagging, setTagging] = useState(false)
   const taggingAsked = useRef(false)
-  const [storedPreferences, storePreferences] = useStoredPreferences()
   const [view, setView] = useBuilderView()
-  const preferences = useMemo(() => parsePreferences(storedPreferences), [storedPreferences])
-  const setPreferences = (next: ShufflePreferences) =>
-    storePreferences(hasPreferences(next) ? JSON.stringify(next) : "")
 
   const width = useSyncExternalStore(subscribeToResize, windowWidth, () => DESIGN_WIDTH)
   const height = useSyncExternalStore(subscribeToResize, windowHeight, () => DESIGN_HEIGHT)
@@ -359,25 +388,22 @@ export default function NewOutfitPage() {
 
   // Pieces from before pieces had style tags, or whose analysis gave none
   // yet, are tagged now, all in one go (one of the day's AI uses), so the
-  // shuffles can go by them. If that can't be done (no AI left today), the
-  // shuffles go by colour alone for those pieces.
+  // shuffles can go by them. If that can't be done (no AI left today),
+  // SHUFFLE goes by colour alone for those pieces.
   const untaggedCount = (items ?? []).filter((item) => item.tags === undefined).length
   useEffect(() => {
     if (untaggedCount === 0 || taggingAsked.current) return
     taggingAsked.current = true
-    // Not set straight away: the effect only starts the work.
-    queueMicrotask(() => setTagging(true))
-    tagPieces({})
-      .catch(() => {})
-      .finally(() => setTagging(false))
+    tagPieces({}).catch(() => {})
   }, [untaggedCount, tagPieces])
 
-  // The style tags GUIDED SHUFFLE offers: the ones the closet's pieces have
-  // (all of them, until any have), and the one chosen, whatever it is.
-  const closetStyles = new Set((items ?? []).flatMap(tagsOf))
-  const styles = STYLES.filter(
-    (style) => closetStyles.size === 0 || closetStyles.has(style.key) || style.key === preferences.style
-  )
+  // The tags GUIDED SHUFFLE suggests.
+  const styleCounts = new Map<string, number>()
+  for (const style of (items ?? []).flatMap(tagsOf)) styleCounts.set(style, (styleCounts.get(style) ?? 0) + 1)
+  const suggestedTags = [
+    ...[...styleCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, MOST_STYLES_SUGGESTED).map(([style]) => style),
+    ...LOOKS,
+  ]
 
   function showNote(text: string) {
     setNote(text)
@@ -486,37 +512,85 @@ export default function NewOutfitPage() {
     setLit(key)
   }
 
-  // SHUFFLE (no preferences) and GUIDED SHUFFLE: the rows that are empty, or
-  // that the last shuffle filled, picked afresh around your own picks.
-  function shuffle(with_: ShufflePreferences) {
-    if (!items) return
+  // What SHUFFLE and GUIDED SHUFFLE pick for: the rows that are empty, or
+  // that the last of either filled, afresh, around your own picks. null, and
+  // a note, when every row's one of your own.
+  function toFill(): { fill: RowKey[]; kept: Item[] } | null {
     const isEmpty = (key: RowKey) => (key === "accessories" ? accessories.length === 0 : picked(key) === null)
     const fill = ROWS.map((row) => row.key).filter((key) => shuffled.includes(key) || isEmpty(key))
     if (fill.length === 0) {
       showNote("EVERY ROW HAS A PICK OF YOUR OWN")
-      return
+      return null
     }
     const kept = [
       ...SLOTS.filter((slot) => !fill.includes(slot)).flatMap((slot) => picked(slot) ?? []),
       ...(fill.includes("accessories") ? [] : accessories),
     ]
-    const result = shuffleOutfit({ rows: ROWS, items, kept, fill, preferences: with_ })
-    setPicks((current) => ({ ...current, ...(result.picks as Partial<Record<Slot, Id<"items"> | null>>) }))
-    if (result.accessories) {
-      const ids = result.accessories as Id<"items">[]
-      setAccessoryPicks(ids)
-      const choices = choicesOf(ROWS.find((row) => row.key === "accessories")!, items)
-      setAccessoryFrame(ids.length > 0 ? 1 + choices.findIndex((item) => item._id === ids[0]) : 0)
+    return { fill, kept }
+  }
+
+  // Puts what either picked in its rows.
+  function putIn(fill: RowKey[], picks_: Partial<Record<Slot, Id<"items"> | null>>, accessories_: Id<"items">[] | undefined) {
+    setPicks((current) => ({ ...current, ...picks_ }))
+    if (accessories_) {
+      setAccessoryPicks(accessories_)
+      const choices = choicesOf(ROWS.find((row) => row.key === "accessories")!, items ?? [])
+      setAccessoryFrame(accessories_.length > 0 ? 1 + choices.findIndex((item) => item._id === accessories_[0]) : 0)
     }
-    setShuffled(result.shuffled as RowKey[])
+    setShuffled(fill)
     // The whole outfit, to see what came up.
     setLit(null)
-    if (result.unmatched.length > 0) {
-      const names = result.unmatched.map((key) => ROWS.find((row) => row.key === key)!.noun.toUpperCase())
-      showNote(
-        result.unmatched.length === 3 ? "NOTHING MATCHED · PICKED WHAT GOES BEST" : `NO ${listWords(names)} MATCHED · PICKED WHAT GOES BEST`
-      )
+  }
+
+  function shuffle() {
+    const rows = items && toFill()
+    if (!rows) return
+    const result = shuffleOutfit({ rows: ROWS, items, ...rows })
+    // Not AI's any more, even if it lands on the same pieces.
+    setReason(null)
+    putIn(rows.fill, result.picks as Partial<Record<Slot, Id<"items"> | null>>, result.accessories as Id<"items">[] | undefined)
+  }
+
+  // GUIDED SHUFFLE: AI's pick, for the occasion and the tags.
+  async function pickForMe() {
+    const rows = items && toFill()
+    if (!rows) return closeGuided()
+    const asked = ++pickAsked.current
+    const tags = tagsFrom(guidedTags)
+    const ask = JSON.stringify([occasion.trim().toLowerCase(), tags])
+    if (pickShown.current.ask !== ask) pickShown.current = { ask, outfits: [] }
+    setPickProblem(null)
+    setPicking(true)
+    try {
+      const keep = rows.kept.map((item) => item._id)
+      const { picks: got, accessories: extras, why } = await pickOutfit({
+        occasion,
+        tags,
+        fill: rows.fill,
+        keep,
+        shown: pickShown.current.outfits,
+        today: todayHere(),
+      })
+      if (asked !== pickAsked.current) return
+      const ids = [...Object.values(got).filter((id): id is Id<"items"> => !!id), ...(extras ?? [])]
+      pickShown.current.outfits = [...pickShown.current.outfits, ids].slice(-MOST_SHOWN)
+      putIn(rows.fill, got, extras)
+      setReason({ why, of: outfitKey([...keep, ...ids]) })
+      closeGuided()
+    } catch (error) {
+      if (asked !== pickAsked.current) return
+      const said = error instanceof ConvexError && typeof error.data === "string" ? error.data : null
+      if (!said) console.error(error)
+      setPickProblem(said ? `${said.replace(/\.$/, "")}.` : "That didn't work. Check your connection, and try again.")
+      setPicking(false)
     }
+  }
+
+  function closeGuided() {
+    pickAsked.current++
+    setPicking(false)
+    setPickProblem(null)
+    setGuidedOpen(false)
   }
 
   // The big piece of a row: lights the row up, or, if it's lit already,
@@ -556,6 +630,9 @@ export default function NewOutfitPage() {
     ...accessories.map((item) => ({ ...item, slot: "ACCESSORY", row: "accessories" as RowKey })),
   ]
   const litPieces = new Set(layPieces.filter((piece) => piece.row === lit).map((piece) => piece._id))
+
+  // Said under the whole outfit, while it's still the one AI picked.
+  const why = reason && !litRow && reason.of === outfitKey(layPieces.map((piece) => piece._id)) ? reason.why : null
 
   const missing = NEEDED.filter(({ slot }) => !picked(slot))
   const canSave = missing.length === 0
@@ -633,21 +710,28 @@ export default function NewOutfitPage() {
       <span className="text-[10px] tracking-[0.3em] text-black/50 lg:text-[11px] lg:tracking-[0.25em] dark:text-white/50">
         {caption.label}
       </span>
-      <span className="flex items-center gap-2 text-[13px] tracking-[0.1em]">
-        {caption.swatch && (
-          <span
-            aria-hidden
-            className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/20 dark:border-white/25"
-            style={{ background: caption.swatch }}
-          />
-        )}
-        {caption.name}
-      </span>
+      {why ? (
+        // Clear of the small model in the corner beside it.
+        <span role="status" className="as-typed text-[13.5px] leading-relaxed text-balance" style={{ maxWidth: px(390) }}>
+          {why}
+        </span>
+      ) : (
+        <span className="flex items-center gap-2 text-[13px] tracking-[0.1em]">
+          {caption.swatch && (
+            <span
+              aria-hidden
+              className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/20 dark:border-white/25"
+              style={{ background: caption.swatch }}
+            />
+          )}
+          {caption.name}
+        </span>
+      )}
     </div>
   )
 
   // SHUFFLE and GUIDED SHUFFLE, under the model's caption. GUIDED shows a
-  // dot while it has choices made.
+  // dot while there's something typed in it.
   // On a phone the two share the width.
   const shuffleButton = (wide: boolean) =>
     `flex items-center justify-center gap-2 border border-black/20 text-black/80 transition-colors duration-150 hover:border-black/45 hover:text-black disabled:opacity-40 dark:border-white/20 dark:text-white/80 dark:hover:border-white/45 dark:hover:text-white ${
@@ -660,7 +744,7 @@ export default function NewOutfitPage() {
     >
       <button
         type="button"
-        onClick={() => shuffle(NO_PREFERENCES)}
+        onClick={shuffle}
         disabled={!ready}
         className={shuffleButton(wide)}
       >
@@ -678,7 +762,7 @@ export default function NewOutfitPage() {
       >
         <SlidersIcon className="h-4 w-4" />
         GUIDED SHUFFLE
-        {hasPreferences(preferences) && (
+        {(occasion.trim() || tagsFrom(guidedTags).length > 0) && (
           <span aria-hidden className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-black dark:bg-white" />
         )}
       </button>
@@ -993,16 +1077,22 @@ export default function NewOutfitPage() {
               >
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <span className="text-[10px] tracking-[0.22em] text-black/55 dark:text-white/55">{caption.label}</span>
-                  <span className="flex min-w-0 items-center gap-2 text-[14px] tracking-[0.1em]">
-                    {caption.swatch && (
-                      <span
-                        aria-hidden
-                        className="h-2 w-2 shrink-0 rounded-full border border-black/20 dark:border-white/25"
-                        style={{ background: caption.swatch }}
-                      />
-                    )}
-                    <span className="truncate">{caption.name}</span>
-                  </span>
+                  {why ? (
+                    <span role="status" className="as-typed text-[13.5px] leading-snug text-pretty">
+                      {why}
+                    </span>
+                  ) : (
+                    <span className="flex min-w-0 items-center gap-2 text-[14px] tracking-[0.1em]">
+                      {caption.swatch && (
+                        <span
+                          aria-hidden
+                          className="h-2 w-2 shrink-0 rounded-full border border-black/20 dark:border-white/25"
+                          style={{ background: caption.swatch }}
+                        />
+                      )}
+                      <span className="truncate">{caption.name}</span>
+                    </span>
+                  )}
                 </div>
                 {view === "flatLay" && modelTile("h-[70px] w-[46px]")}
               </div>
@@ -1099,16 +1189,16 @@ export default function NewOutfitPage() {
       </div>
       {guidedOpen && (
         <GuidedShufflePanel
-          preferences={preferences}
-          styles={styles}
-          tagging={tagging}
-          onChange={setPreferences}
+          occasion={occasion}
+          tags={guidedTags}
+          suggestions={suggestedTags}
+          picking={picking}
+          problem={pickProblem}
+          onOccasion={setOccasion}
+          onTags={setGuidedTags}
+          onPick={pickForMe}
+          onClose={closeGuided}
           anchor={guidedButton}
-          onClose={() => setGuidedOpen(false)}
-          onGenerate={() => {
-            setGuidedOpen(false)
-            shuffle(preferences)
-          }}
         />
       )}
       {/* This page's small tutorial (components/Tips.tsx). */}

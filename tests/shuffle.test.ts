@@ -1,19 +1,10 @@
 // @vitest-environment node
-// SHUFFLE and GUIDED SHUFFLE in BUILD OUTFIT (app/outfits/new/shuffle.ts):
-// outfits that go together, in the rows you haven't picked in, to what you
-// chose.
+// SHUFFLE in BUILD OUTFIT (app/outfits/new/shuffle.ts): outfits that go
+// together, in the rows you haven't picked in. (GUIDED SHUFFLE, which asks AI,
+// is in stylist.test.ts.)
 import { describe, expect, test } from "vitest"
-import {
-  NO_PREFERENCES,
-  parsePreferences,
-  shuffleOutfit,
-  STYLES,
-  tagsOf,
-  takesBelt,
-  type ShuffleItem,
-  type ShufflePreferences,
-  type ShuffleRowKey,
-} from "../app/outfits/new/shuffle"
+import { shuffleOutfit, tagsOf, type ShuffleItem, type ShuffleRowKey } from "../app/outfits/new/shuffle"
+import { takesBelt } from "../convex/stylist"
 
 let n = 0
 const piece = (category: string, subcategory: string, name: string, extra: Partial<ShuffleItem> = {}): ShuffleItem => ({
@@ -69,12 +60,11 @@ function seeded(seed: number) {
   }
 }
 
-const prefs = (over: Partial<ShufflePreferences>): ShufflePreferences => ({ ...NO_PREFERENCES, ...over })
 const nameOf = (id: string | null | undefined) => (id ? byId.get(id)!.name! : null)
 
 // A hundred shuffles' outfits.
-function outfits(preferences: ShufflePreferences = NO_PREFERENCES, kept: ShuffleItem[] = [], fill = ALL, items = closet) {
-  return Array.from({ length: 100 }, (_, i) => shuffleOutfit({ rows, items, kept, fill, preferences, random: seeded(i + 1) }))
+function outfits(kept: ShuffleItem[] = [], fill = ALL, items = closet) {
+  return Array.from({ length: 100 }, (_, i) => shuffleOutfit({ rows, items, kept, fill, random: seeded(i + 1) }))
 }
 // Every piece the shuffles put in a row.
 const picksIn = (results: ReturnType<typeof outfits>, row: Exclude<ShuffleRowKey, "accessories">) =>
@@ -100,13 +90,13 @@ describe("SHUFFLE", () => {
   })
 
   test("the rest go with it: a red tee gets neutral pants, never the green shorts", () => {
-    const pants = picksIn(outfits(NO_PREFERENCES, [redTee], ["pants", "shoes"]), "pants")
+    const pants = picksIn(outfits([redTee], ["pants", "shoes"]), "pants")
     expect(pants.has("Green Shorts")).toBe(false)
     expect([...pants].every((name) => ["Black Slim Trousers", "Grey Nylon Cargos", "Khaki Carpenter Pants"].includes(name!))).toBe(true)
   })
 
   test("styles stay together: a flannel gets the carpenter pants and the work boots", () => {
-    const results = outfits(NO_PREFERENCES, [brownFlannel], ["pants", "shoes"])
+    const results = outfits([brownFlannel], ["pants", "shoes"])
     expect(picksIn(results, "pants")).toEqual(new Set(["Khaki Carpenter Pants"]))
     expect(picksIn(results, "shoes")).toEqual(new Set(["Brown Work Boots"]))
   })
@@ -118,7 +108,7 @@ describe("SHUFFLE", () => {
     const looped = piece("PANTS", "LONG PANTS", "Black Trousers", { ...color("BLACK"), beltLoops: true, tags: ["minimalist"] })
     const items = [...closet, belt]
     const belts = (pants: ShuffleItem) =>
-      outfits(NO_PREFERENCES, [whiteTee, pants, whiteSneakers], ["accessories"], items).filter((result) => result.accessories?.includes(belt._id)).length
+      outfits([whiteTee, pants, whiteSneakers], ["accessories"], items).filter((result) => result.accessories?.includes(belt._id)).length
     // Its analysis said none; or, from before it asked, its words say drawstring.
     expect(belts(flagged)).toBe(0)
     expect(belts(joggers)).toBe(0)
@@ -127,7 +117,7 @@ describe("SHUFFLE", () => {
   })
 
   test("no boots with shorts", () => {
-    const shoes = picksIn(outfits(NO_PREFERENCES, [whiteTee, greenShorts], ["shoes"]), "shoes")
+    const shoes = picksIn(outfits([whiteTee, greenShorts], ["shoes"]), "shoes")
     expect(shoes).toEqual(new Set(["White Sneakers"]))
   })
 
@@ -146,7 +136,7 @@ describe("SHUFFLE", () => {
   test("an extra only goes in when it goes with the outfit", () => {
     // The olive chore jacket with a red graphic tee and nothing listing olive:
     // rarely, if ever, next to the grey hoodie's chances.
-    const results = outfits(NO_PREFERENCES, [redTee, blackSlims, whiteSneakers], ["hoodie", "jacket"])
+    const results = outfits([redTee, blackSlims, whiteSneakers], ["hoodie", "jacket"])
     const hoodies = results.filter((result) => result.picks.hoodie).length
     const jackets = results.filter((result) => result.picks.jacket).length
     expect(hoodies).toBeGreaterThan(jackets)
@@ -171,76 +161,6 @@ test("a fragrance's style is its scent's, never its bottle's", () => {
   // With nothing said of its scent, its own tags.
   expect(tagsOf({ ...fragrance, whenToApply: undefined })).toEqual(["luxury"])
   // Its red bottle doesn't stop it joining a brown work outfit.
-  const results = outfits(NO_PREFERENCES, [brownFlannel, khakiCarpenter, brownBoots], ["accessories"], [...closet, fragrance])
+  const results = outfits([brownFlannel, khakiCarpenter, brownBoots], ["accessories"], [...closet, fragrance])
   expect(results.some((result) => result.accessories?.includes(fragrance._id))).toBe(true)
-})
-
-describe("GUIDED SHUFFLE", () => {
-  test("a style tag: pieces tagged with it", () => {
-    const results = outfits(prefs({ style: "workwear" }))
-    expect(picksIn(results, "shirt")).toEqual(new Set(["Brown Flannel Overshirt"]))
-    expect(picksIn(results, "pants")).toEqual(new Set(["Khaki Carpenter Pants"]))
-    expect(picksIn(results, "shoes")).toEqual(new Set(["Brown Work Boots"]))
-  })
-
-  test("a related style counts too: utility finds the techwear cargos", () => {
-    expect(picksIn(outfits(prefs({ style: "techwear" })), "pants")).toEqual(new Set(["Grey Nylon Cargos"]))
-  })
-
-  test("a palette chooses the shirt; the rest just go with it", () => {
-    const results = outfits(prefs({ palette: "EARTH" }))
-    expect(picksIn(results, "shirt")).toEqual(new Set(["Brown Flannel Overshirt"]))
-    // Not chosen for being earthy, but for going with the flannel.
-    expect(picksIn(results, "pants")).toEqual(new Set(["Khaki Carpenter Pants"]))
-    const mono = outfits(prefs({ palette: "MONOCHROME" }))
-    expect(picksIn(mono, "shirt")).toEqual(new Set(["Black Tee", "White Tee"]))
-  })
-
-  test("a silhouette chooses the shirt", () => {
-    expect(picksIn(outfits(prefs({ silhouette: "OVERSIZED" })), "shirt")).toEqual(new Set(["Black Tee"]))
-    expect(picksIn(outfits(prefs({ silhouette: "STRUCTURED" })), "shirt")).toEqual(new Set(["White Tee"]))
-  })
-
-  test("BALANCED: a roomy shirt gets close pants", () => {
-    expect(picksIn(outfits(prefs({ silhouette: "BALANCED" }), [blackTee], ["pants"]), "pants")).toEqual(new Set(["Black Slim Trousers"]))
-  })
-
-  test("TONAL: the rest follow the shirt's colour", () => {
-    expect(picksIn(outfits(prefs({ palette: "TONAL" }), [brownFlannel], ["pants"]), "pants")).toEqual(new Set(["Khaki Carpenter Pants"]))
-  })
-
-  test("a tag of your own: the pieces that say it", () => {
-    expect(picksIn(outfits(prefs({ tags: ["nylon"] })), "pants")).toEqual(new Set(["Grey Nylon Cargos"]))
-    // "flannels" finds the flannel.
-    expect(picksIn(outfits(prefs({ tags: ["flannels"] })), "shirt")).toEqual(new Set(["Brown Flannel Overshirt"]))
-  })
-
-  test("nothing fits: what goes best goes in, and that's said", () => {
-    const result = shuffleOutfit({ rows, items: closet, kept: [], fill: ALL, preferences: prefs({ tags: ["sequins"] }), random: seeded(2) })
-    expect(result.picks.shirt).toBeTruthy()
-    expect(result.unmatched).toEqual(["shirt", "pants", "shoes"])
-    // No extras when nothing fits.
-    expect(result.picks.hoodie).toBeNull()
-    expect(result.picks.hat).toBeNull()
-    expect(result.accessories).toEqual([])
-  })
-})
-
-describe("the choices", () => {
-  test("the style tags are the outfits' twenty, in capitals", () => {
-    expect(STYLES).toHaveLength(20)
-    expect(STYLES[0]).toEqual({ key: "minimalist", label: "MINIMALIST" })
-    expect(STYLES.find((style) => style.key === "smart casual")?.label).toBe("SMART CASUAL")
-  })
-
-  test("kept in the browser, read back, and anything else ignored", () => {
-    expect(parsePreferences(null)).toEqual(NO_PREFERENCES)
-    expect(parsePreferences("not json")).toEqual(NO_PREFERENCES)
-    expect(
-      parsePreferences(JSON.stringify({ style: "workwear", silhouette: "WIGGLY", palette: "EARTH", tags: ["  Technical ", "technical", 4, "layered", "a", "b", "c", "d"] }))
-    ).toEqual({ style: "workwear", silhouette: null, palette: "EARTH", tags: ["technical", "layered", "a", "b", "c"] })
-    expect(parsePreferences(JSON.stringify({ style: "disco" })).style).toBeNull()
-    // An earlier version's aesthetic, as the style tag it became.
-    expect(parsePreferences(JSON.stringify({ aesthetic: "UTILITARIAN" })).style).toBe("utility")
-  })
 })

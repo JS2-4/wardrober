@@ -136,7 +136,8 @@ export default function PrivacyPage() {
             <li>
               Anthropic makes the AI that names, describes and rates your clothes. It&apos;s sent photos of your
               pieces, the pieces in your outfits, your size charts, and what&apos;s written about your clothes, and it looks
-              fragrances up on the web. When you add a
+              fragrances up on the web. Guided Shuffle also sends it the occasion and tags you type, and today&apos;s date, to pick an
+              outfit. Wardrober doesn&apos;t keep those. When you add a
               piece, it&apos;s also sent a small copy of the photo as you took it, background included, to suggest its category.
               Anthropic says it doesn&apos;t train its AI on this, and deletes it within 30 days except where it has to keep it
               longer, such as for safety or the law. (<Out href="https://www.anthropic.com/legal/privacy">Anthropic&apos;s privacy policy</Out>)
@@ -164,7 +165,7 @@ export default function PrivacyPage() {
           <p>
             Sharing an outfit or a piece makes a link that anyone who has it can open. It shows the photos, name, brand and type,
             and for an outfit its description and tags. A piece&apos;s price only shows if you choose to include it. It doesn&apos;t
-            say whose it is. The selfies on your calendar and your measurements can&apos;t be shared.
+            say whose it is. The selfies on your calendar and your measurements are never on it.
           </p>
           <p>
             Stop Sharing ends the link. If someone saved a photo, or copied the photo&apos;s own address, they still have it. A
@@ -197,7 +198,12 @@ export default function PrivacyPage() {
             </li>
             <li>
               Only you see your calendar, unless you switch on Show My Calendar. Then your followers see every outfit you wore, and on
-              which day, posted or not. The selfies on your calendar are never shown to anyone.
+              which day, posted or not.
+            </li>
+            <li>
+              Only you see the selfies on your calendar, unless you also switch on Show My Fit Pictures. Then your followers see all of
+              them, including ones you added before. Switch it off and they&apos;re hidden again, but someone who saved a photo, or
+              copied its address, still has it. Deleting the selfie stops the address working.
             </li>
             <li>
               Posting an outfit marks it worn on your calendar too, on the day you pick, with a copy of the post&apos;s selfie, unless

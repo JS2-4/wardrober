@@ -20,10 +20,10 @@ export type AiKind = "claude" | "image" | "enhance"
 // A day's uses, for one visitor's device and for all of them together.
 export const AI_DAILY: Record<AiKind, { device: number; visitors: number }> = {
   // Claude: analysing a piece, the Add Item form's category check, rating
-  // an outfit, reading a size chart. A piece's analysis is well under a
-  // cent and an outfit's rating a few (convex/analyzeOutfit.ts), so
-  // visitors cost about $20 a day at the very most, if every use were a
-  // rating.
+  // an outfit, picking one (convex/pickOutfit.ts), reading a size chart. A
+  // piece's analysis is well under a cent, a pick a cent or two and an
+  // outfit's rating a few (convex/analyzeOutfit.ts), so visitors cost about
+  // $20 a day at the very most, if every use were a rating.
   claude: { device: 50, visitors: 500 },
   // Pictures: outfit pictures on Cloudflare (paused).
   image: { device: 10, visitors: 50 },

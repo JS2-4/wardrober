@@ -403,7 +403,11 @@ function OwnCalendar({ onEdit }: { onEdit: () => void }) {
     <div className="flex flex-col gap-6">
       <WearCalendar outfits={outfits} look={(worn) => <DayLook {...worn} />} />
       <p className={`${note} text-center`}>
-        {mine.showCalendar ? "Your followers see the outfits, never the selfies." : "Only you see this."}{" "}
+        {!mine.showCalendar
+          ? "Only you see this."
+          : mine.showFitPics
+            ? "Your followers see the outfits and the selfies."
+            : "Your followers see the outfits, not the selfies."}{" "}
         <button type="button" onClick={onEdit} className={`${tapRoom} underline underline-offset-4`}>
           Change
         </button>

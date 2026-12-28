@@ -1,4 +1,4 @@
-import { query, mutation, internalMutation } from "./_generated/server"
+import { query, mutation, internalMutation, internalQuery } from "./_generated/server"
 import type { Doc, Id } from "./_generated/dataModel"
 import { internal } from "./_generated/api"
 import { ConvexError, v } from "convex/values"
@@ -53,6 +53,38 @@ export const getAllItems = query({
           frontSmallUrl: frontSmall ? await ctx.storage.getUrl(frontSmall) : null,
           backSmallUrl: backSmall ? await ctx.storage.getUrl(backSmall) : null,
         }
+      })
+    )
+  },
+})
+
+// A closet for AI to pick an outfit from (convex/pickOutfit.ts), oldest
+// first: what's known of each piece, and nothing of its price, wear or
+// photos.
+export const forStylist = internalQuery({
+  args: { owner: v.string() },
+  handler: async (ctx, args) => {
+    const items = await ctx.db
+      .query("items")
+      .withIndex("by_owner", (q) => q.eq("owner", args.owner))
+      .order("asc")
+      .collect()
+    return items.map(
+      ({ _id, category, subcategory, name, colors, primaryColor, material, silhouette, brand, description, tags, beltLoops, fragranceNotes, whenToApply }) => ({
+        _id,
+        category,
+        subcategory,
+        name,
+        colors,
+        primaryColor,
+        material,
+        silhouette,
+        brand,
+        description,
+        tags,
+        beltLoops,
+        fragranceNotes,
+        whenToApply,
       })
     )
   },

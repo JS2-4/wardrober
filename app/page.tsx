@@ -1662,7 +1662,7 @@ function HomePageContent() {
             >
               <CameraIcon className="mb-2 h-7 w-7 text-black/75 dark:text-white/75" />
               <span className="text-[13px] font-medium tracking-[0.2em]">ADD A PHOTO</span>
-              <span className="text-xs tracking-wide text-black/55 dark:text-white/55">Take a photo or choose from your library</span>
+              <span className="as-typed text-[13px] text-black/55 dark:text-white/55">Take a photo or choose from your library</span>
             </button>
           )}
 
@@ -1680,7 +1680,7 @@ function HomePageContent() {
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] tracking-[0.16em]">ADDITIONAL DETAILS</span>
                 {/* What's been filled in so far, so it shows even folded. */}
-                <span className="mt-1 line-clamp-2 text-xs tracking-wide break-words text-black/50 dark:text-white/50">
+                <span className="as-typed mt-1 line-clamp-2 text-[13px] break-words text-black/50 dark:text-white/50">
                   {[newItemName, materialHint, silhouetteHint, itemValue]
                     .map((value) => value.trim())
                     .filter(Boolean)

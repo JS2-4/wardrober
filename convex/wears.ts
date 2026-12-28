@@ -20,9 +20,10 @@ import { pieceIdsOf } from "./outfits"
 // previousWornAt; its days are written from those (seedWears) before the
 // calendar shows it or anything changes it, so neither is lost.
 //
-// A day can have a fit selfie on each outfit worn: private to the closet,
-// never shared, shrunk on the phone first, which also leaves its location
-// behind (app/outfits/WearCalendar.tsx). One taken for an outfit's post is
+// A day can have a fit selfie on each outfit worn: private to the closet but
+// for the followers of a profile that shows them (SHOW MY FIT PICTURES,
+// convex/profiles.ts), and shrunk on the phone first, which also leaves its
+// location behind (app/outfits/WearCalendar.tsx). One taken for an outfit's post is
 // kept to the same rules (claimSelfie) but is the post's (convex/posts.ts):
 // neither ever becomes the other. The day it's marked worn gets a copy of its
 // own (keepSelfie).

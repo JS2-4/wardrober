@@ -42,7 +42,8 @@ Built with Next.js, Convex and the Anthropic API.
   both or neither, chosen as it's posted: everyone sees the likes, and only
   you the stars. It starts private: people ask to follow it, and only those
   you accept see the posts. SHOW MY CALENDAR lets followers see the outfits
-  worn each day too, never the calendar's selfies. Anyone can be blocked.
+  worn each day too, and SHOW MY FIT PICTURES the calendar's selfies. Anyone
+  can be blocked.
   Making one takes signing in, while that's on. SETTINGS is the gear at its
   top.
 - **Feed.** FEED is what the people you follow have posted, newest first and
@@ -98,11 +99,16 @@ Built with Next.js, Convex and the Anthropic API.
   you haven't picked in yourself (again re-picks what it picked): a shirt at
   random, then pieces that go with it, by the colours each piece's analysis
   says go with it, by sharing a style tag, and by sense (no boots with
-  shorts). GUIDED SHUFFLE does it to a style tag and tags of your own, with
-  a silhouette and colour palette choosing the shirt. A belt only goes with
-  pants that have belt loops (a hidden flag their analysis sets), and a
-  fragrance goes by its scent. The choosing runs on the device
-  (`app/outfits/new/shuffle.ts`).
+  shorts). A belt only goes with pants that have belt loops (a hidden flag
+  their analysis sets), and a fragrance goes by its scent. The choosing runs
+  on the device (`app/outfits/new/shuffle.ts`).
+- **Guided shuffle.** Say where you're wearing it ("rooftop dinner, summer
+  night"), add tags after commas if you like, and Claude picks an outfit from
+  the closet around the pieces you've picked yourself, with a line on why
+  (`convex/pickOutfit.ts`, `convex/stylist.ts`). It reads what's known of
+  each piece, not its photo, so it's a cent or two a time, and one of the
+  day's AI uses. It answers with numbers from the list it's given, checked
+  before they're used. Asked again, it picks something else.
 - **Pieces have style tags,** one to three of the outfits' list, from their
   analysis. Pieces from before that are tagged all at once, in one
   text-only question to Claude, when BUILD OUTFIT opens

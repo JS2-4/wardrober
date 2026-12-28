@@ -9,9 +9,10 @@ import { TagPills } from "./Post"
 import { quietButton } from "./parts"
 
 // A day on a profile's calendar, laid out as an outfit's post is: its name,
-// its tags, its pictures and its pieces. The pictures are only the outfit
-// and, on your own calendar, the selfie you took in it: nobody else is told
-// there is one (convex/profiles.ts calendar).
+// its tags, its pictures and its pieces. The pictures are the outfit and the
+// selfie taken in it, if there is one: on your own calendar, or one that shows
+// them (SHOW MY FIT PICTURES). Otherwise nobody else is told there is one
+// (convex/profiles.ts calendar).
 
 export type OutfitWorn = { _id: string; name?: string | null; tags?: string[]; pieces: PieceView[]; pictureUrl?: string | null; selfieUrl?: string | null }
 
@@ -28,7 +29,7 @@ export function DayLook({ day, outfits, onClose, onEdit }: { day: string; outfit
                 <p className="text-[11px] tracking-[0.15em] text-black/55 dark:text-white/55">OUTFIT</p>
                 <TagPills tags={outfit.tags ?? []} />
               </div>
-              <Pictures name={name} pieces={outfit.pieces} picture={outfit.pictureUrl} selfieUrl={outfit.selfieUrl ?? null} />
+              <Pictures name={name} pieces={outfit.pieces} picture={outfit.pictureUrl} selfieUrl={outfit.selfieUrl ?? null} own={onEdit !== undefined} />
               <ul className="w-full">
                 {outfit.pieces.map((piece) => (
                   <PieceRow key={piece._id} piece={piece} linked={false} />
@@ -48,10 +49,22 @@ export function DayLook({ day, outfits, onClose, onEdit }: { day: string; outfit
 }
 
 /** The outfit laid flat, then its selfie if there is one, swiped between. */
-function Pictures({ name, pieces, picture, selfieUrl }: { name: string; pieces: PieceView[]; picture?: string | null; selfieUrl: string | null }) {
+function Pictures({
+  name,
+  pieces,
+  picture,
+  selfieUrl,
+  own,
+}: {
+  name: string
+  pieces: PieceView[]
+  picture?: string | null
+  selfieUrl: string | null
+  own: boolean
+}) {
   const strip = useRef<HTMLDivElement>(null)
   const [slide, setSlide] = useState(0)
-  const slides = ["The outfit", ...(selfieUrl ? ["Your selfie"] : [])]
+  const slides = ["The outfit", ...(selfieUrl ? [own ? "Your selfie" : "Their selfie"] : [])]
   return (
     <div className="flex flex-col items-center gap-4">
       <div
@@ -68,7 +81,7 @@ function Pictures({ name, pieces, picture, selfieUrl }: { name: string; pieces: 
             <span className="text-xs tracking-widest text-black/55 dark:text-white/50">NO PHOTOS YET</span>
           )}
         </div>
-        {selfieUrl && <img src={selfieUrl} alt={`Your selfie in ${name}`} className="h-full w-full shrink-0 snap-center object-cover" />}
+        {selfieUrl && <img src={selfieUrl} alt={`${own ? "Your" : "Their"} selfie in ${name}`} className="h-full w-full shrink-0 snap-center object-cover" />}
       </div>
       {slides.length > 1 && (
         <div className="flex items-center gap-1.5" role="tablist" aria-label="Pictures">

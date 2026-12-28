@@ -363,7 +363,8 @@ export default defineSchema({
   // (convex/wears.ts), from WORE IT TODAY or a day picked on it. `day` is the
   // day where it was worn, "YYYY-MM-DD", as the phone saw it; `at` when, for
   // RECENTLY WORN: then, for today, or midday, for a day logged afterwards.
-  // `selfieId`: a photo of the fit that day, private to the closet.
+  // `selfieId`: a photo of the fit that day, private to the closet unless
+  // SHOW MY FIT PICTURES is on (convex/profiles.ts).
   wears: defineTable({
     owner: v.string(),
     outfitId: v.id("outfits"),
@@ -621,7 +622,8 @@ export default defineSchema({
   // A closet's profile, if it's made one (convex/profiles.ts): what other
   // people see of it. `username` is unique, in lowercase. `isPrivate`: only
   // approved followers see its posts. `showCalendar`: its followers see what
-  // was worn on which days too, never the selfies. `followers` and
+  // was worn on which days too, and with `showFitPics` the selfies on them.
+  // `followers` and
   // `following` count the rows of `follows` that say "following". Never sent
   // out with its owner, which is the closet's key. Not part of a backup.
   profiles: defineTable({
@@ -632,6 +634,8 @@ export default defineSchema({
     pictureId: v.optional(v.id("_storage")),
     isPrivate: v.boolean(),
     showCalendar: v.boolean(),
+    // SHOW MY FIT PICTURES, only ever on with the calendar. Unset is off.
+    showFitPics: v.optional(v.boolean()),
     // SUGGEST MY PROFILE switched off: it's never in anyone's SUGGESTED
     // (convex/follows.ts). Unset is on.
     notSuggested: v.optional(v.boolean()),

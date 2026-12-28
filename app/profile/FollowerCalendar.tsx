@@ -7,15 +7,19 @@ import { LoadingMonth, MonthBar, MonthGrid, useMonth } from "../outfits/WearCale
 import { DayLook } from "./DayLook"
 
 // Someone else's CALENDAR, for a follower they let see it (convex/profiles.ts
-// calendar): the outfits worn each day, to look at. The server never says
-// there's a selfie.
+// calendar): the outfits worn each day, to look at, and the selfies taken in
+// them if they show those too. If they don't, the server never says there's
+// one.
 export function FollowerCalendar({ username }: { username: string }) {
   const month = useMonth()
   const seen = useDeviceQuery(api.profiles.calendar, { username, from: month.from, to: month.to })
   const [day, setDay] = useState<string | null>(null)
   const byId = new Map((seen?.outfits ?? []).map((outfit) => [outfit._id as string, outfit]))
   const onThis = (on: string) =>
-    (seen?.wears ?? []).flatMap((wear) => (wear.day === on ? (byId.get(wear.outfitId) ?? []) : []))
+    (seen?.wears ?? []).flatMap((wear) => {
+      const outfit = wear.day === on && byId.get(wear.outfitId)
+      return outfit ? [{ ...outfit, selfieUrl: wear.selfieUrl }] : []
+    })
 
   return (
     <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5">

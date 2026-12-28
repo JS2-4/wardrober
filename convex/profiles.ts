@@ -23,9 +23,10 @@ import { internal } from "./_generated/api"
 //                        profile of their own, by searching for it too)
 //   anyone, if public    its posts, and who it follows and is followed by
 //   approved followers   the same when it's private, as every new one is
-//   approved followers   the days on its calendar, if SHOW MY CALENDAR is on
-//   nobody else, ever    selfies, prices, measurements, and everything in the
-//                        closet that isn't posted
+//   approved followers   the days on its calendar, if SHOW MY CALENDAR is on,
+//                        and the selfies on them, if SHOW MY FIT PICTURES is too
+//   nobody else, ever    prices, measurements, and everything in the closet
+//                        that isn't posted or on those days
 //
 // Someone it's blocked is told there's no such profile.
 //
@@ -92,6 +93,8 @@ export type Seen = {
   canSee: boolean
   /** And the days on its calendar. */
   canSeeCalendar: boolean
+  /** And the selfies on those days. */
+  canSeeFitPics: boolean
 }
 
 /**
@@ -103,13 +106,14 @@ export async function seenBy(ctx: Ctx, device: string, username: string): Promis
   const profile = await byUsername(ctx, username)
   if (!profile) return null
   if (profile.owner === owner) {
-    return { profile, you: true, viewer: profile, relation: "none", youBlocked: false, canSee: true, canSeeCalendar: true }
+    return { profile, you: true, viewer: profile, relation: "none", youBlocked: false, canSee: true, canSeeCalendar: true, canSeeFitPics: true }
   }
   if (await hasBlocked(ctx, profile.owner, owner)) return null
   const youBlocked = await hasBlocked(ctx, owner, profile.owner)
   const viewer = await profileOf(ctx, owner)
   const relation = (viewer && (await followOf(ctx, viewer._id, profile._id))?.status) ?? "none"
   const canSee = !youBlocked && (!profile.isPrivate || relation === "following")
+  const canSeeCalendar = canSee && profile.showCalendar && relation === "following"
   return {
     profile,
     you: false,
@@ -117,7 +121,8 @@ export async function seenBy(ctx: Ctx, device: string, username: string): Promis
     relation,
     youBlocked,
     canSee,
-    canSeeCalendar: canSee && profile.showCalendar && relation === "following",
+    canSeeCalendar,
+    canSeeFitPics: canSeeCalendar && profile.showFitPics === true,
   }
 }
 
@@ -158,10 +163,17 @@ const header = {
 /** This closet's own profile, as EDIT PROFILE has it. null until there's one. */
 export const mine = query({
   args: { device: v.string() },
-  returns: v.union(v.null(), v.object({ ...header, showCalendar: v.boolean(), suggest: v.boolean() })),
+  returns: v.union(v.null(), v.object({ ...header, showCalendar: v.boolean(), showFitPics: v.boolean(), suggest: v.boolean() })),
   handler: async (ctx, args) => {
     const profile = await profileOf(ctx, ownerOf(args.device))
-    return profile && { ...(await headerOf(ctx, profile)), showCalendar: profile.showCalendar, suggest: !profile.notSuggested }
+    return (
+      profile && {
+        ...(await headerOf(ctx, profile)),
+        showCalendar: profile.showCalendar,
+        showFitPics: profile.showFitPics === true,
+        suggest: !profile.notSuggested,
+      }
+    )
   },
 })
 
@@ -224,6 +236,10 @@ export const save = mutation({
     bio: v.string(),
     isPrivate: v.boolean(),
     showCalendar: v.boolean(),
+    // Whether the calendar shows its selfies too. Left as it is when not
+    // said, but off whenever the calendar is: showing that again later never
+    // brings them back with it.
+    showFitPics: v.optional(v.boolean()),
     // Whether it can be suggested to people. Left as it is when not said.
     suggest: v.optional(v.boolean()),
   },
@@ -240,6 +256,7 @@ export const save = mutation({
       bio: tidy(args.bio, LONGEST_PROFILE.bio, BIO_LINES),
       isPrivate: args.isPrivate,
       showCalendar: args.showCalendar,
+      ...(!args.showCalendar ? { showFitPics: false } : args.showFitPics !== undefined && { showFitPics: args.showFitPics }),
       ...(args.suggest !== undefined && { notSuggested: !args.suggest }),
     }
     if (!profile) {
@@ -367,8 +384,8 @@ const LONGEST_RANGE = 31
 /**
  * The days from `from` to `to` ("YYYY-MM-DD", a month at most) on someone's
  * calendar, and the outfits worn: for the closet itself and, with SHOW MY
- * CALENDAR on, its followers. null for anyone else. Never a selfie, nor that
- * there is one.
+ * CALENDAR on, its followers. null for anyone else. The selfies on them only
+ * with SHOW MY FIT PICTURES on; without it, not even that there is one.
  */
 export const calendar = query({
   args: { device: v.string(), username: v.string(), from: v.string(), to: v.string() },
@@ -400,6 +417,15 @@ export const calendar = query({
         }),
       })
     }
-    return { wears: wears.map(({ day, outfitId }) => ({ day, outfitId })), outfits }
+    return {
+      wears: await Promise.all(
+        wears.map(async ({ day, outfitId, selfieId }) => ({
+          day,
+          outfitId,
+          ...(seen.canSeeFitPics && selfieId ? { selfieUrl: await ctx.storage.getUrl(selfieId) } : {}),
+        }))
+      ),
+      outfits,
+    }
   },
 })
