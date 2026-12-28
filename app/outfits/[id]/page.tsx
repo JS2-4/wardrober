@@ -271,10 +271,11 @@ export default function OutfitDetailPage() {
         </section>
 
         <section className="flex flex-col gap-7 px-5 pb-32 lg:no-scrollbar lg:flex-1 lg:overflow-y-auto lg:px-14 lg:pt-10 lg:pb-14">
-          {/* Name, what it is, and its tags. Raised over what follows, for
-              the list the + on its tags opens (TagPicker), which hangs down
-              over it. */}
-          <div className="animate-fade-in-up relative z-20 flex flex-col gap-3 lg:max-w-[900px]">
+          {/* Name, what it is, and its tags. Raised over what follows, WORE IT
+              TODAY too, only while the list the + on its tags opens is open
+              (TagPicker), which hangs down over it: raised all the time, it
+              took the presses meant for the button. */}
+          <div className="animate-fade-in-up relative flex flex-col gap-3 has-[[data-tag-picker]]:z-20 lg:max-w-[900px]">
             <p className={label}>OUTFIT</p>
             <div className="flex items-start justify-between gap-4">
               {/* Until its analysis names it, a bar where the name will be
@@ -423,8 +424,9 @@ export default function OutfitDetailPage() {
         </section>
       </div>
 
-      {/* WORE IT TODAY, kept in reach at the bottom of a phone. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-white via-white/90 to-transparent px-5 pt-8 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden dark:from-neutral-950 dark:via-neutral-950/90">
+      {/* WORE IT TODAY, kept in reach at the bottom of a phone, over
+          everything that scrolls under it. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-white via-white/90 to-transparent px-5 pt-8 pb-[max(1rem,env(safe-area-inset-bottom))] lg:hidden dark:from-neutral-950 dark:via-neutral-950/90">
         <div className="pointer-events-auto">{wornButton(false)}</div>
       </div>
 

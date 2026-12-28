@@ -36,6 +36,13 @@ export function TagPicker({
     return () => document.removeEventListener("pointerdown", outside)
   }, [onClose])
 
+  // Opened near the foot of the screen, the page scrolls until it all shows,
+  // clear of the bar along the bottom of an iPhone (scroll-mb below).
+  useEffect(() => {
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    panel.current?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" })
+  }, [])
+
   const sought = query.trim().toLowerCase()
   const matches = OUTFIT_TAGS.filter(
     (tag) => !tags.includes(tag.toLowerCase()) && tag.toLowerCase().includes(sought)
@@ -64,8 +71,9 @@ export function TagPicker({
       ref={panel}
       role="dialog"
       aria-label="Add a tag"
+      data-tag-picker
       onKeyDown={escape}
-      className="animate-fade-in absolute left-0 top-full z-40 mt-2 w-[300px] max-w-full overflow-hidden rounded-xl border border-black/10 bg-white shadow-lg dark:border-white/10 dark:bg-neutral-900"
+      className="animate-fade-in absolute left-0 top-full z-40 mt-2 w-[300px] scroll-mb-11 max-w-full overflow-hidden rounded-xl border border-black/10 bg-white shadow-lg dark:border-white/10 dark:bg-neutral-900"
     >
       {own === null ? (
         <>
