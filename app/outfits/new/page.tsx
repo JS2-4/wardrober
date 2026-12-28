@@ -18,6 +18,7 @@ import { ShuffleIcon, SlidersIcon } from "@/components/icons"
 import { storedSetting } from "@/contexts/storedSetting"
 import { GuidedShufflePanel } from "./GuidedShuffle"
 import { PieceGrid, PieceStrip, type TileRow } from "./PieceTiles"
+import { WhyThisOutfit } from "./WhyThisOutfit"
 import { categoryIconSrc } from "../../closetCatalog"
 import { byRank, typeRank } from "../../closetSort"
 import { smallFront } from "../../smallPhotos"
@@ -631,7 +632,8 @@ export default function NewOutfitPage() {
   ]
   const litPieces = new Set(layPieces.filter((piece) => piece.row === lit).map((piece) => piece._id))
 
-  // Said under the whole outfit, while it's still the one AI picked.
+  // Under the whole outfit, folded into WHY THIS OUTFIT, while it's still the
+  // one AI picked.
   const why = reason && !litRow && reason.of === outfitKey(layPieces.map((piece) => piece._id)) ? reason.why : null
 
   const missing = NEEDED.filter(({ slot }) => !picked(slot))
@@ -704,17 +706,14 @@ export default function NewOutfitPage() {
 
   const captionBlock = (
     <div
-      className="builder-fade-in flex min-h-11 shrink-0 flex-col items-center gap-2 text-center"
+      className="builder-fade-in relative flex min-h-11 shrink-0 flex-col items-center gap-2 text-center"
       style={{ "--delay": "900ms" } as CSSProperties}
     >
       <span className="text-[10px] tracking-[0.3em] text-black/50 lg:text-[11px] lg:tracking-[0.25em] dark:text-white/50">
         {caption.label}
       </span>
       {why ? (
-        // Clear of the small model in the corner beside it.
-        <span role="status" className="as-typed text-[13.5px] leading-relaxed text-balance" style={{ maxWidth: px(390) }}>
-          {why}
-        </span>
+        <WhyThisOutfit key={why} why={why} card="left-1/2 mb-3 w-[22rem] -translate-x-1/2" />
       ) : (
         <span className="flex items-center gap-2 text-[13px] tracking-[0.1em]">
           {caption.swatch && (
@@ -1072,15 +1071,14 @@ export default function NewOutfitPage() {
           {!sheetOpen && (
             <>
               <div
-                className="builder-fade-in flex shrink-0 items-center justify-between gap-3"
+                className="builder-fade-in relative flex shrink-0 items-center justify-between gap-3"
                 style={{ "--delay": "900ms" } as CSSProperties}
               >
-                <div className="flex min-w-0 flex-col gap-1.5">
+                <div className={`flex min-w-0 flex-col ${why ? "items-start gap-2" : "gap-1.5"}`}>
                   <span className="text-[10px] tracking-[0.22em] text-black/55 dark:text-white/55">{caption.label}</span>
                   {why ? (
-                    <span role="status" className="as-typed text-[13.5px] leading-snug text-pretty">
-                      {why}
-                    </span>
+                    // Its card's as wide as the outfit it opens over.
+                    <WhyThisOutfit key={why} why={why} card="inset-x-0 mb-2" />
                   ) : (
                     <span className="flex min-w-0 items-center gap-2 text-[14px] tracking-[0.1em]">
                       {caption.swatch && (

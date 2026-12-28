@@ -105,9 +105,9 @@ Built with Next.js, Convex and the Anthropic API.
 - **Guided shuffle.** Say where you're wearing it ("rooftop dinner, summer
   night"), add tags after commas if you like, and Claude picks an outfit from
   the closet around the pieces you've picked yourself, with a line on why
-  (`convex/pickOutfit.ts`, `convex/stylist.ts`). It reads what's known of
-  each piece, not its photo, so it's a cent or two a time, and one of the
-  day's AI uses. It answers with numbers from the list it's given, checked
+  folded into WHY THIS OUTFIT (`convex/pickOutfit.ts`, `convex/stylist.ts`).
+  It reads what's known of each piece, not its photo, so it's a cent or two a
+  time, and one of the day's AI uses. It answers with numbers from the list it's given, checked
   before they're used. Asked again, it picks something else.
 - **Pieces have style tags,** one to three of the outfits' list, from their
   analysis. Pieces from before that are tagged all at once, in one
