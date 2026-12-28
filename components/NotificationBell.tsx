@@ -44,9 +44,9 @@ export function NotificationBell({ className = "" }: { className?: string }) {
       {open && (
         <Sheet title="NOTIFICATIONS" onClose={() => setOpen(false)}>
           {(close) => (
-            // All of it in capitals, names and usernames too, to the eye: a
-            // screen reader still has them as they're written. (A button
-            // doesn't take it from what it's in, so its words say so too.)
+            // All of it in capitals but usernames, to the eye: a screen reader
+            // still has it as it's written. (A button doesn't take it from
+            // what it's in, so its words say so too.)
             <div className="tracking-[0.06em] uppercase">
               <List key={turn} close={close} onRetry={() => setTurn(turn + 1)} />
             </div>
@@ -120,7 +120,7 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
                 >
                   <Avatar username={person.username} url={person.pictureUrl} className="h-11 w-11 text-base" />
                   <span className="min-w-0 flex-1 text-[12px] leading-relaxed uppercase [overflow-wrap:anywhere]">
-                    <b className="font-medium">{person.username}</b> wants to follow you <Ago at={at} />
+                    <Username>{person.username}</Username> wants to follow you <Ago at={at} />
                   </span>
                   {isNew(at) && <New />}
                 </button>
@@ -186,7 +186,7 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
 }
 
 function Said({ notice: { kind, person, post } }: { notice: Notice }) {
-  const who = <b className="font-medium">{person?.username}</b>
+  const who = <Username>{person?.username}</Username>
   const what = post?.name ?? (post?.kind === "PIECE" ? "your piece" : "your outfit")
   switch (kind) {
     case "followed":
@@ -203,6 +203,9 @@ function Said({ notice: { kind, person, post } }: { notice: Notice }) {
       return <>New rating on {what}</>
   }
 }
+
+// As it's typed, since in capitals a 0 and an O look the same.
+const Username = ({ children }: { children: React.ReactNode }) => <b className="text-[13.5px] font-medium tracking-normal normal-case">{children}</b>
 
 const Ago = ({ at }: { at: number }) => <span className="whitespace-nowrap text-black/55 dark:text-white/50">{agoOf(at)}</span>
 
