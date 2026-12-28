@@ -36,8 +36,8 @@ const pages = policyFor("'self' 'unsafe-inline'");
 // library of it writes code as it runs, which no page may.
 const workers = policyFor("'self' 'unsafe-eval' blob:");
 
-const contentPolicy = (value: string) =>
-  process.env.NODE_ENV === "production" ? [{ key: "Content-Security-Policy", value }] : [];
+const built = process.env.NODE_ENV === "production";
+const contentPolicy = (value: string) => ({ key: "Content-Security-Policy", value });
 
 const headers = [
   // Nobody can put the app inside a page of theirs, to have you press what you
@@ -56,8 +56,10 @@ const nextConfig: NextConfig = {
   // anyone could otherwise call, is off.
   images: { unoptimized: true },
   headers: async () => [
-    { source: "/:path*", headers: [...headers, ...contentPolicy(pages)] },
-    { source: "/_next/static/:path*", headers: contentPolicy(workers) },
+    { source: "/:path*", headers: built ? [...headers, contentPolicy(pages)] : headers },
+    // Next.js won't start with an address that has no headers, so this one's
+    // only there when it has some.
+    ...(built ? [{ source: "/_next/static/:path*", headers: [contentPolicy(workers)] }] : []),
   ],
 };
 
