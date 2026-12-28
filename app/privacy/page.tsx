@@ -178,6 +178,10 @@ export default function PrivacyPage() {
             <li>Anyone can see its username, name, photo and bio, and how many followers and people followed it has.</li>
             <li>Anyone with a profile of their own can find it by searching for its username or name, private or not.</li>
             <li>
+              It may be suggested to other people with a profile. A private one is only suggested to people it follows, and to people
+              who follow one of its followers, who are told which.
+            </li>
+            <li>
               It starts private: only followers you approve can see your posts, who follows you and who you follow. If you make it
               public, anyone can.
             </li>

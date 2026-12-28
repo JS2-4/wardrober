@@ -10,6 +10,7 @@ import schema from "../convex/schema"
 import { api } from "../convex/_generated/api"
 import type { Id } from "../convex/_generated/dataModel"
 import { LONGEST_FEED } from "../convex/feed"
+import { MOST_SUGGESTED } from "../convex/follows"
 
 const modules = import.meta.glob("../convex/**/*.*s")
 const key = (letter: string) => letter.repeat(25)
@@ -181,6 +182,65 @@ describe("people", () => {
     await answer(t, ANN, "ben")
     expect((await circle(t, BEN, "following"))!.map((them) => them.relation)).toEqual(["following", "following"])
     expect(await circle(t, STRANGER, "followers")).toBeNull()
+  })
+})
+
+describe("suggestions", () => {
+  const suggested = async (t: T, device: string) =>
+    (await t.query(api.follows.suggested, { device }))?.map(({ username, through }) => (through.length > 0 ? `${username} through ${through.join(", ")}` : username))
+
+  test("are your followers, then who your friends follow, then public profiles, and take a profile", async () => {
+    const t = await town()
+    expect(await t.query(api.follows.suggested, { device: STRANGER })).toBeNull()
+    // Knowing nobody: public profiles, the most followed first, and not ANN's.
+    await follow(t, CAT, "dee.k")
+    expect(await suggested(t, BEN)).toEqual(["dee.k", "cat"])
+    await follow(t, DEE, "ben")
+    await follow(t, BEN, "cat")
+    // DEE follows BEN, and CAT, whom he follows, follows DEE.
+    expect(await suggested(t, BEN)).toEqual(["dee.k through cat"])
+    expect((await t.query(api.follows.suggested, { device: BEN }))![0]).toMatchObject({ followsYou: true, relation: "none", name: "Dee Marlow" })
+  })
+
+  test("a private profile only comes up through its followers, or to who it follows", async () => {
+    const t = await town()
+    await follow(t, CAT, "ann")
+    await follow(t, BEN, "cat")
+    // Asking to follow her isn't following her: BEN hears nothing of it.
+    expect(await suggested(t, BEN)).toEqual(["dee.k"])
+    await answer(t, ANN, "cat")
+    expect(await suggested(t, BEN)).toEqual(["ann through cat", "dee.k"])
+    // DEE follows nobody ANN knows.
+    expect(await suggested(t, DEE)).toEqual(["cat", "ben"])
+    await follow(t, ANN, "dee.k")
+    expect((await suggested(t, DEE))![0]).toBe("ann")
+  })
+
+  test("nobody you follow, have asked, have blocked or been blocked by, nor through someone who has", async () => {
+    const t = await town()
+    await follow(t, CAT, "ann")
+    await answer(t, ANN, "cat")
+    await follow(t, BEN, "cat")
+    await block(t, ANN, "ben")
+    expect(await suggested(t, BEN)).toEqual(["dee.k"])
+    await t.mutation(api.follows.unblock, { device: ANN, username: "ben" })
+    expect(await suggested(t, BEN)).toEqual(["ann through cat", "dee.k"])
+    await follow(t, BEN, "ann")
+    expect(await suggested(t, BEN)).toEqual(["dee.k"])
+    await block(t, BEN, "dee.k")
+    expect(await suggested(t, BEN)).toEqual([])
+    // CAT blocks him: her list is no longer his to see.
+    await unfollow(t, BEN, "ann")
+    await block(t, CAT, "ben")
+    expect(await suggested(t, BEN)).toEqual([])
+  })
+
+  test("shows no more than MOST_SUGGESTED, and nothing of anyone but their card", async () => {
+    const t = await town()
+    for (let i = 0; i < MOST_SUGGESTED + 3; i++) await person(t, `${10 + i}`.padEnd(25, "Z"), `someone${i}`)
+    const found = (await t.query(api.follows.suggested, { device: BEN }))!
+    expect(found).toHaveLength(MOST_SUGGESTED)
+    expect(Object.keys(found[0]).sort()).toEqual(["followsYou", "isPrivate", "name", "pictureUrl", "relation", "through", "username"])
   })
 })
 

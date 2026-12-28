@@ -1,12 +1,12 @@
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
-import type { Doc } from "./_generated/dataModel"
+import type { Doc, Id } from "./_generated/dataModel"
 import { ConvexError, v } from "convex/values"
 import { ownerOf } from "./device"
 import { cardOf, followOf, hasBlocked, MOST_FOLLOWERS, mustSee, NO_PROFILE, profileOf, seenBy, setFollow } from "./profiles"
 import { vCard } from "./profileRules"
 
-// Following people's profiles (convex/profiles.ts), finding them (PEOPLE, on
-// the feed), and blocking them.
+// Following people's profiles (convex/profiles.ts), finding them and having
+// them suggested (PEOPLE, on the feed), and blocking them.
 //
 // Following a public profile is at once; a private one is asked, and its
 // owner says yes or no. It takes a profile of your own, so whoever's followed
@@ -263,6 +263,71 @@ export const search = query({
       if (them._id === me._id || people.length === MOST_FOUND) continue
       const person = await known(ctx, me, them)
       if (person) people.push(person)
+    }
+    return people
+  },
+})
+
+// The most people suggested, and how many are looked through to find them:
+// those you follow, who each of them follows, and the newest profiles.
+export const MOST_SUGGESTED = 10
+const LOOKED_THROUGH = 40
+const NEWEST = 100
+
+/**
+ * SUGGESTED: people to follow that you don't yet. First your followers, then
+ * whoever the people you follow do, most of them first, then public profiles.
+ *
+ * A private profile only comes up in the first two, where you could have come
+ * across it already: in your own followers, or in a list of someone's that
+ * you're let see. `through` is who you follow that follows them, from those
+ * same lists. Nobody who's blocked you, or you them. null without a profile.
+ */
+export const suggested = query({
+  args: { device: v.string() },
+  returns: v.union(v.null(), v.array(v.object({ ...vPerson.fields, through: v.array(v.string()) }))),
+  handler: async (ctx, args) => {
+    const me = await profileOf(ctx, ownerOf(args.device))
+    if (!me) return null
+    const followedBy = async (id: Id<"profiles">, status: "asked" | "following", most: number) =>
+      (
+        await ctx.db
+          .query("follows")
+          .withIndex("by_follower", (q) => q.eq("follower", id).eq("status", status))
+          .order("desc")
+          .take(most)
+      ).map((row) => row.followed)
+    const following = await followedBy(me._id, "following", MOST_FOLLOWING)
+    const not = new Set([me._id, ...following, ...(await followedBy(me._id, "asked", MOST_FOLLOWING))])
+
+    const through = new Map<Id<"profiles">, Id<"profiles">[]>()
+    for (const friend of following.slice(0, LOOKED_THROUGH)) {
+      for (const id of await followedBy(friend, "following", LOOKED_THROUGH)) {
+        if (!not.has(id)) through.set(id, [...(through.get(id) ?? []), friend])
+      }
+    }
+    const followers = await ctx.db
+      .query("follows")
+      .withIndex("by_followed", (q) => q.eq("followed", me._id).eq("status", "following"))
+      .order("desc")
+      .take(LOOKED_THROUGH)
+
+    const people: (NonNullable<Awaited<ReturnType<typeof known>>> & { through: string[] })[] = []
+    const add = async (them: Doc<"profiles"> | null) => {
+      if (!them || not.has(them._id) || people.length === MOST_SUGGESTED) return
+      not.add(them._id)
+      const person = await known(ctx, me, them)
+      if (!person) return
+      const friends = await Promise.all((through.get(them._id) ?? []).map((id) => ctx.db.get("profiles", id)))
+      people.push({ ...person, through: friends.flatMap((friend) => friend?.username ?? []) })
+    }
+    for (const row of followers) await add(await ctx.db.get("profiles", row.follower))
+    for (const [id] of [...through].sort(([, a], [, b]) => b.length - a.length).slice(0, LOOKED_THROUGH)) {
+      await add(await ctx.db.get("profiles", id))
+    }
+    if (people.length < MOST_SUGGESTED) {
+      const newest = await ctx.db.query("profiles").order("desc").take(NEWEST)
+      for (const them of newest.filter(({ isPrivate }) => !isPrivate).sort((a, b) => b.followers - a.followers)) await add(them)
     }
     return people
   },

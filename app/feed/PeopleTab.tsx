@@ -1,8 +1,10 @@
 "use client"
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
+import { useConvex } from "convex/react"
+import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
-import { useDeviceQuery, useDeviceResult } from "@/contexts/device"
+import { useDevice, useDeviceQuery, useDeviceResult } from "@/contexts/device"
 import { ChevronRightIcon, CloseIcon, SearchIcon } from "@/components/icons"
 import { NeedProfile } from "../profile/NeedProfile"
 import { FollowButton, LoadingPeople, PersonRow, RequestsSheet } from "../profile/People"
@@ -10,9 +12,9 @@ import { note, Problem } from "../profile/parts"
 import { left, useLastShown } from "./left"
 import { column, DidntLoad, useSlow } from "./parts"
 
-// PEOPLE: finding someone by their username or name, and your own followers
-// and who you follow, each with where you stand (convex/follows.ts). Nobody's
-// suggested: it only finds who's looked for.
+// PEOPLE: finding someone by their username or name, your own followers and
+// who you follow, each with where you stand, and under them a few people you
+// might follow (convex/follows.ts).
 
 // The fewest letters worth searching for, as the server has it
 // (SHORTEST_SEARCH in convex/follows.ts).
@@ -33,13 +35,16 @@ export function PeopleTab({ scroller, enter }: { scroller: RefObject<HTMLDivElem
   }, [typed])
   const searching = typed.trim().replace(/^@/, "").length >= FEWEST
 
-  // Back to where it was left, once the list it was in is there.
+  // Back to where it was left, once the list it was in is there, and what's
+  // under that.
+  const [here, setHere] = useState(false)
+  const ready = useCallback(() => setHere(true), [])
   const restored = useRef(false)
-  const ready = useCallback(() => {
-    if (restored.current) return
+  useLayoutEffect(() => {
+    if (!here || restored.current) return
     restored.current = true
     scroller.current?.scrollTo({ top: left.people.top })
-  }, [scroller])
+  }, [here, scroller])
 
   return (
     <div
@@ -118,6 +123,7 @@ export function PeopleTab({ scroller, enter }: { scroller: RefObject<HTMLDivElem
                   ))}
                 </div>
                 <Circle key={list} list={list} onReady={ready} />
+                {here && <Suggested />}
               </>
             )}
           </>
@@ -185,6 +191,10 @@ function CircleNow({ list, onReady, onRetry }: { list: "following" | "followers"
   const { data: fresh, error } = useDeviceResult(api.follows.circle, { list })
   const data = useLastShown(list, fresh)
   const slow = useSlow(data === undefined && !error)
+  const none = !!data && data.length === 0
+  useLayoutEffect(() => {
+    if (none) onReady()
+  }, [none, onReady])
   if (error || slow) return <DidntLoad what="The list" slow={slow} onRetry={onRetry} />
   if (data === undefined) return <LoadingPeople />
   if (!data || data.length === 0) {
@@ -195,4 +205,78 @@ function CircleNow({ list, onReady, onRetry }: { list: "following" | "followers"
     )
   }
   return <Rows people={data} onReady={onReady} />
+}
+
+type Suggestions = FunctionReturnType<typeof api.follows.suggested>
+
+/**
+ * SUGGESTED, under your people. Asked for once each time the tab's opened
+ * rather than kept up with: it takes some looking, and whoever's just been
+ * followed stays where they were, saying so, instead of going from under your
+ * thumb. If it doesn't come there's just none.
+ */
+function Suggested() {
+  const convex = useConvex()
+  const device = useDevice()
+  const [fresh, setFresh] = useState<Suggestions | undefined>(undefined)
+  useEffect(() => {
+    if (!device) return
+    let gone = false
+    convex.query(api.follows.suggested, { device }).then(
+      (people) => {
+        if (!gone) setFresh(people)
+      },
+      (error) => {
+        console.warn("Couldn't get anyone to suggest:", error)
+        if (!gone) setFresh(null)
+      }
+    )
+    return () => {
+      gone = true
+    }
+  }, [convex, device])
+  const people = useLastShown("suggested", fresh)
+  const following = useDeviceQuery(api.follows.circle, { list: "following" })
+  const [problem, setProblem] = useState<string | null>(null)
+  if (people === null) return null
+  return (
+    <section aria-labelledby="suggested" className="mt-5 border-t border-black/10 pt-3 dark:border-white/10">
+      <h2 id="suggested" className="flex h-11 items-center text-[11px] tracking-[0.16em]">
+        SUGGESTED
+      </h2>
+      {people === undefined ? (
+        <LoadingPeople />
+      ) : people.length === 0 ? (
+        <p className={note}>No one to suggest yet. People your friends follow show up here.</p>
+      ) : (
+        <>
+          <Problem>{problem}</Problem>
+          <ul>
+            {people.map(({ through, ...person }, i) => (
+              <PersonRow
+                key={person.username}
+                className="rise-in"
+                style={{ animationDelay: `${i * 45}ms` }}
+                person={person}
+                about={person.followsYou ? "FOLLOWS YOU" : undefined}
+                under={
+                  through.length > 0 && (
+                    <>
+                      FOLLOWED BY <span className="text-[12px] tracking-normal">{through[0]}</span>
+                      {through.length > 1 && ` + ${through.length - 1}`}
+                    </>
+                  )
+                }
+              >
+                <FollowButton
+                  person={{ ...person, relation: following?.find(({ username }) => username === person.username)?.relation ?? "none" }}
+                  onProblem={setProblem}
+                />
+              </PersonRow>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  )
 }

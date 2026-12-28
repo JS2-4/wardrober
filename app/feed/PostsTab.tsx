@@ -199,7 +199,7 @@ function PostCard({ post, canReact, onNeedProfile, onAbout }: { post: FeedPost; 
       <div className="flex items-center gap-2 pb-2">
         <Link href={profileHref(by.username)} className="flex min-h-11 min-w-0 items-center gap-2.5">
           <Avatar username={by.username} url={by.pictureUrl} className="h-8 w-8 text-[13px]" />
-          <span className="truncate text-[13.5px]">{by.username}</span>
+          <span className="truncate text-[15.5px]">{by.username}</span>
         </Link>
         <time
           dateTime={new Date(post.createdAt).toISOString()}

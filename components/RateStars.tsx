@@ -43,7 +43,7 @@ export function RateStars({
       <p id="rate-label" className={label}>
         {stars ? "YOUR RATING" : `RATE THIS ${noun}`}
       </p>
-      <div role="radiogroup" aria-labelledby="rate-label" className="-ml-2.5 flex" onPointerLeave={() => setHovered(null)}>
+      <div role="radiogroup" aria-labelledby="rate-label" className="-ml-[5px] flex" onPointerLeave={() => setHovered(null)}>
         {[1, 2, 3, 4, 5].map((count) => (
           <button
             key={count}
@@ -53,7 +53,7 @@ export function RateStars({
             aria-label={count === 1 ? "1 star" : `${count} stars`}
             onClick={() => give(count)}
             onPointerEnter={(event) => event.pointerType === "mouse" && setHovered(count)}
-            className="flex h-12 w-12 items-center justify-center transition-transform active:scale-90"
+            className="flex h-12 w-[42px] items-center justify-center transition-transform active:scale-90"
           >
             <StarIcon
               filled={count <= lit}

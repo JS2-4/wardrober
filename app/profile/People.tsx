@@ -10,16 +10,20 @@ import { Avatar, doneButton, filledButton, note, Problem, softButton, useAttempt
 
 // The people a profile knows (convex/follows.ts): its followers, who it
 // follows, and who's asked to follow it, each in a sheet, and what PEOPLE on
-// the feed (app/feed) shares with them. Nobody's suggested to anybody.
+// the feed (app/feed) shares with them.
 
 type Person = { username: string; name: string | null; pictureUrl: string | null }
 
 export const profileHref = (username: string) => `/u/${encodeURIComponent(username)}`
 
-/** Someone in a list, to their profile; `children` are what can be done about them, `about` a word on them. */
+/**
+ * Someone in a list, to their profile; `children` are what can be done about
+ * them, `about` a word on them, and `under` a line of its own.
+ */
 export function PersonRow({
   person,
   about,
+  under,
   onGo,
   className = "",
   style,
@@ -27,6 +31,7 @@ export function PersonRow({
 }: {
   person: Person
   about?: string
+  under?: React.ReactNode
   onGo?: () => void
   className?: string
   style?: React.CSSProperties
@@ -37,7 +42,7 @@ export function PersonRow({
       <Link href={profileHref(person.username)} onClick={onGo} className="flex min-w-0 flex-1 items-center gap-3">
         <Avatar username={person.username} url={person.pictureUrl} className="h-11 w-11 text-base" />
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-[14px]">{person.username}</span>
+          <span className="truncate text-[16px] leading-snug">{person.username}</span>
           {(person.name || about) && (
             <span className="truncate text-[12px] text-black/55 dark:text-white/55">
               {person.name}
@@ -45,6 +50,7 @@ export function PersonRow({
               {about && <span className="text-[10.5px] tracking-[0.1em]">{about}</span>}
             </span>
           )}
+          {under && <span className="truncate text-[10.5px] tracking-[0.1em] text-black/55 dark:text-white/55">{under}</span>}
         </span>
       </Link>
       {children && <span className="flex shrink-0 gap-2">{children}</span>}

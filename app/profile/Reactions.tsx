@@ -78,7 +78,7 @@ export function Reactions({
 
   return (
     <div className="flex flex-col">
-      <div className="-mr-2 -ml-2.5 flex min-h-11 items-center justify-between gap-1">
+      <div className="-mr-[5px] -ml-2.5 flex min-h-11 items-center justify-between gap-1">
         {likes ? (
           <button
             type="button"
@@ -103,7 +103,7 @@ export function Reactions({
                 aria-label={n === 1 ? "1 star" : `${n} stars`}
                 title={given === n ? "TAP AGAIN TO TAKE IT BACK" : undefined}
                 onClick={() => tapStar(n)}
-                className="flex h-11 w-10 items-center justify-center transition-transform active:scale-90"
+                className="flex h-11 w-[34px] items-center justify-center transition-transform active:scale-90"
               >
                 <StarIcon
                   filled={n <= (given ?? 0)}

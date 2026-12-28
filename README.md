@@ -40,12 +40,15 @@ Built with Next.js, Convex and the Anthropic API.
   both or neither, chosen as it's posted: everyone sees the likes, and only
   you the stars. It starts private: people ask to follow it, and only those
   you accept see the posts. SHOW MY CALENDAR lets followers see the outfits
-  worn each day too, never the calendar's selfies. Nobody's suggested to
-  anybody, and anyone can be blocked. Making one takes signing in, while
-  that's on. SETTINGS is the gear at its top.
+  worn each day too, never the calendar's selfies. Anyone can be blocked.
+  Making one takes signing in, while that's on. SETTINGS is the gear at its
+  top.
 - **Feed.** FEED is what the people you follow have posted, newest first and
   in no other order. PEOPLE, beside it, finds someone by their username or
-  name, and lists who you follow and who follows you.
+  name, and lists who you follow and who follows you. Under those are a few
+  SUGGESTED: your followers, who your friends follow, and public profiles. A
+  private profile's only suggested to someone who could see it in a list
+  already.
 - **Notifications.** The bell at the top of each section has a dot when
   there's something new: a request to follow you (answered there), a yes to
   yours, a new follower, a like, a rating. A rating's never says whose it is.
