@@ -101,7 +101,7 @@ export function Reactions({
                 type="button"
                 aria-pressed={given === n}
                 aria-label={n === 1 ? "1 star" : `${n} stars`}
-                title={given === n ? "TAP AGAIN TO TAKE IT BACK" : undefined}
+                title={given === n ? "Tap again to take it back" : undefined}
                 onClick={() => tapStar(n)}
                 className="flex h-11 w-[34px] items-center justify-center transition-transform active:scale-90"
               >

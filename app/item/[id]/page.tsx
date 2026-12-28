@@ -422,7 +422,7 @@ function ItemDetailPageContent() {
 
   const analyzeErrorAt = (at: AnalyzeSpot) =>
     analyzeError?.at === at && (
-      <p role="alert" className="mt-3 max-w-[420px] text-[12px] leading-relaxed text-red-500">
+      <p role="alert" className="sentence mt-3 max-w-[420px] text-red-500">
         {analyzeError.message}
       </p>
     )
@@ -564,7 +564,7 @@ function ItemDetailPageContent() {
   if (item === null) {
     return (
       <main className="min-h-screen bg-white text-black dark:bg-neutral-950 dark:text-white">
-        <p className="p-8 text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">Item not found.</p>
+        <p className="sentence p-8 text-black/55 dark:text-white/50">Item not found.</p>
       </main>
     )
   }
@@ -982,7 +982,7 @@ function ItemDetailPageContent() {
                               {allItems !== undefined && (
                                 <>
                                   <div className="hidden lg:mt-[22px] lg:flex lg:items-baseline lg:justify-between">
-                                    <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">From your wardrobe</p>
+                                    <p className="sentence text-black/55 dark:text-white/50">From your wardrobe</p>
                                     <button
                                       type="button"
                                       onClick={() => showDetails("styling")}
@@ -1175,7 +1175,7 @@ function ItemDetailPageContent() {
                             <>
                               <hr className="mt-8 border-black/10 lg:mt-[30px] dark:border-white/10" />
                               <h3 className={`mt-7 lg:mt-[28px] ${detailsHeading}`}>ABOUT</h3>
-                              <p className="mt-3 text-[12px] leading-[1.75] tracking-[0.06em] text-black/75 lg:mt-[12px] lg:text-[13px] dark:text-white/80">
+                              <p className="sentence mt-3 text-[14px] text-black/75 lg:mt-[12px] lg:text-[15px] dark:text-white/80">
                                 {item.description}
                               </p>
                             </>
@@ -1519,7 +1519,7 @@ function ItemDetailPageContent() {
                       />
                     </label>
                   ))}
-                  <p className="text-black/35 dark:text-white/35">COMMA-SEPARATED · LEAVE ALL THREE EMPTY TO CLEAR</p>
+                  <p className="sentence text-black/55 dark:text-white/55">Separate them with commas. Leave all three empty to clear them.</p>
                 </div>
               )}
             </div>
@@ -1747,7 +1747,7 @@ function ItemDetailPageContent() {
               <h2 id="delete-item-title" className="text-xs tracking-widest">
                 DELETE ITEM
               </h2>
-              <p className="text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">
+              <p className="sentence text-black/60 dark:text-white/60">
                 This will permanently delete {item.name ?? item.code}. This can&apos;t be undone.
               </p>
             </div>

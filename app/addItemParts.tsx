@@ -59,7 +59,7 @@ export function PhotoTile({
       </button>
       <span className="flex flex-col gap-0.5 text-center">
         <span className="text-[11px] tracking-[0.18em]">{label}</span>
-        <span className="as-typed text-[12px] text-black/50 dark:text-white/50">{sub}</span>
+        <span className="sentence text-[12px] text-black/50 dark:text-white/50">{sub}</span>
       </span>
       {onRemove && (
         <button

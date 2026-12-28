@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, Vi
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ConvexError } from "convex/values"
+import { problemText } from "@/components/problemText"
 import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { api } from "@/convex/_generated/api"
@@ -407,9 +408,7 @@ function HomePageContent() {
     } catch (error) {
       if (!(error instanceof ConvexError)) console.error(error)
       setSampleError(
-        error instanceof ConvexError && typeof error.data === "string"
-          ? error.data.toUpperCase()
-          : "COULDN'T LOAD THE SAMPLE. TRY AGAIN"
+        problemText(error, "Couldn't load the sample. Try again.")
       )
     } finally {
       setLoadingSample(false)
@@ -1304,10 +1303,10 @@ function HomePageContent() {
         {closetEmpty && !examplesPending && (
           <div className={`animate-fade-in-up mx-auto flex max-w-md flex-col items-center gap-5 px-6 pt-20 text-center sm:pt-28 ${clearsPhoneNav}`}>
             <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">YOUR CLOSET IS EMPTY</p>
-            <p className="text-[11px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
+            <p className="sentence text-black/55 dark:text-white/55">
               {sample
-                ? `ADD A PIECE BY PHOTOGRAPHING IT, OR LOOK AROUND WITH A SAMPLE CLOSET FIRST: ${countOf(sample.pieces, "PIECE")} AND ${countOf(sample.outfits, "OUTFIT")}, YOURS TO SORT, BUILD WITH AND DELETE.`
-                : "ADD A PIECE BY PHOTOGRAPHING IT."}
+                ? `Add a piece by photographing it, or look around with a sample closet first: ${countOf(sample.pieces, "piece")} and ${countOf(sample.outfits, "outfit")}, yours to sort, build with and delete.`
+                : "Add a piece by photographing it."}
             </p>
             <div className="flex flex-wrap justify-center gap-3">
               {sample && (
@@ -1329,7 +1328,7 @@ function HomePageContent() {
               </button>
             </div>
             {sampleError && (
-              <p role="alert" className="text-[10px] tracking-widest text-red-500">
+              <p role="alert" className="sentence text-red-500">
                 {sampleError}
               </p>
             )}
@@ -1662,7 +1661,7 @@ function HomePageContent() {
             >
               <CameraIcon className="mb-2 h-7 w-7 text-black/75 dark:text-white/75" />
               <span className="text-[13px] font-medium tracking-[0.2em]">ADD A PHOTO</span>
-              <span className="as-typed text-[13px] text-black/55 dark:text-white/55">Take a photo or choose from your library</span>
+              <span className="sentence text-black/55 dark:text-white/55">Take a photo or choose from your library</span>
             </button>
           )}
 
@@ -1680,7 +1679,7 @@ function HomePageContent() {
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] tracking-[0.16em]">ADDITIONAL DETAILS</span>
                 {/* What's been filled in so far, so it shows even folded. */}
-                <span className="as-typed mt-1 line-clamp-2 text-[13px] break-words text-black/50 dark:text-white/50">
+                <span className="sentence mt-1 line-clamp-2 break-words text-black/50 dark:text-white/50">
                   {[newItemName, materialHint, silhouetteHint, itemValue]
                     .map((value) => value.trim())
                     .filter(Boolean)
@@ -1805,11 +1804,10 @@ function HomePageContent() {
               </h3>
               <p
                 id="category-check-detail"
-                className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
+                className="sentence text-black/60 dark:text-white/60"
               >
-                THE PHOTO LOOKS LIKE {categoryDisplayName(categorySwitch.to.category)} · {categorySwitch.to.subcategory},
-                SO IT&apos;S GOING THERE INSTEAD OF {categoryDisplayName(categorySwitch.from.category)} ·{" "}
-                {categorySwitch.from.subcategory}.
+                The photo looks like {categoryDisplayName(categorySwitch.to.category)} / {categorySwitch.to.subcategory}, so it&apos;s
+                going there instead of {categoryDisplayName(categorySwitch.from.category)} / {categorySwitch.from.subcategory}.
               </p>
             </div>
             <div className="flex gap-3">
@@ -1860,13 +1858,13 @@ function HomePageContent() {
                   </h3>
                   <p
                     id="fragrance-question-detail"
-                    className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
+                    className="sentence text-black/60 dark:text-white/60"
                   >
                     {fragranceQuestion.guess.versions.length === 0
-                      ? "READ FROM THE BOTTLE. YES NAMES IT THAT AND LOOKS UP ITS NOTES AND PERFORMANCE."
+                      ? "Read from the bottle. YES names it that and looks up its notes and performance."
                       : fragranceQuestion.guess.likely
-                        ? "THE LABEL SEEMS TO SAY WHICH ONE. CHECK IT: THESE SHARE A BOTTLE BUT SMELL AND LAST DIFFERENTLY."
-                        : "WHICH ONE? THESE SHARE A BOTTLE BUT SMELL AND LAST DIFFERENTLY."}
+                        ? "The label seems to say which one. Check it: these share a bottle but smell and last differently."
+                        : "Which one? These share a bottle but smell and last differently."}
                   </p>
                 </div>
                 {/* The versions that share the bottle, by what follows the
@@ -1937,10 +1935,10 @@ function HomePageContent() {
                   </h3>
                   <p
                     id="fragrance-question-detail"
-                    className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
+                    className="sentence text-black/60 dark:text-white/60"
                   >
-                    {fragranceQuestion.guess ? "" : "IT COULDN'T BE TOLD FROM THE BOTTLE. "}TYPE ITS BRAND AND NAME,
-                    AND ITS NOTES AND PERFORMANCE ARE LOOKED UP FOR THAT.
+                    {fragranceQuestion.guess ? "" : "It couldn't be told from the bottle. "}Type its brand and name, and its notes and performance
+                    are looked up for that.
                   </p>
                 </div>
                 <input
@@ -1985,7 +1983,7 @@ function HomePageContent() {
             className="flex w-[360px] max-w-full flex-col gap-4 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
           >
             <h2 className="text-xs tracking-widest">DELETE ITEM</h2>
-            <p className="text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">
+            <p className="sentence text-black/60 dark:text-white/60">
               This will permanently delete {itemPendingDelete.name ?? itemPendingDelete.code}. This
               can&apos;t be undone.
             </p>

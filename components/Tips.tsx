@@ -20,34 +20,34 @@ export const useTipsSeen = storedSetting<string>("tipsSeen", "", (stored) => sto
 
 const TIPS: Record<TipsPage, string[]> = {
   closet: [
-    "EVERY PIECE IS A PHOTO. ADD ITEM (+) ADDS ONE, AND AI WORKS OUT ITS COLORS, MATERIAL AND FIT.",
-    "THE FUNNEL FILTERS BY TYPE, AND SORT BY ORDERS THE CLOSET. TAP A PIECE TO SEE EVERYTHING ABOUT IT.",
+    "Every piece is a photo. ADD ITEM (+) adds one, and AI works out its colors, material and fit.",
+    "The funnel filters by type, and SORT BY orders the closet. Tap a piece to see everything about it.",
   ],
   outfits: [
-    "YOUR SAVED OUTFITS, EACH WITH ITS PIECES LAID OUT AND RATED FOR COHESION, SILHOUETTE AND STYLE.",
-    "NEW OUTFIT (+) OPENS THE BUILDER. COLLECTIONS SORTS THEM BY STYLE, AND + OTHER MAKES ONE OF YOUR OWN.",
+    "Your saved outfits, each with its pieces laid out and rated for cohesion, silhouette and style.",
+    "NEW OUTFIT (+) opens the builder. COLLECTIONS sorts them by style, and + OTHER makes one of your own.",
   ],
   builder: [
-    "PICK A PIECE FOR EACH PART BY MOVING ALONG ITS ROW, OR TAP THE MODEL TO JUMP TO A PART.",
-    "A SHIRT, PANTS AND FOOTWEAR ARE NEEDED; THE REST IS UP TO YOU.",
-    "SHUFFLE FILLS THE REST AT RANDOM. GUIDED SHUFFLE HAS AI PICK FOR WHERE YOU'RE GOING.",
-    "SAVE OUTFIT (✓) LAYS ITS PIECES OUT AND RATES IT.",
+    "Pick a piece for each part by moving along its row, or tap the model to jump to a part.",
+    "A shirt, pants and footwear are needed; the rest is up to you.",
+    "SHUFFLE fills the rest at random. GUIDED SHUFFLE has AI pick for where you're going.",
+    "SAVE OUTFIT (✓) lays its pieces out and rates it.",
   ],
   outfit: [
-    "THE RATING AND NOTES ARE MADE BY AI WHEN AN OUTFIT IS SAVED, AND AGAIN WHEN ITS PIECES CHANGE.",
-    "WORE IT TODAY KEEPS COUNT OF WHAT YOU WEAR, FOR RECENTLY WORN.",
+    "The rating and notes are made by AI when an outfit is saved, and again when its pieces change.",
+    "WORE IT TODAY keeps count of what you wear, for RECENTLY WORN.",
   ],
   piece: [
-    "WHAT AI READ FROM THE PHOTO: ITS COLORS, MATERIAL, AND THE COLORS AND PIECES TO PAIR IT WITH.",
-    "THE PENCIL FIXES ANYTHING IT GOT WRONG. BUILD OUTFIT WITH THIS PIECE STARTS AN OUTFIT AROUND IT.",
+    "What AI read from the photo: its colors, material, and the colors and pieces to pair it with.",
+    "The pencil fixes anything it got wrong. BUILD OUTFIT starts an outfit around it.",
   ],
   sizing: [
-    "FILL IN YOUR STATS ONCE. TAPE MEASUREMENTS ARE OPTIONAL, AND MORE ACCURATE THAN AN ESTIMATE.",
-    "ADD CHART (+) READS A PHOTO OR SCREENSHOT OF A BRAND'S SIZE CHART AND PICKS YOUR SIZE.",
+    "Fill in your stats once. Tape measurements are optional, and more accurate than an estimate.",
+    "ADD CHART (+) reads a photo or screenshot of a brand's size chart and picks your size.",
   ],
   analytics: [
-    "THE RATING IS WORKED OUT FROM YOUR PIECES. RATE MY WARDROBE HAS AI JUDGE THEIR QUALITY, STYLE AND MATERIALS.",
-    "WORE IT TODAY ON AN OUTFIT COUNTS ITS PIECES' WEARS. PURCHASE COST ADDS UP EACH PIECE'S PRICE: ADD PRICES FILLS THEM IN.",
+    "The rating is worked out from your pieces. RATE MY WARDROBE has AI judge their quality, style and materials.",
+    "WORE IT TODAY on an outfit counts its pieces' wears. PURCHASE COST adds up each piece's price: ADD PRICES fills them in.",
   ],
 }
 
@@ -55,7 +55,7 @@ const TIPS: Record<TipsPage, string[]> = {
 const ABOVE_PHONE_NAV: TipsPage[] = ["closet", "outfits", "analytics", "sizing"]
 
 const EXAMPLES_TIP =
-  "PIECES MARKED EXAMPLE ARE HERE TO TRY THINGS WITH. EACH KIND GOES WHEN YOU ADD YOUR OWN: YOUR FIRST SHIRT REPLACES THE EXAMPLE SHIRTS."
+  "Pieces marked EXAMPLE are here to try things with. Each kind goes when you add your own: your first shirt replaces the example shirts."
 
 const link =
   "text-[10px] tracking-widest text-black/50 transition-colors duration-150 hover:text-black dark:text-white/50 dark:hover:text-white"
@@ -103,9 +103,9 @@ export function Tips({ page }: { page: TipsPage }) {
         {tips.map((tip) => (
           <li
             key={tip}
-            className="flex gap-2.5 text-[10px] leading-relaxed tracking-widest text-black/60 dark:text-white/60"
+            className="sentence flex gap-2.5 text-black/65 dark:text-white/65"
           >
-            <span aria-hidden className="mt-[5px] h-1 w-1 shrink-0 rounded-full bg-current" />
+            <span aria-hidden className="mt-2 h-1 w-1 shrink-0 rounded-full bg-current" />
             <span>{tip}</span>
           </li>
         ))}
@@ -115,8 +115,8 @@ export function Tips({ page }: { page: TipsPage }) {
         <div className="flex flex-col gap-2 border-t border-black/10 pt-3 dark:border-white/10">
           {confirming ? (
             <>
-              <p className="text-[10px] leading-relaxed tracking-widest text-black/60 dark:text-white/60">
-                REMOVE ALL {examples} EXAMPLE PIECE{examples === 1 ? "" : "S"}, AND THE OUTFITS MADE WITH THEM?
+              <p className="sentence text-black/65 dark:text-white/65">
+                Remove all {examples} example piece{examples === 1 ? "" : "s"}, and the outfits made with them?
               </p>
               <div className="flex gap-4">
                 <button

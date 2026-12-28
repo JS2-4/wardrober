@@ -48,7 +48,7 @@ function EmptyTab({ title, hint }: { title: string; hint: string }) {
   return (
     <div className="animate-fade-in flex flex-col items-center justify-center gap-3 py-24 text-center">
       <p className="text-xs tracking-[0.2em]">{title}</p>
-      <p className="max-w-[300px] text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">{hint}</p>
+      <p className="sentence max-w-[300px] text-balance text-black/60 dark:text-white/60">{hint}</p>
     </div>
   )
 }
@@ -267,7 +267,7 @@ function EmptyOutfits({ closetEmpty }: { closetEmpty: boolean }) {
       <h2 className="mt-9 text-[16px] font-light tracking-[0.15em] sm:text-[23px] sm:tracking-[0.2em]">
         {closetEmpty ? "YOUR WARDROBE IS EMPTY" : "NO OUTFITS YET"}
       </h2>
-      <p className="mt-4 max-w-[380px] text-[12px] leading-relaxed tracking-[0.06em] text-black/55 sm:text-[13px] dark:text-white/55">
+      <p className="sentence mt-4 max-w-[380px] text-[14px] text-balance text-black/60 dark:text-white/60">
         {closetEmpty
           ? "Add pieces to organize your clothing, build outfits, and get styling insights."
           : "Build outfits from the pieces in your closet and get styling insights on them."}
@@ -714,7 +714,7 @@ export default function OutfitsPage() {
             {/* Says explicitly that the pieces survive. Deleting something
                 assembled out of other things reasonably raises the question,
                 and the answer is reassuring, so it belongs here. */}
-            <p className="text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">
+            <p className="sentence text-black/60 dark:text-white/60">
               This will permanently delete {outfitPendingDelete.name ?? "this outfit"}. The pieces in
               it stay in your closet. This can&apos;t be undone.
             </p>

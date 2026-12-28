@@ -412,22 +412,22 @@ describe("files that aren't good backups", () => {
       }
     }
     // Not a zip at all.
-    expect(await reason(new Blob(["hello"]))).toBe("THAT FILE ISN'T A WARDROBER BACKUP")
+    expect(await reason(new Blob(["hello"]))).toBe("That file isn't a Wardrober backup.")
     // Cut short in transit.
-    expect(await reason(new Blob([bytes.slice(0, bytes.length - 5000)]))).toMatch(/WARDROBER BACKUP|DAMAGED/)
+    expect(await reason(new Blob([bytes.slice(0, bytes.length - 5000)]))).toMatch(/Wardrober backup|damaged/)
     // One byte of one photo changed.
     const flipped = bytes.slice()
     flipped[2000] ^= 0xff
-    expect(await reason(new Blob([flipped]))).toBe("THIS BACKUP LOOKS DAMAGED")
+    expect(await reason(new Blob([flipped]))).toBe("This backup looks damaged.")
     // Some other app's zip, and a zip from a future version of this one.
     const zipOf = (json: unknown) => makeZip([{ name: "backup.json", data: new Blob([JSON.stringify(json)]) }])
-    expect(await reason(await zipOf({ app: "finance-app", version: 1 }))).toBe("THAT FILE ISN'T A WARDROBER BACKUP")
-    expect(await reason(await zipOf({ app: "wardrober", version: 2 }))).toBe("THIS BACKUP IS FROM A NEWER VERSION OF THE APP")
-    expect(await reason(await zipOf({ app: "wardrober", version: 1, exportedAt: "2026-01-01T00:00:00Z", tables: { items: [{ code: "x" }] }, photos: {} }))).toBe("THIS BACKUP LOOKS DAMAGED")
+    expect(await reason(await zipOf({ app: "finance-app", version: 1 }))).toBe("That file isn't a Wardrober backup.")
+    expect(await reason(await zipOf({ app: "wardrober", version: 2 }))).toBe("This backup is from a newer version of the app.")
+    expect(await reason(await zipOf({ app: "wardrober", version: 1, exportedAt: "2026-01-01T00:00:00Z", tables: { items: [{ code: "x" }] }, photos: {} }))).toBe("This backup looks damaged.")
     // A photo path trying to point outside the backup.
     expect(
       await reason(await zipOf({ app: "wardrober", version: 1, exportedAt: "2026-01-01T00:00:00Z", tables: {}, photos: { a: { path: "../evil.png", size: 1, sha256: "x" } } }))
-    ).toBe("THIS BACKUP LOOKS DAMAGED")
+    ).toBe("This backup looks damaged.")
   })
 
   test("a backup unzipped and zipped up again still opens", async () => {

@@ -355,7 +355,7 @@ export default function SizingPage() {
       {/* min-h-0 is what lets the two panes scroll independently: without it a
           flex child refuses to shrink below its content, the whole row grows
           past the viewport, and the inner overflow-y-auto never engages. */}
-      <div className={`flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pt-5 sm:px-8 lg:flex-row lg:gap-10 lg:pt-8 lg:overflow-hidden ${clearsPhoneNav}`}>
+      <div className={`flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 pt-5 sm:px-8 lg:flex-row lg:gap-10 lg:pt-8 lg:overflow-hidden ${selectedChart ? "max-sm:pt-2.5" : ""} ${clearsPhoneNav}`}>
         {/* The stats form takes a 320px column it can have on a laptop and
             can't on a phone, where it would push the recommendation — the
             thing you opened the page for — below the fold. So a phone gets a
@@ -413,7 +413,7 @@ export default function SizingPage() {
           {charts === undefined && (
             <SkeletonPage label="Loading your size charts" className="flex flex-col gap-6">
               <div className="flex items-center gap-4">
-                <Skeleton className="h-24 w-24 shrink-0 rounded-lg" />
+                <Skeleton className="h-[74px] w-[88px] shrink-0 rounded-lg sm:h-24 sm:w-24" />
                 <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <Skeleton className="h-4 w-3/4 rounded-md" />
                   <Skeleton className="h-2.5 w-1/2 rounded-full" />
@@ -434,7 +434,7 @@ export default function SizingPage() {
               className="animate-fade-in flex flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-black/15 px-8 py-20 text-center transition-colors duration-200 hover:border-black/30 dark:border-white/15 dark:hover:border-white/30"
             >
               <span className="text-xs tracking-widest">ADD A SIZE CHART</span>
-              <span className="max-w-sm text-[11px] leading-relaxed text-black/40 dark:text-white/40">
+              <span className="sentence max-w-sm text-black/55 dark:text-white/55">
                 Screenshot the size table from a product page and paste it in.
                 It gets read into numbers, then compared against your stats to
                 work out which size to buy.
@@ -544,8 +544,8 @@ export default function SizingPage() {
                   <span className="text-[11px] tracking-widest">
                     PASTE, DROP OR CLICK
                   </span>
-                  <span className="text-[10px] text-black/40 dark:text-white/40">
-                    a screenshot or photo of the size table
+                  <span className="sentence text-black/55 dark:text-white/55">
+                    A screenshot or photo of the size table
                   </span>
                 </>
               )}
@@ -571,7 +571,7 @@ export default function SizingPage() {
                   </option>
                 ))}
               </select>
-              <span className="tracking-normal text-black/40 dark:text-white/40">
+              <span className="sentence text-black/55 dark:text-white/55">
                 Decides how much room the piece is expected to have — a hoodie
                 is cut far wider than a shirt at the same chest.
               </span>
@@ -641,7 +641,7 @@ export default function SizingPage() {
             className="animate-pop-in flex w-full max-w-xs flex-col gap-4 rounded-lg bg-white p-6 shadow-lg dark:bg-neutral-900"
           >
             <h2 className="text-xs tracking-widest">DELETE CHART</h2>
-            <p className="text-[11px] leading-relaxed text-black/60 dark:text-white/60">
+            <p className="sentence text-black/60 dark:text-white/60">
               This removes the chart and its image. It can&apos;t be undone.
             </p>
             <div className="flex gap-2">

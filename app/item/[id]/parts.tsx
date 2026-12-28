@@ -82,7 +82,7 @@ export function PhotoVersionControls({
         </div>
       )}
       {error && (
-        <p role="alert" className="leading-relaxed tracking-normal text-red-500 dark:text-red-400">
+        <p role="alert" className="sentence text-red-500 dark:text-red-400">
           {error}
         </p>
       )}
@@ -182,7 +182,7 @@ export function DetailRow({ label, value }: { label: string; value: ReactNode })
 
 export const detailsHeading = "text-[12px] font-medium tracking-[0.25em] lg:text-[13px]"
 
-export const detailsNote = "text-[11px] tracking-[0.08em] text-black/50 lg:text-[12px] dark:text-white/50"
+export const detailsNote = "sentence text-black/55 dark:text-white/55"
 
 export function ChevronIcon({ direction, className }: { direction: "left" | "right"; className?: string }) {
   return (

@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { ConvexError } from "convex/values"
+import { problemText } from "@/components/problemText"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { StarIcon } from "@/components/icons"
 import { api } from "@/convex/_generated/api"
@@ -56,7 +57,7 @@ export function ShareDialog({
       await work()
     } catch (caught) {
       if (!(caught instanceof ConvexError)) console.error(caught)
-      setError(caught instanceof ConvexError && typeof caught.data === "string" ? caught.data.toUpperCase() : "THAT DIDN'T WORK. TRY AGAIN")
+      setError(problemText(caught))
     } finally {
       setBusy(false)
     }
@@ -70,7 +71,7 @@ export function ShareDialog({
       setTimeout(() => setCopied(false), 2000)
     } catch {
       // No clipboard here: the link is selectable above.
-      setError("SELECT THE LINK ABOVE TO COPY IT")
+      setError("Select the link above to copy it.")
     }
   }
 
@@ -86,9 +87,9 @@ export function ShareDialog({
         <h2 id="share-title" className="text-xs tracking-widest">
           SHARE OUTFIT
         </h2>
-        <p className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
-          ANYONE WITH THE LINK CAN SEE {title.toUpperCase()}: ITS PICTURE AND ITS PIECES, AND GIVE IT STARS. NOT ITS ANALYSIS,
-          AND NOTHING ELSE IN YOUR CLOSET.
+        <p className="sentence text-black/60 dark:text-white/60">
+          Anyone with the link can see {title}: its picture and its pieces, and give it stars. Not its analysis, and nothing else in
+          your closet.
         </p>
         {url ? (
           <>

@@ -5,10 +5,12 @@ import { useMutation } from "convex/react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
+import { problemText } from "@/components/problemText"
 import { useTheme } from "@/contexts/ThemeContext"
 import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { formatRecoveryCode, parseRecoveryCode, switchDevice, useDevice, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
-import { SERVICES, serviceName, useAccount, useChangeKey, useEndSession, useSignOut } from "@/contexts/account"
+import { SERVICE_NAMES } from "@/convex/signInServices"
+import { SERVICES, useAccount, useChangeKey, useEndSession, useSignOut } from "@/contexts/account"
 import { api } from "@/convex/_generated/api"
 import { useTipsSeen, useTutorials } from "./Tips"
 import { BackupControls } from "./BackupControls"
@@ -29,7 +31,7 @@ const field =
 
 const settingName = "text-xs tracking-widest text-black/70 dark:text-white/70"
 
-const note = "text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
+const note = "sentence text-black/60 dark:text-white/60"
 
 // This browser's key, shown as a code (contexts/device.ts). Typed into any
 // browser, it opens this same closet: that's how a cleared browser gets its
@@ -72,21 +74,21 @@ function RecoveryCodeSection() {
     } catch (caught) {
       if (!(caught instanceof ConvexError)) console.error(caught)
       setRenewing("asking")
-      setError(caught instanceof ConvexError && typeof caught.data === "string" ? caught.data.toUpperCase() : "THAT DIDN'T WORK. TRY AGAIN")
+      setError(problemText(caught))
     }
   }
 
   async function switchToCode(event: React.FormEvent) {
     event.preventDefault()
     const key = parseRecoveryCode(code)
-    if (!key) return setError("THAT ISN'T A RECOVERY CODE")
-    if (key === device) return setError("THAT'S THIS DEVICE'S CODE ALREADY")
+    if (!key) return setError("That isn't a recovery code.")
+    if (key === device) return setError("That's this device's code already.")
     try {
       // Signed in, this browser would only be taken back to the account's.
       if (account) await endSession()
       switchDevice(key)
     } catch {
-      return setError("THIS BROWSER WON'T KEEP IT. TRY OUTSIDE PRIVATE BROWSING")
+      return setError("This browser won't keep it. Try outside private browsing.")
     }
     // A full reload onto the closet's front page, so nothing on screen (or
     // held in memory, like uploads in progress) carries over from the
@@ -97,8 +99,8 @@ function RecoveryCodeSection() {
   return (
     <div className="flex flex-col gap-3">
       <p className={note}>
-        OPENS THIS CLOSET IN ANY BROWSER, AND BRINGS IT BACK IF THIS ONE&apos;S DATA IS CLEARED.
-        KEEP IT PRIVATE: IT&apos;S THE KEY TO YOUR CLOSET.
+        Opens this closet in any browser, and brings it back if this one&apos;s data is cleared. Keep it private: it&apos;s the
+        key to your closet.
       </p>
       {shown && (
         <code className="select-all rounded-lg bg-black/[0.04] px-3 py-2.5 font-mono text-xs tracking-wider text-black dark:bg-white/[0.06] dark:text-white">
@@ -141,17 +143,17 @@ function RecoveryCodeSection() {
       </div>
       {renewing === "done" && !switching && (
         <p role="status" className={note}>
-          THIS IS THE NEW ONE. THE OLD CODE OPENS NOTHING NOW. KEEP THIS SOMEWHERE SAFE.
+          This is the new one. The old code opens nothing now. Keep this somewhere safe.
         </p>
       )}
       {(renewing === "asking" || renewing === "working") && (
         <div className="flex flex-col gap-2">
           <p className={note}>
-            CHANGE THE CODE? FOR WHEN SOMEONE ELSE MAY HAVE IT. THE OLD ONE STOPS WORKING, AND ANY OTHER DEVICE USING IT
-            LOSES THIS CLOSET{account ? ", OR IS SIGNED OUT," : ""} UNTIL IT&apos;S OPENED THERE AGAIN.
+            Change the code? For when someone else may have it. The old one stops working, and any other device using it loses
+            this closet{account ? ", or is signed out," : ""} until it&apos;s opened there again.
           </p>
           {error && (
-            <p role="alert" className="text-[10px] tracking-widest text-red-500">
+            <p role="alert" className="sentence text-red-500">
               {error}
             </p>
           )}
@@ -190,11 +192,11 @@ function RecoveryCodeSection() {
             autoFocus
           />
           <p className={note}>
-            THIS BROWSER WILL SHOW THAT CODE&apos;S CLOSET INSTEAD. COPY THIS ONE&apos;S CODE FIRST
-            IF YOU&apos;LL WANT IT BACK.{account ? " YOU'LL BE SIGNED OUT HERE." : ""}
+            This browser will show that code&apos;s closet instead. Copy this one&apos;s code first if you&apos;ll want it back.
+            {account ? " You'll be signed out here." : ""}
           </p>
           {error && (
-            <p role="alert" className="text-[10px] tracking-widest text-red-500">
+            <p role="alert" className="sentence text-red-500">
               {error}
             </p>
           )}
@@ -248,7 +250,7 @@ function ExamplePiecesSection({ isOpen }: { isOpen: boolean }) {
       if (pathname !== "/" && pathname !== "/outfits") router.push("/")
     } catch (caught) {
       if (!(caught instanceof ConvexError)) console.error(caught)
-      setError(caught instanceof ConvexError && typeof caught.data === "string" ? caught.data.toUpperCase() : "THAT DIDN'T WORK. TRY AGAIN")
+      setError(problemText(caught))
     } finally {
       setWorking(false)
       setConfirming(null)
@@ -260,12 +262,12 @@ function ExamplePiecesSection({ isOpen }: { isOpen: boolean }) {
       <span className={settingName}>{demo ? "DEMO CLOSET" : "EXAMPLE PIECES"}</span>
       <p className={note}>
         {confirming === "remove"
-          ? `REMOVE ALL ${count}, AND THE OUTFITS MADE WITH THEM?`
+          ? `Remove all ${count}, and the outfits made with them?`
           : confirming === "restart"
-            ? "PUT THE DEMO BACK AS IT WAS? WHAT YOU'VE DELETED, CHANGED OR MADE IN IT IS UNDONE."
+            ? "Put the demo back as it was? What you've deleted, changed or made in it is undone."
             : demo
-              ? `${count} EXAMPLE PIECES. CHANGES ONLY TOUCH THIS DEVICE'S COPY, AND EACH KIND GOES WHEN YOU ADD YOUR OWN.`
-              : `${count} LEFT. EACH KIND GOES WHEN YOU ADD YOUR OWN.`}
+              ? `${count} example pieces. Changes only touch this device's copy, and each kind goes when you add your own.`
+              : `${count} left. Each kind goes when you add your own.`}
       </p>
       {confirming ? (
         <div className="flex gap-2">
@@ -294,7 +296,7 @@ function ExamplePiecesSection({ isOpen }: { isOpen: boolean }) {
         </div>
       )}
       {error && (
-        <p role="alert" className="text-[10px] tracking-widest text-red-500">
+        <p role="alert" className="sentence text-red-500">
           {error}
         </p>
       )}
@@ -334,7 +336,7 @@ function AccountSection({ isOpen }: { isOpen: boolean }) {
       setConfirming(null)
     } catch (caught) {
       console.error(caught)
-      setError("THAT DIDN'T WORK. TRY AGAIN")
+      setError("That didn't work. Try again.")
     } finally {
       setWorking(false)
     }
@@ -346,14 +348,14 @@ function AccountSection({ isOpen }: { isOpen: boolean }) {
         <span className={settingName}>ACCOUNT</span>
         <p className={note}>
           {confirming === "out"
-            ? "SIGN OUT? YOUR CLOSET STAYS ON YOUR ACCOUNT, AND THIS BROWSER GOES BACK TO THE DEMO."
+            ? "Sign out? Your closet stays on your account, and this browser goes back to the demo."
             : confirming === "remove"
-              ? "REMOVE YOUR ACCOUNT? IT'S SIGNED OUT EVERYWHERE AND FORGOTTEN. YOUR CLOSET STAYS HERE, ON ITS RECOVERY CODE ALONE."
+              ? "Remove your account? It's signed out everywhere and forgotten. Your closet stays here, on its recovery code alone."
               : account
-                ? `SIGNED IN WITH ${serviceName(account.service)}${account.label ? ` AS ${account.label}` : ""}.`
+                ? `Signed in with ${SERVICE_NAMES[account.service]}${account.label ? ` as ${account.label}` : ""}.`
                 : other
-                  ? `THIS CLOSET IS ON A ${serviceName(other.service)} ACCOUNT${other.label ? ` (${other.label})` : ""}. SIGN IN TO IT TO CHANGE THE RECOVERY CODE.`
-                  : "SIGN IN TO KEEP THIS CLOSET ON AN ACCOUNT, AND OPEN IT ANYWHERE WITHOUT ITS RECOVERY CODE."}
+                  ? `This closet's account is with ${SERVICE_NAMES[other.service]}${other.label ? ` (${other.label})` : ""}. Sign in to it to change the recovery code.`
+                  : "Sign in to keep this closet on an account, and open it anywhere without its recovery code."}
         </p>
       </div>
       {!account ? (
@@ -392,7 +394,7 @@ function AccountSection({ isOpen }: { isOpen: boolean }) {
         </div>
       )}
       {error && (
-        <p role="alert" className="text-[10px] tracking-widest text-red-500">
+        <p role="alert" className="sentence text-red-500">
           {error}
         </p>
       )}
@@ -409,7 +411,7 @@ function PhoneSection() {
       <PhoneQr size={96} />
       <div className="flex flex-col gap-2">
         <span className={settingName}>OPEN ON YOUR PHONE</span>
-        <p className={note}>POINT YOUR PHONE&apos;S CAMERA AT THE CODE. IT INSTALLS TO A HOME SCREEN LIKE AN APP.</p>
+        <p className={note}>Point your phone&apos;s camera at the code. It installs to a home screen like an app.</p>
       </div>
     </div>
   )
@@ -608,7 +610,7 @@ function SettingsModal({
             <SettingSwitch checked={typeHeadings} onChange={setTypeHeadings} labelledBy="type-headings-label" />
           </div>
           <p className={note}>
-            GROUPS THE CLOSET BY TYPE, UNDER A HEADING EACH, HOWEVER IT&apos;S SORTED.
+            Groups the closet by type, under a heading each, however it&apos;s sorted.
           </p>
         </div>
 
@@ -631,7 +633,7 @@ function SettingsModal({
             <SettingSwitch checked={false} onChange={() => {}} labelledBy="models-label" describedBy="models-soon" disabled />
           </div>
           <p className={note}>
-            SHOWS EACH OUTFIT ON A MODEL INSTEAD OF ITS PIECES LAID OUT FLAT.
+            Shows each outfit on a model instead of its pieces laid out flat.
           </p>
         </div>
 
@@ -652,7 +654,7 @@ function SettingsModal({
             />
           </div>
           <p className={note}>
-            A FEW TIPS ON EACH PAGE, UNTIL YOU PUT THEM AWAY.
+            A few tips on each page, until you put them away.
           </p>
         </div>
 

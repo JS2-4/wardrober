@@ -88,8 +88,8 @@ export function PricesDialog({ pieces, symbol, onClose }: { pieces: ClosetItem[]
             <h2 id="prices-title" className="text-xs tracking-widest">
               ADD PRICES
             </h2>
-            <p className="text-[10px] tracking-[0.15em] text-black/50 dark:text-white/50">
-              {priced} OF {pieces.length} PRICED · WHAT YOU PAID, FOR PURCHASE COST
+            <p className="sentence text-black/55 dark:text-white/55">
+              What you paid for each. {priced} of {pieces.length} priced.
             </p>
           </div>
           <button type="button" onClick={close} aria-label="Close" className="-mt-1 text-2xl leading-none text-black/50 hover:text-black dark:text-white/50 dark:hover:text-white">

@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { ConvexError } from "convex/values"
+import { problemText } from "@/components/problemText"
 import { StarIcon } from "./icons"
 
 // RATE THIS OUTFIT / RATE THIS PIECE on a shared link (app/look/[token],
@@ -9,7 +10,7 @@ import { StarIcon } from "./icons"
 // once, before the server has them; put back if they don't go through.
 
 const label = "text-[11px] tracking-[0.2em] text-black/50 dark:text-white/50"
-const note = "text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
+const note = "sentence text-black/60 dark:text-white/60"
 
 export function RateStars({
   noun,
@@ -34,7 +35,7 @@ export function RateStars({
     } catch (caught) {
       if (!(caught instanceof ConvexError)) console.error(caught)
       setPicked(null)
-      setError(caught instanceof ConvexError && typeof caught.data === "string" ? caught.data.toUpperCase() : "THAT DIDN'T GO THROUGH. TRY AGAIN")
+      setError(problemText(caught, "That didn't go through. Try again."))
     }
   }
 
@@ -64,11 +65,11 @@ export function RateStars({
       </div>
       <p className={note} aria-live="polite">
         {stars
-          ? `THANKS. YOU GAVE IT ${stars} ${stars === 1 ? "STAR" : "STARS"}. TAP ANOTHER TO CHANGE IT. ONLY WHOEVER SHARED IT SEES THE STARS.`
-          : "ONLY WHOEVER SHARED IT SEES THE STARS."}
+          ? `Thanks. You gave it ${stars} ${stars === 1 ? "star" : "stars"}. Tap another to change it. Only whoever shared it sees the stars.`
+          : "Only whoever shared it sees the stars."}
       </p>
       {error && (
-        <p role="alert" className="text-[10px] tracking-widest text-red-500">
+        <p role="alert" className="sentence text-red-500">
           {error}
         </p>
       )}

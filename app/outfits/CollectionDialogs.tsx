@@ -203,7 +203,7 @@ export function AddToCollection({
       </div>
       <ul aria-label="Your collections" className="no-scrollbar -mx-3 flex max-h-[50dvh] flex-col overflow-y-auto">
         {collections.length === 0 && (
-          <li className="px-3 py-2 text-[11px] tracking-[0.15em] text-black/40 dark:text-white/40">NO COLLECTIONS OF YOUR OWN YET</li>
+          <li className="sentence px-3 py-2 text-black/55 dark:text-white/55">No collections of your own yet.</li>
         )}
         {collections.map((collection) => {
           const inIt = collection.outfitIds.includes(outfit._id)
@@ -263,7 +263,7 @@ export function DeleteCollection({ collection, onClose, onDeleted }: { collectio
         className="flex w-[360px] max-w-full flex-col gap-4 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
       >
         <h2 className="text-xs tracking-widest">DELETE COLLECTION</h2>
-        <p className="text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">
+        <p className="sentence text-black/60 dark:text-white/60">
           This deletes the collection {collection.name}. The outfits in it stay where they are.
         </p>
         <div className="flex gap-3">

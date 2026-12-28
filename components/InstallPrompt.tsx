@@ -95,27 +95,27 @@ const IPHONE_STEPS: { at: number; text: React.ReactNode }[] = [
     at: 0,
     text: (
       <>
-        TAP <MenuLines /> IN THE ADDRESS BAR
+        Tap <MenuLines /> in the address bar
       </>
     ),
   },
-  { at: 2.4, text: "TAP SHARE" },
-  { at: 4.9, text: "TAP VIEW MORE, THEN ADD TO HOME SCREEN" },
-  { at: 7.5, text: "KEEP OPEN AS WEB APP ON, AND TAP ADD" },
+  { at: 2.4, text: "Tap Share" },
+  { at: 4.9, text: "Tap View More, then Add to Home Screen" },
+  { at: 7.5, text: "Keep Open as Web App on, and tap Add" },
 ]
 
 const OTHER_STEPS: Record<"iphoneOther" | "android", React.ReactNode[]> = {
   iphoneOther: [
-    "OPEN THE BROWSER'S SHARE MENU",
-    "TAP ADD TO HOME SCREEN (UNDER MORE, IF IT'S NOT THERE)",
-    "TAP ADD",
+    "Open the browser's share menu",
+    "Tap Add to Home Screen (under More, if it's not there)",
+    "Tap Add",
   ],
   android: [
     <>
-      OPEN THE BROWSER&apos;S MENU <MenuDots />
+      Open the browser&apos;s menu <MenuDots />
     </>,
-    "TAP ADD TO HOME SCREEN, OR INSTALL APP",
-    "TAP INSTALL, OR ADD",
+    "Tap Add to Home screen, or Install app",
+    "Tap Install, or Add",
   ],
 }
 
@@ -186,8 +186,8 @@ export function InstallPrompt() {
           <h2 id="install-title" className="text-xs tracking-widest">
             ADD IT TO YOUR HOME SCREEN
           </h2>
-          <p id="install-detail" className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
-            WARDROBER OPENS FROM ITS OWN ICON, FULL SCREEN, LIKE AN APP.
+          <p id="install-detail" className="sentence text-black/60 dark:text-white/60">
+            Wardrober opens from its own icon, full screen, like an app.
           </p>
         </div>
 
@@ -204,8 +204,8 @@ export function InstallPrompt() {
         )}
 
         {phone === "iphoneOther" && (
-          <p className="-mt-1 text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
-            OR OPEN THIS PAGE IN SAFARI.
+          <p className="sentence -mt-1 text-black/55 dark:text-white/55">
+            Or open this page in Safari.
           </p>
         )}
 
@@ -313,8 +313,8 @@ function IphoneSteps() {
         </ol>
       </div>
       {/* Before Safari's address bar had the menu, Share was in its toolbar. */}
-      <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
-        NO <MenuLines /> BUTTON? TAP SHARE <ShareGlyph /> IN SAFARI&apos;S TOOLBAR, THEN ADD TO HOME SCREEN.
+      <p className="sentence text-black/55 dark:text-white/55">
+        No <MenuLines /> button? Tap Share <ShareGlyph /> in Safari&apos;s toolbar, then Add to Home Screen.
       </p>
     </div>
   )
@@ -325,7 +325,7 @@ function Step({ number, lit, as = "li", children }: { number: number; lit: boole
   const Tag = as
   return (
     <Tag
-      className={`flex gap-2.5 text-[10px] leading-relaxed tracking-widest transition-colors duration-200 ${
+      className={`sentence flex gap-2.5 transition-colors duration-200 ${
         lit ? "text-black dark:text-white" : "text-black/35 dark:text-white/35"
       }`}
     >
@@ -336,7 +336,7 @@ function Step({ number, lit, as = "li", children }: { number: number; lit: boole
       >
         {number}
       </span>
-      <span className="min-w-0 pt-px">{children}</span>
+      <span className="min-w-0">{children}</span>
     </Tag>
   )
 }

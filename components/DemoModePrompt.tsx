@@ -144,7 +144,7 @@ export function DemoModePrompt() {
       if (pathname !== "/") router.push("/")
     } catch (caught) {
       if (!(caught instanceof ConvexError)) console.error(caught)
-      setError("COULDN'T CLEAR THE DEMO. TRY AGAIN")
+      setError("Couldn't clear the demo. Try again.")
     } finally {
       setLeaving(false)
     }
@@ -153,12 +153,12 @@ export function DemoModePrompt() {
   function openCloset(event: React.FormEvent) {
     event.preventDefault()
     const key = parseRecoveryCode(code)
-    if (!key) return setCodeError("THAT ISN'T A RECOVERY CODE")
-    if (key === device) return setCodeError("THAT'S THIS DEVICE'S CODE. USE THE ONE FROM YOUR OTHER DEVICE")
+    if (!key) return setCodeError("That isn't a recovery code.")
+    if (key === device) return setCodeError("That's this device's code. Use the one from your other device.")
     try {
       switchDevice(key)
     } catch {
-      return setCodeError("THIS BROWSER WON'T KEEP IT. TRY OUTSIDE PRIVATE BROWSING")
+      return setCodeError("This browser won't keep it. Try outside private browsing.")
     }
     // A full reload onto the closet's front page, as SETTINGS does, so
     // nothing of the demo carries over.
@@ -189,10 +189,10 @@ export function DemoModePrompt() {
             <h2 id="log-back-in-title" className="text-xs tracking-widest">
               LOG IN
             </h2>
-            <p id="log-back-in-detail" className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
+            <p id="log-back-in-detail" className="sentence text-black/60 dark:text-white/60">
               {SERVICES.length > 0
-                ? "SIGN IN TO THE ACCOUNT YOUR CLOSET IS ON, OR OPEN IT WITH ITS RECOVERY CODE, FROM SETTINGS → RECOVERY CODE WHERE YOU USE IT, OR FROM A BACKUP YOU EXPORTED."
-                : "OPEN YOUR CLOSET HERE WITH ITS RECOVERY CODE, FROM SETTINGS → RECOVERY CODE WHERE YOU USE IT, OR BRING IT BACK FROM A BACKUP YOU EXPORTED."}
+                ? "Sign in to the account your closet is on, or open it with its recovery code, from Settings → Recovery Code where you use it, or from a backup you exported."
+                : "Open your closet here with its recovery code, from Settings → Recovery Code where you use it, or bring it back from a backup you exported."}
             </p>
           </div>
           {SERVICES.length > 0 && (
@@ -217,7 +217,7 @@ export function DemoModePrompt() {
               className={field}
             />
             {codeError && (
-              <p role="alert" className="text-[10px] tracking-widest text-red-500">
+              <p role="alert" className="sentence text-red-500">
                 {codeError}
               </p>
             )}
@@ -269,11 +269,11 @@ export function DemoModePrompt() {
           <h2 id="demo-mode-title" className="text-xs tracking-widest">
             TRY WARDROBER
           </h2>
-          <p id="demo-mode-detail" className="pt-1 text-[12px] leading-relaxed tracking-[0.08em]">
-            EXPLORE A SAMPLE WARDROBE AND BUILD YOUR FIRST OUTFIT.
+          <p id="demo-mode-detail" className="sentence pt-1 text-[14px] text-balance">
+            Explore a sample wardrobe and build your first outfit.
           </p>
-          <p className="text-[10px] leading-relaxed tracking-widest text-black/55 dark:text-white/55">
-            DEMO CHANGES STAY ON THIS DEVICE. STARTING YOUR WARDROBE REPLACES THE SAMPLES.
+          <p className="sentence text-black/60 dark:text-white/60">
+            Demo changes stay on this device. Starting your wardrobe replaces the samples.
           </p>
         </div>
         <div className="flex flex-col gap-2">
@@ -310,7 +310,7 @@ export function DemoModePrompt() {
           PRIVACY
         </Link>
         {error && (
-          <p role="alert" className="text-[10px] tracking-widest text-red-500">
+          <p role="alert" className="sentence text-red-500">
             {error}
           </p>
         )}
@@ -318,8 +318,8 @@ export function DemoModePrompt() {
         {onComputer && (
           <div className="flex items-center gap-4 border-t border-black/10 pt-4 dark:border-white/10">
             <PhoneQr size={80} />
-            <p className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
-              IT&apos;S MADE FOR A PHONE. POINT YOURS AT THE CODE TO TRY IT THERE.
+            <p className="sentence text-black/60 dark:text-white/60">
+              It&apos;s made for a phone. Point yours at the code to try it there.
             </p>
           </div>
         )}

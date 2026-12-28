@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { ConvexError } from "convex/values"
+import { problemText } from "@/components/problemText"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
@@ -21,7 +22,7 @@ const filled =
   "flex min-h-11 flex-1 items-center justify-center rounded-lg bg-black text-xs tracking-widest text-white disabled:opacity-50 dark:bg-neutral-200 dark:text-black"
 const outlined =
   "flex min-h-11 flex-1 items-center justify-center rounded-lg border border-black/10 text-xs tracking-widest disabled:opacity-50 dark:border-white/10"
-const small = "text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
+const small = "sentence text-black/60 dark:text-white/60"
 
 export function PieceShareDialog({
   id,
@@ -62,7 +63,7 @@ export function PieceShareDialog({
       await work()
     } catch (caught) {
       if (!(caught instanceof ConvexError)) console.error(caught)
-      setError(caught instanceof ConvexError && typeof caught.data === "string" ? caught.data.toUpperCase() : "THAT DIDN'T WORK. TRY AGAIN")
+      setError(problemText(caught))
     } finally {
       setBusy(false)
     }
@@ -89,7 +90,7 @@ export function PieceShareDialog({
       setTimeout(() => setCopied(false), 2000)
     } catch {
       // No clipboard here: the link is selectable above.
-      setError("SELECT THE LINK ABOVE TO COPY IT")
+      setError("Select the link above to copy it.")
     }
   }
 
@@ -106,14 +107,14 @@ export function PieceShareDialog({
           SHARE PIECE
         </h2>
         <p className={small}>
-          ANYONE WITH THE LINK CAN SEE {title.toUpperCase()}: ITS PHOTOS, NAME, BRAND AND TYPE{priceShown && price ? ", AND WHAT IT COST" : ""}, AND
-          GIVE IT STARS. NOTHING ELSE IN YOUR CLOSET.
+          Anyone with the link can see {title}: its photos, name, brand and type{priceShown && price ? ", and what it cost" : ""}, and give
+          it stars. Nothing else in your closet.
         </p>
         {/* Only offered when there's a price to show. */}
         {price && (
           <div className="flex flex-col gap-1 text-[10px] tracking-widest">
             <EditSwitch label="INCLUDE PRICE" checked={priceShown} onChange={togglePrice} />
-            <span className="text-black/50 dark:text-white/50">{priceShown ? `THE LINK SHOWS ${price.toUpperCase()}` : "THE LINK DOESN'T SHOW WHAT IT COST"}</span>
+            <span className={small}>{priceShown ? `The link shows ${price}.` : "The link doesn't show what it cost."}</span>
           </div>
         )}
         {url ? (

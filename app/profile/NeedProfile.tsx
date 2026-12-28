@@ -29,7 +29,7 @@ export function NeedProfile({ reason, onGo }: { reason: Reason; onGo?: () => voi
   const pathname = usePathname()
   return (
     <>
-      <p className={note}>
+      <p className={`${note} text-[14px]`}>
         {WHY[reason]}
         {HOW}
       </p>

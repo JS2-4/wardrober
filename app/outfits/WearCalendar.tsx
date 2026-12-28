@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation"
 import { createPortal } from "react-dom"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
 import { ConvexError } from "convex/values"
+import { asSentence, problemText } from "@/components/problemText"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
@@ -74,8 +75,6 @@ export function dayTitle(day: string, length: "long" | "short" = "long"): string
     .toUpperCase()
 }
 
-const errorText = (error: unknown, fallback: string) =>
-  error instanceof ConvexError && typeof error.data === "string" ? error.data : fallback
 
 /** The month a calendar's on, from this one back. */
 export function useMonth() {
@@ -402,7 +401,7 @@ function DaySheet({
       await run()
     } catch (caught) {
       if (!(caught instanceof ConvexError)) console.error(caught)
-      setError(errorText(caught, fallback))
+      setError(problemText(caught, fallback))
     } finally {
       setBusy(null)
     }
@@ -422,9 +421,9 @@ function DaySheet({
         if (!response.ok) throw new Error(`Upload failed (${response.status})`)
         const { storageId } = await response.json()
         const problem = await setSelfie({ id: outfitId, day, selfie: storageId })
-        if (problem) setError(problem.toUpperCase())
+        if (problem) setError(asSentence(problem))
       },
-      "COULDN'T ADD THE SELFIE. TRY AGAIN"
+      "Couldn't add the selfie. Try again."
     )
   }
 
@@ -542,7 +541,7 @@ function DaySheet({
                     disabled={busy !== null}
                     onClick={() =>
                       day &&
-                      act(`remove-${wear.outfitId}`, () => unlogWear({ id: wear.outfitId, day, tzOffset: tzOffset() }), "COULDN'T TAKE IT OFF. TRY AGAIN")
+                      act(`remove-${wear.outfitId}`, () => unlogWear({ id: wear.outfitId, day, tzOffset: tzOffset() }), "Couldn't take it off. Try again.")
                     }
                     aria-label={`Take ${name} off this day`}
                     className="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-black/45 transition-colors hover:bg-black/5 hover:text-black disabled:opacity-40 dark:text-white/45 dark:hover:bg-white/10 dark:hover:text-white"
@@ -556,7 +555,7 @@ function DaySheet({
         )}
 
         {error && (
-          <p role="alert" className="pt-3 text-[10px] leading-relaxed tracking-widest text-red-500">
+          <p role="alert" className="sentence pt-3 text-red-500">
             {error}
           </p>
         )}
@@ -576,7 +575,7 @@ function DaySheet({
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="text-[12px] tracking-[0.15em]">NEW OUTFIT</span>
-                      <span className="text-[10px] tracking-[0.12em] text-black/55 dark:text-white/55">BUILD IT, AND IT GOES ON THIS DAY</span>
+                      <span className="sentence text-black/55 dark:text-white/55">Build it, and it goes on this day.</span>
                     </span>
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center text-black/55 dark:text-white/55">
                       <ChevronRightIcon className="h-4 w-4" />
@@ -590,7 +589,7 @@ function DaySheet({
                       disabled={busy !== null}
                       onClick={() =>
                         day &&
-                        act(`add-${outfit._id}`, () => logWear({ id: outfit._id, day, tzOffset: tzOffset() }), "COULDN'T ADD IT. TRY AGAIN")
+                        act(`add-${outfit._id}`, () => logWear({ id: outfit._id, day, tzOffset: tzOffset() }), "Couldn't add it. Try again.")
                       }
                       className={`${row} w-full text-left transition-opacity disabled:opacity-50`}
                     >
@@ -645,9 +644,9 @@ function DaySheet({
                   `unselfie-${outfitId}`,
                   async () => {
                     const problem = await setSelfie({ id: outfitId, day, selfie: null })
-                    if (problem) setError(problem.toUpperCase())
+                    if (problem) setError(asSentence(problem))
                   },
-                  "COULDN'T TAKE THE SELFIE OFF. TRY AGAIN"
+                  "Couldn't take the selfie off. Try again."
                 )
                 setLooking(null)
               }}

@@ -21,10 +21,10 @@ export function EnhancesLeft({ on }: { on: boolean }) {
   const left = useDeviceQuery(api.aiBudget.enhancesLeft, on ? {} : "skip")
   if (left === undefined || left === null || left > FEW) return null
   return (
-    <p role="status" className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
+    <p role="status" className="sentence text-black/60 dark:text-white/60">
       {left === 0
-        ? `NONE LEFT TODAY, SO PHOTOS KEEP THEIR PLAIN CUT-OUT. MORE AT ${nextDay().toUpperCase()}.`
-        : `${left} LEFT TODAY.`}
+        ? `None left today, so photos keep their plain cut-out. More at ${nextDay()}.`
+        : `${left} left today.`}
     </p>
   )
 }

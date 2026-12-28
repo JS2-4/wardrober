@@ -309,7 +309,7 @@ function Posts({
   if (shown === undefined) {
     return (
       <SkeletonPage label="Loading posts" className={`pt-5 ${gutter}`}>
-        <div className="grid grid-cols-3 gap-px">
+        <div className="grid grid-cols-3 gap-[3px]">
           {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="aspect-[4/5]" />
           ))}
@@ -326,8 +326,8 @@ function Posts({
           {own ? (
             <>
               <h3 className="pt-5 text-[14px] tracking-[0.13em] [@media(max-height:700px)]:pt-3">YOUR LOOKBOOK STARTS HERE</h3>
-              <p className="max-w-[300px] pt-3 text-[11.5px] leading-relaxed tracking-[0.1em] text-balance text-black/60 dark:text-white/60 [@media(max-height:700px)]:pt-2">
-                CHOOSE AN OUTFIT FROM YOUR WARDROBE TO SHARE.
+              <p className="sentence max-w-[300px] pt-3 text-balance text-black/60 dark:text-white/60 [@media(max-height:700px)]:pt-2">
+                Choose an outfit from your wardrobe to share.
               </p>
               <button
                 type="button"
@@ -353,13 +353,11 @@ function Posts({
   }
 
   const { posts, total } = shown
-  const lastRow = posts.length - (posts.length % 3 || 3)
-  const line = "border-black/[0.12] dark:border-white/[0.16]"
   return (
     <div className="animate-fade-in flex flex-col gap-3 pt-5">
-      <ul className={`mx-6 grid grid-cols-3 border-y sm:mx-8 ${line}`}>
-        {posts.map((post, i) => (
-          <li key={post._id} className={`${line} ${i % 3 < 2 ? "border-r" : ""} ${i < lastRow ? "border-b" : ""}`}>
+      <ul className="mx-6 grid grid-cols-3 gap-[3px] sm:mx-8">
+        {posts.map((post) => (
+          <li key={post._id}>
             <PostTile post={post} onOpen={() => openPost(post._id)} />
           </li>
         ))}

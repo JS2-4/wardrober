@@ -21,7 +21,7 @@ const TIPS: { icon: React.ReactNode; text: string }[] = [
         <path d="M9 6l3 2 3-2 3 3-2 2v5H8v-5L6 9z" />
       </>
     ),
-    text: "LAY IT FLAT ON A PLAIN SURFACE THAT STANDS OUT FROM IT",
+    text: "Lay it flat on a plain surface that stands out from it",
   },
   {
     icon: (
@@ -30,7 +30,7 @@ const TIPS: { icon: React.ReactNode; text: string }[] = [
         <path d="M10 9l2 1.3L14 9l2 2-1.3 1.2V16H9.3v-3.8L8 11z" />
       </>
     ),
-    text: "ONE PIECE, ALL OF IT IN FRAME",
+    text: "One piece, all of it in frame",
   },
   {
     icon: (
@@ -39,11 +39,11 @@ const TIPS: { icon: React.ReactNode; text: string }[] = [
         <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" />
       </>
     ),
-    text: "EVEN LIGHT, NO FLASH OR HARD SHADOWS",
+    text: "Even light, no flash or hard shadows",
   },
   {
     icon: <path d="M4 9h13l-3-3M20 15H7l3 3" />,
-    text: "ADD THE BACK TOO IF IT HAS A PRINT",
+    text: "Add the back too if it has a print",
   },
 ]
 
@@ -85,8 +85,8 @@ export function FirstPhotoTutorial({
         <h3 id={titleId} className="text-xs tracking-[0.22em]">
           HOW TO PHOTOGRAPH A PIECE
         </h3>
-        <p className="max-w-[300px] text-[10px] leading-relaxed tracking-[0.12em] text-black/55 dark:text-white/55">
-          THE APP CUTS IT OUT AND READS ITS COLORS. A GOOD PHOTO MAKES BOTH WORK.
+        <p className="sentence max-w-[300px] text-black/60 dark:text-white/60">
+          The app cuts it out and reads its colors. A good photo makes both work.
         </p>
       </div>
 
@@ -107,7 +107,7 @@ export function FirstPhotoTutorial({
                 {icon}
               </svg>
             </span>
-            <span className="text-[10px] leading-relaxed tracking-[0.14em] text-black/65 dark:text-white/70">{text}</span>
+            <span className="sentence text-black/70 dark:text-white/75">{text}</span>
           </li>
         ))}
       </ul>

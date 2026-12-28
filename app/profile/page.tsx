@@ -111,9 +111,8 @@ function MakeProfile() {
         <>
           <div className="flex flex-col gap-3">
             <h2 className="text-[17px] leading-snug tracking-[0.12em]">Make a profile</h2>
-            <p className={note}>
-              Share the pieces and outfits you choose, and follow people you know. It starts private: only followers you approve see your
-              posts, and nothing else in your closet is on it.
+            <p className={`${note} text-[14px]`}>
+              Share selected pieces and outfits with approved followers. The rest of your wardrobe stays private.
             </p>
           </div>
           {signedIn ? (
@@ -123,7 +122,7 @@ function MakeProfile() {
           ) : (
             <div className="flex flex-col gap-3">
               <SignInButtons className={doneButton} returnTo="/profile" />
-              <p className={note}>A profile takes signing in, so nobody can make hundreds. Your name, photo and address there aren&apos;t put on it.</p>
+              <p className={note}>Sign in to create your profile.</p>
             </div>
           )}
         </>

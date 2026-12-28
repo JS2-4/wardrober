@@ -112,7 +112,7 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
                   className="flex min-h-11 items-center gap-3 text-left"
                 >
                   <Avatar username={person.username} url={person.pictureUrl} className="h-11 w-11 text-base" />
-                  <span className="min-w-0 flex-1 text-[12px] leading-relaxed tracking-[0.06em] [overflow-wrap:anywhere]">
+                  <span className="sentence min-w-0 flex-1 text-[14px] [overflow-wrap:anywhere]">
                     <Username>{person.username}</Username> wants to follow you <Ago at={at} />
                   </span>
                   {isNew(at) && <New />}
@@ -155,7 +155,7 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
                     <StarIcon className="h-5 w-5" />
                   </span>
                 )}
-                <span className="min-w-0 flex-1 text-[12px] leading-relaxed tracking-[0.06em] [overflow-wrap:anywhere]">
+                <span className="sentence min-w-0 flex-1 text-[14px] [overflow-wrap:anywhere]">
                   <Said notice={notice} /> <Ago at={notice.at} />
                 </span>
                 {isNew(notice.at) && <New />}
@@ -170,7 +170,7 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
         data.requests.length === 0 && (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
             <BellIcon className="h-7 w-7 text-black/45 dark:text-white/45" />
-            <p className="text-[9.5px] leading-relaxed tracking-[0.08em] text-balance text-black/60 dark:text-white/60">
+            <p className="sentence text-[12px] text-balance text-black/60 dark:text-white/60">
               Nothing yet. New followers, likes and ratings show up here.
             </p>
           </div>
@@ -199,7 +199,7 @@ function Said({ notice: { kind, person, post } }: { notice: Notice }) {
   }
 }
 
-const Username = ({ children }: { children: React.ReactNode }) => <b className="text-[13.5px] as-typed font-medium">{children}</b>
+const Username = ({ children }: { children: React.ReactNode }) => <b className="font-medium">{children}</b>
 
 const Ago = ({ at }: { at: number }) => <span className="whitespace-nowrap text-black/55 dark:text-white/50">{agoOf(at)}</span>
 

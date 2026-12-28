@@ -74,7 +74,9 @@ export function ChartDetail({
 
   return (
     <article className="animate-fade-in no-scrollbar flex h-full flex-col gap-6 overflow-y-auto pb-4 sm:gap-8">
-      {switcher && <div className="flex justify-end lg:hidden">{switcher}</div>}
+      {/* On a phone the chart's close under it: the size is what the page was
+          opened for. */}
+      {switcher && <div className="flex justify-end max-sm:-mb-4 lg:hidden">{switcher}</div>}
 
       {/* ---------------- verdict ---------------- */}
       {/* On a laptop the image sits beside the whole verdict. On a phone it
@@ -87,12 +89,12 @@ export function ChartDetail({
           each become a row of their own — the same elements in the same order,
           placed differently, nothing rendered twice. Every phone class is
           max-sm:, so from 640px up the layout is untouched. */}
-      <div className="flex gap-4 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-6 sm:gap-7">
+      <div className="flex gap-4 max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-3.5 sm:gap-7">
         {chart.imageUrl && (
           <button
             onClick={onOpenImage}
             aria-label="View full size chart"
-            className="h-24 w-24 shrink-0 cursor-zoom-in overflow-hidden rounded-md border border-black/10 bg-white max-sm:self-center sm:h-44 sm:w-44 dark:border-white/10"
+            className="h-[74px] w-[88px] shrink-0 cursor-zoom-in overflow-hidden rounded-md border border-black/10 bg-white max-sm:self-center sm:h-44 sm:w-44 dark:border-white/10"
           >
             <img
               src={chart.imageUrl}
@@ -117,7 +119,7 @@ export function ChartDetail({
               <h2 className="text-xl tracking-[0.12em] max-sm:line-clamp-3 max-sm:leading-tight sm:truncate sm:text-2xl">
                 {title.toUpperCase()}
               </h2>
-              <p className="mt-1.5 text-[11px] tracking-[0.18em] text-black/40 dark:text-white/40">
+              <p className="mt-1.5 text-[11px] tracking-[0.18em] text-black/40 max-sm:mt-1 dark:text-white/40">
                 {meta}
               </p>
             </div>
@@ -141,15 +143,15 @@ export function ChartDetail({
               the full width as a single grid row. From 640px up the wrapper
               is invisible to the layout — the same 20px rhythm as the column
               it sits in, so the spacing is what it was. */}
-          <div className="flex flex-col gap-5 max-sm:col-span-2">
+          <div className="flex flex-col gap-5 max-sm:col-span-2 max-sm:mt-3 max-sm:gap-6">
             {isReading && !chart.readAt && (
-              <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">
+              <p className="sentence text-black/55 dark:text-white/50">
                 Reading the chart…
               </p>
             )}
 
             {(chart.readError || callError) && (
-              <p className="max-w-3xl text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">
+              <p className="sentence max-w-3xl text-black/60 dark:text-white/60">
                 {chart.readError ?? `Couldn't start the read: ${callError}`}
               </p>
             )}
@@ -164,7 +166,7 @@ export function ChartDetail({
                   {/* On a phone the confidence line wraps onto a row of its
                       own (w-full below), and a 20px gap made it read as a
                       separate item rather than a footnote to the size. */}
-                  <div className="flex flex-wrap items-center gap-5 max-sm:gap-y-3">
+                  <div className="flex flex-wrap items-center gap-5 max-sm:gap-y-4">
                     <span className="text-5xl leading-none tracking-wide">
                       {fit.recommendedSize}
                     </span>
@@ -191,14 +193,14 @@ export function ChartDetail({
                 </div>
 
                 <div>
-                  <p className="max-w-2xl text-lg leading-snug">{fit.headline}</p>
-                  <p className="mt-1.5 text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/45">
+                  <p className="sentence max-w-2xl text-lg leading-snug">{fit.headline}</p>
+                  <p className="sentence mt-2 text-black/55 dark:text-white/50">
                     {fit.basisLine}
                   </p>
                 </div>
 
                 {fit.details.length > 0 && (
-                  <div className="flex flex-wrap gap-x-6 gap-y-5 max-sm:grid max-sm:grid-cols-2 sm:gap-x-10">
+                  <div className="flex flex-wrap gap-x-6 gap-y-5 max-sm:mt-1 max-sm:grid max-sm:grid-cols-2 max-sm:gap-y-7 sm:gap-x-10">
                     {fit.details.map((detail, index) => (
                       <div
                         key={detail.name}
@@ -253,10 +255,10 @@ export function ChartDetail({
                         </p>
 
                         <div className="sm:hidden">
-                          <p className="mt-1.5 text-2xl tabular-nums">
+                          <p className="mt-2 text-2xl tabular-nums">
                             {formatLength(detail.chart, imperial)}
                           </p>
-                          <p className="mt-1 text-[10px] tracking-[0.1em] text-black/40 dark:text-white/40">
+                          <p className="mt-1.5 text-[10px] tracking-[0.1em] text-black/40 dark:text-white/40">
                             {detail.yours !== undefined
                               ? `${chartSideLabel} · YOU ${formatLength(detail.yours, imperial)}${
                                   fit.estimatedFields.includes(detail.name) ? " (EST)" : ""
@@ -272,7 +274,7 @@ export function ChartDetail({
                 {(asides.length > 0 || fit.warnings.length > 0) && (
                   <div className="flex flex-col gap-3 border-t border-black/10 pt-5 dark:border-white/10">
                     {asides.length > 0 && (
-                      <div className="flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-2">
+                      <div className="sentence flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-8 sm:gap-y-2">
                         {asides.map((line, index) => (
                           <p
                             key={line}
@@ -290,7 +292,7 @@ export function ChartDetail({
                     {fit.warnings.map((warning) => (
                       <p
                         key={warning}
-                        className="max-w-3xl text-[12px] leading-relaxed tracking-[0.06em] text-black/50 dark:text-white/50"
+                        className="sentence max-w-3xl text-black/55 dark:text-white/55"
                       >
                         {warning}
                       </p>
@@ -304,7 +306,7 @@ export function ChartDetail({
               !chart.readError &&
               !callError &&
               !isReading && (
-                <p className="max-w-2xl text-[12px] leading-relaxed tracking-[0.06em] text-black/50 dark:text-white/50">
+                <p className="sentence max-w-2xl text-black/55 dark:text-white/55">
                   {fit.reason}
                 </p>
               )}
@@ -767,7 +769,7 @@ export function ReadTable({
                         style={{ gridTemplateRows: isOpen ? "1fr" : "0fr" }}
                       >
                         <div className="overflow-hidden">
-                          <p className="max-w-2xl pb-4 pl-4 text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/55">
+                          <p className="sentence max-w-2xl pb-4 pl-4 text-black/55 dark:text-white/55">
                             {note}
                           </p>
                         </div>

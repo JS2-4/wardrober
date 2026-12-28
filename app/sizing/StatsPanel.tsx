@@ -295,7 +295,7 @@ export function StatsPanel({
             style={{ gridTemplateRows: showTape ? "1fr" : "0fr" }}
           >
             <div className="overflow-hidden">
-              <p className="pt-4 text-[10px] leading-relaxed text-black/40 dark:text-white/40">
+              <p className="sentence pt-4 text-black/55 dark:text-white/55">
                 Anything you fill in here replaces the estimate made from your
                 height and weight.
               </p>
@@ -339,7 +339,7 @@ export function StatsPanel({
         {saveState === "ERROR" && errorMessage && (
           <p
             role="alert"
-            className="text-[11px] leading-relaxed text-red-500 dark:text-red-400"
+            className="sentence text-red-500 dark:text-red-400"
           >
             {errorMessage}
           </p>

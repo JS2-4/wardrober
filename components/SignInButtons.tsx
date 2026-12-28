@@ -37,8 +37,8 @@ export function SignInButtons({ className, returnTo }: { className: string; retu
         </button>
       ))}
       {failed && (
-        <p role="alert" className="text-[10px] tracking-widest text-red-500">
-          COULDN&apos;T START SIGNING IN. TRY AGAIN
+        <p role="alert" className="sentence text-red-500">
+          Couldn&apos;t start signing in. Try again.
         </p>
       )}
     </div>

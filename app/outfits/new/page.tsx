@@ -872,14 +872,14 @@ export default function NewOutfitPage() {
       </div>
       <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2 px-10 text-center">
         <p className="text-[11px] tracking-[0.22em]">START WITH A SHIRT</p>
-        <p className="text-[12px] leading-normal text-black/55 dark:text-white/55">
+        <p className="sentence text-black/60 dark:text-white/60">
           Pick a shirt, pants and footwear below, or let SHUFFLE pick for you.
         </p>
       </div>
     </div>
   ) : (
-    <p className="absolute inset-0 flex items-center justify-center px-10 text-center text-[10px] leading-relaxed tracking-[0.2em] text-black/35 dark:text-white/35">
-      YOUR OUTFIT LAYS ITSELF OUT HERE AS YOU PICK
+    <p className="absolute inset-0 flex items-center justify-center px-10 sentence text-center text-black/45 dark:text-white/45">
+      Your outfit lays itself out here as you pick.
     </p>
   )
 
@@ -1013,8 +1013,8 @@ export default function NewOutfitPage() {
                       moving
                     />
                   ) : (
-                    <p className="absolute inset-0 flex items-center justify-center px-10 text-center text-[10px] leading-relaxed tracking-[0.2em] text-black/35 dark:text-white/35">
-                      YOUR OUTFIT LAYS ITSELF OUT HERE AS YOU PICK
+                    <p className="absolute inset-0 flex items-center justify-center px-10 sentence text-center text-black/45 dark:text-white/45">
+                      Your outfit lays itself out here as you pick.
                     </p>
                   )}
                 </div>

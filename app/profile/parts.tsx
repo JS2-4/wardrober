@@ -16,10 +16,10 @@ export const doneButton =
   "flex min-h-12 w-full items-center justify-center rounded-lg bg-black text-xs tracking-[0.2em] text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-white dark:text-black"
 export const quietButton =
   "min-h-11 text-[10px] tracking-[0.2em] text-black/55 transition-colors hover:text-black disabled:opacity-40 dark:text-white/50 dark:hover:text-white"
-export const note = "text-[11px] leading-relaxed tracking-[0.08em] text-black/60 dark:text-white/60"
+export const note = "sentence text-black/60 dark:text-white/60"
 export const fieldName = "text-[11px] tracking-[0.2em] text-black/55 dark:text-white/50"
 export const field =
-  "min-w-0 rounded-lg border border-black/15 bg-transparent px-3 text-base text-black outline-none placeholder:text-[11px] placeholder:tracking-[0.12em] placeholder:text-black/55 focus:border-black/40 sm:text-sm dark:border-white/15 dark:text-white dark:placeholder:text-white/50 dark:focus:border-white/40"
+  "min-w-0 rounded-lg border border-black/15 bg-transparent px-3 text-base text-black outline-none placeholder:text-black/55 focus:border-black/40 sm:text-sm dark:border-white/15 dark:text-white dark:placeholder:text-white/50 dark:focus:border-white/40"
 
 // Small, with room round it to be tapped: 44px of it, whatever its size.
 export const tapRoom = "relative after:absolute after:top-1/2 after:left-1/2 after:h-11 after:w-full after:min-w-11 after:-translate-1/2"
@@ -66,7 +66,7 @@ export function useAttempt() {
 export function Problem({ children }: { children: string | null }) {
   if (!children) return null
   return (
-    <p role="alert" className="text-[11px] leading-relaxed tracking-[0.08em] text-red-600 dark:text-red-400">
+    <p role="alert" className="sentence text-red-600 dark:text-red-400">
       {children}
     </p>
   )

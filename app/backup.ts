@@ -22,8 +22,8 @@ export const BACKUP_VERSION = 1
 /** A message meant for the person using the app, already in its words. */
 export class BackupError extends Error {}
 
-const NOT_A_BACKUP = "THAT FILE ISN'T A WARDROBER BACKUP"
-const DAMAGED = "THIS BACKUP LOOKS DAMAGED"
+const NOT_A_BACKUP = "That file isn't a Wardrober backup."
+const DAMAGED = "This backup looks damaged."
 
 type Doc = Record<string, unknown> & { _id: string; _creationTime: number }
 
@@ -74,11 +74,11 @@ export function describeCounts(counts: BackupCounts): string {
   ].join(" · ")
 }
 
-/** "TODAY", "YESTERDAY", "5 DAYS AGO" */
+/** "today", "yesterday", "5 days ago" */
 export function ago(time: number, now = Date.now()): string {
   const startOf = (t: number) => new Date(t).setHours(0, 0, 0, 0)
   const days = Math.round((startOf(now) - startOf(time)) / 86_400_000)
-  return days <= 0 ? "TODAY" : days === 1 ? "YESTERDAY" : `${days} DAYS AGO`
+  return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`
 }
 
 /** A backup's date as MM/DD/YYYY, in the viewer's timezone. */
@@ -177,7 +177,7 @@ async function downloadPhoto(source: ExportSource, file: ExportFile): Promise<Bl
     } catch {
       // a dropped connection; tried again below
     }
-    if (attempt === 3) throw new BackupError("A PHOTO WOULDN'T DOWNLOAD. TRY AGAIN")
+    if (attempt === 3) throw new BackupError("A photo wouldn't download. Try again.")
   }
 }
 
@@ -267,7 +267,7 @@ const PHOTO_PATH = /^photos\/[A-Za-z0-9_-]+(\.[a-z0-9]+)?$/
 function checkManifest(data: unknown): BackupManifest {
   if (!isObject(data) || data.app !== BACKUP_APP) throw new BackupError(NOT_A_BACKUP)
   if (typeof data.version === "number" && data.version > BACKUP_VERSION) {
-    throw new BackupError("THIS BACKUP IS FROM A NEWER VERSION OF THE APP")
+    throw new BackupError("This backup is from a newer version of the app.")
   }
   const { version, exportedAt, tables, photos } = data
   const missingPhotos = data.missingPhotos ?? []
@@ -393,7 +393,7 @@ export async function restoreBackup(
     backup.photos.size > MAX_LIST ||
     tables.some((t) => t.docs.length > MAX_LIST) ||
     new TextEncoder().encode(JSON.stringify(tables)).length + backup.photos.size * 128 > MAX_ARGS_BYTES
-  if (tooBig) throw new BackupError("THIS BACKUP IS TOO BIG TO RESTORE IN ONE GO")
+  if (tooBig) throw new BackupError("This backup is too big to restore in one go.")
 
   const files: RestoreArgs["files"] = []
   const uploads = [...backup.photos]

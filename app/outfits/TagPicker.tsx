@@ -96,8 +96,8 @@ export function TagPicker({
               </li>
             ))}
             {matches.length === 0 && (
-              <li className="px-4 py-2.5 text-[11px] tracking-[0.15em] text-black/40 dark:text-white/40">
-                {sought ? "NO TAG BY THAT NAME" : "IT HAS THEM ALL ALREADY"}
+              <li className="sentence px-4 py-2.5 text-black/55 dark:text-white/55">
+                {sought ? "No tag by that name." : "It has them all already."}
               </li>
             )}
           </ul>

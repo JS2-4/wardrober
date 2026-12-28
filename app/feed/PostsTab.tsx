@@ -93,7 +93,7 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
           slow ? <DidntLoad what="Your feed" slow onRetry={onRetry} /> : <LoadingPosts />
         ) : feed === null ? (
           <div className="mx-auto flex max-w-[360px] flex-col gap-5 pt-12">
-            <h2 className="text-[16px] leading-snug tracking-[0.12em]">See what your friends are wearing</h2>
+            <h2 className="text-[16px] leading-snug tracking-[0.12em] text-balance">See what your friends are wearing</h2>
             <NeedProfile reason="feed" />
           </div>
         ) : feed.posts.length === 0 ? (

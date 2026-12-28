@@ -81,12 +81,13 @@ export function TagPills({ tags }: { tags: string[] }) {
 
 export function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
   return (
-    // Plain, for the lines between them (Posts, in ProfileView.tsx).
+    // Its own ground, behind all of it, so dark clothes stand out in the dark
+    // and light ones in the light. (ProfileView.tsx has the gaps.)
     <button
       type="button"
       onClick={onOpen}
       aria-label={`Open ${postTitle(post)}`}
-      className="relative block aspect-[4/5] w-full overflow-hidden transition-colors hover:bg-black/[0.03] dark:hover:bg-white/[0.05]"
+      className="relative block aspect-[4/5] w-full overflow-hidden bg-[#F3F3F3] transition-colors hover:bg-[#ECECEC] dark:bg-[#191919] dark:hover:bg-[#212121]"
     >
       {post.kind === "OUTFIT" ? <TilePicture pieces={post.pieces} picture={post.pictureUrl} label="" /> : <TilePicture {...frontOf(post)} label="" />}
     </button>

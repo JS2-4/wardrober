@@ -52,7 +52,7 @@ function Bar({
         placeholder={placeholder}
         enterKeyHint="go"
         autoComplete="off"
-        className="h-full min-w-0 flex-1 bg-transparent pr-3 text-base text-ellipsis outline-none placeholder:text-[14px] placeholder:text-black/40 placeholder:normal-case lg:text-sm dark:placeholder:text-white/40"
+        className="h-full min-w-0 flex-1 bg-transparent pr-3 text-base text-ellipsis outline-none placeholder:text-[14px] placeholder:text-black/40 lg:text-sm dark:placeholder:text-white/40"
       />
       {value && (
         <button
@@ -180,7 +180,7 @@ export function GuidedShufflePanel({
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>
-        <p className="as-typed pt-1 text-[13px] leading-relaxed text-black/55 dark:text-white/55">
+        <p className="sentence pt-1 text-black/60 dark:text-white/60">
           AI picks an outfit from your closet. Pieces you picked yourself stay.
         </p>
 

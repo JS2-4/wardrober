@@ -18,7 +18,7 @@ import { categoryDisplayName, getImageScale } from "../../closetCatalog"
 const label = "text-[11px] tracking-[0.2em] text-black/50 dark:text-white/50"
 const tryIt =
   "flex h-10 items-center justify-center rounded-full bg-black px-5 text-[11px] tracking-[0.2em] text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-black"
-const note = "text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
+const note = "sentence text-black/60 dark:text-white/60"
 const pill = "rounded-full border px-3.5 py-1.5 text-[10px] tracking-[0.2em] transition-colors duration-150"
 
 export default function SharedPiecePage() {
@@ -45,12 +45,12 @@ export default function SharedPiecePage() {
         {header}
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
           {piece === undefined ? (
-            <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">Loading...</p>
+            <p className="sentence text-black/55 dark:text-white/50">Loading...</p>
           ) : (
             <>
               <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">THIS PIECE ISN&apos;T SHARED ANY MORE</p>
-              <p className="max-w-sm text-[11px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
-                WHOEVER SHARED IT HAS STOPPED SHARING IT, OR DELETED IT.
+              <p className="sentence max-w-sm text-black/55 dark:text-white/55">
+                Whoever shared it has stopped sharing it, or deleted it.
               </p>
             </>
           )}
@@ -127,7 +127,7 @@ export default function SharedPiecePage() {
             {piece.yours ? (
               <div className="flex flex-col gap-2">
                 <p className={label}>THIS IS YOUR PIECE</p>
-                <p className={note}>THE PEOPLE YOU SHARE IT WITH CAN GIVE IT STARS HERE. YOU SEE THEM IN ITS SHARE WINDOW.</p>
+                <p className={note}>The people you share it with can give it stars here. You see them in its share window.</p>
               </div>
             ) : (
               <RateStars noun="PIECE" given={piece.yourStars} rate={(stars) => rate({ token, stars })} />
@@ -136,7 +136,7 @@ export default function SharedPiecePage() {
 
           {/* The way in, for someone who hasn't seen the app. */}
           <div className="flex flex-col items-start gap-3 lg:max-w-[900px]">
-            <p className={note}>MADE WITH WARDROBER, A CLOSET YOU CAN SEE ALL AT ONCE. TRY IT ON A DEMO CLOSET, NO SIGN-UP.</p>
+            <p className={note}>Made with Wardrober, a closet you can see all at once. Try it on a demo closet, no sign-up.</p>
             <Link href="/" className={tryIt}>
               TRY WARDROBER
             </Link>

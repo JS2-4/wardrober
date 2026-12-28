@@ -15,7 +15,7 @@ import { useDeviceAction, useDeviceQuery } from "@/contexts/device"
 import { storedSetting } from "@/contexts/storedSetting"
 import { categories, categoryDisplayName } from "../closetCatalog"
 import { LoadingBar } from "../outfits/OutfitParts"
-import { Bar, Card, cardTitle, CountUp, CriterionRow, muted, PriceRow, riseIn, scoreText, Stat, WornRow, WornTile } from "./parts"
+import { Bar, Card, cardTitle, CountUp, counted, CriterionRow, muted, PriceRow, riseIn, scoreText, Stat, WornRow, WornTile } from "./parts"
 import { PricesDialog } from "./PricesDialog"
 import { breakdown, byPrice, CRITERIA, leastWorn, priceByCategory, moneyText, mostWorn, purchaseCost, rateWardrobe, utilization, type CriterionKey } from "./wardrobeRating"
 
@@ -146,8 +146,8 @@ export default function AnalyticsPage() {
       <div className={`mx-auto flex max-w-6xl flex-col gap-4 px-5 pt-5 sm:px-8 lg:gap-6 lg:pt-8 ${clearsPhoneNav}`}>
         {/* The demo's example pieces get invented numbers (convex/demoNumbers.ts). */}
         {pieces.some((piece) => piece.example) && (
-          <p className="text-center text-[10px] leading-relaxed tracking-[0.15em] text-black/50 dark:text-white/50">
-            THE EXAMPLE PIECES&apos; WEARS AND PRICES ARE MADE UP, FOR THE DEMO
+          <p className="sentence text-center text-black/55 dark:text-white/55">
+            The example pieces&apos; wears and prices are made up, for the demo.
           </p>
         )}
         {/* The three numbers. On a phone the rating has the row to itself. */}
@@ -244,7 +244,7 @@ export default function AnalyticsPage() {
             })()}
           </Card>
 
-          <Card title="WARDROBE BREAKDOWN" aside={<span className={muted}>{pieces.length} PIECES</span>} enter={ENTER.breakdown}>
+          <Card title="WARDROBE BREAKDOWN" aside={<span className={counted}>{pieces.length} PIECES</span>} enter={ENTER.breakdown}>
             <ul className="flex flex-col gap-3.5 lg:gap-4">
               {counts.map(({ category, count }, index) => (
                 <li key={category} className="grid grid-cols-[104px_minmax(0,1fr)_64px] items-center gap-3">
@@ -395,7 +395,7 @@ export default function AnalyticsPage() {
             <Card
               title="PRICES"
               id="prices"
-              aside={prices.length > 0 ? <span className={muted}>{prices.length} PRICED</span> : undefined}
+              aside={prices.length > 0 ? <span className={counted}>{prices.length} PRICED</span> : undefined}
               enter={ENTER.prices}
             >
               {loading ? (

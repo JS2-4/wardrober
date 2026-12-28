@@ -49,8 +49,9 @@
   --hairline: #9a9a9a;
 }
 
-/* The app's in capitals, set a little apart: everything in it, unless it's
-   marked as-typed below. A button doesn't take that from what it's in unless
+/* The app's in capitals, set a little apart: its headings, buttons, tabs,
+   labels and names, all of it but what's marked `sentence` or `as-typed`
+   below. A button doesn't take that from what it's in unless
    it's told to; what's typed into a box stays as it's typed. A screen reader
    has it all as it's written. */
 @layer base {
@@ -69,17 +70,22 @@
     text-transform: none;
     letter-spacing: normal;
   }
-  ::placeholder {
-    text-transform: uppercase;
-  }
+}
+
+/* What the app says in sentences, which are easier to read as they're written:
+   a description, what a switch does, an empty page, a question, a problem. */
+@utility sentence {
+  font-size: 13px;
+  line-height: 1.55;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 /* What a person wrote, or that has to be read letter for letter: usernames
    (in capitals a 0 and an O look the same), names, bios, captions, links,
    how long ago a post was (5m, not 5M).
-   And, to read easily, what an outfit's page says of it (its description,
-   its vibe, its suggestions, when to wear it, its pieces' names), why GUIDED
-   SHUFFLE picked one, and the small print in its menu and ADD ITEM's. */
+   And an outfit's page: its description, vibe, suggestions, when to wear it
+   and its pieces' names. */
 @utility as-typed {
   text-transform: none;
   letter-spacing: normal;

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useConvex } from "convex/react"
-import { ConvexError } from "convex/values"
+import { problemText } from "@/components/problemText"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { useDevice } from "@/contexts/device"
@@ -31,30 +31,31 @@ const filledButton =
   "flex-1 rounded-lg bg-black py-2 text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:pointer-events-none disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
 
 function exportStatus(progress: ExportProgress): string {
-  if (progress.step === "reading") return "READING YOUR CLOSET…"
-  if (progress.step === "photos") return `SAVING PHOTOS · ${progress.done} OF ${progress.total}`
-  return "PACKING…"
+  if (progress.step === "reading") return "Reading your closet…"
+  if (progress.step === "photos") return `Saving photos: ${progress.done} of ${progress.total}`
+  return "Packing…"
 }
 
 function restoreStatus(progress: RestoreProgress): string {
-  if (progress.step === "uploading") return `UPLOADING PHOTOS · ${progress.done} OF ${progress.total}`
-  return "RESTORING…"
+  if (progress.step === "uploading") return `Uploading photos: ${progress.done} of ${progress.total}`
+  return "Restoring…"
 }
 
 function restoredText(result: RestoreResult): string {
   const count = (table: string) => result.restored.find((r) => r.table === table)?.count ?? 0
   const pieces = count("items")
   const outfits = count("outfits")
-  const text = `RESTORED · ${pieces} ${pieces === 1 ? "PIECE" : "PIECES"} · ${outfits} ${outfits === 1 ? "OUTFIT" : "OUTFITS"}`
-  return result.skipped ? `${text} · ${result.skipped} LEFT OUT (MISSING PHOTOS)` : text
+  const text = `Restored: ${pieces} ${pieces === 1 ? "piece" : "pieces"} and ${outfits} ${outfits === 1 ? "outfit" : "outfits"}`
+  return result.skipped ? `${text}, with ${result.skipped} left out for missing photos` : text
 }
+
+const NOT_SET_UP = "Backup isn't set up on the server yet."
 
 function errorText(error: unknown, fallback: string): string {
   if (error instanceof BackupError) return error.message
-  if (error instanceof ConvexError && typeof error.data === "string") return error.data.toUpperCase()
   const message = error instanceof Error ? error.message : ""
-  if (/could not find public function/i.test(message)) return "BACKUP ISN'T SET UP ON THE SERVER YET"
-  return fallback
+  if (/could not find public function/i.test(message)) return NOT_SET_UP
+  return problemText(error, fallback)
 }
 
 function sizeText(bytes: number): string {
@@ -130,7 +131,7 @@ export function BackupControls({
         if (current) setLastExportedAt(info.lastExportedAt)
       },
       () => {
-        if (current) setNote({ text: "BACKUP ISN'T SET UP ON THE SERVER YET", error: true })
+        if (current) setNote({ text: NOT_SET_UP, error: true })
       }
     )
     return () => {
@@ -274,7 +275,7 @@ export function BackupControls({
       setNote({ text: restoredText(result), error: false })
       onRestored?.()
     } catch (error) {
-      setNote({ text: errorText(error, "RESTORE FAILED. NOTHING WAS CHANGED"), error: true })
+      setNote({ text: errorText(error, "The restore didn't work. Nothing was changed."), error: true })
     }
     setWork(null)
   }
@@ -285,25 +286,24 @@ export function BackupControls({
       ? note
       : note ??
       (ready
-        ? { text: `BACKUP READY · ${sizeText(ready.file.size)}`, error: false }
+        ? { text: `Backup ready: ${sizeText(ready.file.size)}`, error: false }
         : lastExportedAt === undefined
           ? null
           : lastExportedAt === null
-            ? { text: "NEVER BACKED UP", error: true }
-            : { text: `LAST BACKED UP ${ago(lastExportedAt)}`, error: false })
+            ? { text: "Never backed up.", error: true }
+            : { text: `Last backed up ${ago(lastExportedAt)}.`, error: false })
 
   return (
     <div>
       {!restoreOnly && (
-        <p className="text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50">
-          A COPY OF YOUR CLOSET, PHOTOS AND ALL, SAVED AS A FILE. IMPORTING ONE PUTS IT BACK IN PLACE
-          OF EVERYTHING HERE.
+        <p className="sentence text-black/60 dark:text-white/60">
+          A copy of your closet, photos and all, saved as a file. Importing one puts it back in place of everything here.
         </p>
       )}
       <p
         aria-live="polite"
-        className={`text-[10px] leading-4 tracking-widest ${restoreOnly ? (status ? "mb-2" : "") : "mt-3 min-h-4"} ${
-          status?.error ? "text-red-500" : "text-black/50 dark:text-white/50"
+        className={`sentence ${restoreOnly ? (status ? "mb-2" : "") : "mt-3 min-h-5"} ${
+          status?.error ? "text-red-500" : "text-black/60 dark:text-white/60"
         }`}
       >
         {status?.text}
@@ -384,25 +384,25 @@ export function BackupControls({
 
               {/* Not for the demo's closet, which is only examples. */}
               {!restoreOnly && (
-                <p className="text-[10px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
-                  TIP: EXPORT FIRST IF YOU MIGHT WANT TODAY&apos;S CLOSET BACK.
+                <p className="sentence text-black/55 dark:text-white/55">
+                  Export first if you might want today&apos;s closet back.
                 </p>
               )}
 
-              <label className="flex items-start gap-2 text-[10px] leading-relaxed tracking-widest text-black/70 dark:text-white/70">
+              <label className="sentence flex items-start gap-2 text-black/75 dark:text-white/75">
                 <input
                   type="checkbox"
                   checked={confirmed}
                   disabled={busy}
                   onChange={(e) => setConfirmed(e.target.checked)}
-                  className="mt-0.5 accent-black dark:accent-white"
+                  className="mt-1 accent-black dark:accent-white"
                 />
-                REPLACE ALL CURRENT DATA WITH THIS BACKUP
+                Replace everything in this closet with this backup.
               </label>
 
               {(work || note?.error) && (
                 <p
-                  className={`text-[10px] tracking-widest ${
+                  className={`sentence ${
                     work ? "text-black/40 dark:text-white/40" : "text-red-500"
                   }`}
                 >

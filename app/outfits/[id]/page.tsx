@@ -131,7 +131,7 @@ export default function OutfitDetailPage() {
   if (outfit === null) {
     return (
       <main className="min-h-screen bg-white text-black dark:bg-neutral-950 dark:text-white">
-        <p className="p-8 text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">Outfit not found.</p>
+        <p className="sentence p-8 text-black/55 dark:text-white/50">Outfit not found.</p>
       </main>
     )
   }
@@ -352,7 +352,7 @@ export default function OutfitDetailPage() {
               analyzing ? (
                 <LoadingBar className="h-[44px] w-[132px]" label="Rating it" />
               ) : (
-                <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">Not analyzed yet</p>
+                <p className="sentence text-black/55 dark:text-white/50">Not analyzed yet.</p>
               )
             )}
             {rated.scores && <ScoreCards scores={rated.scores} />}
@@ -415,7 +415,7 @@ export default function OutfitDetailPage() {
             {/* Why the last rating didn't happen: no API key, no credit, a
                 reply that never checked out. */}
             {outfit.analysisError && !analyzing && (
-              <p role="alert" className="text-[11px] leading-relaxed text-black/50 dark:text-white/50">
+              <p role="alert" className="sentence text-black/60 dark:text-white/60">
                 {outfit.analysisError}
               </p>
             )}
@@ -437,7 +437,7 @@ export default function OutfitDetailPage() {
             className="flex w-[360px] max-w-full flex-col gap-4 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
           >
             <h2 className="text-xs tracking-widest">DELETE OUTFIT</h2>
-            <p className="text-[12px] leading-relaxed tracking-[0.06em] text-black/60 dark:text-white/60">
+            <p className="sentence text-black/60 dark:text-white/60">
               This will permanently delete {title}. Its pieces stay in your closet. This can&apos;t be undone.
             </p>
             <div className="flex gap-3">

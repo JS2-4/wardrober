@@ -15,7 +15,7 @@ export function Quiet({ icon, title, children, action }: { icon: ReactNode; titl
     <div className="animate-fade-in mx-auto flex max-w-[320px] flex-col items-center pt-14 text-center">
       <span className="flex h-14 w-14 items-center justify-center rounded-full border border-black/20 text-black/75 dark:border-white/25 dark:text-white/80">{icon}</span>
       <h2 className="pt-5 text-[13px] tracking-[0.14em]">{title}</h2>
-      <p className={`${note} pt-2`}>{children}</p>
+      <p className={`${note} pt-2 text-balance`}>{children}</p>
       {action && <div className="flex w-full flex-col items-center pt-6">{action}</div>}
     </div>
   )

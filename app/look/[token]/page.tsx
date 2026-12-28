@@ -17,7 +17,7 @@ const chip =
   "flex h-9 items-center rounded-full border border-black/20 px-4 text-[11px] tracking-[0.15em] uppercase dark:border-white/25"
 const tryIt =
   "flex h-10 items-center justify-center rounded-full bg-black px-5 text-[11px] tracking-[0.2em] text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-black"
-const note = "text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
+const note = "sentence text-black/60 dark:text-white/60"
 
 export default function SharedOutfitPage() {
   const { token } = useParams<{ token: string }>()
@@ -41,12 +41,12 @@ export default function SharedOutfitPage() {
         {header}
         <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
           {outfit === undefined ? (
-            <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/55 dark:text-white/50">Loading...</p>
+            <p className="sentence text-black/55 dark:text-white/50">Loading...</p>
           ) : (
             <>
               <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">THIS OUTFIT ISN&apos;T SHARED ANY MORE</p>
-              <p className="max-w-sm text-[11px] leading-relaxed tracking-widest text-black/40 dark:text-white/40">
-                WHOEVER SHARED IT HAS STOPPED SHARING IT, OR DELETED IT.
+              <p className="sentence max-w-sm text-black/55 dark:text-white/55">
+                Whoever shared it has stopped sharing it, or deleted it.
               </p>
             </>
           )}
@@ -88,7 +88,7 @@ export default function SharedOutfitPage() {
             {outfit.yours ? (
               <div className="flex flex-col gap-2">
                 <p className={label}>THIS IS YOUR OUTFIT</p>
-                <p className={note}>THE PEOPLE YOU SHARE IT WITH CAN GIVE IT STARS HERE. YOU SEE THEM IN ITS SHARE WINDOW.</p>
+                <p className={note}>The people you share it with can give it stars here. You see them in its share window.</p>
               </div>
             ) : (
               <RateStars noun="OUTFIT" given={outfit.yourStars} rate={(stars) => rate({ token, stars })} />
@@ -106,7 +106,7 @@ export default function SharedOutfitPage() {
 
           {/* The way in, for someone who hasn't seen the app. */}
           <div className="flex flex-col items-start gap-3 border-t border-black/10 pt-7 lg:max-w-[900px] dark:border-white/10">
-            <p className={note}>MADE WITH WARDROBER, A CLOSET YOU CAN SEE ALL AT ONCE. TRY IT ON A DEMO CLOSET, NO SIGN-UP.</p>
+            <p className={note}>Made with Wardrober, a closet you can see all at once. Try it on a demo closet, no sign-up.</p>
             <Link href="/" className={tryIt}>
               TRY WARDROBER
             </Link>

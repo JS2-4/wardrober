@@ -1,5 +1,6 @@
 "use client"
 
+import { SERVICE_NAMES } from "@/convex/signInServices"
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { useConvex, useMutation } from "convex/react"
@@ -11,7 +12,6 @@ import {
   onAccount,
   openAccountCloset,
   pendingNotice,
-  serviceName,
   signingIn,
   useAccount,
   useEndSession,
@@ -40,12 +40,12 @@ type Dialog =
   | { kind: "failed"; message: string }
 
 const FLOW_ERRORS = {
-  EXPIRED: "THAT TOOK TOO LONG. TRY AGAIN.",
-  INVALID_FLOW: "IT WAS STARTED IN ANOTHER BROWSER, OR FROM THE HOME SCREEN APP. TRY AGAIN FROM HERE.",
-  OTHER_ERROR: "NOTHING WAS CHANGED. TRY AGAIN.",
+  EXPIRED: "That took too long. Try again.",
+  INVALID_FLOW: "It was started in another browser, or from the home screen app. Try again from here.",
+  OTHER_ERROR: "Nothing was changed. Try again.",
 } as const
 
-const text = "text-[10px] leading-relaxed tracking-widest text-black/50 dark:text-white/50"
+const text = "sentence text-black/60 dark:text-white/60"
 const filled =
   "min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
 const outlined =
@@ -175,7 +175,7 @@ export function AccountSync() {
       <AccountDialog
         dialog={dialog}
         device={device}
-        account={account ? `${serviceName(account.service)}${account.label ? ` (${account.label})` : ""}` : null}
+        account={account ? `${SERVICE_NAMES[account.service]}${account.label ? ` (${account.label})` : ""}` : null}
         onClose={() => {
           setDialog(null)
           // On to what signing in was for.
@@ -214,7 +214,7 @@ function AccountDialog({
   const [copied, setCopied] = useState(false)
   const [shown, setShown] = useState(false)
   const conflict = dialog.kind === "conflict" ? dialog : null
-  const pieces = conflict ? `${conflict.pieces} ${conflict.pieces === 1 ? "PIECE" : "PIECES"}` : ""
+  const pieces = conflict ? `${conflict.pieces} ${conflict.pieces === 1 ? "piece" : "pieces"}` : ""
   const code = device ? formatRecoveryCode(device) : ""
 
   const title = {
@@ -226,12 +226,12 @@ function AccountDialog({
     failed: "COULDN'T SIGN IN",
   }[dialog.kind]
   const detail = {
-    kept: "THIS CLOSET IS ON YOUR ACCOUNT NOW. SIGN IN ANYWHERE TO OPEN IT. ITS RECOVERY CODE STILL WORKS TOO.",
-    opened: "THIS IS YOUR ACCOUNT'S CLOSET.",
+    kept: "This closet is on your account now. Sign in anywhere to open it. Its recovery code still works too.",
+    opened: "This is your account's closet.",
     signedOut:
-      "YOUR CLOSET'S RECOVERY CODE WAS CHANGED ON ANOTHER DEVICE, WHICH SIGNED THIS ONE OUT. SIGN IN AGAIN TO OPEN IT HERE, OR USE THE NEW CODE IN SETTINGS.",
-    conflict: `YOUR ACCOUNT HAS A CLOSET ALREADY, AND THIS BROWSER HAS ANOTHER WITH ${pieces} IN IT. THEY STAY SEPARATE. COPY THIS ONE'S RECOVERY CODE BEFORE YOU LEAVE IT: IT'S THE ONLY WAY BACK.`,
-    taken: "THIS CLOSET IS ON A DIFFERENT ACCOUNT, SO IT CAN'T GO ON THIS ONE. SIGN IN WITH THE ONE IT'S ON.",
+      "Your closet's recovery code was changed on another device, which signed this one out. Sign in again to open it here, or use the new code in Settings.",
+    conflict: `Your account has a closet already, and this browser has another with ${pieces} in it. They stay separate. Copy this one's recovery code before you leave it: it's the only way back.`,
+    taken: "This closet is on a different account, so it can't go on this one. Sign in with the one it's on.",
     failed: dialog.kind === "failed" ? dialog.message : "",
   }[dialog.kind]
 

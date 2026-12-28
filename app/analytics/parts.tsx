@@ -10,7 +10,9 @@ import { smallBack, smallFront } from "../smallPhotos"
 // in the outfit page's ScoreCards style.
 
 export const cardTitle = "text-[11px] tracking-[0.2em] text-black/60 dark:text-white/60"
-export const muted = "text-[11px] leading-relaxed text-black/50 dark:text-white/50"
+export const muted = "sentence text-black/55 dark:text-white/55"
+// "6 PIECES", across from a card's title.
+export const counted = "text-[11px] leading-relaxed text-black/55 dark:text-white/55"
 
 export function Card({
   title,
@@ -166,7 +168,7 @@ export function Stat({
         {unit && <span className="text-[12px] text-black/50 dark:text-white/50">{unit}</span>}
       </span>
       {bar !== undefined && <Bar value={bar ?? 0} label={title} delay={delay} />}
-      <span className={`${muted} line-clamp-2`}>{note}</span>
+      <span className={`${muted} line-clamp-2 text-balance`}>{note}</span>
       {action && (
         <button
           type="button"
@@ -309,7 +311,7 @@ export function CriterionRow({
           <span className="animate-shimmer block h-2.5 w-2/3 rounded bg-neutral-200 dark:bg-neutral-800" />
         </span>
       ) : (
-        <p className="text-[11px] leading-relaxed tracking-[0.08em] text-black/65 dark:text-white/65">{part.why}</p>
+        <p className="sentence text-black/65 dark:text-white/65">{part.why}</p>
       )}
     </li>
   )
