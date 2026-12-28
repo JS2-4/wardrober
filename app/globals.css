@@ -54,6 +54,10 @@ body {
   color: var(--foreground);
   font-family: var(--app-font);
   transition: background-color 0.2s ease, color 0.2s ease;
+  /* A phone on its side: clear of the camera and the rounded corners, since
+     the page reaches the edges (viewport in app/layout.tsx). 0 otherwise. */
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
 }
 
 main {

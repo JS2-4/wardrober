@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ConvexClientProvider } from "./ConvexClientProvider";
@@ -30,6 +30,15 @@ export const metadata: Metadata = {
     title: "Wardrober",
     statusBarStyle: "default",
   },
+};
+
+// Out to the edges of an iPhone's screen, and with that, how far in its
+// rounded corners and the bar along its bottom come: without "cover", every
+// env(safe-area-inset-…) is 0, and the names under the icons in the bar along
+// the bottom (components/PhoneNav.tsx) were cut off by the corners. In
+// landscape, the body keeps clear of the sides (app/globals.css).
+export const viewport: Viewport = {
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

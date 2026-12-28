@@ -139,11 +139,13 @@ export function PhoneNav({
   return (
     <nav
       aria-label="Sections"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white pb-[env(safe-area-inset-bottom,0px)] sm:hidden dark:border-white/10 dark:bg-neutral-950"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-black/10 bg-white pb-[max(0px,calc(env(safe-area-inset-bottom,0px)-10px))] sm:hidden dark:border-white/10 dark:bg-neutral-950"
     >
       {/* Tall enough that a page's name reads comfortably under its icon,
-          clear of the screen's edge. */}
-      <ul className="grid h-[76px] grid-cols-5">
+          clear of the screen's edge. In a little from the sides, and up by
+          most of what the phone keeps for itself along the bottom, so the
+          first and last names clear an iPhone's rounded corners. */}
+      <ul className="grid h-[76px] grid-cols-5 px-2">
         {PAGES.slice(0, 2).map(spot)}
         {/* The add button, raised 8px over the bar's top edge. */}
         <li className="flex items-start justify-center">
