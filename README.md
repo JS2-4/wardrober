@@ -97,7 +97,7 @@ Built with Next.js, Convex and the Anthropic API.
 - **Getting around on a phone.** A glass bar floats over the bottom of the
   page with WARDROBE, OUTFITS, FEED and PROFILE, and a + that adds whatever the
   section's made of: a piece, an outfit or a post. ANALYTICS is the chart at
-  the top of WARDROBE. It's a fifth smaller while you scroll down, and its own
+  the top of WARDROBE. It's 15% smaller while you scroll down, and its own
   size again as you scroll up or press it (`components/useSmallBar.ts`).
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. Where the model

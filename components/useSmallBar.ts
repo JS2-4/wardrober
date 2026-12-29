@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
-// The bar along the bottom (PhoneNav) is a fifth smaller while you scroll
+// The bar along the bottom (PhoneNav) is 15% smaller while you scroll
 // down a page, out of the way of it, and its own size again as soon as you
 // scroll back up, reach the top, or press anything on it.
 

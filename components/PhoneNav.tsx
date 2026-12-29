@@ -23,7 +23,7 @@ import { FeedIcon, PersonIcon } from "./icons"
 // it. Each page renders the bar with its own add action, and pads its
 // scrolling content with clearsPhoneNav so the last of it clears the bar.
 //
-// It's a fifth smaller while you scroll down (./useSmallBar.ts).
+// It's 15% smaller while you scroll down (./useSmallBar.ts).
 //
 // In the iPhone app, from iOS 26, the app draws it in Apple's Liquid Glass
 // over this one (./glassBar.ts).
