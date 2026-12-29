@@ -372,7 +372,7 @@ html {
 }
 
 .icon-pops {
-  animation: iconPop 760ms 80ms;
+  animation: iconPop 460ms 40ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
