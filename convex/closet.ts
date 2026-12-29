@@ -2,9 +2,9 @@ import { internalMutation, mutation, type MutationCtx } from "./_generated/serve
 import { internal } from "./_generated/api"
 import type { Id, TableNames } from "./_generated/dataModel"
 import { v } from "convex/values"
-import { CLOSET_TABLES, forgetAccountOf } from "./accounts"
+import { BINNED_TABLES, CLOSET_TABLES, forgetAccountOf } from "./accounts"
 import { filesIn } from "./backup"
-import { ownerOf } from "./device"
+import { binOf, ownerOf } from "./device"
 import { deleteFiles } from "./files"
 import { forgetVisitorRatings } from "./outfits"
 import { forgetPieceRatings } from "./pieceShare"
@@ -47,12 +47,17 @@ export const sweep = internalMutation({
 async function sweepSome(ctx: MutationCtx, owner: string): Promise<void> {
   let room = BATCH
   // Files last: by then the ones still down as this closet's are in nothing.
-  const tables = [...CLOSET_TABLES.filter((table) => table !== "fileOwners"), "fileOwners"] as (typeof CLOSET_TABLES)[number][]
-  for (const table of tables) {
+  // What's in RECENTLY DELETED goes too (convex/deleted.ts).
+  const places: [(typeof CLOSET_TABLES)[number], string][] = [
+    ...BINNED_TABLES.map((table): [typeof table, string] => [table, binOf(owner)]),
+    ...CLOSET_TABLES.filter((table) => table !== "fileOwners").map((table): [typeof table, string] => [table, owner]),
+    ["fileOwners", owner],
+  ]
+  for (const [table, whose] of places) {
     if (room === 0) break
     const docs = await ctx.db
       .query(table as "items")
-      .withIndex("by_owner", (q) => q.eq("owner", owner))
+      .withIndex("by_owner", (q) => q.eq("owner", whose))
       .take(room)
     room -= docs.length
     for (const doc of docs) {

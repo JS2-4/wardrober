@@ -245,6 +245,7 @@ describe("a fit selfie", () => {
     await t.mutation(api.wears.unlogWearOn, { device: A, id: c.outfit, day: "2026-06-14", tzOffset: LA })
     expect(await exists(t, one)).toBe(false)
     await t.mutation(api.outfits.deleteOutfit, { device: A, id: c.outfit })
+    await t.mutation(api.deleted.empty, { device: A })
     expect(await exists(t, two)).toBe(false)
     expect(await t.run((ctx) => ctx.db.query("wears").collect())).toEqual([])
   })

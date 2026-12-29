@@ -64,9 +64,11 @@ const NOT_BACKED_UP = new Set([
 // are made from the photos that are, and are made again in a restored closet
 // (app/smallPhotos.ts).
 const MADE_AGAIN: Record<string, readonly string[]> = {
-  items: ["frontSmallId", "frontSmallOf", "backSmallId", "backSmallOf"],
+  // Nor when it was deleted, which only what's in RECENTLY DELETED says, and
+  // that isn't backed up (convex/deleted.ts).
+  items: ["frontSmallId", "frontSmallOf", "backSmallId", "backSmallOf", "deletedAt"],
   // And when it was last rated, which goes with the job (jobFields).
-  outfits: ["pictureId", "pictureOf", "analysisAskedAt"],
+  outfits: ["pictureId", "pictureOf", "analysisAskedAt", "deletedAt"],
 }
 function withoutMade<D extends object>(table: string, doc: D): D {
   const rest = { ...doc } as Record<string, unknown>

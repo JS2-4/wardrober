@@ -45,7 +45,7 @@ export default function TermsPage() {
         <List>
           <li>
             Anyone with your recovery code can open your closet, so keep it private. If someone else may have it, use New Code, in
-            Settings → Data &amp; Backup.
+            Settings → Data &amp; Backup → Codes &amp; Backups.
           </li>
           <li>
             If you lose it, clear your browser{service && " and haven't signed in"}, your closet can&apos;t be given back. Backup, in

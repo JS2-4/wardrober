@@ -10,7 +10,8 @@ import { ConvexError, v } from "convex/values"
 import { forgetWears, logWear, unlogWear } from "./wears"
 import { internal } from "./_generated/api"
 import { Doc, Id } from "./_generated/dataModel"
-import { ownerOf, owns } from "./device"
+import { bin, moveWears } from "./deleted"
+import { binOf, ownerBehind, ownerOf, owns } from "./device"
 import { mayUseAi } from "./aiChoice"
 import { ALLOWANCE_USED } from "./enhance"
 import { isDailyLimit } from "./aiBudget"
@@ -161,6 +162,9 @@ export const getAllOutfits = query({
             .flatMap((piece) => (piece.frontImageUrl ? [piece.frontImageUrl] : [])),
           // What the outfits page counts: its pieces still in the closet.
           pieceCount: pieces.length,
+          // Made with any of the demo's pieces, which goes for good when it's
+          // deleted (deleteOutfit).
+          example: examples,
           ...(await pictureStatus(ctx, outfit, pieces, examples)),
           // The outfit's model picture (paused for now: modelsOn), and
           // whether one is on its way.
@@ -377,6 +381,7 @@ export const getOutfit = query({
     return {
       ...outfit,
       pieces,
+      example: examples,
       ...(await pictureStatus(ctx, outfit, pieces, examples)),
       ...(await lookStatus(ctx, outfit)),
       analyzing,
@@ -395,7 +400,7 @@ export const forAI = internalQuery({
   args: { id: v.id("outfits") },
   handler: async (ctx, args) => {
     const outfit = await ctx.db.get(args.id)
-    if (!outfit?.owner) return null
+    if (!outfit?.owner || ownerBehind(outfit.owner) !== null) return null
     const pieces = await piecesOf(ctx, outfit.owner, outfit)
     return {
       // Whose AI it's spent from (convex/aiBudget.ts).
@@ -705,9 +710,18 @@ export const makeMissingLooks = mutation({
 export const deleteOutfit = mutation({
   args: { device: v.string(), id: v.id("outfits") },
   handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
     const outfit = await ctx.db.get(args.id)
-    if (!owns(outfit, ownerOf(args.device))) return
-    await removeOutfit(ctx, outfit)
+    if (!owns(outfit, owner)) return
+    // One made with any of the demo's pieces goes. One of yours is in RECENTLY
+    // DELETED until it does (convex/deleted.ts).
+    const pieces = await Promise.all(pieceIdsOf(outfit).map((id) => ctx.db.get("items", id)))
+    if (pieces.some((piece) => piece?.example)) return await removeOutfit(ctx, outfit)
+    await stopJobs(ctx, outfit)
+    await forgetVisitorRatings(ctx, outfit._id)
+    await forgetPosts(ctx, { outfitId: outfit._id })
+    await moveWears(ctx, outfit._id, binOf(owner))
+    await bin(ctx, "outfits", outfit)
   },
 })
 
@@ -870,16 +884,21 @@ export async function forgetVisitorRatings(ctx: MutationCtx, outfitId: Id<"outfi
   for (const rating of all) await ctx.db.delete("visitorRatings", rating._id)
 }
 
-/**
- * Deletes an outfit, its pictures, the picture or rating still to come, and
- * the stars visitors gave it.
- */
-export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
+/** Calls off the picture and the rating still to come. */
+async function stopJobs(ctx: MutationCtx, outfit: Doc<"outfits">): Promise<void> {
   for (const job of [outfit.lookJob, outfit.analysisJob]) {
     if (job && (await ctx.db.system.get("_scheduled_functions", job))?.state.kind === "pending") {
       await ctx.scheduler.cancel(job)
     }
   }
+}
+
+/**
+ * Deletes an outfit for good, its pictures, the picture or rating still to
+ * come, and the stars visitors gave it.
+ */
+export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
+  await stopJobs(ctx, outfit)
   await deleteFiles(ctx, [outfit.lookImageId, outfit.pictureId])
   await ctx.db.delete(outfit._id)
   await forgetVisitorRatings(ctx, outfit._id)
@@ -887,10 +906,12 @@ export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
   await forgetPosts(ctx, { outfitId: outfit._id })
   // Its days on the calendar, and their selfies (convex/wears.ts).
   await forgetWears(ctx, outfit._id)
-  // Out of any collection of yours it was in (convex/collections.ts).
+  // Out of any collection of yours it was in (convex/collections.ts), which
+  // one in RECENTLY DELETED still is.
+  const owner = ownerBehind(outfit.owner) ?? outfit.owner
   const collections = await ctx.db
     .query("collections")
-    .withIndex("by_owner", (q) => q.eq("owner", outfit.owner))
+    .withIndex("by_owner", (q) => q.eq("owner", owner))
     .collect()
   for (const collection of collections) {
     if (collection.outfitIds.includes(outfit._id)) {

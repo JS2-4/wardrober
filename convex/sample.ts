@@ -223,7 +223,7 @@ export const publish = internalMutation({
   }),
   handler: async (ctx, args) => {
     const from = keyFromCode(args.code)
-    if (!from) throw new ConvexError("That isn't a recovery code. Copy it from SETTINGS → DATA & BACKUP.")
+    if (!from) throw new ConvexError("That isn't a recovery code. Copy it from SETTINGS → DATA & BACKUP → CODES & BACKUPS.")
     const pieces = await ctx.db
       .query("items")
       .withIndex("by_owner", (q) => q.eq("owner", from))
@@ -233,7 +233,7 @@ export const publish = internalMutation({
     if (pieces.length > 0 && pieces.every((piece) => piece.example === true)) {
       throw new ConvexError(
         `${args.dryRun ? "Checked, nothing changed" : "Nothing was published"}: that's the code of a browser that's showing the demo, ` +
-          "so it would only publish the same demo again. Copy the code from SETTINGS → DATA & BACKUP where you see your own pieces."
+          "so it would only publish the same demo again. Copy the code from SETTINGS → DATA & BACKUP → CODES & BACKUPS where you see your own pieces."
       )
     }
     // Checked before the last sample goes, so a bad name leaves it in place.

@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ConvexError } from "convex/values"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { WhereItGoes } from "@/components/WhereItGoes"
 import { useAiAction, useAskForAi } from "@/components/AiPermission"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
@@ -1756,7 +1757,7 @@ function ItemDetailPageContent() {
                 DELETE ITEM
               </h2>
               <p className="sentence text-black/60 dark:text-white/60">
-                This will permanently delete {item.name ?? item.code}. This can&apos;t be undone.
+                Delete {item.name ?? item.code}? <WhereItGoes example={item.example === true} />
               </p>
             </div>
             <div className="flex gap-3">

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { WhereItGoes } from "@/components/WhereItGoes"
 import { AiOffNote, useAiOff, useAskForAi } from "@/components/AiPermission"
 import { useToday, wornWhen } from "../wear"
 import { api } from "@/convex/_generated/api"
@@ -448,7 +449,7 @@ export default function OutfitDetailPage() {
           >
             <h2 className="text-xs tracking-widest">DELETE OUTFIT</h2>
             <p className="sentence text-black/60 dark:text-white/60">
-              This will permanently delete {title}. Its pieces stay in your closet. This can&apos;t be undone.
+              Delete {title}? Its pieces stay in your closet. <WhereItGoes example={outfit.example} />
             </p>
             <div className="flex gap-3">
               <button

@@ -621,6 +621,12 @@ describe("rating an outfit", () => {
     expect(requests).toHaveLength(0)
     // And if it goes while the rating is under way, the rating has nowhere to land.
     await t.action(internal.analyzeOutfit.analyzeOutfit, { id })
+    expect(requests).toHaveLength(0)
+    // In RECENTLY DELETED as it was, or gone from there altogether.
+    const kept = await t.run((ctx) => ctx.db.get(id))
+    expect([kept?.rating, kept?.analysisError]).toEqual([undefined, undefined])
+    await t.mutation(api.deleted.empty, { device: A })
+    await t.action(internal.analyzeOutfit.analyzeOutfit, { id })
     expect(await t.run((ctx) => ctx.db.get(id))).toBeNull()
   })
 
@@ -1238,6 +1244,9 @@ describe("an outfit's picture", () => {
 
     await t.mutation(api.outfits.requestLook, { device: A, id })
     await t.mutation(api.outfits.deleteOutfit, { device: A, id })
+    // Once it's gone from RECENTLY DELETED (tests/deleted.test.ts).
+    expect(await fileExists(t, picture)).toBe(true)
+    await t.mutation(api.deleted.empty, { device: A })
     expect(await fileExists(t, picture)).toBe(false)
     const states = await t.run(async (ctx) =>
       (await ctx.db.system.query("_scheduled_functions").collect()).map((job) => job.state.kind)
@@ -1254,6 +1263,7 @@ describe("an outfit's picture", () => {
     const c = await closet(t, A, true)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await t.mutation(api.outfits.deleteOutfit, { device: A, id })
+    await t.mutation(api.deleted.empty, { device: A })
     const late = await t.run((ctx) => ctx.storage.store(new Blob([madePicture], { type: "image/png" })))
     await t.mutation(internal.outfits.saveLook, { id, storageId: late })
     expect(await fileExists(t, late)).toBe(false)

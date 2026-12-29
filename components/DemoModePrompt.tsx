@@ -25,10 +25,11 @@ import { SERVICES } from "@/contexts/account"
 // sample again.
 //
 // LOG IN is for someone who already has a closet, on a device that's
-// new to them: its recovery code (SETTINGS → DATA & BACKUP where they use it)
-// opens it here, as USE ANOTHER CODE in SETTINGS does, or a backup they
-// exported puts it in place of the demo, as IMPORT there does. Or signing in
-// does, to the account it's on (contexts/account.ts), once a service is on.
+// new to them: signing in to the account it's on (contexts/account.ts), once
+// a service is on. Under that, for one that isn't on an account, its recovery
+// code (SETTINGS → DATA & BACKUP → CODES & BACKUPS where they use it) opens it
+// here, as USE ANOTHER CODE there does, or a backup they exported puts it in
+// place of the demo, as IMPORT there does.
 //
 // Once per visit, like the splash. A closet with pieces of its own isn't in
 // demo mode, so it's never asked; nor is one that loads the sample later in
@@ -108,6 +109,9 @@ export function DemoModePrompt() {
   const card = useRef<HTMLDivElement>(null)
   const [code, setCode] = useState("")
   const [codeError, setCodeError] = useState<string | null>(null)
+  // The ways in that aren't signing in, which come first only while there's
+  // no signing in.
+  const [otherWays, setOtherWays] = useState(SERVICES.length === 0)
   const device = useDevice()
   const removeExamples = useDeviceMutation(api.examples.removeExamplePieces)
   const router = useRouter()
@@ -203,8 +207,9 @@ export function DemoModePrompt() {
       leaving={leaving}
       onDismiss={() => !clearing && dismiss()}
       cardRef={card}
-      // Inside another app there's more in it (OpenOutside).
-      scrolls={inApp !== null}
+      // Inside another app there's more in it (OpenOutside), as there is in
+      // LOG IN with every way in it.
+      scrolls={inApp !== null || (loggingIn && otherWays)}
     >
       {loggingIn ? (
         <PopupItems key="login" from="right">
@@ -214,55 +219,74 @@ export function DemoModePrompt() {
             </h2>
             <p id="log-back-in-detail" className="sentence text-black/60 dark:text-white/60">
               {SERVICES.length > 0
-                ? "Sign in to the account your closet is on, or open it with its recovery code, from Settings → Data & Backup where you use it, or from a backup you exported."
-                : "Open your closet here with its recovery code, from Settings → Data & Backup where you use it, or bring it back from a backup you exported."}
+                ? "Sign in to the account your closet is on."
+                : "Open your closet here with its recovery code, from Settings → Data & Backup → Codes & Backups where you use it, or bring it back from a backup you exported."}
             </p>
           </div>
           {SERVICES.length > 0 && (
             <>
               <SignInButtons className="min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black" />
-              <OrLine />
+              {!otherWays && (
+                <button
+                  type="button"
+                  onClick={() => setOtherWays(true)}
+                  className="-my-2 min-h-11 text-[10px] tracking-widest text-black/60 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/60 dark:hover:text-white"
+                >
+                  USE A RECOVERY CODE OR BACKUP
+                </button>
+              )}
             </>
           )}
-          <form onSubmit={openCloset} className="flex flex-col gap-2">
-            <input
-              aria-label="Recovery code"
-              placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
-              value={code}
-              onChange={(event) => {
-                setCode(event.target.value)
-                setCodeError(null)
-              }}
-              autoCapitalize="characters"
-              autoComplete="off"
-              spellCheck={false}
-              autoFocus={SERVICES.length === 0}
-              className={field}
-            />
-            {codeError && (
-              <p role="alert" className="sentence text-red-500">
-                {codeError}
-              </p>
-            )}
-            <button
-              type="submit"
-              disabled={!code.trim()}
-              className={
-                SERVICES.length > 0
-                  ? "min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 disabled:opacity-40 dark:border-white/10 dark:hover:border-white/30"
-                  : "min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
-              }
-            >
-              OPEN MY CLOSET
-            </button>
-          </form>
-          <OrLine />
-          <BackupControls open restoreOnly onRestored={restored} />
+          {otherWays && (
+            <>
+              {SERVICES.length > 0 && <OrLine />}
+              {SERVICES.length > 0 && (
+                <p className="sentence text-black/60 dark:text-white/60">
+                  Not on an account? The code is in Settings → Data &amp; Backup → Codes &amp; Backups, where you use it.
+                </p>
+              )}
+              <form onSubmit={openCloset} className="flex flex-col gap-2">
+                <input
+                  aria-label="Recovery code"
+                  placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
+                  value={code}
+                  onChange={(event) => {
+                    setCode(event.target.value)
+                    setCodeError(null)
+                  }}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  spellCheck={false}
+                  autoFocus={SERVICES.length === 0}
+                  className={field}
+                />
+                {codeError && (
+                  <p role="alert" className="sentence text-red-500">
+                    {codeError}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  disabled={!code.trim()}
+                  className={
+                    SERVICES.length > 0
+                      ? "min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 disabled:opacity-40 dark:border-white/10 dark:hover:border-white/30"
+                      : "min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40 dark:bg-neutral-200 dark:text-black"
+                  }
+                >
+                  OPEN MY CLOSET
+                </button>
+              </form>
+              <OrLine />
+              <BackupControls open restoreOnly onRestored={restored} />
+            </>
+          )}
           <button
             type="button"
             onClick={() => {
               setScreen("welcome")
               setCodeError(null)
+              setOtherWays(SERVICES.length === 0)
             }}
             className="-mt-1 min-h-11 text-[10px] tracking-widest text-black/50 transition-colors hover:text-black dark:text-white/50 dark:hover:text-white"
           >

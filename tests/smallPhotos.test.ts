@@ -60,6 +60,7 @@ describe("small copies", () => {
     expect(item.backSmallUrl).toBeTruthy()
     expect(await claimedBy(t, small)).toBe(A)
     await t.mutation(api.items.deleteItem, { device: A, id })
+    await t.mutation(api.deleted.empty, { device: A })
     for (const file of [photo, backPhoto!, small, back]) expect(await exists(t, file)).toBe(false)
     expect(await files(t)).toBe(0)
   })
@@ -155,6 +156,7 @@ describe("an outfit's picture", () => {
     expect((await t.query(api.outfits.getOutfit, { device: A, id }))!.pictureUrl).toBe(after.pictureUrl)
     expect(await claimedBy(t, picture)).toBe(A)
     await t.mutation(api.outfits.deleteOutfit, { device: A, id })
+    await t.mutation(api.deleted.empty, { device: A })
     expect(await exists(t, picture)).toBe(false)
   })
 

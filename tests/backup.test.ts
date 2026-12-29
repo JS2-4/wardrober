@@ -227,6 +227,7 @@ describe("backup and restore", () => {
     // Deletions go through the app's own mutations, which take the photos
     // with them, as they would in use.
     await t.mutation(api.items.deleteItem, { device: DEVICE, id: shirt })
+    await t.mutation(api.deleted.empty, { device: DEVICE })
     const charts = await t.run(async (ctx) => (await ctx.db.query("sizeCharts").collect()).map((c) => c._id))
     await t.mutation(api.sizing.deleteChart, { device: DEVICE, id: charts[0] })
     await t.run(async (ctx) => {

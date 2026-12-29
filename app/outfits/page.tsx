@@ -5,6 +5,7 @@ import type { Id } from "@/convex/_generated/dataModel"
 import Link from "next/link"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
+import { WhereItGoes } from "@/components/WhereItGoes"
 import MenuPanel from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { NotificationBell } from "@/components/NotificationBell"
@@ -721,8 +722,8 @@ export default function OutfitsPage() {
                 assembled out of other things reasonably raises the question,
                 and the answer is reassuring, so it belongs here. */}
             <p className="sentence text-black/60 dark:text-white/60">
-              This will permanently delete {outfitPendingDelete.name ?? "this outfit"}. The pieces in
-              it stay in your closet. This can&apos;t be undone.
+              Delete {outfitPendingDelete.name ?? "this outfit"}? The pieces in it stay in your closet.{" "}
+              <WhereItGoes example={outfitPendingDelete.example} />
             </p>
             <div className="flex gap-3">
               <button

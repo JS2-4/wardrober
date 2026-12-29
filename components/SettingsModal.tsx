@@ -18,20 +18,22 @@ import {
   AiSection,
   button,
   DeleteClosetSection,
+  DeletedSection,
   ExamplePiecesSection,
+  KeptSection,
   note,
   PhoneSection,
   RecoveryCodeSection,
   settingName,
   SettingSwitch,
 } from "./SettingsSections"
-import { findSettings, labelOf, SETTINGS_PAGES, type FoundSetting, type SettingsPage } from "./settingsSearch"
+import { findSettings, labelOf, SETTINGS_PAGES, SETTINGS_SUBPAGES, type FoundSetting, type SettingsPage } from "./settingsSearch"
 import { useTipsSeen, useTutorials } from "./Tips"
 
 // SETTINGS: a menu of pages, one to a kind of setting, that open in the same
 // card, with SEARCH SETTINGS over them to go straight to one
-// (components/settingsSearch.ts). The arrow at the top goes back to the menu
-// from a page, and closes it from the menu; so does ESC. The settings
+// (components/settingsSearch.ts). The arrow at the top goes back a page, to the
+// menu in the end, and closes it from there; so does ESC. The settings
 // themselves are in components/SettingsSections.tsx.
 
 // EDIT PROFILE's form, which only comes once PROFILE's opened.
@@ -41,6 +43,7 @@ const ProfileForm = dynamic(() => import("@/app/profile/ProfileForm").then((file
 
 const row = "group -outline-offset-2 flex min-h-11 w-full items-center justify-between gap-3 px-4 text-left"
 const chevron = "h-4 w-4 shrink-0 text-black/40 transition-transform duration-200 group-hover:translate-x-0.5 dark:text-white/50"
+const aside = "text-[10px] tracking-widest text-black/50 dark:text-white/50"
 const rowName = "text-xs tracking-widest text-black/85 dark:text-white/90"
 
 // Rows in an outline, with a line between each that stops short of it.
@@ -86,18 +89,38 @@ function OutfitView() {
   )
 }
 
-function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+function SettingsModal({
+  isOpen,
+  onClose,
+  first = null,
+}: {
+  isOpen: boolean
+  onClose: () => void
+  // The page to open on, rather than the menu.
+  first?: SettingsPage | null
+}) {
   const { darkMode, toggleDarkMode } = useTheme()
   const [typeHeadings, setTypeHeadings] = useTypeHeadings()
   const [tutorials, setTutorials] = useTutorials()
   const [, setTipsSeen] = useTipsSeen()
 
-  // The page that's open, or the menu; which way it's come from; and, from
-  // SEARCH SETTINGS, the setting to show on it.
-  const [page, setPage] = useState<SettingsPage | null>(null)
+  // The page that's open, and the ones it was reached through, or none for the
+  // menu; which way it's come from; and, from SEARCH SETTINGS, the setting to
+  // show on it.
+  const [trail, setTrail] = useState<SettingsPage[]>([])
+  const page = trail.at(-1) ?? null
   const [moved, setMoved] = useState<"in" | "back" | null>(null)
   const [looking, setLooking] = useState<string | null>(null)
   const [typed, setTyped] = useState("")
+  const [wasOpen, setWasOpen] = useState(isOpen)
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen)
+    if (isOpen && first) {
+      setTrail([first])
+      setMoved(null)
+      setLooking(null)
+    }
+  }
 
   const mine = useDeviceQuery(api.profiles.mine, isOpen ? {} : "skip")
   const mode = useDeviceQuery(api.examples.demoMode, isOpen ? {} : "skip")
@@ -120,14 +143,14 @@ function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
   const menuAt = useRef(0)
 
   function open(next: SettingsPage, setting: string | null = null) {
-    menuAt.current = scroller.current?.scrollTop ?? 0
-    setPage(next)
+    if (!page) menuAt.current = scroller.current?.scrollTop ?? 0
+    setTrail([...trail, next])
     setMoved("in")
     setLooking(setting)
   }
 
   function back() {
-    setPage(null)
+    setTrail((was) => was.slice(0, -1))
     setMoved("back")
     setLooking(null)
   }
@@ -136,7 +159,7 @@ function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
   useEffect(() => {
     if (isOpen) return
     const timer = window.setTimeout(() => {
-      setPage(null)
+      setTrail([])
       setMoved(null)
       setLooking(null)
       setTyped("")
@@ -250,7 +273,7 @@ function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
             <button
               type="button"
               onClick={page ? back : onClose}
-              aria-label={page ? "Back to settings" : "Close settings"}
+              aria-label={page ? "Back" : "Close settings"}
               className="flex h-11 w-11 items-center justify-center text-black/70 transition-colors hover:text-black dark:text-white/80 dark:hover:text-white"
             >
               <ChevronLeftIcon className="h-[22px] w-[22px]" />
@@ -333,7 +356,10 @@ function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
                         <li key={key}>
                           <button type="button" onClick={() => open(key)} className={row}>
                             <span className={rowName}>{label}</span>
-                            <ChevronRightIcon className={chevron} />
+                            <span className="flex items-center gap-3">
+                              {key === "account" && account === null && SERVICES.length > 0 && <span className={aside}>NOT SIGNED IN</span>}
+                              <ChevronRightIcon className={chevron} />
+                            </span>
                           </button>
                         </li>
                       ))}
@@ -375,7 +401,7 @@ function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
                 </div>
               )}
 
-              {page && page !== "data" && (
+              {page && page !== "codes" && (
                 <div key={page} data-page={page} className={`flex flex-col gap-6 px-6 pt-2 pb-6 ${comes}`}>
                   {page === "profile" &&
                     (mine ? (
@@ -439,6 +465,27 @@ function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
 
                   {page === "ai" && <AiSection isOpen={isOpen} />}
 
+                  {page === "data" && (
+                    <>
+                      <KeptSection isOpen={isOpen} />
+                      <div className="-mx-2">
+                        <Rows>
+                          {SETTINGS_SUBPAGES.filter(({ of }) => of === "data").map(({ key, label }) => (
+                            <li key={key}>
+                              <button type="button" onClick={() => open(key)} className={row}>
+                                <span className={rowName}>{label}</span>
+                                <ChevronRightIcon className={chevron} />
+                              </button>
+                            </li>
+                          ))}
+                        </Rows>
+                      </div>
+                      <DeleteClosetSection isOpen={isOpen} />
+                    </>
+                  )}
+
+                  {page === "deleted" && <DeletedSection />}
+
                   {page === "help" && (
                     <>
                       {/* Each page's tips card (components/Tips.tsx). Switched
@@ -480,18 +527,18 @@ function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
                 </div>
               )}
 
-              {/* DATA & BACKUP's always here, only hidden, so an export or a
+              {/* CODES & BACKUPS is always here, only hidden, so an export or a
                   restore that's under way carries on while another page is
-                  open, or SETTINGS is closed. */}
-              <div data-page="data" hidden={page !== "data"} className={`flex-col gap-6 px-6 pt-2 pb-6 ${page === "data" ? `flex ${comes}` : ""}`}>
-                {page === "data" && <RecoveryCodeSection />}
+                  open, or SETTINGS is closed. The ways to keep a closet
+                  without an account, or as well as one. */}
+              <div data-page="codes" hidden={page !== "codes"} className={`flex-col gap-6 px-6 pt-2 pb-6 ${page === "codes" ? `flex ${comes}` : ""}`}>
+                {page === "codes" && <RecoveryCodeSection />}
                 {line}
                 <div data-setting="BACKUP" className="flex flex-col gap-3">
                   <h3 className={settingName}>BACKUP</h3>
                   {/* Asks the server when it was last backed up only once it's shown. */}
-                  <BackupControls open={isOpen && page === "data"} />
+                  <BackupControls open={isOpen && page === "codes"} />
                 </div>
-                {page === "data" && <DeleteClosetSection isOpen={isOpen} />}
               </div>
             </SmoothHeight>
           </div>

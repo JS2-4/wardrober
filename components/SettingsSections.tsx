@@ -5,7 +5,8 @@ import { useMutation } from "convex/react"
 import { usePathname, useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
 import { problemText } from "@/components/problemText"
-import { formatRecoveryCode, parseRecoveryCode, switchDevice, useDevice, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { formatRecoveryCode, parseRecoveryCode, switchDevice, useDevice, useDeviceMutation, useDeviceQuery, useDeviceResult } from "@/contexts/device"
+import { DAYS_KEPT } from "@/convex/daysKept"
 import { SERVICE_NAMES } from "@/convex/signInServices"
 import { SERVICES, serviceName, useAccount, useChangeKey, useEndSession, useSignOut, useDeleteCloset } from "@/contexts/account"
 import { api } from "@/convex/_generated/api"
@@ -367,7 +368,7 @@ export function AccountSection({ isOpen }: { isOpen: boolean }) {
   }, [isOpen])
 
   if (SERVICES.length === 0 && !account) {
-    return <p className={note}>There&apos;s no signing in here yet. Your closet is kept by its recovery code, in Data &amp; Backup.</p>
+    return <p className={note}>There&apos;s no signing in here yet. Your closet is kept by its recovery code, in Data &amp; Backup → Codes &amp; Backups.</p>
   }
 
   async function run(work: () => Promise<unknown>) {
@@ -397,7 +398,7 @@ export function AccountSection({ isOpen }: { isOpen: boolean }) {
                 ? `Signed in with ${SERVICE_NAMES[account.service]}${account.label ? ` as ${account.label}` : ""}.`
                 : other
                   ? `This closet's account is with ${SERVICE_NAMES[other.service]}${other.label ? ` (${other.label})` : ""}. Sign in to it to change the recovery code.`
-                  : "Sign in to keep this closet on an account, and open it anywhere without its recovery code."}
+                  : "Sign in to keep your closet on an account and open it on any device."}
         </p>
       </div>
       {!account ? (
@@ -499,6 +500,134 @@ export function AiSection({ isOpen }: { isOpen: boolean }) {
         </ul>
         <p className={note}>Your selfies, measurements, prices and calendar are never sent.</p>
       </div>
+    </div>
+  )
+}
+
+// How the closet's kept, first thing in DATA & BACKUP: on an account, which is
+// the way meant for everyone, or the way to put it on one. Codes and backups
+// are a page further in (CODES & BACKUPS).
+export function KeptSection({ isOpen }: { isOpen: boolean }) {
+  const account = useAccount()
+  // On an account, but signed out of it: opened here by its code.
+  const other = useDeviceQuery(api.accounts.accountFor, isOpen && account === null && SERVICES.length > 0 ? {} : "skip")
+  if (SERVICES.length === 0 && !account) return null
+  const on = account ?? other
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2">
+        <h3 className={settingName}>{on ? "ON YOUR ACCOUNT" : "NOT ON AN ACCOUNT"}</h3>
+        <p className={note}>
+          {on
+            ? `Your closet is on your ${SERVICE_NAMES[on.service]} account${on.label ? ` (${on.label})` : ""}. ${account ? "Sign in on any device to open it." : "You're signed out of it here."}`
+            : "For now it only opens here, or with its recovery code. Sign in to keep it on an account and open it on any device."}
+        </p>
+      </div>
+      {account === null && other !== undefined && <SignInButtons className={`${button} w-full`} />}
+    </div>
+  )
+}
+
+// RECENTLY DELETED (convex/deleted.ts): pieces and outfits deleted in the last
+// 30 days, to put back, or to be rid of now.
+export function DeletedSection() {
+  const { data: all, error } = useDeviceResult(api.deleted.list)
+  const putBack = useDeviceMutation(api.deleted.putBack)
+  const empty = useDeviceMutation(api.deleted.empty)
+  // The one going back, or "all" for the lot being deleted.
+  const [busy, setBusy] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const [said, setSaid] = useState<{ text: string; wrong: boolean } | null>(null)
+  // When it was opened, for how long each has left.
+  const [now] = useState(() => Date.now())
+
+  async function run(what: string, work: () => Promise<unknown>, done: string) {
+    setBusy(what)
+    setSaid(null)
+    try {
+      await work()
+      setSaid({ text: done, wrong: false })
+    } catch (caught) {
+      if (!(caught instanceof ConvexError)) console.error(caught)
+      setSaid({ text: problemText(caught), wrong: true })
+    } finally {
+      setBusy(null)
+      setConfirming(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className={note}>
+        {error
+          ? "This couldn't be opened. Try again in a moment."
+          : all?.length === 0
+            ? `Nothing here. Pieces and outfits you delete are kept for ${DAYS_KEPT} days, to put back.`
+            : `Kept for ${DAYS_KEPT} days after you delete them, then gone for good.`}
+      </p>
+      <p role="status" className={`sentence empty:hidden ${said?.wrong ? "text-red-500" : "text-black/60 dark:text-white/60"}`}>
+        {said?.text}
+      </p>
+      {all && all.length > 0 && (
+        <>
+          <ul className="flex flex-col gap-3">
+            {all.map(({ id, kind, name, pictureUrl, goesAt }) => {
+              const days = Math.max(1, Math.ceil((goesAt - now) / (24 * 60 * 60 * 1000)))
+              const called = name ?? kind
+              return (
+                <li key={id} className="flex items-center gap-3">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-black/[0.04] p-1 dark:bg-white/[0.06]">
+                    {pictureUrl && <img src={pictureUrl} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span className="truncate text-xs tracking-wide text-black/85 dark:text-white/90">{called}</span>
+                    <span className="text-[10px] tracking-widest whitespace-nowrap text-black/55 dark:text-white/55">
+                      {name && kind === "OUTFIT" ? "OUTFIT · " : ""}
+                      {days} {days === 1 ? "DAY" : "DAYS"}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => run(id, () => putBack({ kind, id }), `${called} is back.`)}
+                    aria-label={`Put back ${called}`}
+                    className={`${button} shrink-0 px-3`}
+                  >
+                    {busy === id ? "PUTTING…" : "PUT BACK"}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {confirming ? (
+            <div className="flex flex-col gap-3 rounded-xl border border-red-600/40 p-4 dark:border-red-400/40">
+              <p className={note}>Delete {all.length === 1 ? "it" : `all ${all.length}`} for good, photos and all? This can&apos;t be undone.</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => run("all", () => empty(), "All gone.")}
+                  className="rounded-lg bg-red-600 px-4 py-2 text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40"
+                >
+                  {busy === "all" ? "DELETING…" : "DELETE"}
+                </button>
+                <button type="button" disabled={busy !== null} onClick={() => setConfirming(false)} className={button}>
+                  KEEP {all.length === 1 ? "IT" : "THEM"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => setConfirming(true)}
+              className="-my-2 min-h-11 self-center px-4 text-[10px] tracking-widest text-red-600 underline-offset-4 hover:underline disabled:opacity-40 dark:text-red-400"
+            >
+              DELETE {all.length === 1 ? "IT" : "ALL"} NOW
+            </button>
+          )}
+        </>
+      )}
     </div>
   )
 }

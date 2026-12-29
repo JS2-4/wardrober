@@ -44,6 +44,14 @@ export function owns<D extends { owner?: string }>(doc: D | null, owner: string)
   return doc !== null && doc.owner === owner
 }
 
+// RECENTLY DELETED (convex/deleted.ts): what a closet's deleted is under this
+// owner until it goes for good. No key looks like it, so no browser can ask
+// for what's under it.
+const BIN = "deleted:"
+export const binOf = (owner: string): string => `${BIN}${owner}`
+/** Whose bin this owner is, or null when it isn't one. */
+export const ownerBehind = (owner: string | undefined): string | null => (owner?.startsWith(BIN) ? owner.slice(BIN.length) : null)
+
 // How much one device can keep. Generous for a real closet, and a ceiling on
 // how much of the free Convex storage someone passing through can fill.
 export const LIMITS = { items: 300, sizeCharts: 30, collections: 50, posts: 200 } as const

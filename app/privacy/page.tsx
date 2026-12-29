@@ -1,4 +1,5 @@
 import type { Metadata } from "next"
+import { DAYS_KEPT } from "@/convex/daysKept"
 import { List, MySite, Out, PolicyPage, Section } from "@/components/PolicyPage"
 import { SERVICE_NAMES, SIGN_IN, type Service } from "@/convex/signInServices"
 
@@ -15,6 +16,7 @@ import { SERVICE_NAMES, SIGN_IN, type Service } from "@/convex/signInServices"
 //   asking about AI      convex/aiChoice.ts
 //   reports              convex/reports.ts
 //   deleting it all      convex/closet.ts
+//   deleting some of it  convex/deleted.ts, crons.ts
 //   signing in           convex/accounts.ts (createGoogleUser, hiddenEmail)
 //   what goes to AI      convex/analyze.ts, analyzeOutfit.ts, pieceTags.ts,
 //                        wardrobeSummary.ts, sizingRead.ts, enhance.ts
@@ -25,7 +27,7 @@ import { SERVICE_NAMES, SIGN_IN, type Service } from "@/convex/signInServices"
 // Not on it, since it's off: outfits pictured on the model, which would send
 // Cloudflare the pieces' photos (modelsOn in convex/outfits.ts).
 
-const UPDATED = "December 28, 2026"
+const UPDATED = "December 29, 2026"
 
 export const metadata: Metadata = {
   title: "Privacy policy · Wardrober",
@@ -152,7 +154,7 @@ export default function PrivacyPage() {
         </p>
         <p>
           Stop Sharing ends the link. If someone saved a photo, or copied the photo&apos;s own address, they still have it. A
-          photo&apos;s address stops working when you delete the photo.
+          photo&apos;s address stops working once the photo&apos;s deleted for good.
         </p>
       </Section>
 
@@ -201,17 +203,22 @@ export default function PrivacyPage() {
         <p>Your closet is kept until you delete it.</p>
         <List>
           <li>
-            Deleting a piece, an outfit, a size chart or a selfie deletes its photos with it, and removing a post deletes its
-            selfie. A copy may stay in Convex&apos;s own backups for a while.
+            A piece or an outfit you delete leaves your closet, your profile and any link you shared straight away. It&apos;s kept in
+            Recently Deleted, in Settings → Data &amp; Backup, for {DAYS_KEPT} days so you can put it back, then it&apos;s deleted for good with
+            its photos. Delete All Now, there, does that at once.
+          </li>
+          <li>
+            Deleting a size chart or a selfie deletes its photo with it, and removing a post deletes its selfie. A copy of anything may
+            stay in Convex&apos;s own backups for a while.
           </li>
           {service && (
             <li>Remove Account, in Settings → Account, forgets your {service} account. Your closet stays, on its recovery code.</li>
           )}
           <li>Delete Profile, in Edit Profile, deletes your profile, its photo, its posts, its followers and the likes and stars you gave. Your closet stays.</li>
-          <li>Backup, in Settings → Data &amp; Backup, saves a copy of your whole closet as a file you can keep.</li>
+          <li>Backup, in Settings → Data &amp; Backup → Codes &amp; Backups, saves a copy of your whole closet as a file you can keep.</li>
           <li>
             Delete My Closet, in Settings → Data &amp; Backup, deletes everything: your pieces, outfits, calendar, selfies, measurements, size charts,
-            profile, posts and account. It can&apos;t be undone, though Convex&apos;s backups may hold a copy for a while too. If you
+            profile, posts and account, and what&apos;s in Recently Deleted. It can&apos;t be undone, though Convex&apos;s backups may hold a copy for a while too. If you
             reported something, the report stays, but not that it was you.
           </li>
         </List>
@@ -223,7 +230,7 @@ export default function PrivacyPage() {
 
       <Section title="KEEPING IT SAFE">
         <p>
-          Your recovery code opens your closet, so treat it like a password. If someone else may have it, use New Code, in Settings → Data &amp; Backup:
+          Your recovery code opens your closet, so treat it like a password. If someone else may have it, use New Code, in Settings → Data &amp; Backup → Codes &amp; Backups:
           the old one stops working straight away.
         </p>
       </Section>

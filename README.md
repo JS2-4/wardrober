@@ -85,6 +85,12 @@ Built with Next.js, Convex and the Anthropic API.
   brand or its tags (`convex/wordFilter.ts`). The list's short, so that brands
   and garments get through. If it stops one it shouldn't, add it to `FINE`
   there.
+- **Recently deleted.** A piece or an outfit that's deleted is kept for 30 days
+  in SETTINGS → DATA & BACKUP → RECENTLY DELETED, with its photos, its days on
+  the calendar and its place in outfits and collections, to put back
+  (`convex/deleted.ts`; `convex/crons.ts` clears out what's had its 30 days,
+  once a day). Its share link and its post go straight away and don't come back.
+  The demo's own pieces aren't kept.
 - **Delete everything.** DELETE MY CLOSET, in SETTINGS, deletes the closet, its
   photos, profile and account for good (`convex/closet.ts`).
 - **The small print.** PRIVACY, TERMS and ACCESSIBILITY, linked from SETTINGS
@@ -325,8 +331,15 @@ who opens the site gets a closet of their own, and nobody can reach anyone
 else's. Signing in, once it's set up (below), is another way to be given the
 key.
 
-- **Recovery code.** SETTINGS → DATA & BACKUP shows the key as a recovery code. Typed into any
-  browser, it opens the same closet: that's how a browser whose data was
+- **An account** is the way to keep a closet that everyone's pointed to: signing
+  in opens it on any device. Once there's a piece of someone's own, the app asks
+  for it (`components/KeepClosetPrompt.tsx`), and asks once more two weeks after
+  NOT NOW. Codes and backup files still work, a page further in (CODES &
+  BACKUPS, and USE A RECOVERY CODE OR BACKUP in LOG IN), for closets that
+  aren't on one. The plan is to retire them once every closet's had the chance
+  to be.
+- **Recovery code.** SETTINGS → DATA & BACKUP → CODES & BACKUPS shows the key as
+  a recovery code. Typed into any browser, it opens the same closet: that's how a browser whose data was
   cleared gets its closet back, and how two devices can share one. Keep it
   private, since it's the key to the closet. If it gets out, NEW CODE beside it
   moves the closet to a new one and the old one opens nothing
@@ -368,7 +381,7 @@ key.
   closet have no owner and are hidden from everyone. To bring them into your
   closet, copy its recovery code from SETTINGS and run
   `npx convex run ai:claimOldCloset '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'`.
-- **Backups** (BACKUP in SETTINGS → DATA & BACKUP) are of
+- **Backups** (BACKUP in SETTINGS → DATA & BACKUP → CODES & BACKUPS) are of
   one device's closet and can be restored on any device, or on another copy
   of the app.
 
@@ -532,5 +545,5 @@ the type checks and lint (`.github/workflows/ci.yml`).
 ## Status
 
 A personal project, still in progress. A closet belongs to the browser that
-made it, and moves between devices with its recovery code or a backup, or by
-signing in once that's set up.
+made it, and moves between devices by signing in, once that's set up, or with
+its recovery code or a backup.

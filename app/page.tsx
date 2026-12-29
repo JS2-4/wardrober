@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, Vi
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ConvexError } from "convex/values"
+import { WhereItGoes } from "@/components/WhereItGoes"
 import { problemText } from "@/components/problemText"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { useAiAction, useAskForAi } from "@/components/AiPermission"
@@ -2025,8 +2026,7 @@ function HomePageContent() {
           >
             <h2 className="text-xs tracking-widest">DELETE ITEM</h2>
             <p className="sentence text-black/60 dark:text-white/60">
-              This will permanently delete {itemPendingDelete.name ?? itemPendingDelete.code}. This
-              can&apos;t be undone.
+              Delete {itemPendingDelete.name ?? itemPendingDelete.code}? <WhereItGoes example={itemPendingDelete.example === true} />
             </p>
             <div className="flex gap-3">
               <button

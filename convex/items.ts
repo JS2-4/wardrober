@@ -2,6 +2,7 @@ import { query, mutation, internalMutation, internalQuery } from "./_generated/s
 import type { Doc, Id } from "./_generated/dataModel"
 import { internal } from "./_generated/api"
 import { ConvexError, v } from "convex/values"
+import { bin } from "./deleted"
 import { checkRoom, ownerOf, owns } from "./device"
 import { claimMade, claimUploads, deleteFiles, discard, filesOfPiece, LARGEST_SMALL, smallCopyOf } from "./files"
 import { clip, clipColors, clipNotes, clipped, LONGEST } from "./clip"
@@ -407,7 +408,7 @@ export const updateItem = mutation({
   },
 })
 
-// WRITE: delete an item and its uploaded photos
+// WRITE: delete an item, which leaves the closet at once
 export const deleteItem = mutation({
   args: { device: v.string(), id: v.id("items") },
   handler: async (ctx, args) => {
@@ -415,8 +416,7 @@ export const deleteItem = mutation({
     const item = await ctx.db.get(args.id)
     if (!owns(item, owner)) return
 
-    await deleteFiles(ctx, filesOfPiece(item))
-    // And the pictures of outfits that have it in them (convex/outfits.ts).
+    // The pictures of outfits that have it in them go (convex/outfits.ts).
     await forgetPicturesWith(ctx, owner, item._id)
     // Which are rated again without it.
     await rateAgainWithout(ctx, owner, item._id)
@@ -425,6 +425,10 @@ export const deleteItem = mutation({
     // And off the closet's profile, if it was on it (convex/posts.ts).
     await forgetPosts(ctx, { itemId: item._id })
 
+    // One of the demo's goes. One of yours is in RECENTLY DELETED, photos and
+    // all, until it does (convex/deleted.ts).
+    if (!item.example) return await bin(ctx, "items", item)
+    await deleteFiles(ctx, filesOfPiece(item))
     await ctx.db.delete(args.id)
   },
 })

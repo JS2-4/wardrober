@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { SettingsModal } from "./SettingsModal"
+import { SERVICES, useAccount } from "@/contexts/account"
 
 const links = [
   { href: "/", label: "CLOTHING" },
@@ -16,6 +17,9 @@ const links = [
 function MenuPanel() {
   const [isOpen, setIsOpen] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  // The page of SETTINGS to open on: ACCOUNT, from SIGN IN or SIGN OUT.
+  const [first, setFirst] = useState<"account" | null>(null)
+  const account = useAccount()
 
   // ESC closes whichever layer is actually open — settings first (since it
   // sits on top), then the slide-out menu itself. Lives here rather than in
@@ -89,31 +93,36 @@ function MenuPanel() {
 
           <div className="flex-1" />
 
-          {/* BACKUP is in SETTINGS, under RECOVERY CODE. */}
+          {/* BACKUP is in SETTINGS, in CODES & BACKUPS. */}
           <div className="flex flex-col gap-4 border-t border-black/10 px-8 py-6 dark:border-white/10">
             <button
               onClick={() => {
                 setIsOpen(false)
+                setFirst(null)
                 setShowSettings(true)
               }}
               className="text-left text-sm tracking-widest text-black/70 hover:text-black dark:text-white/70 dark:hover:text-white"
             >
               SETTINGS
             </button>
-            <button
-              onClick={() => {
-                // Placeholder until auth (Phase G) exists — nothing to sign out of yet.
-                setIsOpen(false)
-              }}
-              className="text-left text-sm tracking-widest text-black/70 hover:text-black dark:text-white/70 dark:hover:text-white"
-            >
-              SIGN OUT
-            </button>
+            {/* Both are SETTINGS → ACCOUNT, which asks before signing out. */}
+            {(account || SERVICES.length > 0) && account !== undefined && (
+              <button
+                onClick={() => {
+                  setIsOpen(false)
+                  setFirst("account")
+                  setShowSettings(true)
+                }}
+                className="text-left text-sm tracking-widest text-black/70 hover:text-black dark:text-white/70 dark:hover:text-white"
+              >
+                {account ? "SIGN OUT" : "SIGN IN"}
+              </button>
+            )}
           </div>
         </div>
       </div>
 
-      <SettingsModal isOpen={showSettings} onClose={() => setShowSettings(false)} />
+      <SettingsModal isOpen={showSettings} first={first} onClose={() => setShowSettings(false)} />
     </>
   )
 }

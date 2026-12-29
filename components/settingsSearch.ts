@@ -2,7 +2,7 @@
 // menu opens, and every setting on them, for SEARCH SETTINGS to find. A new
 // setting goes in the list below too, or it can't be searched for.
 
-export type SettingsPage = "profile" | "account" | "appearance" | "notifications" | "ai" | "data" | "help"
+export type SettingsPage = "profile" | "account" | "appearance" | "notifications" | "ai" | "data" | "help" | "deleted" | "codes"
 
 /** The menu, in order. */
 export const SETTINGS_PAGES: { key: SettingsPage; label: string }[] = [
@@ -15,7 +15,15 @@ export const SETTINGS_PAGES: { key: SettingsPage; label: string }[] = [
   { key: "help", label: "HELP & ABOUT" },
 ]
 
-export const labelOf = (page: SettingsPage) => SETTINGS_PAGES.find(({ key }) => key === page)!.label
+/** Pages of a page's, opened from it rather than from the menu. */
+export const SETTINGS_SUBPAGES: { key: SettingsPage; label: string; of: SettingsPage }[] = [
+  { key: "deleted", label: "RECENTLY DELETED", of: "data" },
+  { key: "codes", label: "CODES & BACKUPS", of: "data" },
+]
+
+export const labelOf = (page: SettingsPage) => [...SETTINGS_PAGES, ...SETTINGS_SUBPAGES].find(({ key }) => key === page)!.label
+// A page's own name, and the one it's a page of.
+const placeOf = (page: SettingsPage) => `${labelOf(page)} ${SETTINGS_SUBPAGES.filter(({ key }) => key === page).map(({ of }) => labelOf(of)).join()}`
 
 // Not every setting's there for everyone: one that isn't, isn't found.
 export type SettingsHave = {
@@ -67,10 +75,11 @@ const SETTINGS: Setting[] = [
   { name: "REMOVE EXAMPLE PIECES", page: "appearance", at: "EXAMPLES", words: "wardrobe sample delete demo closet", when: (have) => have.examples },
   { name: "NOTIFICATION PREFERENCES", page: "notifications", words: "alerts bell push likes follows ratings" },
   { name: "USE AI", page: "ai", words: "artificial intelligence anthropic claude google ratings analyze enhance photos privacy off" },
-  { name: "RECOVERY CODE", page: "data", words: "key show copy restore password device" },
-  { name: "USE ANOTHER CODE", page: "data", at: "RECOVERY CODE", words: "recovery switch closet device key" },
-  { name: "NEW CODE", page: "data", at: "RECOVERY CODE", words: "recovery change reset stolen key" },
-  { name: "BACKUP", page: "data", words: "export import save download restore file zip copy" },
+  { name: "RECENTLY DELETED", page: "deleted", words: "bin trash undo undelete restore put back pieces outfits" },
+  { name: "RECOVERY CODE", page: "codes", words: "key show copy restore password device" },
+  { name: "USE ANOTHER CODE", page: "codes", at: "RECOVERY CODE", words: "recovery switch closet device key" },
+  { name: "NEW CODE", page: "codes", at: "RECOVERY CODE", words: "recovery change reset stolen key" },
+  { name: "BACKUP", page: "codes", words: "export import save download restore file zip copy" },
   { name: "DELETE MY CLOSET", page: "data", words: "remove erase everything all", when: (have) => have.closet },
   { name: "SIZING HELP", page: "help", href: "/sizing", words: "sizes measurements fit chart" },
   { name: "TUTORIALS", page: "help", words: "tips guide how" },
@@ -99,7 +108,7 @@ export function findSettings(typed: string, have: SettingsHave): FoundSetting[] 
     const named = wordsOf(name)
     if (named.join(" ").startsWith(asked.join(" "))) return 0
     if (starts(named)) return 1
-    return starts([...named, ...wordsOf(labelOf(page)), ...wordsOf(words)]) ? 2 : null
+    return starts([...named, ...wordsOf(placeOf(page)), ...wordsOf(words)]) ? 2 : null
   }
   return SETTINGS.filter(({ when }) => !when || when(have))
     .map((setting) => ({ setting, at: rank(setting) }))

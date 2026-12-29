@@ -22,6 +22,7 @@ test("finds one by another name, the old ones too", () => {
   expect(names("light")).toContain("DARK MODE")
   expect(names("bio")).toEqual(["EDIT PROFILE"])
   expect(names("export")).toEqual(["BACKUP"])
+  expect(names("undelete")).toEqual(["RECENTLY DELETED"])
   expect(names("type headings")).toEqual(["GROUP BY TYPE"])
   expect(names("switch to models")).toEqual(["OUTFIT VIEW"])
   expect(names("models")).toEqual(["OUTFIT VIEW"])
@@ -29,7 +30,8 @@ test("finds one by another name, the old ones too", () => {
 })
 
 test("finds everything on a page by the page's name", () => {
-  expect(names("data & backup").sort()).toEqual(["BACKUP", "DELETE MY CLOSET", "NEW CODE", "RECOVERY CODE", "USE ANOTHER CODE"])
+  expect(names("data & backup").sort()).toEqual(["BACKUP", "DELETE MY CLOSET", "NEW CODE", "RECENTLY DELETED", "RECOVERY CODE", "USE ANOTHER CODE"])
+  expect(names("codes & backups").sort()).toEqual(["BACKUP", "NEW CODE", "RECOVERY CODE", "USE ANOTHER CODE"])
   for (const { label } of SETTINGS_PAGES) expect(names(label).length, label).toBeGreaterThan(0)
 })
 
@@ -65,8 +67,8 @@ test("everything it finds is marked on its page", () => {
   const found = everyone.flatMap((have) => SETTINGS_PAGES.flatMap(({ key }) => findSettings(labelOf(key), have)))
   expect(found.length).toBeGreaterThan(20)
   for (const { name, at, href } of found) {
-    // EDIT PROFILE is its whole page.
-    if (href || name === "EDIT PROFILE") continue
+    // These two are the whole of their pages.
+    if (href || name === "EDIT PROFILE" || name === "RECENTLY DELETED") continue
     const mark = at ?? name
     expect(source.includes(`data-setting="${mark}"`) || source.includes(`<Setting label="${mark}"`), mark).toBe(true)
   }

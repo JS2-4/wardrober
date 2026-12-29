@@ -7,6 +7,7 @@ import { PendingUploadsProvider } from "./PendingUploadsContext";
 import { SplashScreen } from "@/components/SplashScreen";
 import { DemoModePrompt } from "@/components/DemoModePrompt";
 import { InstallPrompt } from "@/components/InstallPrompt";
+import { KeepClosetPrompt } from "@/components/KeepClosetPrompt"
 import { AccountSync } from "@/components/AccountSync";
 import { AiPermission } from "@/components/AiPermission";
 
@@ -106,6 +107,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <InstallPrompt />
             {/* Signing in with Google or Apple: what it comes to. */}
             <AccountSync />
+            {/* And asking for it, once there's a piece to lose. */}
+            <KeepClosetPrompt />
             {/* Before anything of someone's own goes to AI. */}
             <AiPermission />
           </ThemeProvider>

@@ -5,7 +5,7 @@ import { ConvexError, v } from "convex/values"
 import { getAuthUserId } from "@convex-dev/auth/server"
 import { vGoogleProfile } from "@convex-dev/auth/methods/google/server"
 import { vAppleProfile } from "@convex-dev/auth/methods/apple/server"
-import { ownerOf } from "./device"
+import { binOf, ownerOf } from "./device"
 
 // Accounts, and changing a closet's key.
 //
@@ -171,6 +171,10 @@ export const CLOSET_TABLES = [
   "suspended",
 ] as const satisfies readonly TableNames[]
 
+// The ones with anything in RECENTLY DELETED (convex/deleted.ts), which is
+// under the closet's bin instead.
+export const BINNED_TABLES = ["items", "outfits", "wears"] as const satisfies readonly (typeof CLOSET_TABLES)[number][]
+
 const ownedBy = (ctx: QueryCtx, table: (typeof CLOSET_TABLES)[number], owner: string) =>
   ctx.db.query(table as "items").withIndex("by_owner", (q) => q.eq("owner", owner))
 
@@ -218,6 +222,9 @@ export const changeKey = mutation({
 
     for (const table of CLOSET_TABLES) {
       for (const doc of await ownedBy(ctx, table, from).collect()) await ctx.db.patch(doc._id, { owner: to })
+    }
+    for (const table of BINNED_TABLES) {
+      for (const doc of await ownedBy(ctx, table, binOf(from)).collect()) await ctx.db.patch(doc._id, { owner: binOf(to) })
     }
     // Whoever's blocked it still has.
     const blocked = await ctx.db

@@ -87,6 +87,8 @@ describe("collections of your own", () => {
     const id = await t.mutation(api.collections.saveCollection, { device: A, name: "Weekend", outfitIds: [one, two] })
     await t.mutation(api.outfits.deleteOutfit, { device: A, id: one })
     expect((await mine(t))[0].outfitIds).toEqual([two])
+    // It's in it still, should it be put back, until it's gone for good.
+    await t.mutation(api.deleted.empty, { device: A })
     expect(await t.run(async (ctx) => (await ctx.db.get(id))?.outfitIds)).toEqual([two])
     await t.mutation(api.collections.deleteCollection, { device: B, id })
     expect(await mine(t)).toHaveLength(1)

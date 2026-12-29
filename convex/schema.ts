@@ -234,6 +234,10 @@ export default defineSchema({
     shareToken: v.optional(v.string()),
     sharePrice: v.optional(v.boolean()),
 
+    // When it was deleted, while it's in RECENTLY DELETED (convex/deleted.ts),
+    // where its owner is the closet's bin.
+    deletedAt: v.optional(v.number()),
+
     // The browser this piece belongs to: its private key (convex/device.ts).
     // Every function reads and writes only the caller's own documents, so
     // each device has a closet of its own. Optional because the closet from
@@ -242,7 +246,8 @@ export default defineSchema({
     owner: v.optional(v.string()),
   })
     .index("by_owner", ["owner"])
-    .index("by_shareToken", ["shareToken"]),
+    .index("by_shareToken", ["shareToken"])
+    .index("by_deletedAt", ["deletedAt"]),
 
   outfits: defineTable({
     shirtId: v.optional(v.id("items")),
@@ -357,11 +362,14 @@ export default defineSchema({
     // shared. Made in the browser, like a device's key, and left out of
     // backups and the sample closet, so no two outfits ever have the same.
     shareToken: v.optional(v.string()),
+    // As a piece's.
+    deletedAt: v.optional(v.number()),
     createdAt: v.number(),
     owner: v.optional(v.string()),
   })
     .index("by_owner", ["owner"])
-    .index("by_shareToken", ["shareToken"]),
+    .index("by_shareToken", ["shareToken"])
+    .index("by_deletedAt", ["deletedAt"]),
 
   // Each day an outfit was worn: the CALENDAR on the outfits page
   // (convex/wears.ts), from WORE IT TODAY or a day picked on it. `day` is the

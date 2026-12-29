@@ -114,6 +114,9 @@ describe("a closet's own photos", () => {
       { file: original, owner: VICTIM },
     ])
     await t.mutation(api.items.deleteItem, { device: VICTIM, id })
+    // Once it's gone from RECENTLY DELETED (tests/deleted.test.ts).
+    expect((await claims(t)).length).toBe(2)
+    await t.mutation(api.deleted.empty, { device: VICTIM })
     expect(await claims(t)).toEqual([])
     expect([await exists(t, shown), await exists(t, original)]).toEqual([false, false])
   })
@@ -138,6 +141,7 @@ describe("a closet's own photos", () => {
     expect([await exists(t, old), await exists(t, enhanced), await exists(t, fresh)]).toEqual([false, false, true])
     expect(await claims(t)).toEqual([{ file: fresh, owner: VICTIM }])
     await t.mutation(api.items.deleteItem, { device: VICTIM, id })
+    await t.mutation(api.deleted.empty, { device: VICTIM })
     expect(await claims(t)).toEqual([])
   })
 
