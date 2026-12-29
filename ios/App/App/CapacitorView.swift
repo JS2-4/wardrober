@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 import Capacitor
 
 public struct CapacitorView: UIViewControllerRepresentable {
@@ -9,10 +10,36 @@ public struct CapacitorView: UIViewControllerRepresentable {
     public func updateUIViewController(_ vc: CAPBridgeViewController, context: Context) {}
 }
 
-/// Capacitor's own, but for how a page's address finds its file.
+/// Capacitor's own, but for how a page's address finds its file, and for
+/// what iOS draws over and around the pages.
 class WardroberViewController: CAPBridgeViewController {
     override func router() -> Router {
         PageRouter()
+    }
+
+    /// iOS fades what's scrolled behind the time and battery, which nothing is
+    /// (app/globals.css), and in the phone's own light or dark: a pale band
+    /// over the app's DARK MODE.
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        if #available(iOS 26.0, *) {
+            webView?.scrollView.topEdgeEffect.isHidden = true
+        }
+    }
+
+    /// The page says which the time and battery are to be as DARK MODE goes on
+    /// and off (contexts/ThemeContext.tsx). The keyboard, and anything else of
+    /// the phone's, go with them.
+    override func setStatusBarStyle(_ statusBarStyle: UIStatusBarStyle) {
+        super.setStatusBarStyle(statusBarStyle)
+        switch statusBarStyle {
+        case .lightContent:
+            overrideUserInterfaceStyle = .dark
+        case .darkContent:
+            overrideUserInterfaceStyle = .light
+        default:
+            overrideUserInterfaceStyle = .unspecified
+        }
     }
 }
 
