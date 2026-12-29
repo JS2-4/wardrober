@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect } from "react"
 import { IPHONE_APP } from "@/app/address"
+import { LAUNCH_PICTURE_GONE } from "@/components/SplashScreen"
 import { storedSetting, useHydrated } from "./storedSetting"
 
 type ThemeContextValue = {
@@ -34,6 +35,9 @@ function ThemeProvider({ children }: { children: React.ReactNode }) {
       import("@capacitor/core")
         .then(({ SystemBars, SystemBarsStyle }) => SystemBars.setStyle({ style: darkMode ? SystemBarsStyle.Dark : SystemBarsStyle.Light }))
         .catch(console.error)
+        // That's also what takes the launch picture off the page
+        // (WardroberViewController in ios/App/App/CapacitorView.swift).
+        .then(() => window.dispatchEvent(new Event(LAUNCH_PICTURE_GONE)))
     }
   }, [darkMode, hydrated])
 

@@ -214,8 +214,8 @@ Built with Next.js, Convex and the Anthropic API.
   analysis picks one to three, and the + on its page searches the list,
   with OTHER at the bottom for a tag of your own.
 - **Opens on its icon.** Opening the app, on a phone or a computer, shows
-  the Wardrober app icon alone on a plain screen until it's loaded, once a
-  visit: not when moving between pages, or reloading the same tab
+  the Wardrober app icon alone on a plain screen until it's loaded, growing and
+  settling back to its size, once a visit: not when moving between pages, or reloading the same tab
   (`components/SplashScreen.tsx`).
 
 ## Stack

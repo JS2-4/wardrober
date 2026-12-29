@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState, useSyncExternalStore } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { IPHONE_APP } from "@/app/address"
 
 // The screen the app opens on: the Wardrober app icon, black with its white
 // hanger, as it is on a home screen, alone in the middle of the page's own
@@ -15,12 +16,24 @@ import { useEffect, useState, useSyncExternalStore } from "react"
 // new tab, a new window, or the app opened from a phone's home screen is a
 // new visit, and shows it again.
 //
+// The icon grows and goes back to its own size once, as it opens (icon-pops in
+// app/globals.css). On the site that starts with the first paint. In the
+// iPhone app the launch picture is over the page until the page is up, with
+// the same icon in the same place, so it starts once that's gone.
+//
 // It stays at least LEAST_MS from when the page started loading, so it
-// doesn't just flicker, and goes once the page has loaded, or after
-// MOST_MS whatever's still loading, fading out over FADE_MS.
+// doesn't just flicker, and goes once the page has loaded and the icon's back
+// to its size, or after MOST_MS whatever's still loading, fading out over
+// FADE_MS.
 const LEAST_MS = 900
 const MOST_MS = 2000
 const FADE_MS = 300
+// The longest the icon's waited for: to start, in the app, and to finish.
+const START_MS = 700
+const POP_MS = 1000
+
+/** Said on the window once the iPhone app's launch picture is off the page (contexts/ThemeContext.tsx). */
+export const LAUNCH_PICTURE_GONE = "wardrober:launch-picture-gone"
 
 // Whether the splash has gone this visit (or was never shown), for what
 // should come after it rather than appear behind it: the demo mode question
@@ -44,6 +57,7 @@ export function useSplashGone(): boolean {
 
 export function SplashScreen() {
   const [phase, setPhase] = useState<"shown" | "fading" | "gone">("shown")
+  const icon = useRef<HTMLImageElement>(null)
 
   useEffect(() => {
     const timers: number[] = []
@@ -55,16 +69,34 @@ export function SplashScreen() {
       })
       return () => timers.forEach(clearTimeout)
     }
+    let fading = false
+    const fade = () => {
+      if (fading) return
+      fading = true
+      setPhase("fading")
+      later(FADE_MS, () => {
+        setPhase("gone")
+        markGone()
+      })
+    }
+    // On the page from the first paint, or put there now.
+    let start = () => {}
+    const started = IPHONE_APP ? new Promise<void>((resolve) => (start = resolve)) : Promise.resolve()
+    const pop = () => {
+      icon.current?.classList.add("icon-pops")
+      start()
+    }
+    if (IPHONE_APP) {
+      window.addEventListener(LAUNCH_PICTURE_GONE, pop, { once: true })
+      later(START_MS, pop)
+    }
     let leaving = false
     const leave = () => {
       if (leaving) return
       leaving = true
       later(Math.max(0, LEAST_MS - performance.now()), () => {
-        setPhase("fading")
-        later(FADE_MS, () => {
-          setPhase("gone")
-          markGone()
-        })
+        void started.then(() => Promise.allSettled((icon.current?.getAnimations() ?? []).map(({ finished }) => finished))).then(fade)
+        later(START_MS + POP_MS, fade)
       })
     }
     if (document.readyState === "complete") leave()
@@ -72,6 +104,7 @@ export function SplashScreen() {
     later(Math.max(0, MOST_MS - performance.now()), leave)
     return () => {
       window.removeEventListener("load", leave)
+      window.removeEventListener(LAUNCH_PICTURE_GONE, pop)
       timers.forEach(clearTimeout)
     }
   }, [])
@@ -90,12 +123,13 @@ export function SplashScreen() {
           as app/icon.png and the home-screen icons), the same in both
           modes: the icon people tap, not an inverted copy of it. */}
       <img
+        ref={icon}
         src="/icon-512.png"
         alt=""
         width={512}
         height={512}
         draggable={false}
-        className="h-24 w-24 select-none sm:h-28 sm:w-28"
+        className={`h-24 w-24 select-none sm:h-28 sm:w-28 ${IPHONE_APP ? "" : "icon-pops"}`}
       />
     </div>
   )

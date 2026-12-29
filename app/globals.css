@@ -356,6 +356,31 @@ html {
   display: none;
 }
 
+/* Its icon grows, and goes back to its own size, once. */
+@keyframes iconPop {
+  from,
+  to {
+    transform: scale(1);
+  }
+  from {
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  42% {
+    transform: scale(1.2);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
+  }
+}
+
+.icon-pops {
+  animation: iconPop 760ms 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-pops {
+    animation: none;
+  }
+}
+
 /* A piece in an outfit's flat lay (components/FlatLay.tsx): a soft shadow
    under it, as a garment laid on a table has, which is also what tells one
    piece from another where they overlap. In the dark a shadow can't show,
@@ -700,14 +725,14 @@ html {
 }
 
 /* SIGNING IN: the icon breathes while the closet's found. */
-@keyframes breathe {
+@keyframes iconBreathe {
   50% {
     transform: scale(1.06);
   }
 }
 
 .icon-breathes {
-  animation: breathe 1.8s ease-in-out infinite;
+  animation: iconBreathe 1.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
