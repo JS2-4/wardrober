@@ -33,6 +33,7 @@ import { useSmallCopies } from "./smallPhotos"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
 import { edgeFade } from "@/components/EdgeFade"
 import { SkeletonPage, SkeletonTile } from "@/components/Skeleton"
+import { useAsLeft } from "@/components/asLeft"
 import { pageOf } from "./address"
 
 // Whether this browser has been given the example pieces yet (see the
@@ -74,8 +75,10 @@ function HomePageContent() {
     }
   }
 
-  const [activeCategory, setActiveCategory] = useState<Category>(
-    categoryParam && categories.includes(categoryParam) ? categoryParam : categories[0]
+  const [activeCategory, setActiveCategory] = useAsLeft<Category>(
+    "closet tab",
+    categories[0],
+    categoryParam && categories.includes(categoryParam) ? categoryParam : undefined
   )
   // Whether that tab was tapped, since the last piece was added, rather than
   // only being where the closet opened: ADD ITEM goes by a tapped one.
@@ -179,16 +182,20 @@ function HomePageContent() {
   // the subcategory row below the category nav is shown. The row is always
   // mounted now (see the grid-rows wrapper below) so it can animate open
   // and closed instead of just popping in and out.
-  const [showSubcategoryMenu, setShowSubcategoryMenu] = useState(false)
+  const [showSubcategoryMenu, setShowSubcategoryMenu] = useAsLeft("closet types", false)
   // The subcategory currently filtering the grid, or null when no filter is
   // applied. There's no separate "ALL" option — clicking the already-active
   // subcategory again clears this back to null.
-  const [activeSubcategoryFilter, setActiveSubcategoryFilter] = useState<string | null>(null)
+  const [subcategoryFilter, setActiveSubcategoryFilter] = useAsLeft<string | null>("closet type", null)
+  // Gone back to from a piece that's been moved to another tab, it's on that
+  // one, where the last one's types aren't.
+  const activeSubcategoryFilter =
+    subcategoryFilter !== null && subcategoryOptions[activeCategory].includes(subcategoryFilter) ? subcategoryFilter : null
   // Search-by-name box at the right end of the subcategory row. Expanded
   // state is purely visual — the typed query keeps filtering the grid even
   // while the box is collapsed.
-  const [showSearchInput, setShowSearchInput] = useState(false)
-  const [searchQuery, setSearchQuery] = useState("")
+  const [showSearchInput, setShowSearchInput] = useAsLeft("closet search", false)
+  const [searchQuery, setSearchQuery] = useAsLeft("closet search for", "")
   const searchContainerRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
   // A phone has no room for the box to grow beside the types, so it opens
@@ -248,8 +255,12 @@ function HomePageContent() {
   // Focuses the search input the moment it expands, so pressing the search
   // icon lands you straight into typing.
   // Whichever box this screen shows: the hidden one has no offsetParent.
+  // Not when the page is gone back to with it open already.
+  const searchWasOpen = useRef(showSearchInput)
   useEffect(() => {
-    if (showSearchInput) {
+    const opened = showSearchInput && !searchWasOpen.current
+    searchWasOpen.current = showSearchInput
+    if (opened) {
       const shown = [phoneSearchInputRef.current, searchInputRef.current].find((input) => input?.offsetParent)
       shown?.focus()
     }
@@ -268,7 +279,7 @@ function HomePageContent() {
     }
     document.addEventListener("mousedown", handleClickOutside)
     return () => document.removeEventListener("mousedown", handleClickOutside)
-  }, [showSearchInput, searchQuery])
+  }, [showSearchInput, searchQuery, setShowSearchInput])
 
   // On a wide screen the TYPE row's options sit centred under the category
   // tabs. The tabs aren't in the middle of the page: they're centred in the

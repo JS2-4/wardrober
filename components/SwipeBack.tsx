@@ -3,6 +3,7 @@
 import { Component, Suspense } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { IPHONE_APP } from "@/app/address"
+import { sayGoingBack } from "./asLeft"
 
 // Swiping right to go back, as an iPhone's own apps do: the page follows the
 // finger, with the one it came from under it, and goes if it's let go of past
@@ -23,6 +24,13 @@ import { IPHONE_APP } from "@/app/address"
 //   data-back    its back button; without one, it's the browser's back
 //   data-swipe   something over a page that's gone back from by itself
 //   data-moves   what of that follows the finger, if not all of it
+//   data-stays   what of a page keeps its place on the screen as the page goes
+//
+// The page under it is a picture of it as it was left, put there and drawn
+// while nothing's happening, so that a swipe only has to slide two things
+// that are ready. The page itself takes the picture's place once it's the
+// same: its pieces are still here (contexts/device.ts keeps them), its photos
+// are drawn, and nothing in it comes in as it does the first time.
 
 // The pages the bar along the bottom has (components/PhoneNav.tsx).
 const FIRST = ["/", "/outfits", "/feed", "/profile"]
@@ -36,11 +44,12 @@ const FAST = 0.3
 // How far to the left the page under it starts, and how dark it is.
 const BEHIND = 0.28
 const SHADE = 0.14
-const EASE = "cubic-bezier(0.22, 0.8, 0.3, 1)"
+// How long after a page's opened the one before it is put under it.
+const READY_MS = 420
 // How long a page that's been gone back to has to have been as it was, and the
 // longest that's waited for, before the picture of it goes.
 const SETTLED_MS = 100
-const ARRIVE_MS = 900
+const ARRIVE_MS = 1500
 // How many pages are kept to show under another.
 const MOST_KEPT = 4
 
@@ -53,13 +62,23 @@ type Way = {
   page: boolean
   // Whether it's the whole of what's over the page that goes.
   whole: boolean
+  // How far it has to go. Measured once, not as it moves.
+  width: number
+  stays?: Staying[]
 }
+
+// Something that keeps its place: how much further down it'd be, now that what
+// it's in moves, and what size it's drawn at.
+type Staying = { element: HTMLElement; down: number; size: number }
+
+// The picture of a page under the one that's open, and what darkens it.
+type Under = { name: string | null; element: HTMLElement; shade: HTMLElement; left: Left | undefined }
 
 // A page as it was left: a copy of it, how much there is to it, and how far down
 // each part was.
 type Left = { copy: HTMLElement; size: number; top: number; scrolled: { at: number; top: number; left: number; className: string; nth: number }[] }
 
-type Swipe = { x: number; y: number; way: Way; going: boolean; dx: number; past: { x: number; at: number }[] }
+type Swipe = { x: number; y: number; way: Way; readied: boolean; going: boolean; dx: number; past: { x: number; at: number }[] }
 
 /** A page's address, as far as which page it is goes. */
 const nameOf = (url: URL) => {
@@ -75,12 +94,19 @@ const isShown = (element: HTMLElement) => element.getClientRects().length > 0 &&
 const quiet = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
 /**
- * A page that's part-way off the screen isn't room for the screen to widen
- * into, which a phone would do. On both, since what <body> has by itself is
- * taken for the screen's.
+ * Whether a piece's photo may fly between its tile and its page
+ * (<ViewTransition>). Not after a swipe: the page has already gone, and the
+ * photo would come back from off the screen. Without this, React puts the
+ * next page up as a browser that can't do it would.
  */
-function clipSides(yes: boolean) {
-  for (const { style } of [document.documentElement, document.body]) style.overflowX = yes ? "clip" : ""
+function letPhotosFly(yes: boolean) {
+  if (yes) delete (document as { startViewTransition?: unknown }).startViewTransition
+  else Object.defineProperty(document, "startViewTransition", { configurable: true, value: undefined })
+}
+
+const onScreen = (element: Element) => {
+  const { top, bottom, width } = element.getBoundingClientRect()
+  return width > 0 && bottom > 0 && top < window.innerHeight
 }
 
 /** Whether what's under the finger is something that's swiped sideways itself. */
@@ -103,8 +129,10 @@ class Swipes extends Component<Props> {
   private left = new Map<string, Left>()
   // The page that's open, as it's named here.
   private here = ""
-  // The page under the one being swiped, while there is one.
-  private under: HTMLElement | null = null
+  // The page under the one that's open, from a moment after it's opened.
+  private under: Under | null = null
+  private readying = 0
+  private drawing = 0
   // Undoes what's been done to the page that's going, once the next is here.
   private finish: (() => void) | null = null
   private timers = new Set<number>()
@@ -113,20 +141,29 @@ class Swipes extends Component<Props> {
 
   componentDidMount() {
     this.here = nameOf(new URL(window.location.href))
+    // A page that's part-way off the screen isn't room for the screen to widen
+    // into, which a phone would do. On both, since what <body> has by itself
+    // is taken for the screen's.
+    if (IPHONE_APP) for (const { style } of [document.documentElement, document.body]) style.overflowX = "clip"
     document.addEventListener("touchstart", this.onStart, { passive: true })
     // Not passive: a swipe that's begun stops the page scrolling with it.
     document.addEventListener("touchmove", this.onMove, { passive: false })
     document.addEventListener("touchend", this.onEnd)
     document.addEventListener("touchcancel", this.onCancel)
+    document.addEventListener("click", this.onPress, { capture: true })
   }
 
   componentWillUnmount() {
+    document.removeEventListener("click", this.onPress, { capture: true })
     document.removeEventListener("touchstart", this.onStart)
     document.removeEventListener("touchmove", this.onMove)
     document.removeEventListener("touchend", this.onEnd)
     document.removeEventListener("touchcancel", this.onCancel)
     this.timers.forEach((timer) => window.clearTimeout(timer))
-    this.under?.remove()
+    window.clearTimeout(this.readying)
+    cancelAnimationFrame(this.drawing)
+    letPhotosFly(true)
+    this.drop()
   }
 
   render() {
@@ -152,6 +189,20 @@ class Swipes extends Component<Props> {
     // React names what it's about to move from this page to the next, and no
     // two can have one name.
     for (const named of copy.querySelectorAll<HTMLElement>('[style*="view-transition"]')) named.style.removeProperty("view-transition-name")
+    // Nor what's open over it, which won't be when it's gone back to.
+    const copied = copy.querySelectorAll<HTMLElement>("*")
+    for (const popup of main.querySelectorAll('[role="dialog"], [role="alertdialog"]')) {
+      let over: Element | null = null
+      for (let element: Element | null = popup; element && element !== main; element = element.parentElement) {
+        if (getComputedStyle(element).position === "fixed") over = element
+      }
+      if (over) copied[all.indexOf(over)].style.display = "none"
+    }
+    // Nor two things one id, or a choice made in one undo the other's.
+    for (const named of copy.querySelectorAll("[id]:not(svg *), [name]")) {
+      named.removeAttribute("id")
+      named.removeAttribute("name")
+    }
     this.left.set(this.here, { copy, size: all.length, top: window.scrollY, scrolled })
     for (const oldest of this.left.keys()) {
       if (this.left.size <= MOST_KEPT) break
@@ -163,7 +214,27 @@ class Swipes extends Component<Props> {
   componentDidUpdate(before: Props) {
     if (before.address === this.props.address) return
     this.here = nameOf(new URL(window.location.href))
-    this.finish?.()
+    sayGoingBack(false)
+    if (this.finish) this.finish()
+    else this.drop()
+    this.readySoon()
+  }
+
+  /** Puts the page before this one under it, once this one's had time to come in. */
+  private readySoon() {
+    window.clearTimeout(this.readying)
+    if (!IPHONE_APP) return
+    this.readying = window.setTimeout(() => {
+      if (this.finish || this.swipe) return this.readySoon()
+      const main = pageNow()
+      const way = main && this.wayOffPage(main, true)
+      if (way) this.lay(way.to)
+    }, READY_MS)
+  }
+
+  private drop() {
+    this.under?.element.remove()
+    this.under = null
   }
 
   private later(ms: number, then: () => void) {
@@ -190,28 +261,35 @@ class Swipes extends Component<Props> {
     const button = over.querySelector<HTMLElement>("[data-back]")
     if (!button || !isShown(over)) return null
     const moves = over.querySelector<HTMLElement>("[data-moves]") ?? over
-    return { moves, go: () => button.click(), to: null, page: false, whole: moves === over }
+    return { moves, go: () => button.click(), to: null, page: false, whole: moves === over, width: moves.offsetWidth }
   }
 
-  private wayOffPage(main: HTMLElement): Way | null {
+  private wayOffPage(main: HTMLElement, whateversOver = false): Way | null {
     // Something over the page that's to be gone back from first.
-    const over = [...main.querySelectorAll<HTMLElement>("[data-swipe]")].find(isShown)
+    const over = whateversOver ? undefined : [...main.querySelectorAll<HTMLElement>("[data-swipe]")].find(isShown)
     if (over) return this.wayOver(over)
-    if (!IPHONE_APP || window.innerWidth >= 640 || FIRST.includes(this.here)) return null
+    const width = window.innerWidth
+    if (!IPHONE_APP || width >= 640 || FIRST.includes(this.here)) return null
     const button = [...main.querySelectorAll<HTMLElement>("[data-back]")].find(isShown)
     if (button) {
       const href = button.getAttribute("href")
       const to = href ? nameOf(new URL(href, window.location.href)) : this.lastLeft()
-      return { moves: main, go: () => button.click(), to, page: true, whole: true }
+      return { moves: main, go: () => button.click(), to, page: true, whole: true, width }
     }
     if (window.history.length <= 1) return null
-    return { moves: main, go: this.props.back, to: this.lastLeft(), page: true, whole: true }
+    return { moves: main, go: this.props.back, to: this.lastLeft(), page: true, whole: true, width }
+  }
+
+  // A page's back button, by a finger or by a swipe: the page it goes to is
+  // put back as it was left.
+  private onPress = (event: MouseEvent) => {
+    if (event.target instanceof Element) sayGoingBack(event.target.closest("[data-back]") !== null)
   }
 
   private lastLeft = () => [...this.left.keys()].at(-1) ?? null
 
   private onStart = (event: TouchEvent) => {
-    this.swipe = null
+    this.forget()
     this.touched = performance.now()
     if (event.touches.length !== 1 || this.finish || !(event.target instanceof Element)) return
     const { clientX: x, clientY: y } = event.touches[0]
@@ -219,7 +297,7 @@ class Swipes extends Component<Props> {
     if (!way) return
     const fromEdge = x <= EDGE
     if (!fromEdge && (way.moves.dataset.swipeEdge !== undefined || isSideways(event.target, way.moves))) return
-    this.swipe = { x, y, way, going: false, dx: 0, past: [{ x, at: event.timeStamp }] }
+    this.swipe = { x, y, way, readied: false, going: false, dx: 0, past: [{ x, at: event.timeStamp }] }
   }
 
   private onMove = (event: TouchEvent) => {
@@ -228,10 +306,15 @@ class Swipes extends Component<Props> {
     const { clientX: x, clientY: y } = event.touches[0]
     const [dx, dy] = [x - swipe.x, Math.abs(y - swipe.y)]
     if (!swipe.going) {
-      if (event.touches.length > 1 || dy > SLOP || dx < -SLOP) return void (this.swipe = null)
+      if (event.touches.length > 1 || dy > SLOP || dx < -SLOP) return this.forget()
+      // On its way to being one, so it's ready by the time it is.
+      if (!swipe.readied && dx > 1 && dx > dy) {
+        swipe.readied = true
+        this.ready(swipe.way)
+      }
       if (dx <= SLOP || dx < dy * 1.3) return
       // The page's scrolling already.
-      if (!event.cancelable) return void (this.swipe = null)
+      if (!event.cancelable) return this.forget()
       swipe.going = true
       // From here, so it doesn't jump by how far it took to be sure.
       swipe.x = x
@@ -240,27 +323,58 @@ class Swipes extends Component<Props> {
     if (event.cancelable) event.preventDefault()
     swipe.dx = Math.max(0, x - swipe.x)
     swipe.past = [...swipe.past.filter(({ at }) => event.timeStamp - at < 90), { x, at: event.timeStamp }]
-    this.place(swipe.way, swipe.dx)
+    // Once each time the screen's drawn, however often the finger's heard from.
+    this.drawing ||= requestAnimationFrame(() => {
+      this.drawing = 0
+      if (this.swipe?.going) this.place(this.swipe.way, this.swipe.dx)
+    })
+  }
+
+  /** It wasn't a swipe after all. */
+  private forget() {
+    if (this.swipe?.readied) this.clear(this.swipe.way)
+    this.swipe = null
   }
 
   private onEnd = (event: TouchEvent) => {
     const swipe = this.swipe
+    if (!swipe?.going) return this.forget()
     this.swipe = null
-    if (!swipe?.going) return
     const first = swipe.past[0]
     const last = swipe.past.at(-1)!
     const speed = event.timeStamp - last.at > 60 ? 0 : (last.x - first.x) / Math.max(1, last.at - first.at)
-    const width = this.widthOf(swipe.way)
-    this.settle(swipe.way, swipe.dx > width * FAR ? speed > -FAST : speed > FAST && swipe.dx > 20, swipe.dx, speed)
+    this.settle(swipe.way, swipe.dx > swipe.way.width * FAR ? speed > -FAST : speed > FAST && swipe.dx > 20, swipe.dx, speed)
   }
 
   private onCancel = () => {
     const swipe = this.swipe
+    if (!swipe?.going) return this.forget()
     this.swipe = null
-    if (swipe?.going) this.settle(swipe.way, false, swipe.dx, 0)
+    this.settle(swipe.way, false, swipe.dx, 0)
   }
 
-  private widthOf = (way: Way) => (way.page ? window.innerWidth : way.moves.getBoundingClientRect().width)
+  /** Has what's to move drawn by itself, so that moving it is only moving it. */
+  private ready(way: Way) {
+    if (!way.page) return void (way.moves.style.willChange = "transform, opacity")
+    if (way.stays) return
+    // What's fixed to the screen is fixed to the page instead, once it moves.
+    const staying = [...way.moves.querySelectorAll<HTMLElement>("[data-stays]")].filter(isShown)
+    const were = staying.map((element) => element.getBoundingClientRect().top)
+    way.moves.style.willChange = "transform"
+    way.moves.style.boxShadow = "0 0 28px rgb(0 0 0 / 0.18)"
+    way.stays = staying.map((element, i) => ({
+      element,
+      down: element.getBoundingClientRect().top - were[i],
+      size: parseFloat(getComputedStyle(element).scale) || 1,
+    }))
+    this.keep(way, 0)
+  }
+
+  private keep(way: Way, dx: number) {
+    for (const { element, down, size } of way.stays ?? []) {
+      element.style.transform = `translate3d(${-dx / size}px, ${-down / size}px, 0)`
+    }
+  }
 
   private begin(way: Way) {
     // What was pressed isn't, once it's a swipe.
@@ -269,69 +383,98 @@ class Swipes extends Component<Props> {
     // would keep it there.
     for (const done of way.moves.getAnimations()) if (done.playState === "finished") done.cancel()
     way.moves.style.transition = "none"
-    way.moves.style.willChange = "transform"
+    this.ready(way)
     if (!way.page) return
-    clipSides(true)
-    way.moves.style.boxShadow = "0 0 28px rgb(0 0 0 / 0.18)"
-    this.show(way.to)
+    if (this.under?.name !== way.to) this.lay(way.to)
+    const { dataset } = this.under!.element
+    dataset.shown = ""
+    // It's what's there already, not another that comes with the page.
+    if (way.stays?.length) dataset.stays = ""
   }
 
-  /** Puts the page it's going back to under this one, as it was left; or only paper, if it isn't known. */
-  private show(name: string | null) {
-    this.under?.remove()
-    const under = document.createElement("div")
-    under.className = "page-under"
-    under.inert = true
-    under.setAttribute("aria-hidden", "true")
+  /**
+   * Puts the page that's gone back to under this one, as it was left; or only
+   * paper, if it isn't known. It's all but see-through until it's `data-shown`,
+   * for a page that's pulled down past its top: drawn, though, unlike what's
+   * hidden.
+   */
+  private lay(name: string | null) {
+    this.drop()
+    const element = document.createElement("div")
+    element.className = "page-under"
+    element.inert = true
+    element.setAttribute("aria-hidden", "true")
     const left = name === null ? undefined : this.left.get(name)
-    if (left) {
-      const copy = left.copy
-      copy.removeAttribute("style")
-      copy.style.marginTop = left.top ? `${-left.top}px` : ""
-      copy.querySelectorAll("img").forEach((image) => (image.loading = "eager"))
-      under.append(copy)
-      document.body.append(under)
-      const parts = copy.querySelectorAll("*")
-      for (const { at, top, left: across } of left.scrolled) parts[at]?.scrollTo({ top, left: across, behavior: "instant" })
-    } else document.body.append(under)
     const shade = document.createElement("i")
-    under.append(shade)
-    this.under = under
+    const within = document.createElement("div")
+    element.append(within, shade)
+    this.under = { name, element, shade, left }
+    this.slide(this.under, 0, window.innerWidth)
+    if (left) {
+      left.copy.removeAttribute("style")
+      within.append(left.copy)
+    }
+    document.body.append(element)
+    if (!left) return
+    within.scrollTop = left.top
+    const parts = left.copy.querySelectorAll("*")
+    for (const { at, top, left: across } of left.scrolled) parts[at]?.scrollTo({ top, left: across, behavior: "instant" })
+    // Its photos too, but only what's seen of them.
+    for (const image of left.copy.querySelectorAll("img")) {
+      if (!onScreen(image)) continue
+      image.loading = "eager"
+      image.decoding = "sync"
+    }
+  }
+
+  private slide({ element, shade }: Under, part: number, width: number) {
+    element.style.transform = `translate3d(${-BEHIND * width * (1 - part)}px, 0, 0)`
+    shade.style.opacity = String(SHADE * (1 - part))
   }
 
   private place(way: Way, dx: number) {
-    const part = Math.min(1, dx / this.widthOf(way))
-    way.moves.style.transform = dx ? `translateX(${dx}px)` : ""
+    const part = Math.min(1, dx / way.width)
+    way.moves.style.transform = `translate3d(${dx}px, 0, 0)`
     if (!way.page) {
       way.moves.style.opacity = way.whole ? "" : String(1 - part * 0.6)
       return
     }
-    if (!this.under) return
-    this.under.style.transform = `translateX(${-BEHIND * 100 * (1 - part)}%)`
-    ;(this.under.lastElementChild as HTMLElement).style.opacity = String(SHADE * (1 - part))
+    this.keep(way, dx)
+    if (this.under) this.slide(this.under, part, way.width)
   }
 
   private settle(way: Way, goes: boolean, dx: number, speed: number) {
-    const width = this.widthOf(way)
-    const rest = goes ? width - dx : dx
-    const ms = quiet() ? 0 : Math.round(Math.min(280, Math.max(110, rest / Math.max(1.1, Math.abs(speed)))))
-    const moving = [way.moves, this.under, this.under?.lastElementChild].filter((one): one is HTMLElement => one instanceof HTMLElement)
-    for (const one of moving) one.style.transition = `transform ${ms}ms ${EASE}, opacity ${ms}ms ${EASE}`
+    cancelAnimationFrame(this.drawing)
+    this.drawing = 0
+    this.place(way, dx)
+    const rest = goes ? way.width - dx : dx
+    // It carries on at the speed the finger had, and slows to its place.
+    const pace = Math.max(0, goes ? speed : -speed)
+    const ms = quiet() ? 0 : Math.round(Math.min(340, Math.max(200, (rest * 2) / Math.max(1, pace))))
+    const start = Math.min(3.4, Math.max(1.4, (pace * ms) / Math.max(1, rest)))
+    const how = `${ms}ms cubic-bezier(0.25, ${(0.25 * start).toFixed(3)}, 0.35, 1)`
     // So it starts from where it is.
     void way.moves.offsetWidth
-    this.place(way, goes ? width : 0)
+    const staying = way.stays?.map(({ element }) => element) ?? []
+    for (const one of way.page && this.under ? [way.moves, this.under.element, this.under.shade, ...staying] : [way.moves]) {
+      one.style.transition = `transform ${how}, opacity ${how}`
+    }
+    this.place(way, goes ? way.width : 0)
     // Nothing else is swiped until this is done.
     this.finish = () => {}
     this.later(ms + 10, () => {
       if (!goes) return this.reset(way)
       if (way.page) {
         // It's reset as the next page takes its place, or if none does.
-        const from = way.to === null ? undefined : this.left.get(way.to)
-        this.finish = () => {
+        const arrive = () => {
+          if (this.finish !== arrive) return
           this.finish = null
-          this.arrive(way, from)
+          this.arrive(way)
         }
-        this.later(1500, () => this.finish?.())
+        this.finish = arrive
+        this.later(1500, arrive)
+        letPhotosFly(false)
+        sayGoingBack(true)
         way.go()
         return
       }
@@ -344,46 +487,68 @@ class Swipes extends Component<Props> {
 
   private reset(way: Way) {
     this.finish = null
-    this.clear(way.moves)
-    if (way.page) clipSides(false)
-    this.under?.remove()
-    this.under = null
+    this.clear(way)
+    if (!way.page || !this.under) return
+    // It stays, for the next time.
+    const { element, shade } = this.under
+    delete element.dataset.shown
+    delete element.dataset.stays
+    element.style.transition = shade.style.transition = ""
   }
 
-  private clear(element: HTMLElement) {
-    for (const what of ["transition", "will-change", "transform", "opacity", "box-shadow"]) element.style.removeProperty(what)
+  private clear({ moves, stays = [] }: Way) {
+    for (const { style } of [moves, ...stays.map(({ element }) => element)]) {
+      for (const what of ["transition", "will-change", "transform", "opacity", "box-shadow"]) style.removeProperty(what)
+    }
   }
 
   /**
-   * The page it went back to is here. It may still be getting its pieces, and
-   * starts at its top, so the picture of it as it was left stays over it for
-   * a moment while it's put back to where it was.
+   * The page it went back to is here. The picture of it as it was left stays
+   * over it until it's the same: as far down, with its pieces in and its
+   * photos drawn.
    */
-  private arrive(way: Way, from: Left | undefined) {
-    this.clear(way.moves)
-    clipSides(false)
+  private arrive(way: Way) {
+    this.clear(way)
     const under = this.under
     this.under = null
-    if (!under) return
-    if (!from) return under.remove()
-    under.style.zIndex = "35"
+    const done = () => {
+      letPhotosFly(true)
+      under?.element.remove()
+    }
+    if (!under?.left) return done()
+    const { element, left } = under
+    element.dataset.over = ""
+    delete element.dataset.stays
     const started = performance.now()
     let settled = started
     const check = () => {
       const now = performance.now()
       // Asked for each time: a page can be put up again as it gets its things.
-      // It's as it was once it has about as much in it, and is as far down.
       const main = pageNow()
-      const back = main && this.scrollBack(main, from) && main.querySelectorAll("*").length > from.size * 0.7
-      if (!back || main.querySelector(".skeleton")) settled = now
+      if (!main || !this.isBack(main, left)) settled = now
       // Not once it's touched, or it'd be held against the finger.
       const wait = now - settled < SETTLED_MS && now - started < ARRIVE_MS && this.touched < started
       if (wait) return void requestAnimationFrame(check)
-      under.style.transition = "opacity 140ms ease-out"
-      under.style.opacity = "0"
-      this.later(quiet() ? 0 : 160, () => under.remove())
+      element.style.transition = "opacity 140ms ease-out"
+      element.style.opacity = "0"
+      this.later(quiet() ? 0 : 160, done)
     }
-    requestAnimationFrame(check)
+    check()
+  }
+
+  /** Has a page be as it was left, without coming in as a new one does. Whether it is, yet. */
+  private isBack(main: HTMLElement, left: Left): boolean {
+    for (const coming of main.getAnimations({ subtree: true })) {
+      if (coming.effect?.getComputedTiming().endTime !== Infinity) coming.finish()
+    }
+    const there = this.scrollBack(main, left)
+    let drawn = true
+    for (const image of main.querySelectorAll("img")) {
+      if (!onScreen(image)) continue
+      image.decoding = "sync"
+      if (!image.complete) drawn = false
+    }
+    return there && drawn && !main.querySelector(".skeleton") && main.querySelectorAll("*").length > left.size * 0.7
   }
 
   /** Puts a page back to how far down it was. Whether it could be, yet. */

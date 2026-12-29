@@ -13,6 +13,7 @@ import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { FlatLay, type FlatLayInput } from "@/components/FlatLay"
 import { SheetGrabber, sheetCardClass, useSheetDrag } from "@/components/BottomSheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
+import { useAsLeft } from "@/components/asLeft"
 import { AddIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/icons"
 import { smallJpeg } from "../photoPipeline"
 import { buildFor, forgetDay, useDayAsked } from "./dayAsked"
@@ -76,10 +77,10 @@ export function dayTitle(day: string, length: "long" | "short" = "long"): string
 }
 
 
-/** The month a calendar's on, from this one back. */
-export function useMonth() {
+/** The month a calendar's on, from this one back. `whose` calendar, for going back to it. */
+export function useMonth(whose: string) {
   const now = new Date()
-  const [{ year, month }, setMonth] = useState({ year: now.getFullYear(), month: now.getMonth() })
+  const [{ year, month }, setMonth] = useAsLeft(`month ${whose}`, { year: now.getFullYear(), month: now.getMonth() })
   const first = new Date(year, month, 1)
   return {
     first,
@@ -218,7 +219,7 @@ export function WearCalendar({
   const today = dayOf(new Date())
   const [chosen, setShows] = useShows()
   const shows = look ? "OUTFITS" : chosen
-  const month = useMonth()
+  const month = useMonth(look ? "profile" : "outfits")
   const [openDay, setOpenDay] = useState<string | null>(null)
   // The last day opened, kept while its sheet slides away.
   const [shownDay, setShownDay] = useState<string | null>(null)

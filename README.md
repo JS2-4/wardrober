@@ -542,6 +542,9 @@ After changing anything outside `convex/`, run `npm run iphone` again, then Run.
   from under the finger: on every page but the bar's four. It presses the page's
   own back button, so a new page's gets `data-back`. A browser has its own swipe
   for pages, so on the site it's only for what's inside one, like SETTINGS.
+  What a page is showing (a tab, a filter, a search) comes back with it if it's
+  kept with `useAsLeft` (`components/asLeft.ts`), and what it asked for stays
+  ready for five minutes (`contexts/device.ts`), so nothing loads again.
 - **Signing in** opens over the app in Safari's own view, since Google won't in
   an app's page. It ends on `public/back-to-app.html`, on the site, which hands
   the app what it needs to finish (`contexts/iphoneSignIn.ts`). So that page has

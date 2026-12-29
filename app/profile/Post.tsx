@@ -10,6 +10,7 @@ import { Sheet } from "@/components/Sheet"
 import { ChevronRightIcon, MoreIcon } from "@/components/icons"
 import { categoryDisplayName, PieceRow, Viewer } from "../outfits/OutfitParts"
 import { smallBack, smallFront } from "../smallPhotos"
+import { pageOf } from "../address"
 import { closePost } from "./openPost"
 import { Reactions } from "./Reactions"
 import { note, Problem, quietButton, softButton, useAttempt } from "./parts"
@@ -243,7 +244,7 @@ export function PostSheet({
         {/* Only the closet it's from is told where it is there. */}
         {post.source && (
           <Link
-            href={`/${post.kind === "PIECE" ? "item" : "outfits"}/${post.source}`}
+            href={pageOf(post.kind === "PIECE" ? "item" : "outfit", post.source)}
             className="flex min-h-12 items-center justify-between rounded-lg border border-black/15 px-4 text-[12px] tracking-[0.12em] transition-colors hover:border-black/40 dark:border-white/20 dark:hover:border-white/45"
           >
             OPEN IN YOUR CLOSET

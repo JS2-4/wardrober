@@ -1,7 +1,7 @@
 "use client"
 
-import { useCallback, useMemo, useSyncExternalStore } from "react"
-import { useAction, useMutation, useQueries, useQuery } from "convex/react"
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
+import { useAction, useConvex, useMutation, useQueries, useQuery } from "convex/react"
 import { getFunctionName, makeFunctionReference, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "convex/server"
 
 // This browser's private key. Every Convex call carries it, and the server
@@ -156,12 +156,41 @@ type ArgList<F extends Ref<"query" | "mutation" | "action">> = object extends Ar
   ? [args?: Args<F>]
   : [args: Args<F>]
 
+// How long what a page asked for is kept up to date after it's left, so that
+// going back to it finds it all there rather than loading it again.
+const KEPT_MS = 5 * 60 * 1000
+
+/**
+ * Keeps what's asked for once whatever asked is gone. Before the hook that
+ * asks: they're undone in order, and once nobody's asking, it's let go of.
+ */
+function useKept(query: Ref<"query">, args: object | null) {
+  const convex = useConvex()
+  const name = getFunctionName(query)
+  const latest = useRef(args)
+  useEffect(() => {
+    latest.current = args
+  })
+  useEffect(
+    () => () => {
+      if (!latest.current) return
+      convex.prewarmQuery({
+        query: makeFunctionReference<"query">(name),
+        args: latest.current as Record<string, never>,
+        extendSubscriptionFor: KEPT_MS,
+      })
+    },
+    [convex, name]
+  )
+}
+
 export function useDeviceQuery<Q extends Ref<"query">>(
   query: Q,
   ...[args]: ArgList<Q> | ["skip"]
 ): FunctionReturnType<Q> | undefined {
   const device = useDevice()
   const ready = device !== null && args !== "skip"
+  useKept(query, ready ? { ...args, device } : null)
   return useQuery(query as Ref<"query">, (ready ? { ...args, device } : "skip") as never)
 }
 
@@ -182,6 +211,7 @@ export function useDeviceResult<Q extends Ref<"query">>(
     if (device === null || asked === null) return {}
     return { it: { query: makeFunctionReference<"query">(name), args: { ...JSON.parse(asked), device } } }
   }, [name, device, asked])
+  useKept(query, request.it?.args ?? null)
   const { it } = useQueries(request) as { it?: unknown }
   return it instanceof Error ? { data: undefined, error: it } : { data: it as FunctionReturnType<Q> | undefined, error: null }
 }

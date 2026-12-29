@@ -355,11 +355,38 @@ html {
   position: fixed;
   inset: 0;
   z-index: -1;
+  contain: strict;
+  background: var(--color-white);
+  opacity: 0.001;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+.page-under[data-shown] {
+  opacity: 1;
+}
+.page-under[data-over] {
+  z-index: 35;
+}
+.page-under > div {
   display: flex;
+  height: 100%;
   flex-direction: column;
   overflow: hidden;
-  background: var(--color-white);
-  pointer-events: none;
+}
+.page-under > div > * {
+  flex-shrink: 0;
+}
+.page-under[data-stays] [data-stays] {
+  visibility: hidden;
+}
+/* What's blurred through it is worked out again each time it moves. */
+.page-under .nav-glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background-color: rgba(252, 252, 253, 0.95);
+}
+.dark .page-under .nav-glass {
+  background-color: rgba(44, 44, 47, 0.95);
 }
 .dark .page-under {
   background: var(--color-neutral-950);
@@ -376,6 +403,7 @@ html {
   z-index: 40;
   background: black;
   opacity: 0;
+  will-change: opacity;
 }
 
 /* The splash screen (components/SplashScreen.tsx): hidden before it's ever
@@ -405,7 +433,7 @@ html {
 }
 
 .icon-pops {
-  animation: iconPop 280ms 40ms;
+  animation: iconPop 380ms 40ms;
 }
 
 @media (prefers-reduced-motion: reduce) {

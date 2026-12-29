@@ -11,7 +11,7 @@ import { DayLook } from "./DayLook"
 // them if they show those too. If they don't, the server never says there's
 // one.
 export function FollowerCalendar({ username }: { username: string }) {
-  const month = useMonth()
+  const month = useMonth(`@${username}`)
   const seen = useDeviceQuery(api.profiles.calendar, { username, from: month.from, to: month.to })
   const [day, setDay] = useState<string | null>(null)
   const byId = new Map((seen?.outfits ?? []).map((outfit) => [outfit._id as string, outfit]))

@@ -6,6 +6,7 @@ import { api } from "@/convex/_generated/api"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
+import { useAsLeft } from "@/components/asLeft"
 import { CalendarIcon, ChevronRightIcon, GridIcon, LockIcon, LookbookDrawing, MoreIcon, ShareIcon } from "@/components/icons"
 import { useDayAsked } from "../outfits/dayAsked"
 import { WearCalendar } from "../outfits/WearCalendar"
@@ -50,7 +51,7 @@ export function ProfileView({
   onPosting?: (next: Posting | null) => void
 }) {
   const profile = useDeviceQuery(api.profiles.view, { username })
-  const [tab, setTab] = useState<Tab>("posts")
+  const [tab, setTab] = useAsLeft<Tab>(`profile @${username}`, "posts")
   // Back from making an outfit for a day of the calendar (../outfits/dayAsked.ts).
   const asked = useDayAsked()
   const [answered, setAnswered] = useState<string | null>(null)
@@ -301,7 +302,7 @@ function Posts({
   onNeedProfile: () => void
   onPost: (first: Kind) => void
 }) {
-  const [limit, setLimit] = useState(PAGE)
+  const [limit, setLimit] = useAsLeft(`posts @${username}`, PAGE)
   const fresh = useDeviceQuery(api.posts.list, { username, limit })
   // What was showing stays while SHOW MORE is on its way.
   const [last, setLast] = useState(fresh)

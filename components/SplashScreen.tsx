@@ -25,7 +25,7 @@ import { IPHONE_APP } from "@/app/address"
 // doesn't just flicker, and goes once the page has loaded and the icon's back
 // to its size, or after MOST_MS whatever's still loading, fading out over
 // FADE_MS.
-const LEAST_MS = 650
+const LEAST_MS = 780
 const MOST_MS = 2000
 const FADE_MS = 300
 // The longest the icon's waited for: to start, in the app, and to finish.

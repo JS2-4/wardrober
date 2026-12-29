@@ -194,6 +194,7 @@ export function PhoneNav({
       ref={bar}
       aria-label="Sections"
       data-small={small || undefined}
+      data-stays
       onPointerDown={restore}
       onClick={restore}
       onFocus={restore}

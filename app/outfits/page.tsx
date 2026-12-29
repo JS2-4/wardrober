@@ -25,6 +25,7 @@ import { WearCalendar } from "./WearCalendar"
 import { useOutfitPictures } from "../smallPhotos"
 import { edgeFade } from "@/components/EdgeFade"
 import { Skeleton, SkeletonPage, SkeletonTile } from "@/components/Skeleton"
+import { useAsLeft } from "@/components/asLeft"
 import { pageOf } from "../address"
 
 // The outfits page: the outfits as cards, each its picture (its pieces laid
@@ -323,7 +324,7 @@ export default function OutfitsPage() {
   const setInCollection = useDeviceMutation(api.collections.setInCollection)
   const today = useToday()
 
-  const [tab, setTab] = useState<Tab>("ALL")
+  const [tab, setTab] = useAsLeft<Tab>("outfits tab", "ALL")
   // Back from making an outfit for a day of the CALENDAR (./dayAsked.ts).
   const asked = useDayAsked()
   const [answered, setAnswered] = useState<string | null>(null)
@@ -341,8 +342,8 @@ export default function OutfitsPage() {
 
   // COLLECTIONS: the side tab shown (the first, until one's picked), how
   // its outfits are sorted, and the menu open in its heading.
-  const [shownCollection, setShownCollection] = useState<string | null>(null)
-  const [sort, setSort] = useState<OutfitSort>("newest")
+  const [shownCollection, setShownCollection] = useAsLeft<string | null>("outfits collection", null)
+  const [sort, setSort] = useAsLeft<OutfitSort>("outfits sort", "newest")
   const aiOff = useAiOff()
   const [headingMenu, setHeadingMenu] = useState<"sort" | "collection" | null>(null)
   // The dialogs for collections of your own (./CollectionDialogs.tsx).
