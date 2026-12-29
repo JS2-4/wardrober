@@ -183,12 +183,12 @@ final class GlassBar: UITabBar, UITabBarDelegate {
         onTap(item.tag)
     }
 
-    // A tenth smaller while you scroll down (components/useSmallBar.ts), with
+    // A fifth smaller while you scroll down (components/useSmallBar.ts), with
     // its bottom edge, 20 up from the screen's, staying where it was.
     private func size(small: Bool) {
         guard small != isSmall else { return }
         isSmall = small
-        let scale: CGFloat = small ? 0.9 : 1
+        let scale: CGFloat = small ? 0.8 : 1
         let lower = (1 - scale) * (bounds.height / 2 - 20)
         UIView.animate(
             withDuration: 0.35,
