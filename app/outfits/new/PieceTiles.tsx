@@ -46,7 +46,8 @@ function Tile({
       <button
         type="button"
         aria-pressed={picked}
-        aria-label={entry.label}
+        // It says NONE, so its name does too, for anyone choosing it by voice.
+        aria-label={`None: ${entry.label}`}
         onClick={onTap}
         className={`${tileBase} ${className} text-[9.5px] tracking-[0.16em] ${
           picked

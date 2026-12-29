@@ -51,6 +51,9 @@ Built with Next.js, Convex and the Anthropic API.
   can be blocked.
   Making one takes signing in, while that's on. SETTINGS is the gear at its
   top.
+- **The small print.** PRIVACY, TERMS and ACCESSIBILITY, linked from SETTINGS
+  and TRY WARDROBER. Each has to stay true, so change it, and its date, along
+  with anything it describes.
 - **Feed.** FEED is what the people you follow have posted, newest first and
   in no other order. PEOPLE, beside it, finds someone by their username or
   name, and lists who you follow and who follows you. Under those are a few
@@ -347,9 +350,10 @@ them: on a Convex deployment of your own, either set them or turn Google off in
    make a project if there isn't one, fill in the app's name and your email
    under Branding, and under Audience choose External. It can stay in Testing:
    asking only for a name and email address, it works for anyone. Publishing it
-   takes a home page and a privacy policy, which are the site's address and
-   `/privacy` on it (`app/privacy/page.tsx`, which is about this deployment and
-   its owner: change it for yours).
+   takes a home page, a privacy policy and terms of service, which are the
+   site's address and `/privacy` and `/terms` on it (`app/privacy/page.tsx` and
+   `app/terms/page.tsx`, which are about this deployment and its owner: change
+   them for yours).
 2. Under Clients, create a client of type **Web application**, with one
    authorized redirect URI: the address `npx convex env get CONVEX_SITE_URL`
    gives, followed by `/oauth/google/callback`.

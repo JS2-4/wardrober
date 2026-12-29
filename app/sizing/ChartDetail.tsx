@@ -443,6 +443,7 @@ export function ChartSwitcher({
           shove the recommendation down the page. */}
       <div
         aria-hidden={!open}
+        inert={!open}
         className={`absolute top-full right-0 z-10 mt-2 w-60 origin-top-right transition-all duration-150 ease-out ${
           open
             ? "scale-100 opacity-100"

@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
-import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
 import { api } from "@/convex/_generated/api"
@@ -11,6 +10,7 @@ import { useSplashGone } from "./SplashScreen"
 import { PhoneQr, useOnComputer } from "./PhoneQr"
 import { Popup, PopupItems, usePopupExit } from "./Popup"
 import { OpenOutside, WhyOutside } from "./OpenOutside"
+import { isPolicyPage, PolicyLinks } from "./PolicyPage"
 import { useInAppBrowser } from "./inAppBrowser"
 import { BackupControls } from "./BackupControls"
 import { SignInButtons } from "./SignInButtons"
@@ -116,10 +116,10 @@ export function DemoModePrompt() {
   const inApp = useInAppBrowser()
 
   // Not over someone's shared outfit or piece (app/look/[token],
-  // app/piece/[token]), someone's profile, or PRIVACY: those pages aren't
+  // app/piece/[token]), someone's profile, or PRIVACY and the like: those pages aren't
   // about this closet. TRY WARDROBER, from one, asks. Nor over making a
   // profile, which someone can come to straight from another's.
-  const elsewhere = ["/look/", "/piece/", "/u/"].some((path) => pathname.startsWith(path)) || pathname === "/privacy" || pathname === "/profile"
+  const elsewhere = ["/look/", "/piece/", "/u/"].some((path) => pathname.startsWith(path)) || isPolicyPage(pathname) || pathname === "/profile"
   const watching = splashGone && current === "waiting" && !elsewhere
   const mode = useDeviceQuery(api.examples.demoMode, watching ? {} : "skip")
 
@@ -309,12 +309,7 @@ export function DemoModePrompt() {
               LOG IN
             </button>
           </div>
-          <Link
-            href="/privacy"
-            className="-mt-3 self-center text-[10px] tracking-widest text-black/40 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/40 dark:hover:text-white"
-          >
-            PRIVACY
-          </Link>
+          <PolicyLinks className="-mt-3 -mb-2" />
           {error && (
             <p role="alert" className="sentence text-red-500">
               {error}

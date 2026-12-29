@@ -46,6 +46,9 @@ function MenuPanel() {
 
       <div
         aria-hidden={!isOpen}
+        // Closed, it's still there to slide away: `inert` keeps the keyboard
+        // out of it.
+        inert={!isOpen}
         className={`fixed inset-0 z-50 ${isOpen ? "" : "pointer-events-none"}`}
       >
         <div

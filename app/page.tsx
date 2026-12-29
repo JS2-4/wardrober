@@ -998,6 +998,8 @@ function HomePageContent() {
 
       <div
         role="listbox"
+        aria-label="Sort by"
+        inert={!showSortMenu}
         className={`absolute top-full z-20 mt-2 w-44 border border-black/10 bg-white py-1 shadow-lg transition-all duration-150 ease-out dark:border-white/10 dark:bg-neutral-900 ${
           align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left"
         } ${showSortMenu ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"}`}
@@ -1210,6 +1212,7 @@ function HomePageContent() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="SEARCH"
                 aria-label="Search by name"
+                tabIndex={showSearchInput ? undefined : -1}
                 className={`hidden border-b border-black/20 bg-transparent text-xs tracking-widest text-black outline-none transition-all duration-300 ease-out placeholder:text-black/30 sm:block dark:border-white/20 dark:text-white dark:placeholder:text-white/30 ${
                   showSearchInput ? "w-32 opacity-100" : "w-0 opacity-0"
                 }`}
@@ -1465,6 +1468,9 @@ function HomePageContent() {
           does. ESC also closes it, wired up in the useEffect above. */}
       <div
         aria-hidden={!showAddForm}
+        // Closed, it's still there to slide away: `inert` keeps the keyboard
+        // out of it.
+        inert={!showAddForm}
         onClick={leaveAddForm}
         className={`fixed inset-0 z-40 flex items-end justify-center bg-black/30 transition-opacity duration-200 sm:items-center sm:p-4 ${
           showAddForm ? "opacity-100" : "pointer-events-none opacity-0"

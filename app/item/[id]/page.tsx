@@ -1300,6 +1300,7 @@ function ItemDetailPageContent() {
           rendered) so it can fade/scale in and out instead of just popping. */}
       <div
         aria-hidden={!showEditForm}
+        inert={!showEditForm}
         onClick={() => setShowEditForm(false)}
         className={`fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4 transition-opacity duration-200 ${
           showEditForm ? "opacity-100" : "pointer-events-none opacity-0"

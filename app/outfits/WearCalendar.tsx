@@ -434,6 +434,7 @@ function DaySheet({
   return createPortal(
     <div
       aria-hidden={!open}
+      inert={!open}
       onClick={onClose}
       className={`fixed inset-0 z-40 flex items-end justify-center bg-black/30 transition-opacity duration-200 sm:items-center sm:p-4 ${
         open ? "opacity-100" : "pointer-events-none opacity-0"

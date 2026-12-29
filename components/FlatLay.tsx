@@ -140,7 +140,8 @@ function Board({ label, children }: { label: string; children: ReactNode }) {
     // as fits and centred, whatever shape its box is: an outfit's page has
     // a wider one on a wide screen, and laid out across all of it the
     // pieces came out stretched.
-    <div role="img" aria-label={label} className="flex h-full w-full items-center justify-center [container-type:size]">
+    // Without a label, what's beside it already says what it is.
+    <div role={label ? "img" : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true} className="flex h-full w-full items-center justify-center [container-type:size]">
       {/* isolate: its pieces are stacked among themselves, under anything
           over it (the ••• on an outfit's card). Clipped: a photo with a
           wide empty margin can reach past the edge. */}

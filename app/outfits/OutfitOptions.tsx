@@ -48,6 +48,7 @@ export function OutfitOptions({
   return (
     <div
       aria-hidden={!open}
+      inert={!open}
       onClick={onClose}
       className={`fixed inset-0 z-40 flex items-end bg-black/30 transition-opacity duration-200 sm:hidden ${
         open ? "opacity-100" : "pointer-events-none opacity-0"

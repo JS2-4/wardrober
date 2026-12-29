@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import Link from "next/link"
 import { api } from "@/convex/_generated/api"
 import { asUsername, LONGEST_PROFILE, USERNAME } from "@/convex/profileRules"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
@@ -192,6 +193,15 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
         <button type="submit" disabled={busy !== null || !real || free === false} className={doneButton}>
           {busy === "save" ? "SAVING…" : profile ? "SAVE" : "MAKE MY PROFILE"}
         </button>
+        {!profile && (
+          <p className={`${note} text-center`}>
+            By making a profile, you agree to the{" "}
+            <Link href="/terms" className="underline underline-offset-4 hover:no-underline">
+              Terms of Service
+            </Link>
+            .
+          </p>
+        )}
         {profile &&
           (deleting ? (
             <div className="flex flex-col gap-3 rounded-lg border border-black/10 p-4 dark:border-white/10">
