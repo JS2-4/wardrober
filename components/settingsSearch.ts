@@ -2,14 +2,13 @@
 // menu opens, and every setting on them, for SEARCH SETTINGS to find. A new
 // setting goes in the list below too, or it can't be searched for.
 
-export type SettingsPage = "profile" | "account" | "appearance" | "wardrobe" | "notifications" | "ai" | "data" | "help"
+export type SettingsPage = "profile" | "account" | "appearance" | "notifications" | "ai" | "data" | "help"
 
 /** The menu, in order. */
 export const SETTINGS_PAGES: { key: SettingsPage; label: string }[] = [
   { key: "profile", label: "PROFILE" },
   { key: "account", label: "ACCOUNT" },
   { key: "appearance", label: "APPEARANCE" },
-  { key: "wardrobe", label: "WARDROBE" },
   { key: "notifications", label: "NOTIFICATIONS" },
   { key: "ai", label: "AI FEATURES" },
   { key: "data", label: "DATA & BACKUP" },
@@ -62,10 +61,10 @@ const SETTINGS: Setting[] = [
   { name: "SIGN OUT", page: "account", words: "log logout google apple email", when: (have) => have.account },
   { name: "REMOVE ACCOUNT", page: "account", words: "delete google apple email disconnect", when: (have) => have.account },
   { name: "DARK MODE", page: "appearance", words: "light theme night black white color colour display" },
-  { name: "GROUP BY TYPE", page: "wardrobe", words: "headings closet sort order categories clothing" },
-  { name: "OUTFIT VIEW", page: "wardrobe", words: "models flat lay switch" },
-  { name: "START THE DEMO OVER", page: "wardrobe", at: "EXAMPLES", words: "sample reset restart closet", when: (have) => have.demo },
-  { name: "REMOVE EXAMPLE PIECES", page: "wardrobe", at: "EXAMPLES", words: "sample delete demo closet", when: (have) => have.examples },
+  { name: "GROUP BY TYPE", page: "appearance", words: "wardrobe headings closet sort order categories clothing" },
+  { name: "OUTFIT VIEW", page: "appearance", words: "wardrobe models flat lay switch" },
+  { name: "START THE DEMO OVER", page: "appearance", at: "EXAMPLES", words: "wardrobe sample reset restart closet", when: (have) => have.demo },
+  { name: "REMOVE EXAMPLE PIECES", page: "appearance", at: "EXAMPLES", words: "wardrobe sample delete demo closet", when: (have) => have.examples },
   { name: "NOTIFICATION PREFERENCES", page: "notifications", words: "alerts bell push likes follows ratings" },
   { name: "USE AI", page: "ai", words: "artificial intelligence anthropic claude google ratings analyze enhance photos privacy off" },
   { name: "RECOVERY CODE", page: "data", words: "key show copy restore password device" },

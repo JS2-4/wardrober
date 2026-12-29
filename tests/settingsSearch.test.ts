@@ -25,6 +25,7 @@ test("finds one by another name, the old ones too", () => {
   expect(names("type headings")).toEqual(["GROUP BY TYPE"])
   expect(names("switch to models")).toEqual(["OUTFIT VIEW"])
   expect(names("models")).toEqual(["OUTFIT VIEW"])
+  expect(names("wardrobe")).toEqual(["GROUP BY TYPE", "OUTFIT VIEW"]) // once a page of its own
 })
 
 test("finds everything on a page by the page's name", () => {

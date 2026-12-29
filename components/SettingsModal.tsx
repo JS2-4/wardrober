@@ -234,7 +234,7 @@ function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
     >
       {/* As tall as the menu, so a shorter page hangs from where the menu
           does, and the arrow stays under the thumb. */}
-      <div className="flex min-h-[min(549px,var(--most))] w-[380px] max-w-[calc(100vw-2.75rem)] flex-col sm:min-h-[min(493px,var(--most))]">
+      <div className="flex min-h-[min(504px,var(--most))] w-[380px] max-w-[calc(100vw-2.75rem)] flex-col sm:min-h-[min(448px,var(--most))]">
         <div
           ref={dialog}
           tabIndex={-1}
@@ -397,18 +397,15 @@ function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => vo
                   {page === "account" && <AccountSection isOpen={isOpen} />}
 
                   {page === "appearance" && (
-                    <div data-setting="DARK MODE" className="flex items-center justify-between">
-                      {/* Light is the default, so the switch is for dark: off
-                          (left) is light. */}
-                      <span id="dark-mode-label" className={settingName}>
-                        DARK MODE
-                      </span>
-                      <SettingSwitch checked={darkMode} onChange={() => toggleDarkMode()} labelledBy="dark-mode-label" />
-                    </div>
-                  )}
-
-                  {page === "wardrobe" && (
                     <>
+                      <div data-setting="DARK MODE" className="flex items-center justify-between">
+                        {/* Light is the default, so the switch is for dark: off
+                            (left) is light. */}
+                        <span id="dark-mode-label" className={settingName}>
+                          DARK MODE
+                        </span>
+                        <SettingSwitch checked={darkMode} onChange={() => toggleDarkMode()} labelledBy="dark-mode-label" />
+                      </div>
                       {/* The closet grouped by type (contexts/typeHeadings.ts). */}
                       <div data-setting="GROUP BY TYPE" className="flex flex-col gap-2">
                         <div className="flex items-center justify-between">

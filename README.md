@@ -57,7 +57,7 @@ Built with Next.js, Convex and the Anthropic API.
   can be blocked.
   Making one takes signing in, while that's on. SETTINGS is the gear at its
   top.
-- **Settings.** A menu of pages (PROFILE, ACCOUNT, APPEARANCE, WARDROBE,
+- **Settings.** A menu of pages (PROFILE, ACCOUNT, APPEARANCE,
   NOTIFICATIONS, AI FEATURES, DATA & BACKUP, HELP & ABOUT) that open in the same
   card (`components/SettingsModal.tsx`), with SEARCH SETTINGS over them. A new
   setting goes in the list it searches too (`components/settingsSearch.ts`).
@@ -118,7 +118,7 @@ Built with Next.js, Convex and the Anthropic API.
   on its closet tile and its page (FIRST PHOTO in its edit menu).
 - **Sort and filter the closet.** Pieces are grouped by type (subcategory),
   under a heading each, however they're sorted or filtered, unless
-  GROUP BY TYPE is off in SETTINGS → WARDROBE. Sort by when they were added (the default),
+  GROUP BY TYPE is off in SETTINGS → APPEARANCE. Sort by when they were added (the default),
   name, colour, or favourites first; the closet keeps the sort until it's
   changed, and goes back to RECENTLY ADDED when a piece is added, its
   loading tile in its type's place. Filter by type, or search by name.
@@ -359,7 +359,7 @@ key.
   has another photo since the last one. The code has to be from where you see
   your own pieces: a browser showing the demo has a code too, and that one's
   turned down. A browser that already has the demo keeps its copy until
-  SETTINGS → WARDROBE → START THE DEMO OVER. What you paid, label sizes, condition and
+  SETTINGS → APPEARANCE → START THE DEMO OVER. What you paid, label sizes, condition and
   wears are never published: a demo's pieces get made-up wears and prices
   instead (`convex/demoNumbers.ts`). Copies share its photos rather than
   duplicating them, and those photos are never deleted with anything
