@@ -110,67 +110,46 @@ public class GlassBarPlugin: CAPPlugin, CAPBridgedPlugin {
         })
         made.translatesAutoresizingMaskIntoConstraints = false
         page.addSubview(made)
-        // Where the pages' own floats: just over the line an iPhone has along
-        // its bottom, or 10 up on one that hasn't (components/PhoneNav.tsx).
-        let overTheLine = made.bottomAnchor.constraint(equalTo: page.safeAreaLayoutGuide.bottomAnchor, constant: 14)
-        overTheLine.priority = .defaultHigh
+        // Its height, and how far in and up it floats, are its own.
         NSLayoutConstraint.activate([
-            made.leadingAnchor.constraint(equalTo: page.leadingAnchor, constant: 16),
-            made.trailingAnchor.constraint(equalTo: page.trailingAnchor, constant: -16),
-            made.heightAnchor.constraint(equalToConstant: 60),
-            made.bottomAnchor.constraint(lessThanOrEqualTo: page.bottomAnchor, constant: -10),
-            overTheLine
+            made.leadingAnchor.constraint(equalTo: page.leadingAnchor),
+            made.trailingAnchor.constraint(equalTo: page.trailingAnchor),
+            made.bottomAnchor.constraint(equalTo: page.bottomAnchor)
         ])
-        page.layoutIfNeeded()
         bar = made
         return made
     }
 }
 
-/// The bar along the bottom in Liquid Glass: laid out as the pages' own is
-/// (components/PhoneNav.tsx), with WARDROBE and OUTFITS, the add button in the
-/// middle, then FEED and PROFILE, and a smaller pill behind the one you're on.
+/// The bar along the bottom in Liquid Glass: Apple's own, since only that has
+/// the lens that lifts under your thumb and slides from one place to the next.
+/// In it is what's in the pages' (components/PhoneNav.tsx): WARDROBE and
+/// OUTFITS, the add button in the middle, then FEED and PROFILE, icons only.
 ///
 /// The pages' own is still there under it, unseen, and does the work: a tap
 /// here is passed on to it, and it's what VoiceOver reads.
 @available(iOS 26.0, *)
-final class GlassBar: UIView {
+final class GlassBar: UITabBar, UITabBarDelegate {
     private static let icons = ["NavWardrobe", "NavOutfits", "NavAdd", "NavFeed", "NavProfile"]
     private static let addPlace = 2
 
     private let onTap: (Int) -> Void
-    private let glass = UIVisualEffectView(effect: nil)
-    private let veil = UIView()
-    private let pill = UIView()
-    private var buttons: [UIButton] = []
     private var at = 0
     private var canAdd = false
     private var isDark = false
-    private var isShown = false
-    private var isPoured = false
 
     init(onTap: @escaping (Int) -> Void) {
         self.onTap = onTap
         super.init(frame: .zero)
         isHidden = true
         accessibilityElementsHidden = true
-        addSubview(glass)
-
-        veil.isUserInteractionEnabled = false
-        pill.isUserInteractionEnabled = false
-        glass.contentView.addSubview(veil)
-        glass.contentView.addSubview(pill)
-
-        for (place, icon) in GlassBar.icons.enumerated() {
-            let button = UIButton(type: .custom)
-            button.setImage(UIImage(named: icon)?.withRenderingMode(.alwaysTemplate), for: .normal)
-            button.addAction(UIAction(handler: { [weak self] _ in self?.tapped(place) }), for: .touchUpInside)
-            glass.contentView.addSubview(button)
-            buttons.append(button)
+        delegate = self
+        // With no title at all, an icon is in the middle of its place.
+        items = GlassBar.icons.enumerated().map { place, icon in
+            UITabBarItem(title: nil, image: UIImage(named: icon), tag: place)
         }
-        buttons[GlassBar.addPlace].layer.cornerRadius = 14
-        buttons[GlassBar.addPlace].layer.cornerCurve = .continuous
         paint()
+        light()
     }
 
     @available(*, unavailable)
@@ -178,105 +157,56 @@ final class GlassBar: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func update(shown: Bool, at: Int, canAdd: Bool, dark: Bool) {
-        if dark != isDark {
+    func update(shown: Bool, at place: Int, canAdd: Bool, dark: Bool) {
+        if place != GlassBar.addPlace, GlassBar.icons.indices.contains(place) { at = place }
+        light()
+        if canAdd != self.canAdd || dark != isDark {
+            self.canAdd = canAdd
             isDark = dark
-            isPoured = false
-            setNeedsLayout()
+            paint()
         }
-        self.canAdd = canAdd
-        go(to: at)
-        paint()
-        if shown != isShown {
-            isShown = shown
-            isHidden = !shown
-            isPoured = false
-            setNeedsLayout()
-        }
+        isHidden = !shown
     }
 
-    private func tapped(_ place: Int) {
-        // It sets off at once, rather than when the page is here.
-        if place != GlassBar.addPlace { go(to: place) }
-        onTap(place)
-    }
-
-    private func go(to place: Int) {
-        guard place != at, place != GlassBar.addPlace, buttons.indices.contains(place) else { return }
-        at = place
-        paint()
-        if !isShown || UIAccessibility.isReduceMotionEnabled {
-            layPill()
-            return
+    func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
+        if item.tag == GlassBar.addPlace {
+            // It's something to press, not somewhere to be: back to the page
+            // you're on.
+            DispatchQueue.main.async { [weak self] in self?.light() }
+        } else {
+            at = item.tag
         }
-        UIView.animate(
-            withDuration: 0.45,
-            delay: 0,
-            usingSpringWithDamping: 0.78,
-            initialSpringVelocity: 0,
-            options: [.beginFromCurrentState, .allowUserInteraction],
-            animations: { self.layPill() },
-            completion: nil
-        )
+        onTap(item.tag)
     }
 
-    // The clear glass, which what's behind shows through and bends in. The
-    // regular is close to solid, and goes dark over dark clothes whatever the
-    // app's in.
-    //
-    // It has to go on once the bar's on the screen and has its size, all at
-    // once, with nothing left of the last: before that, or faded in, it's
-    // drawn as a flat box.
-    private func pour() {
-        guard isShown, !isPoured, window != nil, bounds.width > 0 else { return }
-        isPoured = true
-        UIView.performWithoutAnimation {
-            glass.overrideUserInterfaceStyle = isDark ? .dark : .light
-            glass.effect = UIVisualEffect()
-            let clear = UIGlassEffect(style: .clear)
-            clear.isInteractive = true
-            glass.effect = clear
-            glass.cornerConfiguration = .capsule()
-        }
-        glass.contentView.isUserInteractionEnabled = true
+    // The page you're on.
+    private func light() {
+        guard let item = items?[at], selectedItem !== item else { return }
+        selectedItem = item
     }
 
-    // In the app's own light or dark, all of it. The veil is what keeps the
-    // icons clear of whatever's behind: black clothes in light, white in dark.
+    // In the app's own light or dark, whatever's behind it and whichever the
+    // phone's in.
     private func paint() {
-        let ink: UIColor = isDark ? .white : .black
-        let paper: UIColor = isDark ? .black : .white
-        veil.backgroundColor = paper.withAlphaComponent(isDark ? 0.5 : 0.45)
-        pill.backgroundColor = UIColor.black.withAlphaComponent(isDark ? 0.4 : 0.1)
-        for (place, button) in buttons.enumerated() where place != GlassBar.addPlace {
-            button.tintColor = place == at ? ink : ink.withAlphaComponent(0.7)
-        }
-        let add = buttons[GlassBar.addPlace]
+        overrideUserInterfaceStyle = isDark ? .dark : .light
+        tintColor = isDark ? .white : .black
+        guard let add = items?[GlassBar.addPlace] else { return }
+        let face: UIColor = isDark ? .white : .black
+        let faded = UIColor(white: isDark ? 0.48 : 0.55, alpha: 1)
+        let image = GlassBar.addButton(canAdd ? face : faded, plus: isDark ? .black : .white)
+        add.image = image
+        add.selectedImage = image
         add.isEnabled = canAdd
-        add.tintColor = paper
-        add.backgroundColor = canAdd ? ink : UIColor(white: isDark ? 0.48 : 0.55, alpha: 1)
     }
 
-    // A fifth of the bar for each, 6 in from its ends.
-    private var placeWidth: CGFloat { (bounds.width - 12) / 5 }
-
-    // 4 in from the bar's edge all round.
-    private func layPill() {
-        pill.frame = CGRect(x: 4 + placeWidth * CGFloat(at), y: 4, width: placeWidth + 4, height: bounds.height - 8)
-        pill.layer.cornerRadius = pill.frame.height / 2
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        glass.frame = bounds
-        veil.frame = bounds
-        veil.layer.cornerRadius = bounds.height / 2
-        for (place, button) in buttons.enumerated() {
-            let middle = 6 + placeWidth * (CGFloat(place) + 0.5)
-            let size = place == GlassBar.addPlace ? CGSize(width: 50, height: 44) : CGSize(width: placeWidth, height: bounds.height)
-            button.frame = CGRect(x: middle - size.width / 2, y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
+    // As the pages draw it (components/FloatingAddButton.tsx).
+    private static func addButton(_ face: UIColor, plus: UIColor) -> UIImage {
+        let size = CGSize(width: 50, height: 44)
+        let drawn = UIGraphicsImageRenderer(size: size).image { _ in
+            face.setFill()
+            UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 14).fill()
+            UIImage(named: "NavAdd")?.withTintColor(plus, renderingMode: .alwaysOriginal).draw(at: CGPoint(x: 14, y: 11))
         }
-        layPill()
-        pour()
+        return drawn.withRenderingMode(.alwaysOriginal)
     }
 }
