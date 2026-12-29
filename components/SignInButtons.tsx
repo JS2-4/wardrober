@@ -2,18 +2,34 @@
 
 import { useState } from "react"
 import { afterSignIn, SERVICES, serviceName, useSignIn } from "@/contexts/account"
-import type { Service } from "@/convex/signInServices"
+import { SERVICE_NAMES, type Service } from "@/convex/signInServices"
+import { OpenOutside } from "./OpenOutside"
+import { useInAppBrowser } from "./inAppBrowser"
 
 // CONTINUE WITH GOOGLE and the like, one for each service that's on
 // (convex/signInServices.ts); nothing while none is. In SETTINGS → ACCOUNT
 // and in LOG IN (components/DemoModePrompt.tsx), and to make a profile
 // (app/profile/page.tsx), which `returnTo` comes back to: signing in itself
 // always comes back to the front page.
+//
+// Inside Instagram and the like it's the way out instead
+// (components/OpenOutside.tsx): Google refuses to sign anyone in there.
 export function SignInButtons({ className, returnTo }: { className: string; returnTo?: string }) {
   const signIn = useSignIn()
+  const inApp = useInAppBrowser()
   const [going, setGoing] = useState<Service | null>(null)
   const [failed, setFailed] = useState(false)
   if (SERVICES.length === 0) return null
+  if (inApp) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="sentence text-black/60 dark:text-white/60">
+          {SERVICE_NAMES[SERVICES[0]]} doesn&apos;t allow signing in inside {inApp.app ?? "another app"}. Open Wardrober in your browser to sign in.
+        </p>
+        <OpenOutside className={className} />
+      </div>
+    )
+  }
 
   async function go(service: Service) {
     setGoing(service)

@@ -202,6 +202,22 @@ describe("publishing the sample again", () => {
     expect(again.sinceLast).toEqual({ added: [], removed: [], newPhotos: [] })
   })
 
+  test("says what changed right with two pieces of the same code", async () => {
+    const t = convexTest(schema, modules)
+    const insert = async (name: string, photo: number) =>
+      t.run(async (ctx) => ctx.db.insert("items", { owner: A, category: "OUTERWEAR", subcategory: "HOODIES", code: "HD-04", name, createdAt: 1, frontImageId: await ctx.storage.store(new Blob([new Uint8Array(64).fill(photo)])) } as never))
+    const gray = await insert("Gray", 1)
+    await insert("Blue", 2)
+    await t.mutation(internal.sample.publish, { code: codeOf(A) })
+    expect((await t.mutation(internal.sample.publish, { code: codeOf(A) })).sinceLast).toEqual({ added: [], removed: [], newPhotos: [] })
+    await insert("Green", 3)
+    expect((await t.mutation(internal.sample.publish, { code: codeOf(A), dryRun: true })).sinceLast).toEqual({ added: ["Green"], removed: [], newPhotos: [] })
+    expect((await t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["blue", "green"], dryRun: true })).sinceLast).toEqual({ added: [], removed: ["Blue"], newPhotos: [] })
+    const photo = await file(t, 4)
+    await t.run((ctx) => ctx.db.patch("items", gray as Id<"items">, { frontImageId: photo }))
+    expect((await t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["green"] })).sinceLast).toEqual({ added: [], removed: [], newPhotos: ["Gray"] })
+  })
+
   test("turns down the code of a browser that's showing the demo, which would only publish it again", async () => {
     const t = convexTest(schema, modules)
     await closet(t)

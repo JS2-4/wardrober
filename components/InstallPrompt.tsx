@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { storedSetting } from "@/contexts/storedSetting"
 import { useSplashGone } from "./SplashScreen"
-import { useDemoPromptDone } from "./DemoModePrompt"
+import { useDemoPromptDone, welcomedThisVisit } from "./DemoModePrompt"
 import { useAccountSpeaking } from "./AccountSync"
 import { Popup, PopupItems, usePopupExit } from "./Popup"
+import { OpenOutside, WhyOutside } from "./OpenOutside"
+import { Step } from "./Step"
+import { useInAppBrowser } from "./inAppBrowser"
 
 // ADD IT TO YOUR HOME SCREEN. Wardrober is made for a phone, and opened from
 // its own icon it fills the screen like an app (app/manifest.ts). So on a
@@ -19,6 +22,10 @@ import { Popup, PopupItems, usePopupExit } from "./Popup"
 // tapped plays from there. Android has Chrome's own one-tap INSTALL when it
 // offers one, and the steps when it doesn't. iPads and computers aren't
 // asked: a computer has OPEN ON YOUR PHONE instead.
+//
+// Inside Instagram and the like it can't be added, so there it's how to open
+// it in the phone's own browser (components/OpenOutside.tsx), unless TRY
+// WARDROBER has just said so.
 
 const useDone = storedSetting<boolean>("installHintDone", false, (stored) => stored === "true")
 
@@ -121,12 +128,16 @@ const OTHER_STEPS: Record<"iphoneOther" | "android", React.ReactNode[]> = {
   ],
 }
 
+// Into the window as it opens, rather than onto one of its buttons.
+const focusOn = (card: HTMLDivElement | null) => card?.focus({ preventScroll: true })
+
 export function InstallPrompt() {
   const splashGone = useSplashGone()
   const demoDone = useDemoPromptDone()
   const accountSpeaking = useAccountSpeaking()
   const phone = usePhone()
   const [done, setDone] = useDone()
+  const inApp = useInAppBrowser()
   const installOffer = useOffer()
   const [open, setOpen] = useState(false)
   const [installing, setInstalling] = useState(false)
@@ -135,12 +146,13 @@ export function InstallPrompt() {
   // A moment after DEMO MODE goes, or SIGNED IN, so they don't run together.
   useEffect(() => {
     if (!splashGone || !demoDone || accountSpeaking || !phone || done || askedThisVisit() || installed()) return
+    if (inApp && welcomedThisVisit()) return
     const timer = window.setTimeout(() => {
       markAsked()
       setOpen(true)
     }, 450)
     return () => window.clearTimeout(timer)
-  }, [splashGone, demoDone, accountSpeaking, phone, done])
+  }, [splashGone, demoDone, accountSpeaking, phone, done, inApp])
 
   useEffect(() => {
     if (!open) return
@@ -177,6 +189,29 @@ export function InstallPrompt() {
   }
 
   const oneTap = phone === "android" && installOffer !== null
+
+  if (inApp) {
+    return (
+      <Popup labelledBy="outside-title" describedBy="outside-detail" leaving={leaving} onDismiss={() => leave(() => setOpen(false))} cardRef={focusOn} scrolls>
+        <PopupItems>
+          <div className="flex flex-col gap-2">
+            <h2 id="outside-title" className="text-xs tracking-widest">
+              OPEN IN YOUR BROWSER
+            </h2>
+            <WhyOutside id="outside-detail" />
+          </div>
+          <OpenOutside className="min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 dark:bg-neutral-200 dark:text-black">OPEN</OpenOutside>
+          <button
+            type="button"
+            onClick={gotIt}
+            className="-mt-3 min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 dark:border-white/10 dark:hover:border-white/30"
+          >
+            GOT IT
+          </button>
+        </PopupItems>
+      </Popup>
+    )
+  }
 
   return (
     <Popup labelledBy="install-title" describedBy="install-detail" leaving={leaving} onDismiss={() => leave(() => setOpen(false))} scrolls>
@@ -316,27 +351,6 @@ function IphoneSteps() {
         No <MenuLines /> button? Tap Share <ShareGlyph /> in Safari&apos;s toolbar, then Add to Home Screen.
       </p>
     </div>
-  )
-}
-
-// A numbered step; `lit` while it's the one being shown.
-function Step({ number, lit, as = "li", children }: { number: number; lit: boolean; as?: "li" | "span"; children: React.ReactNode }) {
-  const Tag = as
-  return (
-    <Tag
-      className={`sentence flex gap-2.5 transition-colors duration-200 ${
-        lit ? "text-black dark:text-white" : "text-black/35 dark:text-white/35"
-      }`}
-    >
-      <span
-        className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border text-[9px] tracking-normal transition-colors duration-200 ${
-          lit ? "border-black bg-black text-white dark:border-neutral-200 dark:bg-neutral-200 dark:text-black" : "border-current"
-        }`}
-      >
-        {number}
-      </span>
-      <span className="min-w-0">{children}</span>
-    </Tag>
   )
 }
 

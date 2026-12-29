@@ -141,22 +141,24 @@ const nameOf = (piece: Doc<"items">) => piece.name ?? piece.code
 /**
  * What's different about these pieces from the sample there is now, by name:
  * the ones it doesn't have, the ones only it has, and the ones it shows with
- * another front photo. A piece is the same one by its code.
+ * another front photo. The same photo is the same piece; of the rest, the
+ * same code is, one for one, as two pieces can have the same code.
  */
 async function sinceLastSample(ctx: MutationCtx, pieces: Doc<"items">[]) {
   const last = await ctx.db
     .query("items")
     .withIndex("by_owner", (q) => q.eq("owner", SAMPLE))
     .collect()
-  const before = new Map(last.map((piece) => [piece.code, piece]))
-  const now = new Set(pieces.map((piece) => piece.code))
-  return {
-    added: pieces.filter((piece) => !before.has(piece.code)).map(nameOf),
-    removed: last.filter((piece) => !now.has(piece.code)).map(nameOf),
-    newPhotos: pieces
-      .filter((piece) => before.has(piece.code) && before.get(piece.code)!.frontImageId !== piece.frontImageId)
-      .map(nameOf),
+  // Takes the one that matches out of `last`, so nothing's matched twice.
+  const take = (match: (piece: Doc<"items">) => boolean) => {
+    const at = last.findIndex(match)
+    return at >= 0 && last.splice(at, 1).length > 0
   }
+  const others = pieces.filter((piece) => !take((was) => was.frontImageId === piece.frontImageId && (piece.frontImageId !== undefined || was.code === piece.code)))
+  const added: string[] = []
+  const newPhotos: string[] = []
+  for (const piece of others) (take((was) => was.code === piece.code) ? newPhotos : added).push(nameOf(piece))
+  return { added, removed: last.map(nameOf), newPhotos }
 }
 
 /**

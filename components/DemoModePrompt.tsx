@@ -10,6 +10,8 @@ import { storedSetting } from "@/contexts/storedSetting"
 import { useSplashGone } from "./SplashScreen"
 import { PhoneQr, useOnComputer } from "./PhoneQr"
 import { Popup, PopupItems, usePopupExit } from "./Popup"
+import { OpenOutside, WhyOutside } from "./OpenOutside"
+import { useInAppBrowser } from "./inAppBrowser"
 import { BackupControls } from "./BackupControls"
 import { SignInButtons } from "./SignInButtons"
 import { SERVICES } from "@/contexts/account"
@@ -78,6 +80,9 @@ export function useDemoPromptDone(): boolean {
   return usePhase() === "done"
 }
 
+/** Whether TRY WARDROBER has been up this visit. */
+export const welcomedThisVisit = askedThisVisit
+
 function OrLine() {
   return (
     <div aria-hidden className="flex items-center gap-3 text-[10px] tracking-widest text-black/40 dark:text-white/40">
@@ -108,6 +113,7 @@ export function DemoModePrompt() {
   const router = useRouter()
   const pathname = usePathname()
   const onComputer = useOnComputer()
+  const inApp = useInAppBrowser()
 
   // Not over someone's shared outfit or piece (app/look/[token],
   // app/piece/[token]), someone's profile, or PRIVACY: those pages aren't
@@ -197,6 +203,8 @@ export function DemoModePrompt() {
       leaving={leaving}
       onDismiss={() => !clearing && dismiss()}
       cardRef={card}
+      // Inside another app there's more in it (OpenOutside).
+      scrolls={inApp !== null}
     >
       {loggingIn ? (
         <PopupItems key="login" from="right">
@@ -311,6 +319,14 @@ export function DemoModePrompt() {
             <p role="alert" className="sentence text-red-500">
               {error}
             </p>
+          )}
+          {/* Inside Instagram and the like: the way out to a browser that can
+              keep it. */}
+          {inApp && (
+            <div className="flex flex-col gap-3 border-t border-black/10 pt-4 dark:border-white/10">
+              <WhyOutside />
+              <OpenOutside className="min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 dark:border-white/10 dark:hover:border-white/30" />
+            </div>
           )}
           {/* On a computer: the way to the phone it's made for. */}
           {onComputer && (

@@ -24,6 +24,11 @@ Built with Next.js, Convex and the Anthropic API.
   DEMO. An empty closet can load the sample again, and SETTINGS can
   START THE DEMO OVER, back to the sample as it was published. On a
   computer, a QR code in both opens the app on a phone.
+- **Inside Instagram.** A link tapped in Instagram, TikTok or the like opens
+  in that app's own browser, where Google won't sign anyone in, nothing can be
+  added to the home screen, and a wardrobe started stays behind. There, TRY
+  WARDROBER, LOG IN and SETTINGS have OPEN IN YOUR BROWSER, with the steps to
+  do it by hand if the app ignores it (`components/OpenOutside.tsx`).
 - **Share an outfit.** SHARE on an outfit's page makes a link anyone can
   open (`/look/…`), read-only: its picture and its pieces, not its analysis,
   nothing else of the closet, and a way into the app. Whoever opens it can
