@@ -90,10 +90,11 @@ public class GlassBarPlugin: CAPPlugin, CAPBridgedPlugin {
         let at = call.getInt("at", 0)
         let canAdd = call.getBool("canAdd", false)
         let dark = call.getBool("dark", false)
+        let small = call.getBool("small", false)
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             if #available(iOS 26.0, *), let bar = self.glassBar() {
-                bar.update(shown: shown, at: at, canAdd: canAdd, dark: dark)
+                bar.update(shown: shown, at: at, canAdd: canAdd, dark: dark, small: small)
                 call.resolve()
             } else {
                 call.reject("There's no Liquid Glass here.")
@@ -137,6 +138,7 @@ final class GlassBar: UITabBar, UITabBarDelegate {
     private var at = 0
     private var canAdd = false
     private var isDark = false
+    private var isSmall = false
 
     init(onTap: @escaping (Int) -> Void) {
         self.onTap = onTap
@@ -157,7 +159,7 @@ final class GlassBar: UITabBar, UITabBarDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func update(shown: Bool, at place: Int, canAdd: Bool, dark: Bool) {
+    func update(shown: Bool, at place: Int, canAdd: Bool, dark: Bool, small: Bool) {
         if place != GlassBar.addPlace, GlassBar.icons.indices.contains(place) { at = place }
         light()
         if canAdd != self.canAdd || dark != isDark {
@@ -165,6 +167,7 @@ final class GlassBar: UITabBar, UITabBarDelegate {
             isDark = dark
             paint()
         }
+        size(small: small)
         isHidden = !shown
     }
 
@@ -176,7 +179,26 @@ final class GlassBar: UITabBar, UITabBarDelegate {
         } else {
             at = item.tag
         }
+        size(small: false)
         onTap(item.tag)
+    }
+
+    // A tenth smaller while you scroll down (components/useSmallBar.ts), with
+    // its bottom edge, 20 up from the screen's, staying where it was.
+    private func size(small: Bool) {
+        guard small != isSmall else { return }
+        isSmall = small
+        let scale: CGFloat = small ? 0.9 : 1
+        let lower = (1 - scale) * (bounds.height / 2 - 20)
+        UIView.animate(
+            withDuration: 0.35,
+            delay: 0,
+            usingSpringWithDamping: 0.86,
+            initialSpringVelocity: 0,
+            options: [.beginFromCurrentState, .allowUserInteraction],
+            animations: { self.transform = CGAffineTransform(translationX: 0, y: lower).scaledBy(x: scale, y: scale) },
+            completion: nil
+        )
     }
 
     // The page you're on.

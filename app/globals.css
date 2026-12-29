@@ -884,11 +884,24 @@ html {
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
+/* A tenth smaller while you scroll down (components/useSmallBar.ts), and 3px
+   lower, so its bottom edge stays where it was. */
+.nav-glass {
+  transition:
+    scale 260ms cubic-bezier(0.32, 0.72, 0, 1),
+    translate 260ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.nav-glass[data-small] {
+  scale: 0.9;
+  translate: 0 3px;
+}
+
 /* While the iPhone app draws it in Liquid Glass over this one
    (components/glassBar.ts). */
 .glass-bar .nav-glass {
   opacity: 0;
-  transition: opacity 200ms ease-out;
+  transition-property: scale, translate, opacity;
+  transition-duration: 260ms, 260ms, 200ms;
 }
 
 .dark .nav-glass {

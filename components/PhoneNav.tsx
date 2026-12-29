@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useLayoutEffect, useRef, useState } from "react"
 import { FloatingAddButton } from "./FloatingAddButton"
 import { useGlassBar } from "./glassBar"
+import { useSmallBar } from "./useSmallBar"
 import { FeedIcon, PersonIcon } from "./icons"
 
 // On a phone, the way between the app's sections: a pill of glass floating
@@ -21,6 +22,8 @@ import { FeedIcon, PersonIcon } from "./icons"
 // POST on FEED and PROFILE, and dimmed on the pages with nothing to add from
 // it. Each page renders the bar with its own add action, and pads its
 // scrolling content with clearsPhoneNav so the last of it clears the bar.
+//
+// It's a little smaller while you scroll down (./useSmallBar.ts).
 //
 // In the iPhone app, from iOS 26, the app draws it in Apple's Liquid Glass
 // over this one (./glassBar.ts).
@@ -84,6 +87,9 @@ const SLIDE = { duration: 380, easing: "cubic-bezier(0.32, 0.72, 0, 1)" }
 // its own, so a new page's starts from there and carries on to its place,
 // part-way through a slide or not. Not on the first page of a visit.
 let lastSeen: number | null = null
+// And how big the bar was, for the same: tapped while it's small, it's still
+// growing back when the new page comes.
+let lastSize = 1
 
 // The bar's give as you go to another section: it swells and leans the way
 // the small pill's going, and settles. It starts with the tap and is carried
@@ -140,6 +146,10 @@ export function PhoneNav({
     const drawn = pill.current
     if (!drawn || !bar.current) return
     give(bar.current)
+    const whole = bar.current
+    if (lastSize < 0.995 && !still()) {
+      whole.animate({ scale: [`${lastSize}`, "1"], translate: [`0 ${(1 - lastSize) * 30}px`, "0 0"] }, { duration: 200, easing: "ease-out" })
+    }
     const from = lastSeen === null ? 0 : lastSeen - drawn.getBoundingClientRect().left
     if (Math.abs(from) > 1 && !still()) {
       drawn.animate({ translate: [`${from}px`, "0px"] }, SLIDE)
@@ -147,10 +157,12 @@ export function PhoneNav({
     return () => {
       // Nowhere, on a screen too wide for the bar.
       if (drawn.offsetWidth > 0) lastSeen = drawn.getBoundingClientRect().left
+      lastSize = parseFloat(getComputedStyle(whole).scale) || 1
     }
   }, [])
 
-  useGlassBar(bar, at, add !== undefined)
+  const [small, restore] = useSmallBar()
+  useGlassBar(bar, at, add !== undefined, small)
 
   function go(to: (typeof PAGES)[number]) {
     setGoing(to.page)
@@ -178,7 +190,15 @@ export function PhoneNav({
   }
 
   return (
-    <nav ref={bar} aria-label="Sections" className={`nav-glass fixed inset-x-4 z-30 h-[60px] rounded-full border sm:hidden ${floats}`}>
+    <nav
+      ref={bar}
+      aria-label="Sections"
+      data-small={small || undefined}
+      onPointerDown={restore}
+      onClick={restore}
+      onFocus={restore}
+      className={`nav-glass fixed inset-x-4 z-30 h-[60px] rounded-full border sm:hidden ${floats}`}
+    >
       {/* A fifth of the bar wide, as each place in it is, so moving it by its
           own width puts it on the next, however wide the phone. What's drawn
           is 4px wider than that either side, and 2 in from the bar's edge

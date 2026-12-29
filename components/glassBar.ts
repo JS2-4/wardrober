@@ -13,7 +13,7 @@ import { IPHONE_APP } from "@/app/address"
 // while there's one. If the app can't be told for any reason, there's no glass
 // and the page's own bar stays.
 
-type Said = { shown: boolean; at: number; canAdd: boolean; dark: boolean }
+type Said = { shown: boolean; at: number; canAdd: boolean; dark: boolean; small: boolean }
 type GlassBar = {
   update(said: Said): Promise<void>
   addListener(event: "tap", heard: (tap: { at: number }) => void): Promise<unknown>
@@ -26,6 +26,7 @@ const hasGlass = () => IPHONE_APP && typeof window !== "undefined" && (window as
 let bar: HTMLElement | null = null
 let at = 0
 let canAdd = false
+let small = false
 
 let app: Promise<GlassBar> | null = null
 let failed = false
@@ -82,8 +83,8 @@ function look() {
     }, 160)
     return
   }
-  const next: Said = { shown, at, canAdd, dark }
-  if (said && said.shown === shown && said.at === at && said.canAdd === canAdd && said.dark === dark) return
+  const next: Said = { shown, at, canAdd, dark, small }
+  if (said && said.shown === shown && said.at === at && said.canAdd === canAdd && said.dark === dark && said.small === small) return
   said = next
   under = !shown && bar !== null
   if (!shown) unseen(false)
@@ -121,8 +122,8 @@ function watch() {
   window.addEventListener("resize", lookSoon)
 }
 
-/** Has the app draw this bar in glass, where it can: which place is lit, and whether there's something to add. */
-export function useGlassBar(element: RefObject<HTMLElement | null>, place: number, adds: boolean) {
+/** Has the app draw this bar in glass, where it can: which place is lit, whether there's something to add, and if it's small. */
+export function useGlassBar(element: RefObject<HTMLElement | null>, place: number, adds: boolean, isSmall: boolean) {
   useLayoutEffect(() => {
     const mine = element.current
     if (!mine || !hasGlass()) return
@@ -143,6 +144,7 @@ export function useGlassBar(element: RefObject<HTMLElement | null>, place: numbe
     if (!hasGlass()) return
     at = place
     canAdd = adds
+    small = isSmall
     look()
-  }, [place, adds])
+  }, [place, adds, isSmall])
 }
