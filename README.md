@@ -79,7 +79,7 @@ Built with Next.js, Convex and the Anthropic API.
   Reports go to moderators, in their notifications, and `/reports` is where
   they keep it, or take the post or the whole profile down
   (`convex/reports.ts`). Make your own profile one, once, with
-  `npx convex run reports:setModerator '{"username": "yours"}'`.
+  `npm run live -- run reports:setModerator '{"username": "yours"}'`.
 - **Offensive words.** A username, name, bio or caption with one in it is
   refused, and others aren't shown a slur in a piece's or an outfit's name, its
   brand or its tags (`convex/wordFilter.ts`). The list's short, so that brands
@@ -305,7 +305,7 @@ garment ends up at the same scale regardless of how its original was framed.
 ```bash
 npm install
 npx convex dev     # first run creates a deployment and writes .env.local
-npm run dev        # in a second terminal
+npm run dev        # in a second terminal: says which database it's on
 ```
 
 Set the API keys on the Convex deployment (they are read server-side and never
@@ -354,7 +354,7 @@ key.
   cents a photo on your Google account: at most about $3.40 a day. Your own
   devices aren't
   counted once their recovery codes are set, comma-separated:
-  `npx convex env set AI_OWNER_CODES "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"`. A
+  `npm run live -- env set AI_OWNER_CODES "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"`. A
   monthly spend limit in the Anthropic console is a good backstop. Each
   device can keep up to 300 pieces and 30 size charts, so nobody passing
   through can fill your free Convex storage.
@@ -362,7 +362,7 @@ key.
   new device loads as its example pieces (`convex/examples.ts`), and an empty
   closet can load again. Publish yours, and again whenever it should change,
   with its recovery code:
-  `npx convex run sample:publish '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'`. To
+  `npm run live -- run sample:publish '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'`. To
   keep pieces out, name them by words of their names, brands, types or codes
   in `leaveOut`, e.g. `'{"code": "…", "leaveOut": ["dove", "wb-01"]}'`; the
   outfits made with them stay out too, the reply lists what was left out, and
@@ -415,6 +415,9 @@ them: on a Convex deployment of your own, either set them or turn Google off in
    npx convex env set AUTH_GOOGLE_CLIENT_ID <client ID>
    npx convex env set AUTH_GOOGLE_CLIENT_SECRET <client secret>
    ```
+
+   Each deployment has its own address and its own keys, so do this for the live
+   one and the one you test on.
 
 4. If the site isn't at the address in `SITE_ORIGINS` in
    `convex/signInServices.ts`, change it there.
@@ -475,11 +478,32 @@ It deploys to Vercel as an ordinary Next.js project:
 3. Deploy. The build fetches the background-removal model the same way
    `npm run build` does locally, and every push to `main` deploys again.
 
-The API keys stay on the Convex deployment; Vercel never needs them. With the URL from `.env.local`, the site uses the same Convex
-deployment as `npx convex dev`, and Convex's guide to hosting on Vercel covers
-giving it a production deployment of its own. Changes under `convex/` go live
-when `npx convex dev` pushes them, not when Vercel builds, so push both when a
-change touches both.
+The API keys stay on the Convex deployment; Vercel never needs them.
+
+### The live database, and one to test on
+
+The site and the iPhone app use one Convex deployment, the live one, named in
+`scripts/live.mjs`. `npm run dev` and `npx convex dev` use whichever `.env.local`
+says, which should be another, so that nothing done while testing is real:
+
+```bash
+npx convex deployment create dev/test --type dev --select   # an empty one, for this Mac
+npx convex env list --include-values --deployment <the live one> | npx convex env set   # with the same keys
+npx convex dev --once
+```
+
+Signing in on it takes its own redirect address beside the live one's ("Sign-in",
+below). Nothing's copied between them; a closet can be, with EXPORT and IMPORT.
+
+- **`npm run golive`** puts `convex/` on the live one: what's committed, once the
+  type check and the tests pass, and after asking. The data there stays. Pages
+  go live by themselves when they're pushed to GitHub, so go live first when a
+  change touches both. Convex's command would point `.env.local` at the live
+  database as it went, which `scripts/keep-env-local.cjs` stops.
+- **`npm run live -- <command>`** runs one of Convex's commands on the live one:
+  `npm run live -- run …`, `env …`, `data …`, `logs` or `export …`. Without it,
+  `npx convex run …` is run on the test one. npm shows what it's running, so
+  leave a key's value off `env set` and type it when asked.
 
 The site can be public: each visitor gets a closet of their own, starting
 with the example pieces, and the AI features run for all of them on your
@@ -488,8 +512,8 @@ accounts, within a daily allowance (see "Closets, devices and AI").
 ## The iPhone app
 
 The same pages, built with no server behind them and put inside an app by
-[Capacitor](https://capacitorjs.com). It talks to the same Convex deployment as
-the site, so a closet's the same in both. It needs a Mac with Xcode 27 and
+[Capacitor](https://capacitorjs.com). It's always made for the live database, as
+the site is, so a closet's the same in both. It needs a Mac with Xcode 27 and
 Node 24:
 
 ```bash

@@ -3,12 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/fetch-bg-removal.mjs",
+    "predev": "node scripts/fetch-bg-removal.mjs && node scripts/which-database.mjs",
     "dev": "next dev",
     "prebuild": "node scripts/fetch-bg-removal.mjs",
     "build": "next build",
     "start": "next start",
     "iphone": "node scripts/iphone.mjs",
+    "golive": "node scripts/golive.mjs",
+    "live": "node scripts/live.mjs",
     "lint": "eslint",
     "test": "vitest run"
   },
