@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import schema from "../convex/schema"
 import { api } from "../convex/_generated/api"
 import { resolveStyleTags } from "../convex/pieceTags"
+import { yesToAi } from "./yesToAi"
 
 const modules = import.meta.glob("../convex/**/*.*s")
 
@@ -59,7 +60,7 @@ test("an answer's tags: only those on the list, as the list spells them, lowerca
 
 describe("tagging a closet's untagged pieces", () => {
   test("all at once, in one question about what's known of each, and saved", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const carpenter = await piece(t, A, "Khaki Carpenter Pants", { material: "cotton duck canvas", colors: [{ hex: "#d2b48c", name: "TAN" }] })
     const cargos = await piece(t, A, "Grey Nylon Cargos", { silhouette: "baggy" })
     const tagged = await piece(t, A, "Black Slim Trousers", { tags: ["minimalist"] })
@@ -85,7 +86,7 @@ describe("tagging a closet's untagged pieces", () => {
   })
 
   test("a visitor's device spends one of its day's Claude uses on it", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const visitor = "V".repeat(25)
     await piece(t, visitor, "Grey Nylon Cargos")
     answer = { "1": ["Utility"] }
@@ -96,7 +97,7 @@ describe("tagging a closet's untagged pieces", () => {
 })
 
 test("analysis asks for a piece's style tags and keeps them", async () => {
-  const t = convexTest(schema, modules)
+  const t = await yesToAi(convexTest(schema, modules))
   const front = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(100).fill(1)], { type: "image/png" })))
   const id = await piece(t, A, "Khaki Carpenter Pants", { frontImageId: front })
   answer = {
@@ -119,7 +120,7 @@ test("analysis asks for a piece's style tags and keeps them", async () => {
 })
 
 test("a fragrance's style tags come from its scent, never its bottle", async () => {
-  const t = convexTest(schema, modules)
+  const t = await yesToAi(convexTest(schema, modules))
   const scented = await piece(t, A, "Cedar Eau de Parfum", {
     category: "ACCESSORIES",
     subcategory: "FRAGRANCES",

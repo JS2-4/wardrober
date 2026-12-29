@@ -5,7 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ConvexError } from "convex/values"
 import { problemText } from "@/components/problemText"
-import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { useAiAction, useAskForAi } from "@/components/AiPermission"
 import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { api } from "@/convex/_generated/api"
 import { MenuPanel } from "@/components/MenuPanel"
@@ -336,10 +337,14 @@ function HomePageContent() {
   useSmallCopies(items)
   const createItem = useDeviceMutation(api.items.createItem)
   const generateUploadUrl = useDeviceMutation(api.items.generateUploadUrl)
-  const analyzeItem = useDeviceAction(api.analyze.analyzeItem)
-  const checkCategory = useDeviceAction(api.analyze.checkCategory)
-  const identifyFragrance = useDeviceAction(api.analyze.identifyFragrance)
-  const enhancePhoto = useDeviceAction(api.enhance.enhancePhoto)
+  // Each asks before the first photo of yours goes to AI
+  // (components/AiPermission.tsx): the category check, as one's picked.
+  const analyzeItem = useAiAction(api.analyze.analyzeItem, "adding")
+  const checkCategory = useAiAction(api.analyze.checkCategory, "adding")
+  const identifyFragrance = useAiAction(api.analyze.identifyFragrance, "adding")
+  const enhancePhoto = useAiAction(api.enhance.enhancePhoto, "adding")
+  const askForAi = useAskForAi()
+  const aiOff = useDeviceQuery(api.aiChoice.mine)?.on === false
   const toggleFavorite = useDeviceMutation(api.items.toggleFavorite)
   const deleteItem = useDeviceMutation(api.items.deleteItem)
 
@@ -611,7 +616,7 @@ function HomePageContent() {
           : null
       } catch (err) {
         // Only a check: without it, the piece is added as picked.
-        console.warn("Category check failed:", err)
+        if (!(err instanceof ConvexError)) console.warn("Category check failed:", err)
         return null
       }
     })()
@@ -734,7 +739,7 @@ function HomePageContent() {
       guess = await identifyFragrance({ image: await small.arrayBuffer(), contentType: small.type })
     } catch (err) {
       // Only a suggestion: without it, the name is asked for.
-      console.warn("Fragrance check failed:", err)
+      if (!(err instanceof ConvexError)) console.warn("Fragrance check failed:", err)
     }
     setCheckingBeforeSave(false)
     setFragranceQuestion({ guess, chosen: guess?.likely ?? null, typing: guess === null, typed: "", category, subcategory })
@@ -760,7 +765,7 @@ function HomePageContent() {
     const materialForUpload = materialHint || undefined
     const silhouetteForUpload = silhouetteHint || undefined
     const itemValueForUpload = itemValue || undefined
-    const enhanceForUpload = ENHANCE_ENABLED && enhancePhotos
+    const enhanceForUpload = ENHANCE_ENABLED && enhancePhotos && !aiOff
 
     // Remembers this TYPE as the one to default to next time the Add Item
     // form opens for this same category — see lastSubcategoryByCategory
@@ -892,7 +897,7 @@ function HomePageContent() {
         try {
           await analyzeItem({ id: newItemId })
         } catch (err) {
-          console.error("Analysis failed:", err)
+          if (!(err instanceof ConvexError)) console.error("Analysis failed:", err)
         }
       }
     } catch (err) {
@@ -1759,8 +1764,13 @@ function HomePageContent() {
                         keeps its plain cut-out. */}
                     {ENHANCE_ENABLED && (
                       <div className="flex flex-col gap-2 border-t border-black/10 pt-4 dark:border-white/10">
-                        <SwitchRow label="ENHANCE PHOTOS" checked={enhancePhotos} onChange={setEnhancePhotos} />
-                        <EnhancesLeft on={showAddForm && enhancePhotos} />
+                        {/* With AI off it's off too, and turning it on asks. */}
+                        <SwitchRow
+                          label="ENHANCE PHOTOS"
+                          checked={enhancePhotos && !aiOff}
+                          onChange={async (on) => setEnhancePhotos(on && (!aiOff || (await askForAi("pressed"))))}
+                        />
+                        <EnhancesLeft on={showAddForm && enhancePhotos && !aiOff} />
                       </div>
                     )}
                   </div>

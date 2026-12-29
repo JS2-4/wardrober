@@ -46,7 +46,7 @@ export const signingIn = remember(() => sessionStorage, "signingIn")
 
 // What happened, to say once the page has settled, across the reload that
 // opening a closet takes.
-export type Notice = "kept" | "opened" | "signedOut"
+export type Notice = "kept" | "opened" | "signedOut" | "deleted"
 export const pendingNotice = remember(() => sessionStorage, "accountNotice")
 /** The page signing in was for, to go to once it's done (SignInButtons' returnTo). */
 export const afterSignIn = remember(() => sessionStorage, "afterSignIn")
@@ -130,6 +130,34 @@ export function useSignOut() {
     startAfresh(true)
     reload()
   }, [endSession])
+}
+
+/**
+ * DELETE MY CLOSET (convex/closet.ts): all of it, and its account with it.
+ * This browser forgets its key and starts again with the demo.
+ */
+export function useDeleteCloset() {
+  const convex = useConvex()
+  const device = useDevice()
+  const { signOut } = useAuthActions()
+  return useCallback(async () => {
+    if (!device) throw new Error("This page is still starting up. Try again in a moment.")
+    // First, or the account going would look like its code being changed on
+    // another device (components/AccountSync.tsx).
+    const was = onAccount.get()
+    onAccount.set(null)
+    try {
+      await convex.mutation(api.closet.remove, { device })
+    } catch (error) {
+      onAccount.set(was)
+      throw error
+    }
+    // The session's ended already, with the account.
+    await signOut().catch(() => {})
+    startAfresh(true)
+    pendingNotice.set("deleted" satisfies Notice)
+    reload()
+  }, [convex, device, signOut])
 }
 
 /** NEW RECOVERY CODE (convex/accounts.ts changeKey): the closet's new key. */

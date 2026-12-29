@@ -12,7 +12,8 @@ import { categoryDisplayName, PieceRow, Viewer } from "../outfits/OutfitParts"
 import { smallBack, smallFront } from "../smallPhotos"
 import { closePost } from "./openPost"
 import { Reactions } from "./Reactions"
-import { note, Problem, softButton, useAttempt } from "./parts"
+import { note, Problem, quietButton, softButton, useAttempt } from "./parts"
+import { ReportSheet } from "./Report"
 
 // A post (convex/posts.ts): its tile in a profile's grid, and opened, the
 // same for a piece and an outfit, there or on the feed: its picture first,
@@ -199,6 +200,9 @@ export function PostSheet({
   onClose: () => void
 }) {
   const title = postTitle(post)
+  const [reporting, setReporting] = useState(false)
+  // In its place, rather than over it.
+  if (reporting) return <ReportSheet of={{ post: post._id }} onClose={onClose} />
   return (
     <Sheet title="POST" onClose={onClose} width="sm:w-[520px]" action={post.source ? (close) => <PostMenu post={post} onRemoved={close} /> : undefined}>
       <div className="flex flex-col gap-5 pb-1">
@@ -219,6 +223,12 @@ export function PostSheet({
           <time dateTime={new Date(post.createdAt).toISOString()} className="text-[12px] text-black/55 dark:text-white/50">
             {new Date(post.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
           </time>
+          {/* Someone else's. */}
+          {!post.source && (
+            <button type="button" onClick={() => setReporting(true)} className={`${quietButton} -mb-2 self-start`}>
+              REPORT POST
+            </button>
+          )}
         </div>
         {post.kind === "OUTFIT" && post.pieces.length > 0 && (
           <div className="flex flex-col border-t border-black/10 pt-4 dark:border-white/10">

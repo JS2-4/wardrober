@@ -24,6 +24,9 @@ const ACCOUNTED_FOR = {
   notices: "notifications",
   follows: "who follows whom",
   blocks: "who's blocked",
+  aiChoices: "whether AI may be used",
+  reports: "what's been reported",
+  suspended: "whose profile was taken down",
   // Bookkeeping, about files and backups rather than people.
   fileOwners: "whose each photo is",
   backupStatus: "when a closet was last backed up",

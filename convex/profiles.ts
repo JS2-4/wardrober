@@ -4,6 +4,7 @@ import { ConvexError, v } from "convex/values"
 import { accountOf } from "./accounts"
 import { tidy } from "./clip"
 import { ownerOf } from "./device"
+import { settleReports } from "./reportsSettle"
 import { claimUploads, deleteFiles, freshUpload } from "./files"
 import { BIO_LINES, LONGEST_PROFILE, RESERVED, USERNAME, USERNAME_RULE, vCard } from "./profileRules"
 import { SIGN_IN } from "./signInServices"
@@ -260,6 +261,11 @@ export const save = mutation({
       ...(args.suggest !== undefined && { notSuggested: !args.suggest }),
     }
     if (!profile) {
+      const taken = await ctx.db
+        .query("suspended")
+        .withIndex("by_owner", (q) => q.eq("owner", owner))
+        .first()
+      if (taken) throw new ConvexError("This closet's profile was taken down for breaking the Terms of Service")
       const signingIn = Object.values(SIGN_IN).some(Boolean)
       if (signingIn && !(await accountOf(ctx, owner))) throw new ConvexError("Sign in first, then make a profile")
       await ctx.db.insert("profiles", { owner, ...fields, followers: 0, following: 0, createdAt: Date.now() })
@@ -332,52 +338,58 @@ export const setPicture = mutation({
 })
 
 /**
- * DELETE PROFILE: the profile, its picture, what's posted on it, who it
- * follows and is followed by, and the likes and stars it's given. The closet's untouched, and whoever it's
- * blocked still is, should it make another.
+ * DELETE PROFILE: the closet's untouched, and whoever it's blocked still is,
+ * should it make another.
  */
 export const remove = mutation({
   args: { device: v.string() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    const owner = ownerOf(args.device)
-    const profile = await profileOf(ctx, owner)
-    if (!profile) return null
-    const posts = await ctx.db
-      .query("posts")
-      .withIndex("by_owner", (q) => q.eq("owner", owner))
-      .collect()
-    for (const post of posts) await drop(ctx, post)
-    await ctx.scheduler.runAfter(0, internal.posts.sweepPerson, { by: profile._id })
-    await ctx.scheduler.runAfter(0, internal.notices.sweep, { profile: profile._id })
-    // Not by setFollow, which would keep count on the profile that's going
-    // too: there can be thousands, and what one call can do is limited.
-    const following = await ctx.db
-      .query("follows")
-      .withIndex("by_follower", (q) => q.eq("follower", profile._id))
-      .take(1000)
-    const followers = await ctx.db
-      .query("follows")
-      .withIndex("by_followed", (q) => q.eq("followed", profile._id).eq("status", "following"))
-      .take(MOST_FOLLOWERS)
-    const asked = await ctx.db
-      .query("follows")
-      .withIndex("by_followed", (q) => q.eq("followed", profile._id).eq("status", "asked"))
-      .take(500)
-    for (const row of [...following, ...followers, ...asked]) {
-      await ctx.db.delete("follows", row._id)
-      if (row.status !== "following") continue
-      const theirs = row.follower === profile._id ? row.followed : row.follower
-      const them = await ctx.db.get("profiles", theirs)
-      if (!them) continue
-      const field = row.follower === profile._id ? "followers" : "following"
-      await ctx.db.patch("profiles", them._id, { [field]: Math.max(0, them[field] - 1) })
-    }
-    await deleteFiles(ctx, [profile.pictureId])
-    await ctx.db.delete("profiles", profile._id)
+    const profile = await profileOf(ctx, ownerOf(args.device))
+    if (profile) await removeProfile(ctx, profile)
     return null
   },
 })
+
+/**
+ * A profile goes, with its picture, what's posted on it, who it follows and
+ * is followed by, and the likes and stars it's given.
+ */
+export async function removeProfile(ctx: MutationCtx, profile: Doc<"profiles">): Promise<void> {
+  const posts = await ctx.db
+    .query("posts")
+    .withIndex("by_owner", (q) => q.eq("owner", profile.owner))
+    .collect()
+  for (const post of posts) await drop(ctx, post)
+  await ctx.scheduler.runAfter(0, internal.posts.sweepPerson, { by: profile._id })
+  await ctx.scheduler.runAfter(0, internal.notices.sweep, { profile: profile._id })
+  // Not by setFollow, which would keep count on the profile that's going
+  // too: there can be thousands, and what one call can do is limited.
+  const following = await ctx.db
+    .query("follows")
+    .withIndex("by_follower", (q) => q.eq("follower", profile._id))
+    .take(1000)
+  const followers = await ctx.db
+    .query("follows")
+    .withIndex("by_followed", (q) => q.eq("followed", profile._id).eq("status", "following"))
+    .take(MOST_FOLLOWERS)
+  const asked = await ctx.db
+    .query("follows")
+    .withIndex("by_followed", (q) => q.eq("followed", profile._id).eq("status", "asked"))
+    .take(500)
+  for (const row of [...following, ...followers, ...asked]) {
+    await ctx.db.delete("follows", row._id)
+    if (row.status !== "following") continue
+    const theirs = row.follower === profile._id ? row.followed : row.follower
+    const them = await ctx.db.get("profiles", theirs)
+    if (!them) continue
+    const field = row.follower === profile._id ? "followers" : "following"
+    await ctx.db.patch("profiles", them._id, { [field]: Math.max(0, them[field] - 1) })
+  }
+  await settleReports(ctx, { profile: profile._id }, "gone")
+  await deleteFiles(ctx, [profile.pictureId])
+  await ctx.db.delete("profiles", profile._id)
+}
 
 const LONGEST_RANGE = 31
 

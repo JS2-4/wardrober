@@ -11,7 +11,8 @@ import { OUTFIT_OCCASIONS } from "@/convex/outfitTags"
 import { MenuPanel } from "@/components/MenuPanel"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { Tips } from "@/components/Tips"
-import { useDeviceAction, useDeviceQuery } from "@/contexts/device"
+import { useDeviceQuery } from "@/contexts/device"
+import { useAiAction } from "@/components/AiPermission"
 import { storedSetting } from "@/contexts/storedSetting"
 import { categories, categoryDisplayName } from "../closetCatalog"
 import { LoadingBar } from "../outfits/OutfitParts"
@@ -47,7 +48,7 @@ const pillOff = "border-black/10 text-black/50 hover:text-black dark:border-whit
 export default function AnalyticsPage() {
   const items = useDeviceQuery(api.items.getAllItems)
   const overview = useDeviceQuery(api.wardrobeReview.overview)
-  const rate = useDeviceAction(api.rateWardrobe.rateWardrobe)
+  const rate = useAiAction(api.rateWardrobe.rateWardrobe, "pressed")
   const [storedDressFor, setStoredDressFor] = useDressFor()
   const [tab, setTab] = useState<(typeof TABS)[number]>("ALL")
   const [rating, setRating] = useState(false)

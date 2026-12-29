@@ -8,6 +8,7 @@ import { SplashScreen } from "@/components/SplashScreen";
 import { DemoModePrompt } from "@/components/DemoModePrompt";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { AccountSync } from "@/components/AccountSync";
+import { AiPermission } from "@/components/AiPermission";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -105,6 +106,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <InstallPrompt />
             {/* Signing in with Google or Apple: what it comes to. */}
             <AccountSync />
+            {/* Before anything of someone's own goes to AI. */}
+            <AiPermission />
           </ThemeProvider>
         </ConvexClientProvider>
       </body>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { useAskForAi } from "@/components/AiPermission"
 import { useToday, wornWhen } from "../wear"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
@@ -53,6 +54,7 @@ export default function OutfitDetailPage() {
   // it didn't work out. While it's under way the outfit says so (analyzing),
   // so the page shows it however it was started, and after a reload too.
   const requestAnalysis = useDeviceMutation(api.outfits.requestAnalysis)
+  const askForAi = useAskForAi()
   const toggleFavorite = useDeviceMutation(api.outfits.toggleFavorite)
   const setWornToday = useDeviceMutation(api.outfits.setWornToday)
   const setTags = useDeviceMutation(api.outfits.setTags)
@@ -86,6 +88,7 @@ export default function OutfitDetailPage() {
   }, [router, confirmingDelete, sharing])
 
   async function handleAnalyze() {
+    if (!(await askForAi("pressed").catch(() => false))) return
     setAskedToAnalyze(true)
     try {
       await requestAnalysis({ id })

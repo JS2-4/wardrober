@@ -7,6 +7,7 @@ import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import schema from "../convex/schema"
 import { api } from "../convex/_generated/api"
+import { yesToAi } from "./yesToAi"
 
 const modules = import.meta.glob("../convex/**/*.*s")
 
@@ -69,7 +70,7 @@ const get = (t: ReturnType<typeof convexTest>, id: Awaited<ReturnType<typeof hoo
 
 describe("ABOUT", () => {
   test("analysis asks for a description and keeps it, tidied", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await hoodie(t)
     await t.action(api.analyze.analyzeItem, { device: A, id })
     expect(prompts).toHaveLength(1)
@@ -81,7 +82,7 @@ describe("ABOUT", () => {
   })
 
   test("a reading without one clears an old description", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await hoodie(t, { description: "A description of the photo before this one." })
     reading = { ...READING, description: undefined }
     await t.action(api.analyze.analyzeItem, { device: A, id })
@@ -92,7 +93,7 @@ describe("ABOUT", () => {
   })
 
   test("one too short to say anything isn't kept, and a long one keeps whole sentences", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await hoodie(t)
     reading = { ...READING, description: "Hoodie." }
     await t.action(api.analyze.analyzeItem, { device: A, id })
@@ -107,7 +108,7 @@ describe("ABOUT", () => {
   })
 
   test("a brand typed on a hoodie survives analysis, which doesn't look for one there", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await hoodie(t, { brand: "Yeezy Gap" })
     await t.action(api.analyze.analyzeItem, { device: A, id })
     expect((await get(t, id))?.brand).toBe("Yeezy Gap")
@@ -119,14 +120,14 @@ describe("BRAND and SIZE from the edit menu", () => {
     t.mutation(api.items.updateItem, { device: A, id, category: "OUTERWEAR", subcategory: "HOODIES", name: "Black Dove Hoodie", ...extra })
 
   test("are kept, trimmed", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await hoodie(t)
     await edit(t, id, { brand: "  Yeezy Gap Engineered by Balenciaga ", size: " S " })
     expect(await get(t, id)).toMatchObject({ brand: "Yeezy Gap Engineered by Balenciaga", size: "S" })
   })
 
   test("an empty one clears it", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await hoodie(t, { brand: "Nike", size: "M" })
     await edit(t, id, { brand: "", size: "  " })
     const item = await get(t, id)
@@ -135,14 +136,14 @@ describe("BRAND and SIZE from the edit menu", () => {
   })
 
   test("an edit that leaves them out (an older page) doesn't touch them", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await hoodie(t, { brand: "Nike", size: "M" })
     await edit(t, id, { name: "Renamed" })
     expect(await get(t, id)).toMatchObject({ brand: "Nike", size: "M", name: "Renamed" })
   })
 
   test("not on someone else's piece", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await hoodie(t)
     await t.mutation(api.items.updateItem, { device: "B".repeat(25), id, category: "OUTERWEAR", brand: "Stolen", size: "XL" })
     const item = await get(t, id)
@@ -160,7 +161,7 @@ describe("FIRST PHOTO from the edit menu", () => {
   }
 
   test("puts the back first, and the front back again", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await withBack(t)
     await edit(t, id, { backFirst: true })
     expect((await get(t, id))?.backFirst).toBe(true)
@@ -174,14 +175,14 @@ describe("FIRST PHOTO from the edit menu", () => {
   })
 
   test("an edit that leaves it out (an older page) doesn't touch it", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await withBack(t, { backFirst: true })
     await edit(t, id, { name: "Renamed" })
     expect(await get(t, id)).toMatchObject({ backFirst: true, name: "Renamed" })
   })
 
   test("a piece with no back photo lists none", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await hoodie(t)
     const [listed] = await t.query(api.items.getAllItems, { device: A })
     expect(listed.backImageUrl).toBeNull()

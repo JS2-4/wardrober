@@ -125,13 +125,29 @@ export const removeAccount = mutation({
   handler: async (ctx) => {
     const user = await signedIn(ctx)
     if (!user) throw new ConvexError("You're not signed in")
-    const { deleteUser } = (user.service === "google" ? components.authGoogle : components.authApple).provider
-    await ctx.runMutation(deleteUser, { userId: user._id })
-    await endSessions(ctx, user._id)
-    await ctx.db.delete("users", user._id)
+    await forgetAccount(ctx, user)
     return null
   },
 })
+
+async function forgetAccount(ctx: MutationCtx, user: Doc<"users">) {
+  const { deleteUser } = (user.service === "google" ? components.authGoogle : components.authApple).provider
+  await ctx.runMutation(deleteUser, { userId: user._id })
+  await endSessions(ctx, user._id)
+  await ctx.db.delete("users", user._id)
+}
+
+/**
+ * For a closet that's being deleted (convex/closet.ts): its account goes too.
+ * It takes being signed in to it, as changing its code does: otherwise
+ * whoever got hold of the code could delete everything.
+ */
+export async function forgetAccountOf(ctx: MutationCtx, closet: string) {
+  const account = await accountOf(ctx, closet)
+  if (!account) return
+  if ((await signedIn(ctx))?._id !== account._id) throw new ConvexError("Sign in to this closet's account first")
+  await forgetAccount(ctx, account)
+}
 
 // Every table whose documents belong to a closet, by `owner`. aiUse, whose
 // index starts with the day, `users`, and who's blocked this closet are moved
@@ -150,6 +166,9 @@ export const CLOSET_TABLES = [
   "profiles",
   "posts",
   "blocks",
+  "aiChoices",
+  "reports",
+  "suspended",
 ] as const satisfies readonly TableNames[]
 
 const ownedBy = (ctx: QueryCtx, table: (typeof CLOSET_TABLES)[number], owner: string) =>

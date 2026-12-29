@@ -10,7 +10,7 @@ import { useTheme } from "@/contexts/ThemeContext"
 import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { formatRecoveryCode, parseRecoveryCode, switchDevice, useDevice, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { SERVICE_NAMES } from "@/convex/signInServices"
-import { SERVICES, useAccount, useChangeKey, useEndSession, useSignOut } from "@/contexts/account"
+import { SERVICES, useAccount, useChangeKey, useEndSession, useSignOut, useDeleteCloset } from "@/contexts/account"
 import { api } from "@/convex/_generated/api"
 import { useTipsSeen, useTutorials } from "./Tips"
 import { BackupControls } from "./BackupControls"
@@ -403,6 +403,142 @@ function AccountSection({ isOpen }: { isOpen: boolean }) {
   )
 }
 
+// USE AI: the answer given when it was first asked (components/
+// AiPermission.tsx), to change. What it sends is under it, so turning it on
+// here says as much as being asked does.
+function AiSection({ isOpen }: { isOpen: boolean }) {
+  const ai = useDeviceQuery(api.aiChoice.mine, isOpen ? {} : "skip")
+  const choose = useDeviceMutation(api.aiChoice.choose)
+  // As it's just been switched, until the server's said so too.
+  const [asked, setAsked] = useState<boolean | null>(null)
+  const [failed, setFailed] = useState(false)
+  if (!ai) return null
+  const on = asked ?? ai.on ?? ai.demo
+
+  async function change(next: boolean) {
+    setAsked(next)
+    setFailed(false)
+    try {
+      await choose({ on: next })
+    } catch (error) {
+      console.error(error)
+      setFailed(true)
+    } finally {
+      setAsked(null)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between">
+        <span id="ai-label" className={settingName}>
+          USE AI
+        </span>
+        <SettingSwitch checked={on} onChange={change} labelledBy="ai-label" describedBy="ai-note" />
+      </div>
+      <p id="ai-note" className={note}>
+        Names, describes and rates your clothes, reads size charts and tidies up photos. Sends their photos and details to Anthropic, and
+        photos you enhance to Google.
+      </p>
+      {failed && (
+        <p role="alert" className="sentence text-red-500">
+          That didn&apos;t save. Try again.
+        </p>
+      )}
+    </div>
+  )
+}
+
+// DELETE MY CLOSET (convex/closet.ts): everything, for good. It takes typing
+// DELETE, since there's no undoing it. Not on the demo, which there's nothing
+// of anyone's in.
+function DeleteClosetSection({ isOpen }: { isOpen: boolean }) {
+  const mode = useDeviceQuery(api.examples.demoMode, isOpen ? {} : "skip")
+  const mine = useDeviceQuery(api.profiles.mine, isOpen ? {} : "skip")
+  const account = useAccount()
+  const deleteCloset = useDeleteCloset()
+  const [open, setOpen] = useState(false)
+  const [typed, setTyped] = useState("")
+  const [working, setWorking] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // Put away, it's back to how it starts.
+  useEffect(() => {
+    if (isOpen) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOpen(false)
+    setTyped("")
+    setError(null)
+  }, [isOpen])
+
+  if (!mode || (mode.own === 0 && !mine && !account)) return null
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="-mb-3 min-h-11 self-center px-4 text-[10px] tracking-widest text-red-600 underline-offset-4 hover:underline dark:text-red-400"
+      >
+        DELETE MY CLOSET
+      </button>
+    )
+  }
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault()
+    setWorking(true)
+    setError(null)
+    try {
+      // The page loads afresh once it's gone.
+      await deleteCloset()
+    } catch (caught) {
+      if (!(caught instanceof ConvexError)) console.error(caught)
+      setError(caught instanceof ConvexError && typeof caught.data === "string" ? `${caught.data}.` : "That didn't work. Nothing was deleted. Try again.")
+      setWorking(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl border border-red-600/40 p-4 dark:border-red-400/40">
+      <span className="text-xs tracking-widest text-red-600 dark:text-red-400">DELETE MY CLOSET</span>
+      <p className={note}>
+        This deletes everything: your pieces and their photos, outfits, calendar, selfies, measurements, size charts, profile, posts and account.
+        It can&apos;t be undone, by you or by me. To keep a copy, save a backup first.
+      </p>
+      <label className="flex flex-col gap-2">
+        <span className={note}>Type DELETE to go ahead</span>
+        <input
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          autoCapitalize="characters"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          className={field}
+        />
+      </label>
+      {error && (
+        <p role="alert" className="sentence text-red-500">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="submit"
+          disabled={working || typed.trim().toUpperCase() !== "DELETE"}
+          className="rounded-lg bg-red-600 px-4 py-2 text-xs tracking-widest text-white transition-opacity hover:opacity-85 disabled:opacity-40"
+        >
+          {working ? "DELETING…" : "DELETE EVERYTHING"}
+        </button>
+        <button type="button" onClick={() => setOpen(false)} disabled={working} className={button}>
+          KEEP IT
+        </button>
+      </div>
+    </form>
+  )
+}
+
 // OPEN ON YOUR PHONE, on a computer only (components/PhoneQr.tsx).
 function PhoneSection() {
   const onComputer = useOnComputer()
@@ -660,6 +796,8 @@ function SettingsModal({
           </p>
         </div>
 
+        <AiSection isOpen={isOpen} />
+
         <ExamplePiecesSection isOpen={isOpen} />
 
         <PhoneSection />
@@ -667,6 +805,7 @@ function SettingsModal({
         <div className="border-t border-black/10 dark:border-white/10" />
         <AccountSection isOpen={isOpen} />
         <KeepingSection isOpen={isOpen} />
+        <DeleteClosetSection isOpen={isOpen} />
         <PolicyLinks className="-my-2" onGo={onClose} />
       </div>
     </div>

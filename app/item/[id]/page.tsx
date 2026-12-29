@@ -4,7 +4,8 @@ import { Suspense, useEffect, useRef, useState, useSyncExternalStore, ViewTransi
 import Link from "next/link"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { ConvexError } from "convex/values"
-import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { useAiAction, useAskForAi } from "@/components/AiPermission"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
 import { ENHANCE_ENABLED, enhanceSavedPhoto, processPhoto, reasonOf } from "../../photoPipeline"
@@ -66,11 +67,13 @@ function ItemDetailPageContent() {
   const previewImageUrl = searchParams.get("img")
 
   const item = useDeviceQuery(api.items.getItem, { id })
-  const analyzeItem = useDeviceAction(api.analyze.analyzeItem)
+  const analyzeItem = useAiAction(api.analyze.analyzeItem, "pressed")
   const deleteItem = useDeviceMutation(api.items.deleteItem)
   const updateItem = useDeviceMutation(api.items.updateItem)
   const generateUploadUrl = useDeviceMutation(api.items.generateUploadUrl)
-  const enhancePhoto = useDeviceAction(api.enhance.enhancePhoto)
+  const enhancePhoto = useAiAction(api.enhance.enhancePhoto, "pressed")
+  const askForAi = useAskForAi()
+  const aiOff = useDeviceQuery(api.aiChoice.mine)?.on === false
   const setEnhancedPhoto = useDeviceMutation(api.items.setEnhancedPhoto)
   const showPhotoVersion = useDeviceMutation(api.items.showPhotoVersion)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
@@ -512,7 +515,7 @@ function ItemDetailPageContent() {
     setIsSavingEdit(true)
     try {
       const photoOptions = {
-        enhance: ENHANCE_ENABLED && editEnhance,
+        enhance: ENHANCE_ENABLED && editEnhance && !aiOff,
         category: editCategory,
         subcategory: editSubcategory,
         enhancePhoto,
@@ -1636,8 +1639,12 @@ function ItemDetailPageContent() {
               {/* Only when there's a new photo for it to apply to. */}
               {ENHANCE_ENABLED && (editFrontImageFile || editBackImageFile) && (
                 <div className="flex flex-col gap-2">
-                  <EditSwitch label="ENHANCE NEW PHOTOS" checked={editEnhance} onChange={setEditEnhance} />
-                  <EnhancesLeft on={showEditForm && editEnhance} />
+                  <EditSwitch
+                    label="ENHANCE NEW PHOTOS"
+                    checked={editEnhance && !aiOff}
+                    onChange={async (on) => setEditEnhance(on && (!aiOff || (await askForAi("pressed"))))}
+                  />
+                  <EnhancesLeft on={showEditForm && editEnhance && !aiOff} />
                 </div>
               )}
 

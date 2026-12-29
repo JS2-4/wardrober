@@ -7,6 +7,7 @@ import schema from "../convex/schema"
 import { api, internal } from "../convex/_generated/api"
 import type { Id } from "../convex/_generated/dataModel"
 import { createBackup, openBackup, restoreBackup } from "../app/backup"
+import { yesToAi } from "./yesToAi"
 
 const modules = import.meta.glob("../convex/**/*.*s")
 type T = ReturnType<typeof convexTest>
@@ -45,7 +46,7 @@ afterEach(() => {
 
 describe("each device has its own closet", () => {
   test("one device can't see or change another's", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const a = await closetFor(t, A)
 
     // B sees an empty closet...
@@ -89,7 +90,7 @@ describe("each device has its own closet", () => {
   })
 
   test("an outfit never shows a piece from another closet", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const a = await closetFor(t, A)
     // An outfit of B's pointing at A's piece can't be made through the API,
     // so plant one directly, as if made some other way.
@@ -104,7 +105,7 @@ describe("each device has its own closet", () => {
   })
 
   test("calls without a proper key are turned away", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     for (const device of ["", "short", "a".repeat(25), "I".repeat(25), "A".repeat(26)]) {
       await expect(t.query(api.items.getAllItems, { device })).rejects.toThrow("key isn't valid")
     }
@@ -114,7 +115,7 @@ describe("each device has its own closet", () => {
 
 describe("AI is on for every device", () => {
   test("any device goes straight to the work, with nothing to unlock", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const b = await closetFor(t, B)
     // What older copies of the site still ask: always yes now.
     expect(await t.query(api.ai.aiStatus, { device: B })).toEqual({ unlocked: true, configured: true })
@@ -137,7 +138,7 @@ describe("AI is on for every device", () => {
   })
 
   test("someone else's chart or piece still can't be read", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const a = await closetFor(t, A)
     await expect(t.action(api.sizingRead.readChart, { device: B, id: a.chart })).rejects.toThrow("Chart not found")
     await expect(t.action(api.analyze.analyzeItem, { device: B, id: a.shirt })).rejects.toThrow("no front photo")
@@ -146,7 +147,7 @@ describe("AI is on for every device", () => {
   })
 
   test("calls without a proper key are still turned away", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await expect(t.query(api.ai.aiStatus, { device: "nope" })).rejects.toThrow("key isn't valid")
     await expect(
       t.action(api.enhance.enhancePhoto, { device: "nope", image: new ArrayBuffer(8), width: 100, height: 100, backdrop: "WHITE", category: "SHIRTS" })
@@ -167,7 +168,7 @@ describe("the closet from before each device had its own", () => {
   }
 
   test("is invisible to everyone until it's claimed, then belongs to the device whose code was given", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const { shirt } = await legacyCloset(t)
     expect(await t.query(api.items.getAllItems, { device: A })).toEqual([])
     expect(await t.query(api.items.getItem, { device: A, id: shirt })).toBeNull()
@@ -186,7 +187,7 @@ describe("the closet from before each device had its own", () => {
   })
 
   test("a code that isn't one moves nothing", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await legacyCloset(t)
     for (const code of ["", "nope", "A".repeat(24), "U".repeat(25)]) {
       await expect(t.mutation(internal.ai.claimOldCloset, { code })).rejects.toThrow("isn't a recovery code")
@@ -196,7 +197,7 @@ describe("the closet from before each device had its own", () => {
   })
 
   test("a device's own newer measurements win over the old ones", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await legacyCloset(t)
     await t.mutation(api.sizing.saveBodyProfile, { device: A, heightCm: 190 }) // updatedAt is now, so newer
     await t.mutation(internal.ai.claimOldCloset, { code: A })
@@ -208,7 +209,7 @@ describe("the closet from before each device had its own", () => {
 
 describe("what a device can keep", () => {
   test("every device keeps up to 30 size charts", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     for (let i = 0; i < 30; i++) {
       await t.mutation(api.sizing.createChart, { device: B, garmentType: "HOODIE", imageId: await store(t, 3) })
     }
@@ -256,7 +257,7 @@ describe("backups move a closet between devices", () => {
   }
 
   test("a backup holds one device's closet only, and restoring it elsewhere copies it", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const a = await closetFor(t, A)
     await closetFor(t, B)
     await t.mutation(api.items.createItem, { device: B, category: "HATS", code: "HA-01" })
@@ -294,7 +295,7 @@ describe("backups move a closet between devices", () => {
   })
 
   test("a device can't restore more than it could keep", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const image = await store(t, 4)
     // More charts than a device can make, as an old closet might have.
     await t.run(async (ctx) => {
@@ -310,7 +311,7 @@ describe("backups move a closet between devices", () => {
   })
 
   test("discarding uploads never deletes a photo another device uses", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const a = await closetFor(t, A)
     expect(await t.mutation(api.backup.discardUploads, { device: B, storageIds: [a.front] })).toBe(0)
     expect(await fileExists(t, a.front)).toBe(true)

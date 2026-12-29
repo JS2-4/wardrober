@@ -9,6 +9,7 @@ import schema from "../convex/schema"
 import { api } from "../convex/_generated/api"
 import type { Id } from "../convex/_generated/dataModel"
 import { readReview, wardrobeSummary, type SummaryPiece } from "../convex/wardrobeSummary"
+import { yesToAi } from "./yesToAi"
 
 const modules = import.meta.glob("../convex/**/*.*s")
 type T = ReturnType<typeof convexTest>
@@ -147,7 +148,7 @@ describe("RATE MY WARDROBE", () => {
 
   test("rates the closet from its words, and saves it", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await closet(t)
     expect(await t.query(api.wardrobeReview.overview, { device: A })).toEqual({ review: null, outfits: [] })
     await t.action(api.rateWardrobe.rateWardrobe, { device: A })
@@ -171,7 +172,7 @@ describe("RATE MY WARDROBE", () => {
 
   test("is out of date once a piece changes, but not when one's worn", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const [teeId] = await closet(t)
     await t.action(api.rateWardrobe.rateWardrobe, { device: A })
     await t.run((ctx) => ctx.db.patch(teeId, { timesWorn: 4, itemValue: "$80" }))
@@ -183,7 +184,7 @@ describe("RATE MY WARDROBE", () => {
   test("asks again when the reply doesn't check out", async () => {
     answer()
     replies = ["not json", { ...reply, materials: { score: 11, why: "Too good to be true here." } }, reply]
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await closet(t)
     await t.action(api.rateWardrobe.rateWardrobe, { device: A })
     expect(requests).toHaveLength(3)
@@ -193,7 +194,7 @@ describe("RATE MY WARDROBE", () => {
   test("says in words what went wrong", async () => {
     answer()
     replies = [new Response(JSON.stringify({ error: { message: "Your credit balance is too low to access the Anthropic API." } }), { status: 400 })]
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await closet(t)
     await expect(t.action(api.rateWardrobe.rateWardrobe, { device: A })).rejects.toThrow("Anthropic credit has run out")
     expect((await t.query(api.wardrobeReview.overview, { device: A })).review).toBeNull()
@@ -201,14 +202,14 @@ describe("RATE MY WARDROBE", () => {
 
   test("needs a few pieces", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await t.run((ctx) => ctx.db.insert("items", { ...pants, owner: A, createdAt: 1 } as never))
     await expect(t.action(api.rateWardrobe.rateWardrobe, { device: A })).rejects.toThrow("Add a few more pieces first")
     expect(requests).toHaveLength(0)
   })
 
   test("gives the saved outfits' seasons and occasions, for BALANCE", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const [shirtId, pantsId] = await closet(t)
     await t.run((ctx) =>
       ctx.db.insert("outfits", { owner: A, shirtId, pantsId, accessoryIds: [], createdAt: 1, seasons: ["Summer"], occasions: ["Daily"] } as never)
@@ -219,7 +220,7 @@ describe("RATE MY WARDROBE", () => {
 
 describe("a piece's condition", () => {
   test("is set and cleared from the edit menu, and left alone by an older page", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await t.run((ctx) => ctx.db.insert("items", { ...pants, owner: A, createdAt: 1 } as never))
     const edit = (condition?: "NEW" | "GOOD" | "WORN" | "") =>
       t.mutation(api.items.updateItem, { device: A, id, category: "PANTS", subcategory: "LONG PANTS", name: "Black Cargos", condition })
@@ -235,7 +236,7 @@ describe("a piece's condition", () => {
 
 describe("a piece's price", () => {
   test("ADD PRICES sets it on its own, and clears it", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await t.run((ctx) => ctx.db.insert("items", { ...pants, owner: A, createdAt: 1, name: "Black Cargos" } as never))
     const stored = async () => await t.run((ctx) => ctx.db.get(id))
     await t.mutation(api.items.setPrice, { device: A, id, price: "  $67 " })
@@ -245,7 +246,7 @@ describe("a piece's price", () => {
   })
 
   test("only on your own pieces, and not too long", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await t.run((ctx) => ctx.db.insert("items", { ...pants, owner: A, createdAt: 1 } as never))
     await expect(t.mutation(api.items.setPrice, { device: B, id, price: "$5" })).rejects.toThrow("isn't in your closet")
     await expect(t.mutation(api.items.setPrice, { device: A, id, price: "$".repeat(21) })).rejects.toThrow("too long")

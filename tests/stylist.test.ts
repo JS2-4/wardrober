@@ -18,6 +18,7 @@ import {
   type PickRow,
   type StylistPiece,
 } from "../convex/stylist"
+import { yesToAi } from "./yesToAi"
 
 const modules = import.meta.glob("../convex/**/*.*s")
 
@@ -172,7 +173,7 @@ describe("asking AI", () => {
     t.run((ctx) => ctx.db.insert("items", { owner, category, code: "X-1", name, createdAt: 1, ...more }))
 
   async function town() {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const shirt = await add(t, A, "SHIRTS", "White Tee", { itemValue: "99", size: "SMALL-99" })
     const shirt2 = await add(t, A, "SHIRTS", "Grey Knit")
     const pants = await add(t, A, "PANTS", "Blue Jeans")

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import { ConvexError } from "convex/values"
 import type { FunctionReturnType } from "convex/server"
 import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { useAiAction, useAskForAi } from "@/components/AiPermission"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
 import { OutfitModel, type ModelPart } from "@/components/OutfitModel"
@@ -292,7 +293,8 @@ export default function NewOutfitPage() {
   // them afresh. A pick of your own in one takes it off.
   const [shuffled, setShuffled] = useState<RowKey[]>([])
   const [guidedOpen, setGuidedOpen] = useState(false)
-  const pickOutfit = useDeviceAction(api.pickOutfit.pickOutfit)
+  const pickOutfit = useAiAction(api.pickOutfit.pickOutfit, "pressed")
+  const askForAi = useAskForAi()
   const [occasion, setOccasion] = useState("")
   const [guidedTags, setGuidedTags] = useStoredTags()
   const [picking, setPicking] = useState(false)
@@ -662,6 +664,8 @@ export default function NewOutfitPage() {
       return
     }
     setIsSaving(true)
+    // Saving has it rated. A no only saves it.
+    await askForAi("own").catch(() => false)
     const pieces = {
       shirtId: picked("shirt")?._id,
       pantsId: picked("pants")?._id,

@@ -12,6 +12,7 @@ import { NeedProfile } from "../profile/NeedProfile"
 import { closePost, openPost, useOpenPost } from "../profile/openPost"
 import { profileHref, UnfollowSheet } from "../profile/People"
 import { frontOf, PostSheet, postKind, postTitle, TilePicture, useShownPost } from "../profile/Post"
+import { ReportSheet } from "../profile/Report"
 import { Avatar, doneButton, note } from "../profile/parts"
 import { Reactions } from "../profile/Reactions"
 import { agoOf } from "./ago"
@@ -43,6 +44,7 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
   const posts = feed?.posts
   const open = useShownPost(useOpenPost(), posts)
   const [about, setAbout] = useState<FeedPost | null>(null)
+  const [reporting, setReporting] = useState<FeedPost | null>(null)
   const [leaving, setLeaving] = useState<FeedPost["by"] | null>(null)
 
   // Whenever the posts are drawn, the one you were looking at goes back to
@@ -167,10 +169,21 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
               >
                 UNFOLLOW
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  close()
+                  setReporting(about)
+                }}
+                className={option}
+              >
+                REPORT POST
+              </button>
             </div>
           )}
         </Sheet>
       )}
+      {reporting && <ReportSheet of={{ post: reporting._id }} onClose={() => setReporting(null)} />}
       {leaving && <UnfollowSheet username={leaving.username} isPrivate={leaving.isPrivate} onClose={() => setLeaving(null)} />}
     </div>
   )

@@ -6,6 +6,7 @@ import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import schema from "../convex/schema"
 import { api } from "../convex/_generated/api"
+import { yesToAi } from "./yesToAi"
 
 const modules = import.meta.glob("../convex/**/*.*s")
 
@@ -69,7 +70,7 @@ afterEach(() => {
 
 describe("checking a photo's category", () => {
   test("reads the type as carefully as the category, hoodie against jacket", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     answers = [{ category: "OUTERWEAR", type: "JACKETS" }]
     expect(await check(t)).toEqual({ category: "OUTERWEAR", subcategory: "JACKETS" })
     const prompt = checks()[0].prompt
@@ -80,7 +81,7 @@ describe("checking a photo's category", () => {
   })
 
   test("says which category and type from the app's list", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     answers = [{ category: "PANTS", type: "LONG PANTS" }]
     expect(await check(t)).toEqual({ category: "PANTS", subcategory: "LONG PANTS" })
     // One question, about this photo, listing every category.
@@ -93,7 +94,7 @@ describe("checking a photo's category", () => {
   })
 
   test("a type from another category counts as no answer, and it asks again", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     answers = [{ category: "SHOES", type: "HOODIES" }, { category: "SHOES", type: "SLIDES" }]
     expect(await check(t)).toEqual({ category: "SHOES", subcategory: "SLIDES" })
     expect(checks()).toHaveLength(2)
@@ -101,34 +102,34 @@ describe("checking a photo's category", () => {
   })
 
   test("two answers off the list mean no suggestion", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     answers = ["not json at all", { category: "SOCKS", type: "ANKLE" }]
     expect(await check(t)).toBeNull()
     expect(checks()).toHaveLength(2)
   })
 
   test("answers in another case, or in a code fence, still count", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     answers = ['```json\n{"category": "outerwear", "type": " Hoodies "}\n```']
     expect(await check(t)).toEqual({ category: "OUTERWEAR", subcategory: "HOODIES" })
   })
 
   test("a photo in a type Claude won't take is sent as JPEG", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     answers = [{ category: "PANTS", type: "SHORTS" }]
     await check(t, "image/heic")
     expect(checks()[0].mediaType).toBe("image/jpeg")
   })
 
   test("without an API key there's no suggestion, and nothing is sent", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     delete process.env.ANTHROPIC_API_KEY
     expect(await check(t)).toBeNull()
     expect(requests).toHaveLength(0)
   })
 
   test("a call without a proper key is turned away", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await expect(
       t.action(api.analyze.checkCategory, { device: "nope", image: PHOTO, contentType: "image/jpeg" })
     ).rejects.toThrow("key isn't valid")
@@ -137,7 +138,7 @@ describe("checking a photo's category", () => {
 })
 
 test("analysis reads a piece as the category it was saved under, and never re-files it", async () => {
-  const t = convexTest(schema, modules)
+  const t = await yesToAi(convexTest(schema, modules))
   const front = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(100).fill(1)], { type: "image/png" })))
   // Including a piece marked to sort by the short-lived AUTO form.
   const id = await t.run((ctx) =>

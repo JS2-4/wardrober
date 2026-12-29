@@ -12,6 +12,7 @@ import type { Id } from "../convex/_generated/dataModel"
 import { decodePng, encodePng } from "../convex/lookImages"
 import { LOOK_SEED } from "../convex/look"
 import { CLAUDE_CREDIT_USED } from "../convex/claudeFailure"
+import { yesToAi } from "./yesToAi"
 
 const modules = import.meta.glob("../convex/**/*.*s")
 type T = ReturnType<typeof convexTest>
@@ -69,7 +70,7 @@ const fileExists = (t: T, id: Id<"_storage">) => t.run(async (ctx) => (await ctx
 
 describe("saving an outfit", () => {
   test("needs a shirt, pants and footwear", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     for (const missing of ["shirtId", "pantsId", "shoesId"] as const) {
       const args = { device: A, ...basics(c), accessoryIds: [] as Id<"items">[] }
@@ -86,7 +87,7 @@ describe("saving an outfit", () => {
   })
 
   test("each piece has to be the kind its place in the outfit takes", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const wrong = [
       { ...basics(c), shirtId: c.pants },
@@ -105,7 +106,7 @@ describe("saving an outfit", () => {
   })
 
   test("one piece can't be worn twice", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     await expect(
       t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), hoodieId: c.jacket, jacketId: c.jacket, accessoryIds: [] })
@@ -116,7 +117,7 @@ describe("saving an outfit", () => {
   })
 
   test("another closet's pieces are turned away", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     await expect(
       t.mutation(api.outfits.createOutfit, { device: B, ...basics(c), accessoryIds: [] })
@@ -124,7 +125,7 @@ describe("saving an outfit", () => {
   })
 
   test("both outerwear layers and the accessories are kept, and listed in order", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const id = await t.mutation(api.outfits.createOutfit, {
       device: A,
@@ -155,7 +156,7 @@ describe("saving an outfit", () => {
   })
 
   test("takes as many accessories as the builder's ACCESSORIES row picks, of every kind", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const more = async (subcategory: string, code: string, n: number) =>
       t.mutation(api.items.createItem, {
@@ -189,7 +190,7 @@ describe("saving an outfit", () => {
   })
 
   test("an outfit from before the second layer still reads the same", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const id = await t.run((ctx) =>
       ctx.db.insert("outfits", { owner: A, ...basics(c), jacketId: c.jacket, accessoryIds: [], createdAt: 1 })
@@ -287,7 +288,7 @@ describe("rating an outfit", () => {
 
   test("happens as soon as it's saved, and its page says ANALYZING until it's done", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     const saved = await t.query(api.outfits.getOutfit, { device: A, id })
@@ -304,7 +305,7 @@ describe("rating an outfit", () => {
 
   test("the outfits list says it's being named until its analysis names it", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     const [saved] = await t.query(api.outfits.getAllOutfits, { device: A })
@@ -319,7 +320,7 @@ describe("rating an outfit", () => {
   test("one whose analysis couldn't name it isn't still being named", async () => {
     answer()
     replies = [new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low." } }), { status: 400 })]
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await runScheduled(t)
@@ -330,7 +331,7 @@ describe("rating an outfit", () => {
 
   test("says what layer each piece is: the shirt the base, one outerwear over the other", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await layeredOutfit(t)
     const labels = requests[0].texts.filter((text) => text.startsWith("The image above"))
     expect(labels).toEqual([
@@ -344,7 +345,7 @@ describe("rating an outfit", () => {
 
   test("on seven weighted criteria, with Sonnet, the overall and the three shown worked out from them", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     expect(requests).toHaveLength(1)
     expect(requests[0].model).toBe("claude-sonnet-5-5")
@@ -388,7 +389,7 @@ describe("rating an outfit", () => {
       "not json at all",
       { ...reply, criteria: { ...reply.criteria, aesthetic: { why: "A clear, deliberate point of view.", score: 9 } } },
     ]
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     expect(requests).toHaveLength(3)
     const second = requests[1].texts.at(-1)!
@@ -405,7 +406,7 @@ describe("rating an outfit", () => {
   test("scores in tenths, and the three shown to one decimal place", async () => {
     answer()
     replies = [{ ...reply, criteria: { ...reply.criteria, silhouette: { ...reply.criteria.silhouette, score: 8.46 }, footwear: { ...reply.criteria.footwear, score: "9" } } }]
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     const outfit = await t.query(api.outfits.getOutfit, { device: A, id })
     // 8.5 and 9: SILHOUETTE (8.5 × 25 + 9 × 5) / 30 = 8.58…
@@ -418,7 +419,7 @@ describe("rating an outfit", () => {
   test("no weaknesses of significance is an answer", async () => {
     answer()
     replies = [{ ...reply, weaknesses: [] }]
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     expect(requests).toHaveLength(1)
     expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.weaknesses).toEqual(["No significant weaknesses."])
@@ -426,7 +427,7 @@ describe("rating an outfit", () => {
 
   test("a fragrance is its scent, in words, not its bottle; and its note never touches the rating", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const perfume = await t.mutation(api.items.createItem, {
       device: A,
@@ -464,7 +465,7 @@ describe("rating an outfit", () => {
 
   test("a fragrance note from an older rating goes when it's rated again", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     await t.run((ctx) => ctx.db.patch(id, { fragranceNote: "Its cedar suits the layers." }))
     await t.mutation(api.outfits.requestAnalysis, { device: A, id })
@@ -474,7 +475,7 @@ describe("rating an outfit", () => {
 
   test("says what impression it gives of whoever wears it, in a sentence and a few words", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     const outfit = await t.query(api.outfits.getOutfit, { device: A, id })
     // In lowercase, each once.
@@ -489,7 +490,7 @@ describe("rating an outfit", () => {
     const { vibe: _vibe, ...noVibe } = reply
     void _vibe
     replies = [noVibe, reply]
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await layeredOutfit(t)
     expect(requests).toHaveLength(2)
     expect(requests[1].texts.at(-1)).toContain(`"vibe" was missing`)
@@ -498,7 +499,7 @@ describe("rating an outfit", () => {
   test("gives up after three replies that don't check out, saving nothing but why", async () => {
     answer()
     replies = [{ ...reply, criteria: { ...reply.criteria, color: { why: "Good colours throughout the look.", score: 0 } } }]
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     expect(requests).toHaveLength(3)
     const outfit = await t.query(api.outfits.getOutfit, { device: A, id })
@@ -510,7 +511,7 @@ describe("rating an outfit", () => {
 
   test("a rating that couldn't happen says why, and asking again clears it", async () => {
     // No API key yet.
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.analysisError).toContain("ANTHROPIC_API_KEY is not set")
 
@@ -528,14 +529,14 @@ describe("rating an outfit", () => {
   test("an API error is shown in words, saying what to do", async () => {
     answer()
     replies = [new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "Your credit balance is too low." } }), { status: 400 })]
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.analysisError).toBe(CLAUDE_CREDIT_USED)
   })
 
   test("rating an outfit from before the three scores again clears what that left", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     await t.run((ctx) =>
       ctx.db.patch(id, {
@@ -559,7 +560,7 @@ describe("rating an outfit", () => {
 
   test("isn't asked for twice at once", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     const job = (await t.query(api.outfits.getOutfit, { device: A, id }))?.analysisJob
@@ -571,7 +572,7 @@ describe("rating an outfit", () => {
 
   test("not someone else's outfit", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     await expect(t.mutation(api.outfits.requestAnalysis, { device: B, id })).rejects.toThrow("Outfit not found")
     await runScheduled(t)
@@ -580,7 +581,7 @@ describe("rating an outfit", () => {
 
   test("an outfit deleted before it's rated is left alone", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await t.mutation(api.outfits.deleteOutfit, { device: A, id })
@@ -593,7 +594,7 @@ describe("rating an outfit", () => {
 
   test("gives its season, occasion, style and up to three tags from the app's lists", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     const guide = requests[0].texts.at(-1)!
     expect(guide).toContain('"seasons": ["the seasons it suits best, from: Spring, Summer, Fall, Winter"]')
@@ -612,7 +613,7 @@ describe("rating an outfit", () => {
   test("asks again without a season, occasion, style or tags", async () => {
     answer()
     replies = [{ ...reply, seasons: ["Monsoon"], tags: [] }, reply]
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await layeredOutfit(t)
     expect(requests).toHaveLength(2)
     expect(requests[1].texts.at(-1)).toContain('"seasons" must have at least one of')
@@ -621,7 +622,7 @@ describe("rating an outfit", () => {
 
   test("tags changed on its page are kept, through a new rating", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     await t.mutation(api.outfits.setTags, { device: A, id, tags: ["  Date   Night ", "date night", "layered", ""] })
     expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.tags).toEqual(["date night", "layered"])
@@ -634,7 +635,7 @@ describe("rating an outfit", () => {
 
   test("the pencil changes its pieces: the same outfit, rated and pictured again", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await runScheduled(t)
@@ -662,7 +663,7 @@ describe("rating an outfit", () => {
 
   test("changing its pieces rates it again by itself, once, and saving it as it was doesn't", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [c.hat, c.bag] })
     expect(await shown(t, id)).toEqual({ analyzing: true, due: false, naming: true })
@@ -683,7 +684,7 @@ describe("rating an outfit", () => {
 
   test("a rating of what it was made of before isn't kept", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await runScheduled(t)
@@ -701,7 +702,7 @@ describe("rating an outfit", () => {
 
   test("a piece deleted from the closet leaves its outfits to be rated again as they're opened, and no others", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const make = (more: object) => t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [], ...more })
     const [withHoodie, without] = [await make({ hoodieId: c.hoodie }), await make({})]
@@ -722,7 +723,7 @@ describe("rating an outfit", () => {
 
   test("one rated before everything its page shows is due; one that went wrong isn't, nor a demo's", async () => {
     answer()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await layeredOutfit(t)
     const patch = (fields: object) => t.run((ctx) => ctx.db.patch(id, fields))
     await patch({ vibe: undefined })
@@ -799,7 +800,7 @@ describe("an outfit's picture", () => {
 
   test("is made when the outfit is saved: the drawing, then the pieces in three pictures, each under 512px", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const id = await t.mutation(api.outfits.createOutfit, {
       device: A,
@@ -870,7 +871,7 @@ describe("an outfit's picture", () => {
 
   test("a basic outfit: its clothes in one picture, its footwear in another, bare-headed and with no bag", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await runScheduled(t)
@@ -885,7 +886,7 @@ describe("an outfit's picture", () => {
 
   test("names each piece's fabric and cut (not its colours: it's a line drawing), and rules out the drawing's layers the outfit hasn't got", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const vest = await t.mutation(api.items.createItem, {
       device: A,
@@ -932,7 +933,7 @@ describe("an outfit's picture", () => {
 
   test("what couldn't be made says why, and an older picture stays", async () => {
     cloudflare(() => new Response(JSON.stringify({ success: false, errors: [{ message: "Daily neuron allocation exceeded" }] }), { status: 429 }))
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     const older = await t.run((ctx) => ctx.storage.store(new Blob([madePicture], { type: "image/png" })))
@@ -951,7 +952,7 @@ describe("an outfit's picture", () => {
     // Turned away, then made, then a REGENERATE turned away.
     cloudflare(usedUp, ok, usedUp)
     vi.setSystemTime(new Date("2026-12-09T15:00:00Z"))
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await runScheduled(t)
@@ -986,7 +987,7 @@ describe("an outfit's picture", () => {
 
   test("trouble on Cloudflare's side is tried once more", async () => {
     cloudflare(() => new Response("upstream timeout", { status: 502 }), ok)
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await runScheduled(t)
@@ -995,7 +996,7 @@ describe("an outfit's picture", () => {
   })
 
   test("not set up says what to run", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await runScheduled(t)
@@ -1003,7 +1004,7 @@ describe("an outfit's picture", () => {
   })
 
   test("what failed only because Cloudflare wasn't set up is made once it is", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     const older = await t.run((ctx) => ctx.db.insert("outfits", { owner: A, ...basics(c), accessoryIds: [], createdAt: 1 }))
@@ -1028,7 +1029,7 @@ describe("an outfit's picture", () => {
 
   test("pieces without a photo that can be read are left out; with none at all, it says so", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     // Not PNGs, so nothing to show.
     const c = await closet(t, A, false)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
@@ -1041,7 +1042,7 @@ describe("an outfit's picture", () => {
 
   test("making it again keeps the old one up until the new one's made, then deletes it", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await runScheduled(t)
@@ -1061,7 +1062,7 @@ describe("an outfit's picture", () => {
 
   test("made from the same seed every time, but asked again for a picture that's the latest kind, from another", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await runScheduled(t)
@@ -1095,7 +1096,7 @@ describe("an outfit's picture", () => {
 
   test("the drawing it's posed on has a hat, bag or chain only when the outfit does", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [c.hat, c.chain, c.bag] })
@@ -1110,7 +1111,7 @@ describe("an outfit's picture", () => {
 
   test("pictures of every kind since the mannequin are made again too, a free day's worth a visit", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     await t.run(async (ctx) => {
       for (const lookVersion of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
@@ -1130,7 +1131,7 @@ describe("an outfit's picture", () => {
 
   test("a picture of an older kind is made again, once, and stays up until then", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const old = await t.run(async (ctx) => {
       const picture = await ctx.storage.store(new Blob([madePicture], { type: "image/png" }))
@@ -1153,7 +1154,7 @@ describe("an outfit's picture", () => {
 
   test("only for its own device", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await runScheduled(t)
@@ -1165,7 +1166,7 @@ describe("an outfit's picture", () => {
 
   test("outfits from before there were pictures each get one, once", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     // Two older outfits, and one that already has its picture.
     const [older, oldest, pictured] = await t.run(async (ctx) => {
@@ -1197,7 +1198,7 @@ describe("an outfit's picture", () => {
 
   test("deleting an outfit deletes its picture and calls off what's still to come", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await runScheduled(t)
@@ -1217,7 +1218,7 @@ describe("an outfit's picture", () => {
   })
 
   test("a picture finished after its outfit was deleted is thrown away", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await t.mutation(api.outfits.deleteOutfit, { device: A, id })
@@ -1228,7 +1229,7 @@ describe("an outfit's picture", () => {
 
   test("a fragrance in an outfit isn't drawn", async () => {
     cloudflare()
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t, A, true)
     const perfume = await t.mutation(api.items.createItem, {
       device: A,
@@ -1250,7 +1251,7 @@ describe("favourites and wear", () => {
   const DAY = 24 * 60 * 60 * 1000
 
   test("the bookmark puts an outfit in FAVORITES, and takes it out again", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [c.hat] })
     const listed = async () => (await t.query(api.outfits.getAllOutfits, { device: A }))[0]
@@ -1263,7 +1264,7 @@ describe("favourites and wear", () => {
   })
 
   test("the outfits page counts each outfit's pieces still in the closet", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), hoodieId: c.hoodie, accessoryIds: [c.hat, c.bag] })
     expect((await t.query(api.outfits.getAllOutfits, { device: A }))[0].pieceCount).toBe(6)
@@ -1272,7 +1273,7 @@ describe("favourites and wear", () => {
   })
 
   test("WORE IT TODAY counts once a day, for the outfit and each of its pieces, and can be taken back", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [c.hat] })
     const today = Date.now() - 3 * 60 * 60 * 1000
@@ -1308,7 +1309,7 @@ describe("favourites and wear", () => {
   })
 
   test("WORE IT TODAY needs today, and only for its own device", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
     await expect(t.mutation(api.outfits.setWornToday, { device: A, id, today: Date.now() - 3 * DAY, worn: true })).rejects.toThrow("That isn't today")
@@ -1324,7 +1325,7 @@ describe("while pictures on the model are off", () => {
     delete process.env.OUTFIT_MODELS
     process.env.CLOUDFLARE_ACCOUNT_ID = "account"
     process.env.CLOUDFLARE_API_TOKEN = "token"
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
     const id = await t.mutation(api.outfits.createOutfit, {
       device: A,

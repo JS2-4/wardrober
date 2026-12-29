@@ -20,6 +20,7 @@ import { PostSheet, PostTile, useShownPost } from "./Post"
 import { ProfileForm } from "./ProfileForm"
 import { ShareProfileSheet } from "./ShareProfile"
 import { Avatar, doneButton, note, Problem, softButton, tapRoom, useAttempt } from "./parts"
+import { ReportSheet } from "./Report"
 
 // A profile (convex/profiles.ts): who it is, what can be done, and under
 // that, two tabs: the grid of what's posted, and the calendar. Your own (app/profile/page.tsx) has EDIT PROFILE; anyone else's
@@ -58,6 +59,7 @@ export function ProfileView({
     setTab("calendar")
   }
   const [sheet, setSheet] = useState<SheetName | null>(null)
+  const [reporting, setReporting] = useState(false)
   const closeSheet = () => setSheet(null)
 
   if (profile === undefined) return <LoadingProfile />
@@ -160,7 +162,8 @@ export function ProfileView({
       {(sheet === "followers" || sheet === "following") && (
         <PeopleSheet username={profile.username} list={sheet} own={own} onClose={closeSheet} />
       )}
-      {sheet === "more" && <MoreSheet profile={profile} onClose={closeSheet} />}
+      {sheet === "more" && <MoreSheet profile={profile} onReport={() => setReporting(true)} onClose={closeSheet} />}
+      {reporting && <ReportSheet of={{ username: profile.username }} onClose={() => setReporting(false)} />}
       {sheet === "unfollow" && <UnfollowSheet username={profile.username} isPrivate={profile.isPrivate} onClose={closeSheet} />}
       {(sheet === "make" || sheet === "makeToReact") && (
         <NeedProfileSheet reason={sheet === "make" ? "follow" : "react"} onClose={closeSheet} />
@@ -424,8 +427,8 @@ function EditSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** What else can be done about someone: BLOCK, and REMOVE FOLLOWER. */
-function MoreSheet({ profile, onClose }: { profile: Profile; onClose: () => void }) {
+/** What else can be done about someone: BLOCK, REPORT and REMOVE FOLLOWER. */
+function MoreSheet({ profile, onReport, onClose }: { profile: Profile; onReport: () => void; onClose: () => void }) {
   const block = useDeviceMutation(api.follows.block)
   const unblock = useDeviceMutation(api.follows.unblock)
   const removeFollower = useDeviceMutation(api.follows.removeFollower)
@@ -469,6 +472,16 @@ function MoreSheet({ profile, onClose }: { profile: Profile; onClose: () => void
                 BLOCK
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                close()
+                onReport()
+              }}
+              className={`${row} text-red-600 dark:text-red-400`}
+            >
+              REPORT PROFILE
+            </button>
             <Problem>{problem}</Problem>
           </div>
         )

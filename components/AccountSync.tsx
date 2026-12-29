@@ -259,7 +259,7 @@ function AccountDialog({
   const [shown, setShown] = useState(false)
   const [leaving, leave] = usePopupExit()
   const close = () => leave(onClose)
-  const worked = dialog.kind === "kept" || dialog.kind === "opened"
+  const worked = dialog.kind === "kept" || dialog.kind === "opened" || dialog.kind === "deleted"
   const conflict = dialog.kind === "conflict" ? dialog : null
   const pieces = conflict ? `${conflict.pieces} ${conflict.pieces === 1 ? "piece" : "pieces"}` : ""
   const code = device ? formatRecoveryCode(device) : ""
@@ -268,6 +268,7 @@ function AccountDialog({
     kept: "SIGNED IN",
     opened: "SIGNED IN",
     signedOut: "SIGNED OUT",
+    deleted: "YOUR CLOSET IS DELETED",
     conflict: "WHICH CLOSET?",
     taken: "ALREADY ON AN ACCOUNT",
     failed: "COULDN'T SIGN IN",
@@ -277,6 +278,7 @@ function AccountDialog({
     opened: "This is your account's closet.",
     signedOut:
       "Your closet's recovery code was changed on another device, which signed this one out. Sign in again to open it here, or use the new code in Settings.",
+    deleted: "Everything in it is gone, and so is its account if it had one. You're back at the demo.",
     conflict: `Your account has a closet already, and this browser has another with ${pieces} in it. They stay separate. Copy this one's recovery code before you leave it: it's the only way back.`,
     taken: "This closet is on a different account, so it can't go on this one. Sign in with the one it's on.",
     failed: dialog.kind === "failed" ? dialog.message : "",

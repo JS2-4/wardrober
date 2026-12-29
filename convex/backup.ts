@@ -8,6 +8,7 @@ import { claimUploads, deleteManyFiles, freshUpload } from "./files"
 import { clipDeep, tidy } from "./clip"
 import { CAPTION_LINES, LONGEST_PROFILE } from "./profileRules"
 import { forgetVisitorRatings } from "./outfits"
+import { settleReports } from "./reportsSettle"
 import { forgetReactionsTo } from "./posts"
 
 // BACKUP in SETTINGS, modelled on the finance app's: EXPORT saves the whole
@@ -53,6 +54,9 @@ const NOT_BACKED_UP = new Set([
   "blocks",
   "reactions",
   "notices",
+  "aiChoices",
+  "reports",
+  "suspended",
 ])
 
 // Not in a backup either: small copies of photos and outfits' pictures, which
@@ -256,7 +260,7 @@ export function swapIds(
 }
 
 /** Adds the id of every stored file a document points at to `into`. */
-function filesIn(table: string, doc: unknown, into: Set<string>) {
+export function filesIn(table: string, doc: unknown, into: Set<string>) {
   swapIds(
     doc,
     shapeOf(table),
@@ -470,7 +474,10 @@ export const restoreBackup = mutation({
       for (const doc of current) {
         filesIn(table, doc, oldFiles)
         await ctx.db.delete(table, doc._id)
-        if (table === "posts") await forgetReactionsTo(ctx, doc as unknown as Doc<"posts">)
+        if (table === "posts") {
+          await forgetReactionsTo(ctx, doc as unknown as Doc<"posts">)
+          await settleReports(ctx, { post: doc._id as string as Id<"posts"> }, "gone")
+        }
         // The restored copy is a new outfit, with no link or stars yet.
         if (table === "outfits") await forgetVisitorRatings(ctx, doc._id as string as Id<"outfits">)
       }

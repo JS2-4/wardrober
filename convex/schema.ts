@@ -385,7 +385,10 @@ export default defineSchema({
     rater: v.string(),
     stars: v.number(),
     ratedAt: v.number(),
-  }).index("by_outfit_rater", ["outfitId", "rater"]),
+  })
+    .index("by_outfit_rater", ["outfitId", "rater"])
+    // What one browser gave, to delete with its closet (convex/closet.ts).
+    .index("by_rater", ["rater"]),
 
   // The stars (1-5) people who opened a piece's share link gave it
   // (pieceShare.ratePiece), as visitorRatings is for outfits: one per
@@ -396,7 +399,9 @@ export default defineSchema({
     rater: v.string(),
     stars: v.number(),
     ratedAt: v.number(),
-  }).index("by_item_rater", ["itemId", "rater"]),
+  })
+    .index("by_item_rater", ["itemId", "rater"])
+    .index("by_rater", ["rater"]),
 
   // A collection of outfits you've made and named yourself (+ OTHER under
   // COLLECTIONS on the outfits page; convex/collections.ts), listed below
@@ -564,9 +569,17 @@ export default defineSchema({
     day: v.string(),
     owner: v.string(),
     // "selfie": fit selfies added to the calendar that day (convex/wears.ts),
-    // which aren't AI but are capped the same way, and "follow": people
-    // followed or asked to follow (convex/follows.ts).
-    kind: v.union(v.literal("claude"), v.literal("image"), v.literal("enhance"), v.literal("selfie"), v.literal("follow")),
+    // which aren't AI but are capped the same way, "follow": people followed
+    // or asked to follow (convex/follows.ts), and "report": what's been
+    // reported (convex/reports.ts).
+    kind: v.union(
+      v.literal("claude"),
+      v.literal("image"),
+      v.literal("enhance"),
+      v.literal("selfie"),
+      v.literal("follow"),
+      v.literal("report")
+    ),
     count: v.number(),
   }).index("by_day_owner_kind", ["day", "owner", "kind"]),
 
@@ -587,6 +600,15 @@ export default defineSchema({
     quality: v.optional(v.object({ score: v.number(), rated: v.number(), why: v.string() })),
     individuality: v.object({ score: v.number(), why: v.string() }),
     materials: v.object({ score: v.number(), why: v.string() }),
+  }).index("by_owner", ["owner"]),
+
+  // Whether a closet's photos and details may be sent to AI: its answer to
+  // being asked, one row each (convex/aiChoice.ts). No row is not having been
+  // asked. Not part of a backup.
+  aiChoices: defineTable({
+    owner: v.string(),
+    on: v.boolean(),
+    at: v.number(),
   }).index("by_owner", ["owner"]),
 
   // Every file the sample closet uses (convex/sample.ts). A closet that
@@ -645,6 +667,9 @@ export default defineSchema({
     // When its notifications were last looked at (convex/notices.ts): any
     // since are new.
     noticesSeenAt: v.optional(v.number()),
+    // It's one that reports go to (convex/reports.ts). Only ever set from the
+    // terminal.
+    moderator: v.optional(v.boolean()),
   })
     .index("by_owner", ["owner"])
     .index("by_username", ["username"])
@@ -721,4 +746,38 @@ export default defineSchema({
   })
     .index("by_post", ["post", "by"])
     .index("by_person", ["by"]),
+
+  // A post, or a profile, that someone's reported (convex/reports.ts).
+  // `username` is the profile's as it was. `owner` is who reported it, which
+  // is never shown to anyone, and goes from here if they delete their closet.
+  // `done` is what came of it: "gone" when it was deleted before anyone
+  // looked. Not part of a backup.
+  reports: defineTable({
+    owner: v.optional(v.string()),
+    profile: v.id("profiles"),
+    username: v.string(),
+    post: v.optional(v.id("posts")),
+    reason: v.union(
+      v.literal("nudity"),
+      v.literal("hate"),
+      v.literal("permission"),
+      v.literal("pretending"),
+      v.literal("spam"),
+      v.literal("other")
+    ),
+    note: v.optional(v.string()),
+    at: v.number(),
+    done: v.optional(v.union(v.literal("kept"), v.literal("removed"), v.literal("gone"))),
+  })
+    .index("by_owner", ["owner"])
+    .index("by_done", ["done", "at"])
+    .index("by_profile", ["profile", "done"])
+    .index("by_post", ["post", "done"]),
+
+  // Closets whose profile was taken down for breaking the terms, which can't
+  // make another. Not part of a backup.
+  suspended: defineTable({
+    owner: v.string(),
+    at: v.number(),
+  }).index("by_owner", ["owner"]),
 })

@@ -12,6 +12,9 @@ import { SERVICE_NAMES, SIGN_IN, type Service } from "@/convex/signInServices"
 // page. What each part is about:
 //
 //   what's kept          convex/schema.ts
+//   asking about AI      convex/aiChoice.ts
+//   reports              convex/reports.ts
+//   deleting it all      convex/closet.ts
 //   signing in           convex/accounts.ts (createGoogleUser, hiddenEmail)
 //   what goes to AI      convex/analyze.ts, analyzeOutfit.ts, pieceTags.ts,
 //                        wardrobeSummary.ts, sizingRead.ts, enhance.ts
@@ -47,7 +50,7 @@ export default function PrivacyPage() {
             <li>Your closet is private unless you share or post something from it yourself.</li>
             <li>You don&apos;t need an account to use it. Only a profile takes one.</li>
             <li>There are no ads and no tracking, and nothing about you is sold.</li>
-            <li>Photos of your clothes are sent to AI services to be described, rated and tidied up.</li>
+            <li>Photos of your clothes go to AI services to be described, rated and tidied up, but only if you say they can.</li>
           </List>
         </>
       }
@@ -68,6 +71,8 @@ export default function PrivacyPage() {
           <li>
             Stars you give to outfits and pieces other people share with you.
           </li>
+          <li>Whether you&apos;ve said AI can be used with your clothes.</li>
+          <li>If you report a post or a profile: which one, why, and anything you wrote about it.</li>
           <li>
             A daily count of how much AI your closet has used, and how many people you&apos;ve asked to follow, which is cleared out
             in the days after.
@@ -97,6 +102,10 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="WHO ELSE SEES IT">
+        <p>
+          Wardrober asks before anything of yours goes to AI. Until you say yes, nothing is sent to Anthropic or Google&apos;s AI. You
+          can change your answer with Use AI, in Settings.
+        </p>
         <List>
           <li>
             Convex stores your closet and its photos, encrypted, and runs Wardrober&apos;s server. (
@@ -128,7 +137,8 @@ export default function PrivacyPage() {
           )}
           <li>
             Me. I run the database, so I&apos;m able to see what&apos;s in it. I only look when something&apos;s
-            broken or you ask me for help.
+            broken or you ask me for help. If a post or a profile is reported, I&apos;m shown it, private or not, to decide whether it
+            stays. Nobody&apos;s told who reported them.
           </li>
         </List>
         <p>Your selfies, measurements, prices and calendar are never sent to AI.</p>
@@ -199,7 +209,11 @@ export default function PrivacyPage() {
           )}
           <li>Delete Profile, in Edit Profile, deletes your profile, its photo, its posts, its followers and the likes and stars you gave. Your closet stays.</li>
           <li>Backup, in Settings, saves a copy of your whole closet as a file you can keep.</li>
-          <li>To have your whole closet deleted, contact me.</li>
+          <li>
+            Delete My Closet, in Settings, deletes everything: your pieces, outfits, calendar, selfies, measurements, size charts,
+            profile, posts and account. It can&apos;t be undone, though Convex&apos;s backups may hold a copy for a while too. If you
+            reported something, the report stays, but not that it was you.
+          </li>
         </List>
         <p>
           If you lose your recovery code, clear your browser and haven&apos;t signed in, nobody can tell which closet was yours,

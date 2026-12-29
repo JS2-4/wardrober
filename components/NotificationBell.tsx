@@ -61,7 +61,7 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
   // What was new when the list opened stays marked while it's open.
   const [since, setSince] = useState<number | null>(null)
   if (data && since === null) setSince(data.seenAt)
-  const newest = data ? Math.max(data.notices[0]?.at ?? 0, data.requests[0]?.at ?? 0) : 0
+  const newest = data ? Math.max(data.notices[0]?.at ?? 0, data.requests[0]?.at ?? 0, data.reports.at) : 0
   const unseen = !!data && newest > data.seenAt
   useEffect(() => {
     if (unseen) seen().catch((failed) => console.warn("Couldn't mark the notifications as seen:", failed))
@@ -97,6 +97,20 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
   const isNew = (at: number) => at > (since ?? data.seenAt)
   return (
     <div className="flex min-h-[180px] flex-col gap-5 pb-1">
+      {/* For whoever looks at them (convex/reports.ts), and nobody else. */}
+      {data.reports.count > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            close()
+            router.push("/reports")
+          }}
+          className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-black/15 px-4 text-[12px] tracking-[0.12em] transition-colors hover:border-black/40 dark:border-white/20 dark:hover:border-white/45"
+        >
+          {data.reports.count} {data.reports.count === 1 ? "REPORT" : "REPORTS"} TO LOOK AT
+          {isNew(data.reports.at) && <New />}
+        </button>
+      )}
       {data.requests.length > 0 && (
         <section aria-label="Follow requests">
           <h3 className="pb-1 text-[11px] tracking-[0.18em] text-black/60 dark:text-white/60">FOLLOW REQUESTS</h3>
@@ -167,7 +181,8 @@ function List({ close, onRetry }: { close: () => void; onRetry: () => void }) {
           ))}
         </ul>
       ) : (
-        data.requests.length === 0 && (
+        data.requests.length === 0 &&
+        data.reports.count === 0 && (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center">
             <BellIcon className="h-7 w-7 text-black/45 dark:text-white/45" />
             <p className="sentence text-[12px] text-balance text-black/60 dark:text-white/60">

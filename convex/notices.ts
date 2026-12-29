@@ -7,6 +7,7 @@ import { smallCopyOf } from "./files"
 import { pictureUrlOf, piecesOf } from "./outfits"
 import { vCard } from "./profileRules"
 import { cardOf, hasBlocked, profileOf } from "./profiles"
+import { reportsWaiting } from "./reports"
 
 // NOTIFICATIONS: the bell at the top of the main pages
 // (components/NotificationBell.tsx). What's happened to a profile, for its
@@ -108,12 +109,12 @@ export const anyNew = query({
     if (!me) return false
     const since = me.noticesSeenAt ?? 0
     const [notice, asked] = [await noticesOf(ctx, me).first(), await askedOf(ctx, me).first()]
-    return (notice?.at ?? 0) > since || (asked?._creationTime ?? 0) > since
+    return (notice?.at ?? 0) > since || (asked?._creationTime ?? 0) > since || (await reportsWaiting(ctx, me)).at > since
   },
 })
 
 /** What a notice shows of a post of your own: its name, and a small picture. */
-async function postShown(ctx: QueryCtx, owner: string, id: Id<"posts">) {
+export async function postShown(ctx: QueryCtx, owner: string, id: Id<"posts">) {
   const post = await ctx.db.get("posts", id)
   if (post?.owner !== owner) return null
   if (post.itemId) {
@@ -145,6 +146,8 @@ export const list = query({
     v.object({
       seenAt: v.number(),
       requests: v.array(v.object({ at: v.number(), person: vCard })),
+      // For a moderator (convex/reports.ts); none for anyone else.
+      reports: v.object({ count: v.number(), at: v.number() }),
       notices: v.array(
         v.object({
           _id: v.id("notices"),
@@ -180,7 +183,7 @@ export const list = query({
       if (post && !shown) continue
       notices.push({ _id, at, kind, person: person && (await cardOf(ctx, person)), post: shown })
     }
-    return { seenAt: me.noticesSeenAt ?? 0, requests, notices }
+    return { seenAt: me.noticesSeenAt ?? 0, requests, reports: await reportsWaiting(ctx, me), notices }
   },
 })
 

@@ -51,6 +51,18 @@ Built with Next.js, Convex and the Anthropic API.
   can be blocked.
   Making one takes signing in, while that's on. SETTINGS is the gear at its
   top.
+- **AI only with a yes.** Before the first photo of someone's own goes to
+  AI, the app asks (`components/AiPermission.tsx`), and USE AI in SETTINGS
+  changes the answer. The server holds to it (`convex/aiChoice.ts`): without a
+  yes, nothing's sent to Anthropic or Google, a piece keeps the name it's
+  given and its plain cut-out, and an outfit goes unrated.
+- **Reports.** REPORT is in the menu of a post and of a profile, for anyone.
+  Reports go to moderators, in their notifications, and `/reports` is where
+  they keep it, or take the post or the whole profile down
+  (`convex/reports.ts`). Make your own profile one, once, with
+  `npx convex run reports:setModerator '{"username": "yours"}'`.
+- **Delete everything.** DELETE MY CLOSET, in SETTINGS, deletes the closet, its
+  photos, profile and account for good (`convex/closet.ts`).
 - **The small print.** PRIVACY, TERMS and ACCESSIBILITY, linked from SETTINGS
   and TRY WARDROBER. Each has to stay true, so change it, and its date, along
   with anything it describes.

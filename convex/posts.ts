@@ -4,6 +4,7 @@ import type { Doc, Id } from "./_generated/dataModel"
 import { ConvexError, v } from "convex/values"
 import { tidy } from "./clip"
 import { checkRoom, LIMITS, ownerOf, owns } from "./device"
+import { settleReports } from "./reportsSettle"
 import { deleteFiles, smallCopyOf } from "./files"
 import { pictureUrlOf, pieceIdsOf, piecesOf } from "./outfits"
 import { CAPTION_LINES, LONGEST_PROFILE } from "./profileRules"
@@ -118,6 +119,7 @@ export async function forgetPosts(ctx: MutationCtx, of: Of): Promise<void> {
 /** Deletes a post, its selfie, and what people made of it. */
 export async function drop(ctx: MutationCtx, post: Doc<"posts">): Promise<void> {
   await deleteFiles(ctx, [post.selfieId])
+  await settleReports(ctx, { post: post._id }, "gone")
   await ctx.db.delete("posts", post._id)
   await forgetReactionsTo(ctx, post)
 }

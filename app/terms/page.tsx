@@ -86,13 +86,18 @@ export default function TermsPage() {
 
       <Section title="REPORTING SOMETHING">
         <p>
-          If you see something that breaks these rules, or your own work used without your permission, contact me through <MySite />,
-          with the person&apos;s username or the link. You can also block someone from their profile.
+          If a post or a profile breaks these rules, use Report in its menu. They aren&apos;t told who reported them. For a shared
+          link, or your own work used without your permission, contact me through <MySite />, with the link. You can also block
+          someone from their profile.
         </p>
-        <p>I can remove a post, a profile or a closet that breaks these rules, and stop someone from using Wardrober.</p>
+        <p>
+          I can remove a post, a profile or a closet that breaks these rules, and stop someone from using Wardrober. A closet whose
+          profile was taken down can&apos;t make another.
+        </p>
       </Section>
 
       <Section title="AI AND SIZING">
+        <p>AI is only used with your clothes if you say it can be. You can change that in Settings.</p>
         <p>
           The names, descriptions, ratings, outfit ideas and fragrance details that AI writes can be wrong. A photo tidied up by
           Enhance Photos is redrawn by AI, so it may not match the real piece exactly.
@@ -118,7 +123,7 @@ export default function TermsPage() {
       <Section title="CHANGES AND ENDING">
         <List>
           <li>
-            You can stop whenever you like. How to delete a piece, your profile or your whole closet is in the{" "}
+            You can stop whenever you like. Delete My Closet, in Settings, deletes everything. What else can be deleted is in the{" "}
             <To href="/privacy">Privacy Policy</To>.
           </li>
           <li>Wardrober may change, or close one day. If it&apos;s closing, I&apos;ll try to say so in the app first, so you can save a backup.</li>

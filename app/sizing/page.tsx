@@ -1,7 +1,9 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
-import { useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { ConvexError } from "convex/values"
+import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { useAiAction } from "@/components/AiPermission"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { MenuPanel } from "@/components/MenuPanel"
@@ -38,7 +40,7 @@ export default function SizingPage() {
   const deleteChart = useDeviceMutation(api.sizing.deleteChart)
   // sizingRead, not sizing: the reader runs on Convex's Node runtime and so
   // lives in its own file (see convex/sizingRead.ts).
-  const readChart = useDeviceAction(api.sizingRead.readChart)
+  const readChart = useAiAction(api.sizingRead.readChart, "pressed")
 
   // Which units to display in. The saved preference is the default, and this
   // override is set only when the toggle is actually clicked — so the page
@@ -278,8 +280,9 @@ export default function SizingPage() {
       try {
         await readChart({ id })
       } catch (error) {
-        console.error("Chart read failed:", error)
-        const message = error instanceof Error ? error.message : String(error)
+        const said = error instanceof ConvexError && typeof error.data === "string" ? error.data : null
+        if (!said) console.error("Chart read failed:", error)
+        const message = said ?? (error instanceof Error ? error.message : String(error))
         setCallErrors((prev) => ({ ...prev, [id]: message }))
       } finally {
         setReading((prev) => {

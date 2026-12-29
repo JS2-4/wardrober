@@ -7,6 +7,7 @@ import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import schema from "../convex/schema"
 import { api } from "../convex/_generated/api"
+import { yesToAi } from "./yesToAi"
 
 const modules = import.meta.glob("../convex/**/*.*s")
 
@@ -97,14 +98,14 @@ describe("IS THIS ...?", () => {
     t.action(api.analyze.identifyFragrance, { device: A, image: PHOTO, contentType: "image/jpeg" })
 
   test("names the fragrance from its bottle: brand and name, with evidence", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     expect(await identify(t)).toEqual({ name: "Creed Aventus", versions: [], likely: null })
     expect(requests[0].prompt).toContain("the brand plus the fragrance's own name")
     expect(requests[0].prompt).toContain("a brand on its own is not enough")
   })
 
   test("asks for the name the way the community writes it, short", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     await identify(t)
     expect(requests[0].prompt).toContain('"YSL Y EDP", not "Yves Saint Laurent Y Eau de Parfum"')
     expect(requests[0].prompt).toContain('["EDT", "EDP", "Parfum", "Elixir"]')
@@ -114,7 +115,7 @@ describe("IS THIS ...?", () => {
   })
 
   test("lists the versions that share the bottle, as full names, and the one the label shows", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     bottle = { fragrance: "Dior Sauvage", versions: ["Eau de Toilette", "Eau de Parfum", "Parfum", "Elixir", "Elixir"], thisVersion: "Elixir" }
     expect(await identify(t)).toEqual({
       name: "Dior Sauvage",
@@ -125,7 +126,7 @@ describe("IS THIS ...?", () => {
   })
 
   test("doesn't pick a version the label doesn't show, or one that isn't listed", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     bottle = { fragrance: "Dior Sauvage", versions: ["Eau de Toilette", "Elixir"], thisVersion: null }
     expect((await identify(t))?.likely).toBeNull()
     bottle = { fragrance: "Dior Sauvage", versions: ["Eau de Toilette", "Elixir"], thisVersion: "Parfum" }
@@ -133,13 +134,13 @@ describe("IS THIS ...?", () => {
   })
 
   test("a fragrance with one version is just named", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     bottle = { fragrance: "Creed Aventus", versions: ["Eau de Parfum"], thisVersion: "Eau de Parfum" }
     expect(await identify(t)).toEqual({ name: "Creed Aventus Eau de Parfum", versions: [], likely: null })
   })
 
   test("says nothing when the bottle doesn't name one", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     bottle = { evidence: "no readable text", fragrance: null }
     expect(await identify(t)).toBeNull()
     bottle = "not JSON"
@@ -149,7 +150,7 @@ describe("IS THIS ...?", () => {
 
 describe("analyzing a named fragrance", () => {
   test("looks up the name it was saved under, and keeps that name", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await fragrance(t, "Dior Sauvage")
     await t.action(api.analyze.analyzeItem, { device: A, id })
 
@@ -164,7 +165,7 @@ describe("analyzing a named fragrance", () => {
   })
 
   test("one saved without a name is identified from the bottle, and named for the fragrance", async () => {
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const id = await fragrance(t)
     await t.action(api.analyze.analyzeItem, { device: A, id })
 

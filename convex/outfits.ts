@@ -11,6 +11,7 @@ import { forgetWears, logWear, unlogWear } from "./wears"
 import { internal } from "./_generated/api"
 import { Doc, Id } from "./_generated/dataModel"
 import { ownerOf, owns } from "./device"
+import { mayUseAi } from "./aiChoice"
 import { ALLOWANCE_USED } from "./enhance"
 import { isDailyLimit } from "./aiBudget"
 import { claimMade, deleteFiles, discard, LARGEST_PICTURE, smallCopyOf } from "./files"
@@ -71,6 +72,9 @@ async function startLook(ctx: MutationCtx, id: Id<"outfits">, delayMs = 0, rerol
 
 // The same for its rating (convex/analyzeOutfit.ts).
 async function startAnalysis(ctx: MutationCtx, id: Id<"outfits">) {
+  // An outfit saved with AI off is only saved (convex/aiChoice.ts).
+  const owner = (await ctx.db.get("outfits", id))?.owner
+  if (!owner || !(await mayUseAi(ctx, owner))) return void (await ctx.db.patch("outfits", id, { analysisError: undefined }))
   const job = await ctx.scheduler.runAfter(0, internal.analyzeOutfit.analyzeOutfit, { id })
   await ctx.db.patch("outfits", id, { analysisJob: job, analysisError: undefined, analysisAskedAt: Date.now(), needsAnalysis: undefined })
 }
@@ -346,7 +350,7 @@ export const getOutfit = query({
       ...(await lookStatus(ctx, outfit)),
       analyzing,
       // For its page to ask for, as it opens (requestAnalysis).
-      due: !analyzing && ratingDue(outfit, examples),
+      due: !analyzing && ratingDue(outfit, examples) && (await mayUseAi(ctx, owner)),
     }
   },
 })

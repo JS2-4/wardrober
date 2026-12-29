@@ -2,6 +2,8 @@ import { internalMutation, query, type ActionCtx, type QueryCtx } from "./_gener
 import { internal } from "./_generated/api"
 import { ConvexError, v } from "convex/values"
 import { keyFromCode, ownerOf } from "./device"
+import { mayUseAi } from "./aiChoice"
+import { AI_OFF } from "./aiOff"
 
 // The AI features run on the owner's Anthropic, Google and Cloudflare
 // accounts, and the site is public, so anyone passing through could run up
@@ -75,6 +77,9 @@ export const spend = internalMutation({
   args: { owner: v.string(), kind: aiKind },
   returns: v.null(),
   handler: async (ctx, { owner, kind }) => {
+    // Nothing's sent for a closet that hasn't said it can be, whoever's it is
+    // and whatever asked.
+    if (!(await mayUseAi(ctx, owner))) throw new ConvexError(AI_OFF)
     if (ownerDevices().has(owner)) return null
     const day = today()
     const mine = await usage(ctx, day, owner, kind)

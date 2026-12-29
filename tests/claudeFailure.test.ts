@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest"
 import schema from "../convex/schema"
 import { api } from "../convex/_generated/api"
 import { CLAUDE_CREDIT_USED, describeClaudeFailure } from "../convex/claudeFailure"
+import { yesToAi } from "./yesToAi"
 
 const modules = import.meta.glob("../convex/**/*.*s")
 const A = "A".repeat(25)
@@ -58,7 +59,7 @@ describe("ANALYZE WITH AI, when Claude refuses", () => {
         { status: 400 }
       )
     })
-    const t = convexTest(schema, modules)
+    const t = await yesToAi(convexTest(schema, modules))
     const front = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(100).fill(1)], { type: "image/png" })))
     const id = await t.run((ctx) =>
       ctx.db.insert("items", { owner: A, category: "SHOES", subcategory: "BOOTS", code: "SH-01", frontImageId: front, createdAt: 1 })
