@@ -1,6 +1,7 @@
 "use client"
 
 import { createContext, useContext, useEffect } from "react"
+import { IPHONE_APP } from "@/app/address"
 import { storedSetting, useHydrated } from "./storedSetting"
 
 type ThemeContextValue = {
@@ -25,7 +26,15 @@ function ThemeProvider({ children }: { children: React.ReactNode }) {
   // another. Not while hydrating, when React only has the server's default:
   // writing that would undo the script for a moment.
   useEffect(() => {
-    if (hydrated) document.documentElement.classList.toggle("dark", darkMode)
+    if (!hydrated) return
+    document.documentElement.classList.toggle("dark", darkMode)
+    // In the iPhone app, the time and battery over it too, or they'd go by the
+    // phone's own dark mode: black on black, or white on white.
+    if (IPHONE_APP) {
+      import("@capacitor/core")
+        .then(({ SystemBars, SystemBarsStyle }) => SystemBars.setStyle({ style: darkMode ? SystemBarsStyle.Dark : SystemBarsStyle.Light }))
+        .catch(console.error)
+    }
   }, [darkMode, hydrated])
 
   return (

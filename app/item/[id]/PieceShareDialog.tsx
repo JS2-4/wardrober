@@ -8,15 +8,16 @@ import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { newToken, VisitorStars } from "../../outfits/ShareDialog"
 import { EditSwitch } from "./parts"
+import { siteOrigin } from "../../address"
 
 // SHARE, from a piece's page, as an outfit's SHARE is: a link that shows the
-// piece to anyone who has it (app/piece/[token]/page.tsx), read-only: its
+// piece to anyone who has it (app/piece/[token]/page.web.tsx), read-only: its
 // photos, name, brand and type, and what it cost only with INCLUDE PRICE.
 // Nothing else of the closet. Whoever opens it can give it stars, which only
 // this closet sees, here. Nothing is shared until CREATE LINK, and STOP
 // SHARING ends the link for good.
 
-const pieceUrl = (token: string) => `${window.location.origin}/piece/${token}`
+const pieceUrl = (token: string) => `${siteOrigin()}/piece/${token}`
 
 const filled =
   "flex min-h-11 flex-1 items-center justify-center rounded-lg bg-black text-xs tracking-widest text-white disabled:opacity-50 dark:bg-neutral-200 dark:text-black"

@@ -24,14 +24,10 @@
 import { createHash } from "node:crypto"
 import { copyFile, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
+import { NEEDED } from "./bg-removal-files.mjs"
 
 const OUT = "public/bg-removal"
 const CACHE = "node_modules/.cache/bg-removal"
-const NEEDED = [
-  "/models/isnet_fp16",
-  "/onnxruntime-web/ort-wasm-simd-threaded.mjs",
-  "/onnxruntime-web/ort-wasm-simd-threaded.wasm",
-]
 const PARALLEL = 4
 const ATTEMPTS = 3
 

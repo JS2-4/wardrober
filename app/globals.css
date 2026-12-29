@@ -222,12 +222,12 @@ main {
 }
 
 /* A column that scrolls on its own, faded at its foot while there's more of
-   it below (fadeWhenMoreBelow in app/item/[id]/page.tsx). */
+   it below (fadeWhenMoreBelow in app/item/[id]/page.web.tsx). */
 .fade-more[data-more] {
   mask-image: linear-gradient(to bottom, black calc(100% - 56px), transparent);
 }
 
-/* PIECE DETAILS opening on a piece's page (app/item/[id]/page.tsx): in from
+/* PIECE DETAILS opening on a piece's page (app/item/[id]/page.web.tsx): in from
    the right on a phone, where it covers the page, and a fade on a wide
    screen, where it takes the place of the details column. */
 @keyframes pieceDetailsIn {

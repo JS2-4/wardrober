@@ -9,6 +9,7 @@ import { Popup, PopupItems, usePopupExit } from "./Popup"
 import { OpenOutside, WhyOutside } from "./OpenOutside"
 import { Step } from "./Step"
 import { useInAppBrowser } from "./inAppBrowser"
+import { IPHONE_APP } from "@/app/address"
 
 // ADD IT TO YOUR HOME SCREEN. Wardrober is made for a phone, and opened from
 // its own icon it fills the screen like an app (app/manifest.ts). So on a
@@ -50,6 +51,8 @@ type Phone = "iphone" | "iphoneOther" | "android"
 // Safari, or another browser on an iPhone (Chrome, Firefox, Edge, Opera),
 // whose menus differ.
 function phoneOf(): Phone | null {
+  // It's an app already.
+  if (IPHONE_APP) return null
   const agent = navigator.userAgent
   if (/iPhone|iPod/.test(agent)) return /CriOS|FxiOS|EdgiOS|OPiOS/.test(agent) ? "iphoneOther" : "iphone"
   if (/Android/.test(agent)) return "android"

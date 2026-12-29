@@ -3,6 +3,7 @@ import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
 import { smallBack, smallFront } from "../../smallPhotos"
+import { pieceHref } from "../../pieceHref"
 
 // Smaller parts of the piece page: the photo version controls, the edit
 // menu's switch and field styles, closet piece tiles, PIECE DETAILS rows,
@@ -142,7 +143,7 @@ export function PieceTile({ piece, named = false }: { piece: ClosetPiece; named?
   const backFirst = piece.backFirst === true && !!piece.backImageUrl
   const photoUrl = backFirst ? smallBack(piece) : smallFront(piece)
   return (
-    <Link href={`/item/${piece._id}`} title={label} className="group flex min-w-0 flex-col gap-1.5 lg:gap-[8px]">
+    <Link href={pieceHref(piece._id)} title={label} className="group flex min-w-0 flex-col gap-1.5 lg:gap-[8px]">
       <span className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-black/10 bg-neutral-50 p-2 transition-colors group-hover:border-black/30 lg:aspect-[5/4] lg:rounded-[8px] lg:p-[10px] dark:border-white/10 dark:bg-neutral-900 dark:group-hover:border-white/30">
         {photoUrl ? (
           <img

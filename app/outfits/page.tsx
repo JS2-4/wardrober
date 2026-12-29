@@ -23,6 +23,7 @@ import { WearCalendar } from "./WearCalendar"
 import { useOutfitPictures } from "../smallPhotos"
 import { edgeFade } from "@/components/EdgeFade"
 import { Skeleton, SkeletonPage, SkeletonTile } from "@/components/Skeleton"
+import { pageOf } from "../address"
 
 // The outfits page: the outfits as cards, each its picture (its pieces laid
 // out flat, components/FlatLay.tsx) over its name and how many pieces it has,
@@ -84,7 +85,7 @@ function OutfitCard({
   onRemoveFromCollection?: () => void
 }) {
   const name = outfit.name ?? "Untitled outfit"
-  const href = `/outfits/${outfit._id}`
+  const href = pageOf("outfit", outfit._id)
   // ?? []: for the moment between the site updating and the server
   // (convex/outfits.ts) sending each outfit's pieces with it.
   const pieces = outfit.pieces ?? []

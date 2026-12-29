@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <!-- Where signing in from the iPhone app ends (contexts/iphoneSignIn.ts): it
+       hands the app what it needs to finish, and nothing else happens here.
+       A page of its own, without the rest of the app, which would take the
+       code for a sign-in of this browser's. -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Wardrober</title>
+    <style>
+      body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; background: #fff; color: #000; font: 12px/1.6 -apple-system, system-ui, sans-serif; letter-spacing: 0.15em; text-transform: uppercase; text-align: center; }
+      img { width: 96px; height: 96px; }
+      a { display: flex; align-items: center; justify-content: center; height: 48px; padding: 0 28px; border-radius: 10px; background: #000; color: #fff; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <img src="/icon-512.png" alt="" />
+    <a id="open" href="/">Open Wardrober</a>
+    <script>
+      // Only these two, and only ever to the app.
+      const said = new URLSearchParams(location.search)
+      const pass = new URLSearchParams()
+      if (said.get("convexAuthCode")) pass.set("code", said.get("convexAuthCode"))
+      else pass.set("error", said.get("convexAuthError") || "unknown")
+      const address = "com.josephson.wardrober://back?" + pass
+      document.getElementById("open").href = address
+      // Out of the address, and the history.
+      history.replaceState(null, "", location.pathname)
+      location.href = address
+    </script>
+  </body>
+</html>

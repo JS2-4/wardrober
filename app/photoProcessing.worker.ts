@@ -47,7 +47,7 @@ import {
 import { fillGaps, gapRuleFor, softenEdges, type GapRule } from "./matte"
 
 // Same idea as the resize/edge-cleanup/crop helpers that used to live
-// directly in app/page.tsx and app/item/[id]/page.tsx — identical logic,
+// directly in app/page.tsx and app/item/[id]/page.web.tsx — identical logic,
 // just built on OffscreenCanvas instead of a real <canvas> element, since
 // document doesn't exist in a worker.
 

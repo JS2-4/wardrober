@@ -24,7 +24,7 @@ import { ReportSheet } from "./Report"
 
 // A profile (convex/profiles.ts): who it is, what can be done, and under
 // that, two tabs: the grid of what's posted, and the calendar. Your own (app/profile/page.tsx) has EDIT PROFILE; anyone else's
-// (app/u/[username]/page.tsx) has FOLLOW; both have a button to share it.
+// (app/u/[username]/page.web.tsx) has FOLLOW; both have a button to share it.
 // What each person can see is the server's to say, and this only shows what
 // it's given.
 

@@ -9,8 +9,8 @@ import { pieceHref } from "../pieceHref"
 import { smallFront } from "../smallPhotos"
 
 // The parts of an outfit's page that show it, shared by its own page
-// (app/outfits/[id]/page.tsx) and the page a shared link opens, read-only
-// (app/look/[token]/page.tsx), which shows only its picture and pieces.
+// (app/outfits/[id]/page.web.tsx) and the page a shared link opens, read-only
+// (app/look/[token]/page.web.tsx), which shows only its picture and pieces.
 // What they need of an outfit is what outfits.getOutfit gives, and
 // outfits.sharedOutfit for the picture and pieces.
 

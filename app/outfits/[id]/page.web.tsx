@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
-import { useParams, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { useAskForAi } from "@/components/AiPermission"
 import { useToday, wornWhen } from "../wear"
@@ -26,6 +26,7 @@ import {
 import { ShareDialog } from "../ShareDialog"
 import { useOutfitPictures } from "../../smallPhotos"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
+import { pageOf, useWhich } from "../../address"
 
 // An outfit's page. On a wide screen: the picture (its pieces laid out flat,
 // components/FlatLay.tsx) and its pieces on the left, and on the right its name, tags, when it's for, its pieces and
@@ -43,9 +44,8 @@ const iconButton =
   "flex h-10 w-10 items-center justify-center rounded-full text-black/70 transition-colors hover:bg-black/5 hover:text-black dark:text-white/80 dark:hover:bg-white/10 dark:hover:text-white"
 
 export default function OutfitDetailPage() {
-  const params = useParams()
   const router = useRouter()
-  const id = params.id as Id<"outfits">
+  const id = useWhich("id") as Id<"outfits">
   const outfit = useDeviceQuery(api.outfits.getOutfit, { id })
   useOutfitPictures(useMemo(() => (outfit ? [outfit] : undefined), [outfit]))
   // The rating runs on the server by itself, as soon as an outfit's saved or
@@ -270,7 +270,7 @@ export default function OutfitDetailPage() {
           screen. */}
       <div className="no-scrollbar flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         <section className="flex shrink-0 flex-col items-center px-5 pb-6 lg:no-scrollbar lg:w-[44%] lg:justify-center lg:overflow-y-auto lg:border-r lg:border-black/10 lg:px-10 lg:py-8 dark:lg:border-white/10">
-          <Viewer outfit={outfit} title={title} from={`/outfits/${id}`} />
+          <Viewer outfit={outfit} title={title} from={pageOf("outfit", id)} />
         </section>
 
         <section className="flex flex-col gap-7 px-5 pb-32 lg:no-scrollbar lg:flex-1 lg:overflow-y-auto lg:px-14 lg:pt-10 lg:pb-14">
@@ -331,7 +331,7 @@ export default function OutfitDetailPage() {
               <h2 className="text-[13px] tracking-[0.15em]">PIECES ({outfit.pieces.length})</h2>
               <ul className="flex flex-col">
                 {outfit.pieces.map((piece) => (
-                  <PieceRow key={piece._id} piece={piece} asTyped from={`/outfits/${id}`} />
+                  <PieceRow key={piece._id} piece={piece} asTyped from={pageOf("outfit", id)} />
                 ))}
               </ul>
             </div>
@@ -375,7 +375,7 @@ export default function OutfitDetailPage() {
                     active={phoneTab}
                     onChange={setPhoneTab}
                   />
-                  <TabBody tab={phoneTab} outfit={rated} analyzing={analyzing} from={`/outfits/${id}`} />
+                  <TabBody tab={phoneTab} outfit={rated} analyzing={analyzing} from={pageOf("outfit", id)} />
                 </div>
                 <div className="hidden lg:block">
                   <Tabs

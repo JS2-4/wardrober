@@ -8,6 +8,7 @@ import { useDeviceMutation } from "@/contexts/device"
 import { Sheet } from "@/components/Sheet"
 import { DrawnTick } from "@/components/Popup"
 import { doneButton, field, fieldName, note, Problem, useAttempt } from "./parts"
+import { besidePage } from "../address"
 
 // REPORT (convex/reports.ts), on someone else's post or their profile: what's
 // wrong with it, and anything else to say. It goes to whoever looks at
@@ -67,7 +68,7 @@ export function ReportSheet({ of, onClose }: { of: { post: Id<"posts"> } | { use
             </button>
             <p className={note}>
               What isn&apos;t allowed is in the{" "}
-              <Link href="/terms" target="_blank" className="underline underline-offset-4 hover:no-underline">
+              <Link href={besidePage("/terms")} target="_blank" className="underline underline-offset-4 hover:no-underline">
                 Terms of Service
               </Link>
               .

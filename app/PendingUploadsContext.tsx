@@ -4,7 +4,7 @@ import { createContext, ReactNode, useContext, useState } from "react"
 
 // Kept in sync with app/page.tsx's own Category type — duplicated here
 // rather than imported, same convention as the rest of this project (see
-// e.g. the Category duplication note in app/item/[id]/page.tsx), so this
+// e.g. the Category duplication note in app/item/[id]/page.web.tsx), so this
 // file doesn't need to import from a page file.
 type Category = "SHIRTS" | "PANTS" | "SHOES" | "OUTERWEAR" | "ACCESSORIES"
 

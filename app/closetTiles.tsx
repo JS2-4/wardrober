@@ -5,6 +5,7 @@ import { api } from "@/convex/_generated/api"
 import type { PendingUpload } from "./PendingUploadsContext"
 import { categoryDisplayName, getImageScale, skeletonShape } from "./closetCatalog"
 import { smallBack, smallFront } from "./smallPhotos"
+import { pageOf } from "./address"
 
 // The closet grid's two kinds of tile: a piece, with its photo, name,
 // heart and ••• menu, and the loading tile that holds a new piece's place
@@ -41,7 +42,7 @@ export function ClosetTile({
   // for the full photo as that loads.
   const backFirst = item.backFirst === true && !!item.backImageUrl
   const photoUrl = backFirst ? smallBack(item) : smallFront(item)
-  const itemHref = photoUrl ? `/item/${item._id}?img=${encodeURIComponent(photoUrl)}` : `/item/${item._id}`
+  const itemHref = pageOf("item", item._id, { img: photoUrl ?? undefined })
 
   return (
     <>

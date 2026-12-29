@@ -9,6 +9,7 @@ import { api } from "@/convex/_generated/api"
 import { AI_OFF } from "@/convex/aiOff"
 import { useDevice, useDeviceAction, useDeviceMutation } from "@/contexts/device"
 import { Popup, PopupItems, usePopupExit } from "./Popup"
+import { besidePage } from "@/app/address"
 
 // USE AI WITH YOUR CLOTHES? Asked once, just before the first photo of
 // someone's own, or anything written about their clothes, would go to
@@ -168,7 +169,7 @@ export function AiPermission() {
           )}
           {/* In a tab of its own, so what's being added isn't lost. */}
           <Link
-            href="/privacy"
+            href={besidePage("/privacy")}
             target="_blank"
             className="self-center py-2 text-[10px] tracking-widest text-black/60 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/60 dark:hover:text-white"
           >

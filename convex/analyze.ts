@@ -170,7 +170,7 @@ Then determine which SIDE OF THE IMAGE the TOE (not the heel/opening) is on, fro
 // COLOR_THEORY_GUIDANCE/buildPairingGuidance below, which only govern the
 // complementary-color *suggestions*. Unlike those, the item's own color(s)
 // must come from the exact palette the edit menu's color picker offers
-// (see colorOptions/categoryColorOptions in app/item/[id]/page.tsx), so
+// (see colorOptions/categoryColorOptions in app/item/[id]/page.web.tsx), so
 // whatever the AI decides is always something a person could also pick by
 // hand.
 function buildItemColorGuidance(availableColorNames: string[]): string {
@@ -283,7 +283,7 @@ function aboutText(value: unknown): string {
 }
 
 // The item's own color palette — kept in sync with colorOptions in
-// app/item/[id]/page.tsx. The AI picks names only from this list (see
+// app/item/[id]/page.web.tsx. The AI picks names only from this list (see
 // buildItemColorGuidance above); the hex values below are then looked up
 // by name rather than trusting an AI-generated hex, so the saved swatch
 // always matches exactly what picking that same color in the edit menu
@@ -309,7 +309,7 @@ const ITEM_COLOR_PALETTE: Record<string, string> = {
 }
 
 // Extra item colors only offered for specific categories — mirrors
-// categoryColorOptions in app/item/[id]/page.tsx (currently just the
+// categoryColorOptions in app/item/[id]/page.web.tsx (currently just the
 // metallic tones for ACCESSORIES).
 const CATEGORY_ITEM_COLOR_PALETTE: Partial<Record<string, Record<string, string>>> = {
   ACCESSORIES: {
@@ -410,7 +410,7 @@ function resolveItemColor(
 // the exact strings matter.
 //
 // MUST stay in sync with WHEN_TO_APPLY_CATEGORIES in
-// app/item/[id]/page.tsx, which renders the same options. The resolver below
+// app/item/[id]/page.web.tsx, which renders the same options. The resolver below
 // throws out anything not on these lists, so a drift between the two files
 // shows up as missing options in the expanded view rather than as a crash.
 // `maxPicks` is a CEILING, not a target — see the selectivity rule in
@@ -1325,7 +1325,7 @@ export const analyzeItem = action({
     // Fragrances get an entirely different analysis (notes, performance,
     // when to apply) in place of the silhouette/material reading that's
     // meaningless for a bottle. Kept in sync with isFragrance in
-    // app/item/[id]/page.tsx, which decides which panel to render.
+    // app/item/[id]/page.web.tsx, which decides which panel to render.
     const wantsFragranceProfile =
       item.category === "ACCESSORIES" && item.subcategory === "FRAGRANCES"
 

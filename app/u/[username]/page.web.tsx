@@ -2,21 +2,21 @@
 
 import { useEffect } from "react"
 import Link from "next/link"
-import { useParams, useRouter } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { api } from "@/convex/_generated/api"
 import { useDeviceQuery } from "@/contexts/device"
 import { ChevronLeftIcon } from "@/components/icons"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { usePosting } from "../../profile/postAsked"
 import { ProfileView } from "../../profile/ProfileView"
+import { useWhich } from "../../address"
 
 // Someone's profile, from its link (SHARE PROFILE) or a list of people. For
 // someone with a profile of their own it's a page of the app like any other;
 // anyone else gets the way in that a shared outfit's page has
-// (app/look/[token]/page.tsx). Your own is /profile.
+// (app/look/[token]/page.web.tsx). Your own is /profile.
 export default function SomeonesProfilePage() {
-  const params = useParams<{ username: string }>()
-  const username = decodeURIComponent(params.username).toLowerCase()
+  const username = useWhich("username").toLowerCase()
   const router = useRouter()
   const profile = useDeviceQuery(api.profiles.view, { username })
   const you = profile?.you === true

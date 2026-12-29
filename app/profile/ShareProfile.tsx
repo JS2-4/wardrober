@@ -2,13 +2,13 @@
 
 import { useState } from "react"
 import { Sheet } from "@/components/Sheet"
-import { profileHref } from "./People"
+import { siteOrigin } from "../address"
 import { doneButton, note, Problem, softButton } from "./parts"
 
 // SHARE PROFILE: its link, which opens the same page for everyone
-// (app/u/[username]/page.tsx) and shows each what they can see of it.
+// (app/u/[username]/page.web.tsx) and shows each what they can see of it.
 export function ShareProfileSheet({ username, isPrivate, own, onClose }: { username: string; isPrivate: boolean; own: boolean; onClose: () => void }) {
-  const url = `${window.location.origin}${profileHref(username)}`
+  const url = `${siteOrigin()}/u/${encodeURIComponent(username)}`
   const [copied, setCopied] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const canShare = typeof navigator.share === "function"

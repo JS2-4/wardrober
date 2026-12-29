@@ -7,9 +7,10 @@ import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { StarIcon } from "@/components/icons"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { siteOrigin } from "../address"
 
 // SHARE, from an outfit's page: a link that shows the outfit to anyone who
-// has it (app/look/[token]/page.tsx), read-only: its picture and its
+// has it (app/look/[token]/page.web.tsx), read-only: its picture and its
 // pieces, not its analysis, and nothing else of the closet. Whoever opens
 // it can give it stars, which only this closet sees, here. Nothing is
 // shared until CREATE LINK, and STOP SHARING ends the link for good (the
@@ -22,7 +23,7 @@ export function newToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(20)), (byte) => ALPHABET[byte % 32]).join("")
 }
 
-export const shareUrl = (token: string) => `${window.location.origin}/look/${token}`
+export const shareUrl = (token: string) => `${siteOrigin()}/look/${token}`
 
 const filled =
   "flex min-h-11 flex-1 items-center justify-center rounded-lg bg-black text-xs tracking-widest text-white disabled:opacity-50 dark:bg-neutral-200 dark:text-black"

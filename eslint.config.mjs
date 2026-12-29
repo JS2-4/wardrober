@@ -25,6 +25,8 @@ const eslintConfig = defineConfig([
     "convex/_generated/**",
     // Someone else's, kept as it came (public/webp/LICENSE.txt).
     "public/webp/**",
+    // The iPhone app's project, with a copy of out/ in it.
+    "ios/**",
   ]),
 ]);
 

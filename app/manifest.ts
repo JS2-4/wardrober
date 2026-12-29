@@ -5,6 +5,9 @@ import type { MetadataRoute } from "next"
 // this at /manifest.webmanifest and links it from every page. Both icons are cut
 // from the same artwork as app/icon.png (the browser tab) and app/apple-icon.png
 // (the iPhone home screen).
+// Made once, with the rest: the iPhone app has no server to make it (app/address.ts).
+export const dynamic = "force-static"
+
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Wardrober",

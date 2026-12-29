@@ -186,7 +186,7 @@ export default defineSchema({
     // AI's SELECTED recommendations for that category, ordered strongest
     // first, drawn from a fixed option list per category (see
     // FRAGRANCE_WHEN_CATEGORIES in convex/analyze.ts, mirrored in
-    // app/item/[id]/page.tsx). The UI shows these selections collapsed by
+    // app/item/[id]/page.web.tsx). The UI shows these selections collapsed by
     // default and reveals the unselected remainder of each list on click, so
     // what's stored here is deliberately just the picks, not the whole list.
     whenToApply: v.optional(
@@ -227,7 +227,7 @@ export default defineSchema({
     toneOf: v.optional(v.string()),
 
     // SHARE on its page: the link that shows the piece to anyone who has it,
-    // read-only (convex/pieceShare.ts, app/piece/[token]/page.tsx); unset when
+    // read-only (convex/pieceShare.ts, app/piece/[token]/page.web.tsx); unset when
     // it isn't shared. Made in the browser, like an outfit's, and left out of
     // backups and the sample closet. `sharePrice`: whether the link shows
     // what it cost (INCLUDE PRICE in its SHARE window).
@@ -349,7 +349,7 @@ export default defineSchema({
     lastWornAt: v.optional(v.number()),
     previousWornAt: v.optional(v.number()),
     // SHARE: the link that shows the outfit to anyone who has it, read-only
-    // (outfits.sharedOutfit, app/look/[token]/page.tsx); unset when it isn't
+    // (outfits.sharedOutfit, app/look/[token]/page.web.tsx); unset when it isn't
     // shared. Made in the browser, like a device's key, and left out of
     // backups and the sample closet, so no two outfits ever have the same.
     shareToken: v.optional(v.string()),

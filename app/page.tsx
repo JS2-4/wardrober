@@ -30,6 +30,7 @@ import { useSmallCopies } from "./smallPhotos"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
 import { edgeFade } from "@/components/EdgeFade"
 import { SkeletonPage, SkeletonTile } from "@/components/Skeleton"
+import { pageOf } from "./address"
 
 // Whether this browser has been given the example pieces yet (see the
 // effect in HomePageContent), so it only happens once, on a new device.
@@ -1386,7 +1387,7 @@ function HomePageContent() {
         {showReturnPlaceholder && returnHint && (
           <Link
             key={returnHint.id}
-            href={`/item/${returnHint.id}${returnHint.img ? `?img=${encodeURIComponent(returnHint.img)}` : ""}`}
+            href={pageOf("item", returnHint.id, { img: returnHint.img ?? undefined })}
             className="flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.02]"
           >
             <ViewTransition name={`item-image-${returnHint.id}`}>

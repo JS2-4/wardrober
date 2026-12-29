@@ -7,6 +7,8 @@ import { useSignInWithGoogle } from "@convex-dev/auth/methods/google/react"
 import { useSignInWithApple } from "@convex-dev/auth/methods/apple/react"
 import { api } from "@/convex/_generated/api"
 import { SERVICE_NAMES, SIGN_IN, type Service } from "@/convex/signInServices"
+import { IPHONE_APP } from "@/app/address"
+import { signInOverTheApp } from "./iphoneSignIn"
 import { dropKeyChange, finishKeyChange, forgetDevice, startKeyChange, switchDevice, useDevice } from "./device"
 
 // Signing in with Google or Apple. Being signed in means this browser can ask
@@ -96,16 +98,31 @@ export function useAccount() {
   return isAuthenticated ? me : null
 }
 
-/** CONTINUE WITH …: off to Google or Apple, and back to the front page. */
+/**
+ * CONTINUE WITH …: off to Google or Apple, and back to the front page. false
+ * if it's come to nothing, and they're still here.
+ */
 export function useSignIn() {
   const google = useSignInWithGoogle(api.auth)
   const apple = useSignInWithApple(api.auth)
   return useCallback(
-    async (service: Service): Promise<void> => {
+    async (service: Service): Promise<boolean> => {
       signingIn.set("1")
       const { signIn } = service === "google" ? google : apple
+      if (IPHONE_APP) {
+        try {
+          const done = await signInOverTheApp(signIn)
+          // From the front page, as the site comes back to.
+          if (done) reload()
+          else signingIn.set(null)
+          return done
+        } catch (error) {
+          signingIn.set(null)
+          throw error
+        }
+      }
       const result = await signIn({ redirectTo: `${window.location.origin}/` })
-      if (result.status !== "error") return
+      if (result.status !== "error") return true
       signingIn.set(null)
       throw result.userError.cause ?? new Error("Couldn't start signing in")
     },

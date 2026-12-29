@@ -1,6 +1,6 @@
-// SHARE on a piece's page (app/item/[id]/page.tsx), as an outfit's SHARE is
+// SHARE on a piece's page (app/item/[id]/page.web.tsx), as an outfit's SHARE is
 // (convex/outfits.ts): a link anyone can open to see the piece, read-only
-// (sharedPiece, app/piece/[token]/page.tsx): its photos, name, brand and
+// (sharedPiece, app/piece/[token]/page.web.tsx): its photos, name, brand and
 // type, and what it cost only if the closet chose to show that (INCLUDE
 // PRICE), and stars to give it (ratePiece), which only its closet sees added
 // up. Nothing else of the closet: not its wears, its analysis, its outfits

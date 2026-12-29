@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, ViewTransition, type CSSProperties } from "react"
 import Link from "next/link"
-import { useParams, useRouter, useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { ConvexError } from "convex/values"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { useAiAction, useAskForAi } from "@/components/AiPermission"
@@ -20,6 +20,7 @@ import { PieceShareDialog } from "./PieceShareDialog"
 import { backPath } from "../../pieceHref"
 import { Skeleton } from "@/components/Skeleton"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
+import { useWhich } from "../../address"
 
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up — lives in app/photoPipeline.ts, shared with
@@ -60,10 +61,9 @@ const windowWidth = () => window.innerWidth
 const windowHeight = () => window.innerHeight
 
 function ItemDetailPageContent() {
-  const params = useParams()
   const router = useRouter()
   const searchParams = useSearchParams()
-  const id = params.id as Id<"items">
+  const id = useWhich("id") as Id<"items">
   const previewImageUrl = searchParams.get("img")
 
   const item = useDeviceQuery(api.items.getItem, { id })

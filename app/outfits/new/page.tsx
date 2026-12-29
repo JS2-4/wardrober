@@ -28,6 +28,7 @@ import { dayFor } from "../dayAsked"
 import { dayTitle } from "../WearCalendar"
 import { tagsFrom } from "@/convex/stylist"
 import { shuffleOutfit, tagsOf } from "./shuffle"
+import { pageOf } from "../../address"
 
 // BUILD OUTFIT. Every part of an outfit has its own slider, so there's no
 // category to pick first: pick a piece in any row and that row lights up,
@@ -680,10 +681,10 @@ export default function NewOutfitPage() {
       if (editId) {
         // Back to the outfit, which is rated and drawn again.
         await updateOutfit({ id: editId, ...pieces })
-        router.push(`/outfits/${editId}`)
+        router.push(pageOf("outfit", editId))
       } else if (fromId) {
         // The copy's own page.
-        router.push(`/outfits/${await createOutfit(pieces)}`)
+        router.push(pageOf("outfit", await createOutfit(pieces)))
       } else {
         const made = await createOutfit({
           ...pieces,
@@ -897,7 +898,7 @@ export default function NewOutfitPage() {
       <header className="shrink-0 border-b border-black/10 dark:border-white/10">
         <div className="relative mx-auto flex w-full items-center justify-between px-2 py-2 lg:max-w-[var(--layout-width)] lg:px-[var(--layout-gutter)] lg:py-4">
           <Link
-            href={fromId ? `/outfits/${fromId}` : (forDay?.back ?? toPost?.() ?? "/outfits")}
+            href={fromId ? pageOf("outfit", fromId) : (forDay?.back ?? toPost?.() ?? "/outfits")}
             aria-label="Close"
             className="z-10 flex h-11 w-11 items-center justify-center text-3xl leading-none text-black/70 hover:text-black lg:-ml-3 dark:text-white/70 dark:hover:text-white"
           >

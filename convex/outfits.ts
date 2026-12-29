@@ -688,8 +688,8 @@ export const deleteOutfit = mutation({
   },
 })
 
-// SHARE (app/outfits/[id]/page.tsx): a link anyone can open to see an
-// outfit, read-only (sharedOutfit, app/look/[token]/page.tsx): its picture,
+// SHARE (app/outfits/[id]/page.web.tsx): a link anyone can open to see an
+// outfit, read-only (sharedOutfit, app/look/[token]/page.web.tsx): its picture,
 // its name and its pieces, and stars to give it (rateShared). Not its
 // analysis, and nothing else of the closet. The token is made
 // in the browser from its own random source, as a device's key is

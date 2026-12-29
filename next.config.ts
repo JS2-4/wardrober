@@ -50,7 +50,14 @@ const headers = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
 ];
 
+// The iPhone app is the same pages with no server behind them, all made ahead
+// into out/, which Capacitor puts in the app (capacitor.config.ts). The five
+// with an address for each thing they show are only the site's, and it has
+// its own (app/address.ts).
+const iphone = process.env.NEXT_PUBLIC_IPHONE_APP === "1";
+
 const nextConfig: NextConfig = {
+  pageExtensions: [iphone ? "iphone.tsx" : "web.tsx", "tsx", "ts"],
   poweredByHeader: false,
   // No badge in the corner while developing: at a phone's size it's on top of
   // the bar along the bottom (components/PhoneNav.tsx), whichever corner it's
@@ -59,12 +66,13 @@ const nextConfig: NextConfig = {
   // Photos are shown as they are, so Next.js's own image resizing, which
   // anyone could otherwise call, is off.
   images: { unoptimized: true },
-  headers: async () => [
+  // There's nothing to send them with in the app.
+  ...(iphone ? { output: "export" as const } : { headers: async () => [
     { source: "/:path*", headers: built ? [...headers, contentPolicy(pages)] : headers },
     // Next.js won't start with an address that has no headers, so this one's
     // only there when it has some.
     ...(built ? [{ source: "/_next/static/:path*", headers: [contentPolicy(workers)] }] : []),
-  ],
+  ] }),
 };
 
 export default nextConfig;

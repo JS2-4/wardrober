@@ -37,7 +37,7 @@ export function SignInButtons({ className, returnTo }: { className: string; retu
     afterSignIn.set(returnTo ?? null)
     try {
       // On its way to them: the button stays as it is until the page goes.
-      await signIn(service)
+      if (!(await signIn(service))) setGoing(null)
     } catch (error) {
       console.error("Couldn't start signing in:", error)
       setGoing(null)

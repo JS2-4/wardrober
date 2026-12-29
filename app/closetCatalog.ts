@@ -47,7 +47,7 @@ export const subcategoryOptions: Record<Category, string[]> = {
 }
 
 // Template photo per (category, subcategory) — same map as in
-// app/item/[id]/page.tsx (duplicated here since there's no shared utils
+// app/item/[id]/page.web.tsx (duplicated here since there's no shared utils
 // module yet). Used below as the thumbnail beside each TYPE in the Add Item
 // form's picker, and for the shape of a piece's loading tile (see
 // categoryIconMaskUrl). Static files under public/subcategory-templates/,

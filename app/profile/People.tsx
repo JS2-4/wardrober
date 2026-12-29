@@ -7,6 +7,7 @@ import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { Avatar, doneButton, filledButton, note, Problem, softButton, useAttempt } from "./parts"
+import { pageOf } from "../address"
 
 // The people a profile knows (convex/follows.ts): its followers, who it
 // follows, and who's asked to follow it, each in a sheet, and what PEOPLE on
@@ -14,7 +15,7 @@ import { Avatar, doneButton, filledButton, note, Problem, softButton, useAttempt
 
 type Person = { username: string; name: string | null; pictureUrl: string | null }
 
-export const profileHref = (username: string) => `/u/${encodeURIComponent(username)}`
+export const profileHref = (username: string) => pageOf("person", username)
 
 /**
  * Someone in a list, to their profile; `children` are what can be done about

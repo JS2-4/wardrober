@@ -287,7 +287,7 @@ export const updateItem = mutation({
     // boot or slide backwards even with a carefully-worded prompt — this
     // lets you just fix it by hand from the EDIT menu instead of hoping a
     // re-analyze happens to guess right. Only ever sent for SHOES items
-    // (see app/item/[id]/page.tsx) and left optional/undefined for every
+    // (see app/item/[id]/page.web.tsx) and left optional/undefined for every
     // other category, same convention as saveAnalysis below — omitting it
     // here leaves whatever's already stored untouched rather than wiping
     // it to false.
