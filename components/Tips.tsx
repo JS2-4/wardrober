@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
+import { useAiOff } from "./AiPermission"
 
 // The small tutorial each page opens with: a card in the corner with a tip,
 // or a few, in capitals. GOT IT puts away this page's card; DON'T SHOW
@@ -44,6 +45,13 @@ const TIPS: Record<TipsPage, string[]> = {
   ],
 }
 
+// The ones that say something else with AI off (useAiOff).
+const WITHOUT_AI: Partial<Record<TipsPage, string[]>> = {
+  builder: [...TIPS.builder.slice(0, 3), "SAVE OUTFIT (✓) lays its pieces out."],
+  outfit: TIPS.outfit.slice(1),
+  analytics: ["BALANCE is worked out from your pieces. The other ratings use AI, which is off.", ...TIPS.analytics.slice(1)],
+}
+
 // The pages with the phone's bar along the bottom (components/PhoneNav.tsx).
 const ABOVE_PHONE_NAV: TipsPage[] = ["closet", "outfits", "analytics", "sizing", "feed"]
 
@@ -59,14 +67,15 @@ export function Tips({ page }: { page: TipsPage }) {
   // Only the closet's card asks, and only while it shows.
   const examples = useDeviceQuery(api.examples.exampleCount, showing && page === "closet" ? {} : "skip")
   const removeExamples = useDeviceMutation(api.examples.removeExamplePieces)
+  const aiOff = useAiOff()
   const [confirming, setConfirming] = useState(false)
   const [removing, setRemoving] = useState(false)
 
   // Not while hydrating: the server can't see what's been put away, and the
   // card would flash up for everyone who already has.
-  if (!showing) return null
+  if (!showing || (page in WITHOUT_AI && aiOff === undefined)) return null
 
-  const tips = TIPS[page]
+  const tips = (aiOff && WITHOUT_AI[page]) || TIPS[page]
 
   async function remove() {
     setRemoving(true)

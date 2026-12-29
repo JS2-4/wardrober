@@ -12,19 +12,23 @@ import { MenuPanel } from "@/components/MenuPanel"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { Tips } from "@/components/Tips"
 import { useDeviceQuery } from "@/contexts/device"
-import { useAiAction } from "@/components/AiPermission"
+import { AiOffNote, useAiAction, useAiOff } from "@/components/AiPermission"
 import { storedSetting } from "@/contexts/storedSetting"
 import { categories, categoryDisplayName } from "../closetCatalog"
 import { LoadingBar } from "../outfits/OutfitParts"
-import { Bar, Card, cardTitle, CountUp, counted, CriterionRow, muted, PriceRow, riseIn, scoreText, Stat, WornRow, WornTile } from "./parts"
+import { Badge, Bar, Card, cardTitle, CountUp, counted, CriterionRow, muted, PriceRow, riseIn, scoreText, Stat, WornRow, WornTile } from "./parts"
 import { PricesDialog } from "./PricesDialog"
-import { breakdown, byPrice, CRITERIA, leastWorn, priceByCategory, moneyText, mostWorn, purchaseCost, rateWardrobe, utilization, type CriterionKey } from "./wardrobeRating"
+import { balanceOf, basisOf, breakdown, byPrice, CRITERIA, leastWorn, priceByCategory, moneyText, mostWorn, purchaseCost, rateWardrobe, utilization, type CriterionKey } from "./wardrobeRating"
 
 // ANALYTICS: the closet in numbers. The wardrobe rating, what it cost, how
 // much of it gets worn, what's worn most and least, and what it's made of.
 // Everything but RATE MY WARDROBE is worked out here, from the closet as it
 // is (./wardrobeRating.ts); that asks AI for the parts that take taste
 // (convex/rateWardrobe.ts), and is kept until it's asked again.
+//
+// With AI off, the ratings that come from what it read are put away, and
+// BALANCE, counted from the categories, is what's left of them. It's without
+// I DRESS FOR then too: what an outfit's for is AI's to say.
 
 // I DRESS FOR: the occasions the saved outfits should cover (BALANCE), kept
 // in this browser, comma-separated.
@@ -85,7 +89,8 @@ export default function AnalyticsPage() {
     () => (items ? rateWardrobe(items, { outfits: overview?.outfits ?? [], dressFor, review }) : null),
     [items, overview, dressFor, review]
   )
-  const loading = items === undefined || overview === undefined
+  const aiOff = useAiOff()
+  const loading = items === undefined || overview === undefined || aiOff === undefined
 
   // Opening the page, the cards rise in one after another, ENTER ms apart
   // (./parts.tsx, riseIn). Once the closet's in, each card's numbers count up
@@ -121,11 +126,10 @@ export default function AnalyticsPage() {
     }
   }
 
-  const ratedNote = review?.quality
-    ? `Based on ${review.quality.rated} rated ${review.quality.rated === 1 ? "piece" : "pieces"}`
-    : pieces.length > 0
-      ? `Estimated from ${pieces.length} ${pieces.length === 1 ? "piece" : "pieces"}`
-      : "Add pieces to rate your wardrobe"
+  // A no from RATE MY WARDROBE puts it away, and what it said with it.
+  if (aiOff && rateError) setRateError(null)
+
+  const basis = basisOf(pieces, result?.overall ?? null, review)
 
   return (
     <main className="min-h-screen bg-white text-black dark:bg-neutral-950 dark:text-white">
@@ -151,27 +155,30 @@ export default function AnalyticsPage() {
             The example pieces&apos; wears and prices are made up, for the demo.
           </p>
         )}
-        {/* The three numbers. On a phone the rating has the row to itself. */}
-        <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:gap-6 ${riseIn}`}>
+        {/* The three numbers. On a phone the rating has the row to itself.
+            With AI off, the two that aren't it. */}
+        <div className={`grid grid-cols-2 gap-3 ${aiOff ? "" : "sm:grid-cols-3"} lg:gap-6 ${riseIn}`}>
           {loading ? (
             [0, 1, 2].map((key) => <Skeleton key={key} fade className={`h-[124px] rounded-xl lg:h-[150px] ${key === 0 ? "col-span-2 sm:col-span-1" : ""}`} />)
           ) : (
             <>
-              <Stat
-                title="WARDROBE RATING"
-                value={
-                  result?.overall == null ? scoreText(null) : <CountUp value={result.overall} kind="score" delay={settle(ENTER.numbers)} />
-                }
-                unit="/10"
-                bar={(result?.overall ?? 0) / 10}
-                delay={settle(ENTER.numbers)}
-                note={
-                  <a href="#rating" className="transition-colors hover:text-black dark:hover:text-white">
-                    {ratedNote}
-                  </a>
-                }
-                className="col-span-2 sm:col-span-1"
-              />
+              {!aiOff && (
+                <Stat
+                  title="WARDROBE RATING"
+                  value={
+                    result?.overall == null ? scoreText(null) : <CountUp value={result.overall} kind="score" delay={settle(ENTER.numbers)} />
+                  }
+                  unit="/10"
+                  bar={(result?.overall ?? 0) / 10}
+                  delay={settle(ENTER.numbers)}
+                  note={
+                    <a href="#rating" className="transition-colors hover:text-black dark:hover:text-white">
+                      {basis.note}
+                    </a>
+                  }
+                  className="col-span-2 sm:col-span-1"
+                />
+              )}
               <Stat
                 title="PURCHASE COST"
                 value={cost.counted > 0 ? <CountUp value={cost.total} kind="money" symbol={cost.symbol} delay={settle(ENTER.numbers, 80)} /> : "—"}
@@ -289,18 +296,23 @@ export default function AnalyticsPage() {
           <Card
             title="WARDROBE RATING"
             aside={
-              <span className="flex items-baseline gap-0.5">
-                <span className="text-[15px] tabular-nums">
-                  {result?.overall == null ? scoreText(null) : <CountUp value={result.overall} kind="score" delay={settle(ENTER.rating)} />}
+              aiOff ? undefined : (
+                <span className="flex items-baseline gap-2">
+                  {basis.early && <Badge>EARLY ESTIMATE</Badge>}
+                  <span className="flex items-baseline gap-0.5">
+                    <span className="text-[15px] tabular-nums">
+                      {result?.overall == null ? scoreText(null) : <CountUp value={result.overall} kind="score" delay={settle(ENTER.rating)} />}
+                    </span>
+                    <span className="text-[11px] text-black/50 dark:text-white/50">/10</span>
+                  </span>
                 </span>
-                <span className="text-[11px] text-black/50 dark:text-white/50">/10</span>
-              </span>
+              )
             }
             id="rating"
             className="scroll-mt-24"
             enter={ENTER.rating}
           >
-            {result ? (
+            {result && aiOff === false ? (
               <ul className="flex flex-col">
                 {CRITERIA.map(({ key, label, weight }, index) => (
                   <CriterionRow
@@ -313,67 +325,87 @@ export default function AnalyticsPage() {
                   />
                 ))}
               </ul>
+            ) : aiOff && items ? (
+              <>
+                <ul className="flex flex-col">
+                  <CriterionRow label="BALANCE" part={balanceOf(items)} analyzing={false} delay={settle(ENTER.rating)} />
+                </ul>
+                <div className="border-t border-black/10 pt-4 dark:border-white/10">
+                  <AiOffNote>The other ratings use AI, which is off for this closet.</AiOffNote>
+                </div>
+              </>
             ) : (
               <Skeleton fade className="h-[320px] w-full rounded-lg" />
             )}
 
-            {/* What the saved outfits should cover, for BALANCE. */}
-            <div className="flex flex-col gap-2.5 border-t border-black/10 pt-4 dark:border-white/10">
-              <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <span id="dress-for-label" className="text-[10px] tracking-[0.15em]">
-                  I DRESS FOR
-                </span>
-                <span className={muted}>Balance checks your saved outfits cover these.</span>
-              </span>
-              <div role="group" aria-labelledby="dress-for-label" className="flex flex-wrap gap-1.5">
-                {OUTFIT_OCCASIONS.map((occasion) => (
-                  <button
-                    key={occasion}
-                    type="button"
-                    aria-pressed={dressFor.includes(occasion)}
-                    onClick={() => toggleDressFor(occasion)}
-                    className={`rounded-full border px-3 py-1 text-[10px] tracking-widest uppercase transition-colors duration-150 ${
-                      dressFor.includes(occasion) ? pillOn : pillOff
-                    }`}
-                  >
-                    {occasion}
-                  </button>
-                ))}
-              </div>
-            </div>
+            {aiOff === false && (
+              <>
+                {/* What the saved outfits should cover, for BALANCE. */}
+                <div className="flex flex-col gap-2.5 border-t border-black/10 pt-4 dark:border-white/10">
+                  <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <span id="dress-for-label" className="text-[10px] tracking-[0.15em]">
+                      I DRESS FOR
+                    </span>
+                    <span className={muted}>Balance checks your saved outfits cover these.</span>
+                  </span>
+                  <div role="group" aria-labelledby="dress-for-label" className="flex flex-wrap gap-1.5">
+                    {OUTFIT_OCCASIONS.map((occasion) => (
+                      <button
+                        key={occasion}
+                        type="button"
+                        aria-pressed={dressFor.includes(occasion)}
+                        onClick={() => toggleDressFor(occasion)}
+                        className={`rounded-full border px-3 py-1 text-[10px] tracking-widest uppercase transition-colors duration-150 ${
+                          dressFor.includes(occasion) ? pillOn : pillOff
+                        }`}
+                      >
+                        {occasion}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            {/* AI's read of piece quality, individuality and materials. */}
-            <div className="flex flex-col gap-2.5 border-t border-black/10 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
-              <p className={`${muted} sm:max-w-[60%]`}>
-                {review
-                  ? `Rated by AI ${new Date(review.reviewedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}${
-                      review.stale ? ". The closet has changed since: rate again to bring it up to date." : "."
-                    }`
-                  : "AI judges piece quality, individuality and how the materials go together, from each piece's analysis, never its brand or price. It uses one of today's AI uses."}
-              </p>
-              {rating ? (
-                <LoadingBar label="Rating" className="h-9 w-full rounded-lg sm:w-[190px]" />
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleRate}
-                  disabled={loading || pieces.length === 0}
-                  className="shrink-0 rounded-lg bg-black px-4 py-2.5 text-xs tracking-widest text-white disabled:opacity-40 sm:w-[190px] dark:bg-neutral-200 dark:text-black"
-                >
-                  {review ? "RATE AGAIN" : "RATE MY WARDROBE"}
-                </button>
-              )}
-            </div>
-            {rateError && (
-              <p role="alert" className={muted}>
-                {rateError}
-              </p>
+                {/* AI's read of piece quality, individuality and materials. */}
+                <div className="flex flex-col gap-2.5 border-t border-black/10 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
+                  <p className={`${muted} sm:max-w-[60%]`}>
+                    {review
+                      ? `Rated by AI ${new Date(review.reviewedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}${
+                          review.stale ? ". The closet has changed since: rate again to bring it up to date." : "."
+                        }`
+                      : "AI judges piece quality, individuality and how the materials go together, from each piece's analysis, never its brand or price. It uses one of today's AI uses."}
+                  </p>
+                  {rating ? (
+                    <LoadingBar label="Rating" className="h-9 w-full rounded-lg sm:w-[190px]" />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleRate}
+                      disabled={loading || pieces.length === 0}
+                      className="shrink-0 rounded-lg bg-black px-4 py-2.5 text-xs tracking-widest text-white disabled:opacity-40 sm:w-[190px] dark:bg-neutral-200 dark:text-black"
+                    >
+                      {review ? "RATE AGAIN" : "RATE MY WARDROBE"}
+                    </button>
+                  )}
+                </div>
+                {rateError && (
+                  <p role="alert" className={muted}>
+                    {rateError}
+                  </p>
+                )}
+              </>
             )}
           </Card>
 
-          {/* LEAST WORN, and the pieces by price under it, beside the rating. */}
-          <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
-            <Card title="LEAST WORN" id="least-worn" enter={ENTER.leastWorn}>
+          {/* LEAST WORN, and the pieces by price under it, beside the rating.
+              With AI off that's short, so on a wide screen the prices are
+              under it instead. */}
+          <div className={aiOff ? "contents" : "flex min-w-0 flex-col gap-4 lg:gap-6"}>
+            <Card
+              title="LEAST WORN"
+              id="least-worn"
+              className={aiOff ? "lg:col-start-2 lg:row-span-2 lg:row-start-1" : ""}
+              enter={ENTER.leastWorn}
+            >
               {loading ? (
                 <Skeleton fade className="h-[300px] w-full rounded-lg" />
               ) : pieces.length === 0 ? (
@@ -396,6 +428,7 @@ export default function AnalyticsPage() {
             <Card
               title="PRICES"
               id="prices"
+              className={aiOff ? "lg:col-start-1 lg:row-start-2" : ""}
               aside={prices.length > 0 ? <span className={counted}>{prices.length} PRICED</span> : undefined}
               enter={ENTER.prices}
             >

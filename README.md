@@ -61,7 +61,15 @@ Built with Next.js, Convex and the Anthropic API.
   AI, the app asks (`components/AiPermission.tsx`), and USE AI in SETTINGS
   changes the answer. The server holds to it (`convex/aiChoice.ts`): without a
   yes, nothing's sent to Anthropic or Google, a piece keeps the name it's
-  given and its plain cut-out, and an outfit goes unrated.
+  given and its plain cut-out, and an outfit goes unrated. A no also puts away
+  the ratings AI had a part in, however old: an outfit's, sorting by it, and
+  the wardrobe's, but for BALANCE, which is counted from the categories. Stars
+  are people's, so they stay.
+- **A wardrobe rating that knows what it doesn't know.** ANALYTICS rates the
+  closet on five weighted things (`app/analytics/wardrobeRating.ts`). Pieces AI
+  hasn't read are left out rather than counted as clashing, there's no overall
+  until half of the rating is known, and under ten pieces it's called an early
+  estimate.
 - **Reports.** REPORT is in the menu of a post and of a profile, for anyone.
   Reports go to moderators, in their notifications, and `/reports` is where
   they keep it, or take the post or the whole profile down

@@ -7,7 +7,7 @@ import { ConvexError } from "convex/values"
 import type { FunctionReference } from "convex/server"
 import { api } from "@/convex/_generated/api"
 import { AI_OFF } from "@/convex/aiOff"
-import { useDevice, useDeviceAction, useDeviceMutation } from "@/contexts/device"
+import { useDevice, useDeviceAction, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { Popup, PopupItems, usePopupExit } from "./Popup"
 import { besidePage } from "@/app/address"
 
@@ -15,7 +15,8 @@ import { besidePage } from "@/app/address"
 // someone's own, or anything written about their clothes, would go to
 // Anthropic or Google. The answer's the closet's (convex/aiChoice.ts), and the
 // server holds to it too. Everything works without: a piece is saved with the
-// name it's given and its plain cut-out, and an outfit without a rating.
+// name it's given and its plain cut-out, and an outfit without a rating. A no
+// also puts away the ratings there already are (useAiOff).
 //
 // Put off, by a press outside or ESC, it's a no until the page is next
 // loaded, and asked again then.
@@ -82,7 +83,34 @@ export function useAiAction<A extends FunctionReference<"action", "public">>(act
   )
 }
 
+/**
+ * Whether this closet's said no to AI, for what shows its ratings: with a no,
+ * none of them are shown, however long ago they were made. Undefined until
+ * it's known. One that hasn't been asked yet hasn't said no.
+ */
+export function useAiOff(): boolean | undefined {
+  const choice = useDeviceQuery(api.aiChoice.mine)
+  return choice && choice.on === false
+}
+
 const text = "sentence text-black/60 dark:text-white/60"
+
+/** Where a rating would be, with AI off: why it isn't, and the way to have it. */
+export function AiOffNote({ children }: { children: React.ReactNode }) {
+  const ask = useAskForAi()
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <p className={text}>{children}</p>
+      <button
+        type="button"
+        onClick={() => void ask("pressed").catch((error) => console.error(error))}
+        className="-mb-2 py-2 text-[10px] tracking-[0.2em] text-black/60 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/60 dark:hover:text-white"
+      >
+        USE AI
+      </button>
+    </div>
+  )
+}
 
 export function AiPermission() {
   const asking = useAsking()

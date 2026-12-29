@@ -269,6 +269,15 @@ export function PriceRow({ piece, price, share, from, delay = 0 }: { piece: Clos
   )
 }
 
+// A small word in a pill: what a score is, or how sure it is.
+export function Badge({ children }: { children: ReactNode }) {
+  return (
+    <span className="rounded-full border border-black/15 px-1.5 py-px text-[8px] tracking-widest whitespace-nowrap text-black/50 dark:border-white/15 dark:text-white/50">
+      {children}
+    </span>
+  )
+}
+
 // A criterion of the wardrobe rating: its name and weight, score and bar,
 // and why (shimmering while AI is at it). Marked AI, or ESTIMATE while it's
 // standing in for AI's read.
@@ -280,7 +289,8 @@ export function CriterionRow({
   delay = 0,
 }: {
   label: string
-  weight: number
+  // Left out when it's by itself, with AI off.
+  weight?: number
   part: Part
   analyzing: boolean
   // When its score counts up and its bar grows.
@@ -292,12 +302,8 @@ export function CriterionRow({
       <div className="flex items-baseline justify-between gap-3">
         <span className="flex min-w-0 items-baseline gap-2">
           <span className="truncate text-[11px] tracking-[0.15em]">{label}</span>
-          <span className="text-[10px] tracking-[0.1em] text-black/40 dark:text-white/40">{weight}%</span>
-          {badge && (
-            <span className="rounded-full border border-black/15 px-1.5 py-px text-[8px] tracking-widest text-black/50 dark:border-white/15 dark:text-white/50">
-              {badge}
-            </span>
-          )}
+          {weight !== undefined && <span className="text-[10px] tracking-[0.1em] text-black/40 dark:text-white/40">{weight}%</span>}
+          {badge && <Badge>{badge}</Badge>}
         </span>
         <span className="flex shrink-0 items-baseline gap-0.5">
           <span className="text-[15px] tabular-nums">{part.score === null ? scoreText(null) : <CountUp value={part.score} kind="score" delay={delay} />}</span>

@@ -30,8 +30,8 @@ export function sortOutfits<O extends Sortable>(list: O[], sort: OutfitSort): O[
 }
 
 /** "streetwear" as a side tab says it: "Streetwear". */
-export function styleName(kind: string): string {
-  return kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : "Not rated yet"
+export function styleName(kind: string, without = "Not rated yet"): string {
+  return kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : without
 }
 
 export type CollectionTab = {
@@ -44,7 +44,9 @@ export type CollectionTab = {
 
 export function collectionTabs(
   outfits: { _id: string; kind?: string }[],
-  mine: { _id: string; name: string; outfitIds: string[] }[]
+  mine: { _id: string; name: string; outfitIds: string[] }[],
+  // What the ones without a style are under.
+  without?: string
 ): CollectionTab[] {
   const byKind = new Map<string, string[]>()
   for (const outfit of outfits) {
@@ -53,7 +55,7 @@ export function collectionTabs(
   }
   const styles = [...byKind.entries()]
     .sort(([a, inA], [b, inB]) => (a === "" ? 1 : b === "" ? -1 : inB.length - inA.length || a.localeCompare(b)))
-    .map(([kind, outfitIds]) => ({ key: `style:${kind}`, name: styleName(kind), outfitIds }))
+    .map(([kind, outfitIds]) => ({ key: `style:${kind}`, name: styleName(kind, without), outfitIds }))
   const yours = mine.map((collection) => ({
     key: `mine:${collection._id}`,
     name: collection.name,

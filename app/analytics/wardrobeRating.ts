@@ -17,9 +17,15 @@
 //  · INDIVIDUALITY (10%): AI's read of how distinctive and intentional its
 //    style is; until it's rated, how focused the pieces' style tags are.
 //
+// A piece AI hasn't read has no colours or style tags, so nothing's known of
+// what it goes with: it's left out of COHESION and VERSATILITY, not counted
+// against them. BALANCE is the only one that needs no AI, and so the only one
+// shown with AI off (convex/aiChoice.ts).
+//
 // The overall rating is their weighted average, worked out here. A part that
 // can't be known yet (no AI rating, no outfit to make) is left out, and the
-// others share its weight.
+// others share its weight, once they're half of it or more: under that
+// there's not enough to rate.
 
 import { OUTFIT_TAGS } from "../../convex/outfitTags"
 import { goesWith, pairing, tagsOf, type ShuffleItem } from "../outfits/new/shuffle"
@@ -28,6 +34,7 @@ export type RatingPiece = ShuffleItem & {
   timesWorn?: number
   itemValue?: string
   createdAt?: number
+  analyzedAt?: number
 }
 
 // What a saved outfit is for, from its analysis.
@@ -58,6 +65,11 @@ const clamp01 = (value: number) => Math.min(1, Math.max(0, value))
 // A 0..1 measure as a score out of 10: 1 at worst, 10 at best.
 const outOf10 = (value: number) => oneDecimal(1 + 9 * clamp01(value))
 
+const colored = (piece: RatingPiece) => (piece.colors?.length ?? 0) > 0 || !!piece.primaryColor
+const tagged = (piece: RatingPiece) => tagsOf(piece).length > 0
+// Whether there's anything to say what it goes with.
+const known = (piece: RatingPiece) => colored(piece) || tagged(piece)
+
 const isFragrance = (piece: ShuffleItem) => piece.category === "ACCESSORIES" && piece.subcategory === "FRAGRANCES"
 const inCategory = (pieces: RatingPiece[], category: string) => pieces.filter((piece) => piece.category === category)
 
@@ -87,8 +99,6 @@ function tagName(tag: string): string {
 export function cohesionOf(pieces: RatingPiece[], review?: Review | null): Part {
   // A fragrance's bottle says nothing of how an outfit looks.
   const worn = pieces.filter((piece) => !isFragrance(piece))
-  const colored = (piece: RatingPiece) => (piece.colors?.length ?? 0) > 0 || !!piece.primaryColor
-  const tagged = (piece: RatingPiece) => tagsOf(piece).length > 0
   // Only what's known is judged: a pair's colours once both have been read,
   // their styles once both are tagged.
   let color = 0
@@ -175,15 +185,18 @@ function seeded(seed: number): () => number {
 const together = (shirt: ShuffleItem, pants: ShuffleItem, shoes: ShuffleItem) =>
   goesWith(shirt, [pants, shoes]) >= GOES && goesWith(pants, [shirt, shoes]) >= GOES && goesWith(shoes, [shirt, pants]) >= GOES
 
-/** How many outfits go together, and how much of the closet is in one. */
+/** How many outfits go together, and how much of the closet is in one, of
+ *  the pieces that have been read. */
 export function versatilityOf(pieces: RatingPiece[]): Part & { outfits: number; estimated: boolean } {
-  const shirts = inCategory(pieces, "SHIRTS")
-  const pants = inCategory(pieces, "PANTS")
-  const shoes = inCategory(pieces, "SHOES")
-  const layers = inCategory(pieces, "OUTERWEAR")
-  if (shirts.length === 0 || pants.length === 0 || shoes.length === 0) {
-    return { score: null, why: "Needs a shirt, pants and footwear to make an outfit.", ai: false, outfits: 0, estimated: false }
-  }
+  const unknown = (why: string) => ({ score: null, why, ai: false, outfits: 0, estimated: false })
+  const missing = (from: RatingPiece[]) => ["SHIRTS", "PANTS", "SHOES"].some((category) => inCategory(from, category).length === 0)
+  if (missing(pieces)) return unknown("Needs a shirt, pants and footwear to make an outfit.")
+  const read = pieces.filter(known)
+  if (missing(read)) return unknown("Analyze a shirt, pants and footwear to see which go together.")
+  const shirts = inCategory(read, "SHIRTS")
+  const pants = inCategory(read, "PANTS")
+  const shoes = inCategory(read, "SHOES")
+  const layers = inCategory(read, "OUTERWEAR")
 
   const total = shirts.length * pants.length * shoes.length
   const used = new Set<string>()
@@ -214,10 +227,11 @@ export function versatilityOf(pieces: RatingPiece[]): Part & { outfits: number; 
   const core = shirts.length + pants.length + shoes.length + layers.length
   const howMany = Math.log(1 + outfits) / Math.log(1 + FULL_MARKS)
   const score = outOf10(0.6 * howMany + 0.4 * (used.size / core))
+  const inAll = ["SHIRTS", "PANTS", "SHOES", "OUTERWEAR"].reduce((total, category) => total + inCategory(pieces, category).length, 0)
   const why =
     outfits === 0
       ? "None of the shirt, pants and footwear combinations go together yet."
-      : `${estimated ? "About " : ""}${outfits.toLocaleString("en-US")} ${outfits === 1 ? "outfit goes" : "outfits go"} together, using ${used.size} of ${core} pieces.`
+      : `${estimated ? "About " : ""}${outfits.toLocaleString("en-US")} ${outfits === 1 ? "outfit goes" : "outfits go"} together, using ${used.size} of ${core} ${core < inAll ? "analyzed pieces" : "pieces"}.`
   return { score, why, ai: false, outfits, estimated }
 }
 
@@ -320,7 +334,11 @@ export function individualityOf(pieces: RatingPiece[], review?: Review | null): 
 
 // ——— The rating ———
 
-/** The overall rating out of 10: the known parts' weighted average. */
+// The least of the weights, out of 100, that has to be known for an overall.
+const ENOUGH = 50
+
+/** The overall rating out of 10: the known parts' weighted average, or null
+ *  while too little is known to say. */
 export function overallOf(parts: Record<CriterionKey, Part>): number | null {
   let total = 0
   let weights = 0
@@ -330,7 +348,24 @@ export function overallOf(parts: Record<CriterionKey, Part>): number | null {
     total += weight * score
     weights += weight
   }
-  return weights === 0 ? null : oneDecimal(total / weights)
+  return weights < ENOUGH ? null : oneDecimal(total / weights)
+}
+
+// Under this many pieces, one more or one colour read differently can move
+// the rating by a few points.
+const EARLY = 10
+
+/** What the overall is based on, said under it, and whether it's early days. */
+export function basisOf(pieces: RatingPiece[], overall: number | null, review?: Review | null): { note: string; early: boolean } {
+  if (pieces.length === 0) return { note: "Add pieces to rate your wardrobe", early: false }
+  if (overall === null) return { note: "Not enough to rate yet", early: false }
+  const read = pieces.filter((piece) => known(piece) || piece.analyzedAt !== undefined).length
+  const judged = review?.quality?.rated ?? read
+  const early = judged < EARLY
+  const noun = judged === 1 ? "piece" : "pieces"
+  if (review?.quality) return { note: `${early ? "Early estimate from" : "Based on"} ${judged} rated ${noun}`, early }
+  const from = read < pieces.length ? `${read} of ${pieces.length} pieces` : `${read} ${noun}`
+  return { note: `${early ? "Early estimate" : "Estimated"} from ${from}`, early }
 }
 
 export type WardrobeRating = {

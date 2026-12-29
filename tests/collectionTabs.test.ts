@@ -24,6 +24,8 @@ describe("the COLLECTIONS side tabs", () => {
       ["Work", "", "y"],
     ])
     expect(new Set(tabs.map((t) => t.key)).size).toBe(tabs.length)
+    // With AI off, there's no rating to wait for.
+    expect(collectionTabs(outfits, [], "No style yet").at(-1)?.name).toBe("No style yet")
   })
 
   test("a style's name, as a tab shows it", () => {

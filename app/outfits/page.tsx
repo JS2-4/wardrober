@@ -15,6 +15,7 @@ import { useToday, wornWhen } from "./wear"
 import { Tips } from "@/components/Tips"
 import { AddIcon, CheckIcon, HeartIcon } from "@/components/icons"
 import { AddToCollection, CollectionEditor, DeleteCollection, type Collection } from "./CollectionDialogs"
+import { useAiOff } from "@/components/AiPermission"
 import { collectionTabs, sortOutfits, SORTS, type OutfitSort } from "./collections"
 import { LoadingBar } from "./OutfitParts"
 import { OutfitOptions } from "./OutfitOptions"
@@ -341,6 +342,7 @@ export default function OutfitsPage() {
   // its outfits are sorted, and the menu open in its heading.
   const [shownCollection, setShownCollection] = useState<string | null>(null)
   const [sort, setSort] = useState<OutfitSort>("newest")
+  const aiOff = useAiOff()
   const [headingMenu, setHeadingMenu] = useState<"sort" | "collection" | null>(null)
   // The dialogs for collections of your own (./CollectionDialogs.tsx).
   const [editor, setEditor] = useState<{ editing?: Collection; startWith?: string[] } | null>(null)
@@ -420,10 +422,13 @@ export default function OutfitsPage() {
   // along the top), and the one picked's outfits beside them. Hovering a tab
   // highlights it; picking it shows its outfits.
   function collectionsView() {
-    const tabs = collectionTabs(newestFirst, collections ?? [])
+    // With AI off, nothing's rated, so there's no sorting by it.
+    const tabs = collectionTabs(newestFirst, collections ?? [], aiOff ? "No style yet" : undefined)
+    const sorts = SORTS.filter(({ key }) => key !== "rating" || !aiOff)
+    const sorted = sorts.some(({ key }) => key === sort) ? sort : "newest"
     const current = tabs.find((t) => t.key === shownCollection) ?? tabs[0]
     const mine = current?.mine ? collections?.find((c) => c._id === current.mine) : undefined
-    const shown = current ? sortOutfits(newestFirst.filter((outfit) => current.outfitIds.includes(outfit._id)), sort) : []
+    const shown = current ? sortOutfits(newestFirst.filter((outfit) => current.outfitIds.includes(outfit._id)), sorted) : []
     const menuItem =
       "flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
     const round =
@@ -516,12 +521,12 @@ export default function OutfitsPage() {
                       <button type="button" aria-label="Close menu" onClick={() => setHeadingMenu(null)} className="fixed inset-0 z-30 cursor-default" />
                       <div className="absolute right-0 top-12 z-40 w-52 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
                         {headingMenu === "sort"
-                          ? SORTS.map(({ key, label }) => (
+                          ? sorts.map(({ key, label }) => (
                               <button
                                 key={key}
                                 type="button"
                                 role="menuitemradio"
-                                aria-checked={sort === key}
+                                aria-checked={sorted === key}
                                 onClick={() => {
                                   setSort(key)
                                   setHeadingMenu(null)
@@ -529,7 +534,7 @@ export default function OutfitsPage() {
                                 className={menuItem}
                               >
                                 {label}
-                                {sort === key && <CheckIcon className="h-3.5 w-3.5" />}
+                                {sorted === key && <CheckIcon className="h-3.5 w-3.5" />}
                               </button>
                             ))
                           : mine && (

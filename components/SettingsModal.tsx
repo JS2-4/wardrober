@@ -438,7 +438,7 @@ function AiSection({ isOpen }: { isOpen: boolean }) {
       </div>
       <p id="ai-note" className={note}>
         Names, describes and rates your clothes, reads size charts and tidies up photos. Sends their photos and details to Anthropic, and
-        photos you enhance to Google.
+        photos you enhance to Google. Off, the ratings it makes are hidden.
       </p>
       {failed && (
         <p role="alert" className="sentence text-red-500">

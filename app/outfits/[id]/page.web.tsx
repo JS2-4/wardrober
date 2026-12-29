@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
-import { useAskForAi } from "@/components/AiPermission"
+import { AiOffNote, useAiOff, useAskForAi } from "@/components/AiPermission"
 import { useToday, wornWhen } from "../wear"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
@@ -55,6 +55,9 @@ export default function OutfitDetailPage() {
   // so the page shows it however it was started, and after a reload too.
   const requestAnalysis = useDeviceMutation(api.outfits.requestAnalysis)
   const askForAi = useAskForAi()
+  // With AI off, its rating isn't shown, or asked for; the rest of what AI
+  // said of it while it was on stays.
+  const aiOff = useAiOff()
   const toggleFavorite = useDeviceMutation(api.outfits.toggleFavorite)
   const setWornToday = useDeviceMutation(api.outfits.setWornToday)
   const setTags = useDeviceMutation(api.outfits.setTags)
@@ -141,7 +144,7 @@ export default function OutfitDetailPage() {
 
   // Until it's here: the page as it will be, quietly. Its picture and the
   // pieces under it, then its name, what it is, its tags and when it's for.
-  if (outfit === undefined) {
+  if (outfit === undefined || aiOff === undefined) {
     return (
       <main className="relative flex h-dvh flex-col overflow-hidden bg-white text-black dark:bg-neutral-950 dark:text-white">
         <header className="flex shrink-0 items-center justify-between px-3 py-2 lg:border-b lg:border-black/10 lg:px-6 lg:py-3 dark:lg:border-white/10">
@@ -347,7 +350,9 @@ export default function OutfitDetailPage() {
               <h2 className="text-[13px] tracking-[0.15em] text-black/70 dark:text-white/70">OUTFIT ANALYSIS</h2>
               {rated.kind && <span className="text-[11px] tracking-[0.2em] text-black/50 uppercase dark:text-white/50">{rated.kind}</span>}
             </div>
-            {rated.rating !== undefined ? (
+            {aiOff ? (
+              <AiOffNote>Ratings use AI, which is off for this closet.</AiOffNote>
+            ) : rated.rating !== undefined ? (
               <p className="flex items-baseline gap-2">
                 <span className="text-[44px] leading-none font-light">{ratingText(rated.rating)}</span>
                 <span className="text-[17px] text-black/50 dark:text-white/50">/ 10</span>
@@ -359,7 +364,7 @@ export default function OutfitDetailPage() {
                 <p className="sentence text-black/55 dark:text-white/50">Not analyzed yet.</p>
               )
             )}
-            {rated.scores && <ScoreCards scores={rated.scores} />}
+            {!aiOff && rated.scores && <ScoreCards scores={rated.scores} />}
 
             {rated.analyzedAt ? (
               <>
@@ -390,7 +395,7 @@ export default function OutfitDetailPage() {
                 </div>
                 {/* What it says is from before its pieces changed: the
                     rating since didn't work out. */}
-                {outfit.analysisError && (
+                {outfit.analysisError && !aiOff && (
                   <button
                     type="button"
                     onClick={handleAnalyze}
@@ -400,7 +405,7 @@ export default function OutfitDetailPage() {
                   </button>
                 )}
               </>
-            ) : (
+            ) : aiOff ? null : (
               // Saving an outfit rates it straight away, so this mostly says
               // that's under way; it's a button for when that didn't work out.
               // While it's under way, a bar in its place.
@@ -418,7 +423,7 @@ export default function OutfitDetailPage() {
             )}
             {/* Why the last rating didn't happen: no API key, no credit, a
                 reply that never checked out. */}
-            {outfit.analysisError && !analyzing && (
+            {outfit.analysisError && !analyzing && !aiOff && (
               <p role="alert" className="sentence text-black/60 dark:text-white/60">
                 {outfit.analysisError}
               </p>

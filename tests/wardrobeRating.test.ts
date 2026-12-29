@@ -4,6 +4,7 @@
 import { describe, expect, test } from "vitest"
 import {
   balanceOf,
+  basisOf,
   breakdown,
   byPrice,
   CRITERIA,
@@ -140,6 +141,17 @@ describe("versatility", () => {
     expect(result.why).toMatch(/footwear/)
   })
 
+  test("pieces that haven't been read are left out, not counted as clashing", () => {
+    const unread = [piece("SHIRTS", "T-SHIRTS"), piece("PANTS", "LONG PANTS"), piece("SHOES", "SNEAKERS")]
+    expect(versatilityOf(unread)).toMatchObject({ score: null, outfits: 0, why: expect.stringMatching(/^Analyze a shirt/) })
+    // One of the three read isn't an outfit either.
+    expect(versatilityOf([...unread, piece("SHIRTS", "T-SHIRTS", color("WHITE"))]).score).toBeNull()
+    const closet = cohesive()
+    const both = versatilityOf([...closet, ...unread])
+    expect(both.score).toBe(versatilityOf(closet).score)
+    expect(both.why).toBe("6 outfits go together, using 7 of 7 analyzed pieces.")
+  })
+
   test("a big closet is judged from a sample, the same every time", () => {
     const big: RatingPiece[] = []
     for (let i = 0; i < 30; i++) big.push(piece("SHIRTS", "T-SHIRTS", { ...color(i % 2 ? "BLACK" : "RED") }))
@@ -239,6 +251,44 @@ describe("the overall rating", () => {
       Math.round(((30 * 8 + 25 * 6 + 15 * 9 + 10 * 5) / 80) * 10) / 10
     )
     expect(overallOf({ cohesion: part(null), versatility: part(null), quality: part(null), balance: part(null), individuality: part(null) })).toBeNull()
+  })
+
+  test("there isn't one until half the weight is known", () => {
+    // Cohesion and balance: 45.
+    expect(overallOf({ cohesion: part(8), versatility: part(null), quality: part(null), balance: part(9), individuality: part(null) })).toBeNull()
+    // And individuality: 55.
+    expect(overallOf({ cohesion: part(8), versatility: part(null), quality: part(null), balance: part(9), individuality: part(5) })).toBe(7.7)
+  })
+
+  test("a closet AI hasn't read isn't rated, however big", () => {
+    const three = [piece("SHIRTS", "T-SHIRTS"), piece("PANTS", "LONG PANTS"), piece("SHOES", "SNEAKERS")]
+    const forty = Array.from({ length: 10 }, () => [
+      piece("SHIRTS", "T-SHIRTS"),
+      piece("PANTS", "LONG PANTS"),
+      piece("SHOES", "SNEAKERS"),
+      piece("OUTERWEAR", "COATS"),
+    ]).flat()
+    for (const closet of [three, forty]) {
+      const rated = rateWardrobe(closet)
+      expect(rated.overall).toBeNull()
+      expect(rated.parts.balance.score).not.toBeNull()
+      expect(basisOf(closet, rated.overall)).toEqual({ note: "Not enough to rate yet", early: false })
+    }
+  })
+
+  test("says what it's from, and that it's early under ten pieces", () => {
+    const closet = cohesive()
+    const overall = rateWardrobe(closet).overall
+    expect(overall).not.toBeNull()
+    expect(basisOf(closet, overall)).toEqual({ note: "Early estimate from 8 pieces", early: true })
+    const ten = [...closet, piece("SHOES", "BOOTS", color("BLACK")), piece("PANTS", "LONG PANTS", color("GRAY"))]
+    expect(basisOf(ten, 8)).toEqual({ note: "Estimated from 10 pieces", early: false })
+    // Unread ones aren't what it's from; one read without a colour is.
+    expect(basisOf([...ten, piece("SHOES", "BOOTS")], 8).note).toBe("Estimated from 10 of 11 pieces")
+    expect(basisOf([...ten, piece("ACCESSORIES", "FRAGRANCES", { analyzedAt: 1 })], 8).note).toBe("Estimated from 11 pieces")
+    expect(basisOf(closet, overall, review)).toEqual({ note: "Early estimate from 8 rated pieces", early: true })
+    expect(basisOf(ten, 8, { ...review, quality: { score: 7, rated: 10, why: "" } })).toEqual({ note: "Based on 10 rated pieces", early: false })
+    expect(basisOf([], null)).toEqual({ note: "Add pieces to rate your wardrobe", early: false })
   })
 
   test("rateWardrobe puts it all together", () => {
