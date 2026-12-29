@@ -27,6 +27,7 @@ class WardroberViewController: CAPBridgeViewController {
     /// where they aren't, they draw their own (components/glassBar.ts).
     override func capacitorDidLoad() {
         super.capacitorDidLoad()
+        if let dark = wasDark { dress(dark: dark) }
         if #available(iOS 26.0, *) {
             webView?.scrollView.topEdgeEffect.isHidden = true
             bridge?.registerPluginInstance(GlassBarPlugin())
@@ -35,19 +36,79 @@ class WardroberViewController: CAPBridgeViewController {
         }
     }
 
-    /// The page says which the time and battery are to be as DARK MODE goes on
-    /// and off (contexts/ThemeContext.tsx). The keyboard, and anything else of
-    /// the phone's, go with them.
-    override func setStatusBarStyle(_ statusBarStyle: UIStatusBarStyle) {
-        super.setStatusBarStyle(statusBarStyle)
-        switch statusBarStyle {
-        case .lightContent:
-            overrideUserInterfaceStyle = .dark
-        case .darkContent:
-            overrideUserInterfaceStyle = .light
-        default:
-            overrideUserInterfaceStyle = .unspecified
+    // Opening. iOS shows LaunchScreen first, before anything here runs, so it
+    // can only go by the phone's light or dark. This carries on from it with
+    // the same picture, turns that to the app's own, as it was last time, and
+    // keeps it there until the page is up, whose own is the same again
+    // (components/SplashScreen.tsx): the icon stays put throughout.
+    private var opening: UIView?
+    private var hasAppeared = false
+    private var pageIsUp = false
+
+    override func viewIsAppearing(_ animated: Bool) {
+        super.viewIsAppearing(animated)
+        guard !hasAppeared else { return }
+        hasAppeared = true
+        guard !pageIsUp, let window = view.window else { return }
+        let picture = UIView(frame: view.bounds)
+        picture.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        picture.backgroundColor = paper(dark: window.traitCollection.userInterfaceStyle == .dark)
+        let icon = UIImageView(image: UIImage(named: "Splash"))
+        icon.center = CGPoint(x: picture.bounds.midX, y: picture.bounds.midY)
+        icon.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin, .flexibleBottomMargin]
+        picture.addSubview(icon)
+        view.addSubview(picture)
+        opening = picture
+        if let dark = wasDark {
+            UIView.animate(withDuration: 0.25) { picture.backgroundColor = self.paper(dark: dark) }
         }
+        // Whatever becomes of the page.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.lift() }
+    }
+
+    private func lift() {
+        opening?.removeFromSuperview()
+        opening = nil
+    }
+
+    // Whether DARK MODE was on last time. nil till a page has first said.
+    private static let darkKey = "wardroberDark"
+    private var wasDark: Bool? {
+        UserDefaults.standard.object(forKey: WardroberViewController.darkKey) as? Bool
+    }
+
+    private func paper(dark: Bool) -> UIColor? {
+        UIColor(named: "LaunchBackground")?.resolvedColor(with: UITraitCollection(userInterfaceStyle: dark ? .dark : .light))
+    }
+
+    // What's behind the page till it's drawn, and what iOS draws round it: the
+    // keyboard, say.
+    private func dress(dark: Bool) {
+        overrideUserInterfaceStyle = dark ? .dark : .light
+        webView?.isOpaque = false
+        webView?.backgroundColor = paper(dark: dark)
+        webView?.scrollView.backgroundColor = paper(dark: dark)
+    }
+
+    /// The page says which the time and battery are to be as it opens, and as
+    /// DARK MODE goes on and off (contexts/ThemeContext.tsx). The rest goes
+    /// with them.
+    override func setStatusBarStyle(_ statusBarStyle: UIStatusBarStyle) {
+        guard statusBarStyle == .lightContent || statusBarStyle == .darkContent else {
+            // Capacitor's, as it starts: as it was last time, if there was one.
+            if let dark = wasDark {
+                super.setStatusBarStyle(dark ? .lightContent : .darkContent)
+            } else {
+                super.setStatusBarStyle(statusBarStyle)
+            }
+            return
+        }
+        super.setStatusBarStyle(statusBarStyle)
+        let dark = statusBarStyle == .lightContent
+        UserDefaults.standard.set(dark, forKey: WardroberViewController.darkKey)
+        dress(dark: dark)
+        pageIsUp = true
+        lift()
     }
 }
 
@@ -184,14 +245,15 @@ final class GlassBar: UITabBar, UITabBarDelegate {
     }
 
     // A fifth smaller while you scroll down (components/useSmallBar.ts), with
-    // its bottom edge, 20 up from the screen's, staying where it was.
+    // its bottom edge, 20 up from the screen's, staying where it was. It takes
+    // its time going, and comes straight back.
     private func size(small: Bool) {
         guard small != isSmall else { return }
         isSmall = small
         let scale: CGFloat = small ? 0.8 : 1
         let lower = (1 - scale) * (bounds.height / 2 - 20)
         UIView.animate(
-            withDuration: 0.35,
+            withDuration: small ? 0.55 : 0.35,
             delay: 0,
             usingSpringWithDamping: 0.86,
             initialSpringVelocity: 0,

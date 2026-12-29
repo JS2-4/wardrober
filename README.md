@@ -501,7 +501,8 @@ After changing anything outside `convex/`, run `npm run iphone` again, then Run.
   the app what it needs to finish (`contexts/iphoneSignIn.ts`). So that page has
   to be deployed before signing in works in the app.
 - **`ios/`** is the Xcode project. What's ours in it is `CapacitorView.swift`
-  (how an address finds its page, and the glass bar), `Info.plist` (what it asks for the camera
+  (how an address finds its page, opening in the app's own light or dark, and
+  the glass bar), `Info.plist` (what it asks for the camera
   with, and the name signing in comes back to), the icon and the launch screen.
 - **For the App Store** it still needs an Apple Developer membership, and
   Sign in with Apple beside Google's (`convex/signInServices.ts`).

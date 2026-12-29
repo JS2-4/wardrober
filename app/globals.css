@@ -885,7 +885,8 @@ html {
 }
 
 /* A fifth smaller while you scroll down (components/useSmallBar.ts), and 6px
-   lower, so its bottom edge stays where it was. */
+   lower, so its bottom edge stays where it was. It takes its time going, and
+   comes straight back. */
 .nav-glass {
   transition:
     scale 260ms cubic-bezier(0.32, 0.72, 0, 1),
@@ -894,6 +895,7 @@ html {
 .nav-glass[data-small] {
   scale: 0.8;
   translate: 0 6px;
+  transition-duration: 420ms;
 }
 
 /* While the iPhone app draws it in Liquid Glass over this one
