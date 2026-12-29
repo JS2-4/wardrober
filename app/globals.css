@@ -884,6 +884,13 @@ html {
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
+/* While the iPhone app draws it in Liquid Glass over this one
+   (components/glassBar.ts). */
+.glass-bar .nav-glass {
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
 .dark .nav-glass {
   border-color: rgba(255, 255, 255, 0.1);
   background-color: rgba(44, 44, 47, 0.8);

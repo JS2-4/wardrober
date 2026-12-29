@@ -489,12 +489,18 @@ After changing anything outside `convex/`, run `npm run iphone` again, then Run.
   where a browser's start under them, so `main` leaves room there
   (`env(safe-area-inset-top)` in `app/globals.css`; 0 in a browser). Anything
   else fixed to the top has to as well.
+- **The bar along the bottom** is drawn by the app in Apple's Liquid Glass, from
+  iOS 26 (`GlassBar` in `CapacitorView.swift`; its icons are in
+  `Assets.xcassets`, made from the page's own). The page's bar is still under
+  it, unseen: a tap on the glass is passed on to it, and it's seen again when a
+  sheet or a popup is over the page (`components/glassBar.ts`). The site, and
+  an older iPhone, have only the page's.
 - **Signing in** opens over the app in Safari's own view, since Google won't in
   an app's page. It ends on `public/back-to-app.html`, on the site, which hands
   the app what it needs to finish (`contexts/iphoneSignIn.ts`). So that page has
   to be deployed before signing in works in the app.
 - **`ios/`** is the Xcode project. What's ours in it is `CapacitorView.swift`
-  (how an address finds its page), `Info.plist` (what it asks for the camera
+  (how an address finds its page, and the glass bar), `Info.plist` (what it asks for the camera
   with, and the name signing in comes back to), the icon and the launch screen.
 - **For the App Store** it still needs an Apple Developer membership, and
   Sign in with Apple beside Google's (`convex/signInServices.ts`).

@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { useLayoutEffect, useRef, useState } from "react"
 import { FloatingAddButton } from "./FloatingAddButton"
+import { useGlassBar } from "./glassBar"
 import { FeedIcon, PersonIcon } from "./icons"
 
 // On a phone, the way between the app's sections: a pill of glass floating
@@ -20,6 +21,9 @@ import { FeedIcon, PersonIcon } from "./icons"
 // POST on FEED and PROFILE, and dimmed on the pages with nothing to add from
 // it. Each page renders the bar with its own add action, and pads its
 // scrolling content with clearsPhoneNav so the last of it clears the bar.
+//
+// In the iPhone app, from iOS 26, the app draws it in Apple's Liquid Glass
+// over this one (./glassBar.ts).
 
 export type NavPage = "wardrobe" | "outfits" | "feed" | "profile"
 
@@ -146,6 +150,8 @@ export function PhoneNav({
     }
   }, [])
 
+  useGlassBar(bar, at, add !== undefined)
+
   function go(to: (typeof PAGES)[number]) {
     setGoing(to.page)
     if (to.at !== at && bar.current) startGiving(bar.current, to.at > at ? 1 : -1)
@@ -154,7 +160,7 @@ export function PhoneNav({
   const spot = (to: (typeof PAGES)[number]) => {
     const { page, href, label, icon } = to
     return (
-      <li key={page}>
+      <li key={page} data-at={to.at}>
         <Link
           href={href}
           onClick={page === current ? onAgain : undefined}
@@ -184,7 +190,7 @@ export function PhoneNav({
       </span>
       <ul className="relative grid h-full grid-cols-5 px-[6px]">
         {PAGES.slice(0, 2).map(spot)}
-        <li className="flex items-center justify-center">
+        <li data-at={2} className="flex items-center justify-center">
           <FloatingAddButton label={add?.label ?? "ADD"} href={add?.href} onClick={add?.onClick} dimmed={!add} />
         </li>
         {PAGES.slice(2).map(spot)}
