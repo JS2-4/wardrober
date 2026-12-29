@@ -27,10 +27,12 @@
 // It then picks at random among the few that go best, so an outfit is good
 // but not the same one every time. A shirt, pants and footwear go in every
 // time (an outfit can't be saved without them); a hoodie, jacket, hat and an
-// accessory each go in some of the time, and only when one goes well.
+// accessory each go in some of the time, and only when one goes well. The
+// shirt can be from either of the shirts' rows, and now and then there's one
+// from each: a long sleeve under a T-shirt or a button up.
 
 import { scentTags } from "../../../convex/outfitTags"
-import { takesBelt, type PickRow } from "../../../convex/stylist"
+import { SHIRT_ROWS, takesBelt, type PickRow } from "../../../convex/stylist"
 
 export type ShuffleRowKey = PickRow
 
@@ -259,18 +261,20 @@ export function pairing(a: ShuffleItem, b: ShuffleItem): { color: number; style:
 
 // ——— Putting it together ———
 
-// The rows a shirt, pants and footwear go in: always filled. The rest are
-// extras.
-const ESSENTIAL: ShuffleRowKey[] = ["shirt", "pants", "shoes"]
+// The rows pants and footwear go in: always filled, as one of the shirts' is.
+// The rest are extras.
+const ESSENTIAL: ShuffleRowKey[] = ["pants", "shoes"]
 
-// The order rows are filled in: the shirt first, as the piece the rest go
-// with, then the pants and footwear, then the layers over it all, the hat
-// and an accessory.
-const FILL_ORDER: ShuffleRowKey[] = ["shirt", "pants", "shoes", "hoodie", "jacket", "hat", "accessories"]
+// The order rows are filled in, after the shirt, as the piece the rest go
+// with: the pants and footwear, a second shirt with the first, then the
+// layers over it all, the hat and an accessory.
+const FILL_ORDER: ShuffleRowKey[] = ["pants", "shoes", "shirt", "longSleeve", "hoodie", "jacket", "hat", "accessories"]
 
 // How likely each extra is to go in, when one goes well: about half the
-// time, so outfits vary in how many layers they have.
+// time, so outfits vary in how many layers they have. A second shirt's
+// rarer: most outfits have the one.
 const EXTRA_CHANCE = 0.5
+const SECOND_SHIRT_CHANCE = 0.2
 // How well an extra has to go with the outfit to go in at all.
 const EXTRA_GOES = 0.6
 
@@ -308,32 +312,37 @@ export function shuffleOutfit<T extends ShuffleItem>({
   const worn: ShuffleItem[] = [...kept]
   const pickFrom = <U>(list: U[]): U => list[Math.min(list.length - 1, Math.floor(random() * list.length))]
 
-  for (const key of FILL_ORDER) {
-    if (!fill.includes(key)) continue
-    const row = rows.find((candidate) => candidate.key === key)
-    if (!row) continue
+  // One of these, by how well each goes with what's there: colour, sense and
+  // style. With a `chance`, it's an extra: only when one goes well with the
+  // outfit, and then only some of the time.
+  const choose = (choices: T[], chance?: number): T | null => {
+    if (choices.length === 0) return null
+    const scored = choices.map((item) => ({ item, goes: worn.length === 0 ? 0.6 : goesWith(item, worn) }))
+    const best = Math.max(...scored.map((entry) => entry.goes))
+    const nearBest = scored.filter((entry) => entry.goes >= best - NEAR_BEST)
+    if (chance === undefined) return pickFrom(nearBest).item
+    const good = nearBest.filter((entry) => entry.goes >= EXTRA_GOES)
+    return good.length > 0 && random() < chance ? pickFrom(good).item : null
+  }
+  const filling = rows.filter((row) => fill.includes(row.key))
+  const put = (key: ShuffleRowKey, chosen: T | null) => {
     result.shuffled.push(key)
-    const choices = items.filter(row.holds)
-
-    let chosen: T | null = null
-    if (choices.length > 0) {
-      // How well each goes with what's there: colour, sense and style.
-      const scored = choices.map((item) => ({ item, goes: worn.length === 0 ? 0.6 : goesWith(item, worn) }))
-      const best = Math.max(...scored.map((entry) => entry.goes))
-      const nearBest = scored.filter((entry) => entry.goes >= best - NEAR_BEST)
-      if (ESSENTIAL.includes(key)) {
-        chosen = pickFrom(nearBest).item
-      } else {
-        // An extra goes in only when one goes well with the outfit, and then
-        // only some of the time.
-        const good = nearBest.filter((entry) => entry.goes >= EXTRA_GOES)
-        if (good.length > 0 && random() < EXTRA_CHANCE) chosen = pickFrom(good).item
-      }
-    }
-
     if (key === "accessories") result.accessories = chosen ? [chosen._id] : []
     else result.picks[key] = chosen?._id ?? null
     if (chosen) worn.push(chosen)
+  }
+
+  // The shirt first, unless you've picked one: from either of their rows.
+  const shirtRows = filling.filter((row) => SHIRT_ROWS.includes(row.key))
+  const shirt = kept.some((item) => item.category === "SHIRTS") ? null : choose(items.filter((item) => shirtRows.some((row) => row.holds(item))))
+  const shirtRow = shirt && shirtRows.find((row) => row.holds(shirt))
+  if (shirtRow) put(shirtRow.key, shirt)
+
+  for (const key of FILL_ORDER) {
+    const row = filling.find((candidate) => candidate.key === key)
+    if (!row || row === shirtRow) continue
+    const chance = ESSENTIAL.includes(key) ? undefined : SHIRT_ROWS.includes(key) ? SECOND_SHIRT_CHANCE : EXTRA_CHANCE
+    put(key, choose(items.filter(row.holds), chance))
   }
   return result
 }

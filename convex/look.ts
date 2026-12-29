@@ -115,11 +115,14 @@ function wornAs(piece: Piece, pieces: Piece[]): string {
     const found = pieces.find((other) => other.slot === slot)
     return found ? subjectOf(found.category, found.subcategory) : null
   }
+  const base = noun("LONG SLEEVE")
   const under = noun("OUTERWEAR 1")
   const over = noun("OUTERWEAR 2")
   switch (piece.slot) {
     case "SHIRT":
-      return under || over ? "as the inner layer" : ""
+      return [base ? "over the long-sleeved top" : "", under || over ? "as the inner layer" : ""].filter(Boolean).join(", ")
+    case "LONG SLEEVE":
+      return `under the ${noun("SHIRT") ?? "top"}, with its sleeves showing`
     case "OUTERWEAR 1":
       return over ? `over the ${noun("SHIRT") ?? "top"} and under the ${over}` : "as the outer layer"
     case "OUTERWEAR 2":
@@ -154,7 +157,7 @@ function accessoriesOf(pieces: Piece[]): Accessories {
 // pictures, so each piece is bigger in its picture than in two.
 function groups(pieces: Piece[]): Piece[][] {
   const inSlots = (slots: string[]) => slots.flatMap((slot) => pieces.filter((piece) => piece.slot === slot))
-  return [inSlots(["SHIRT", "OUTERWEAR 1", "OUTERWEAR 2"]), inSlots(["PANTS", "FOOTWEAR"]), inSlots(["ACCESSORY"])].filter(
+  return [inSlots(["LONG SLEEVE", "SHIRT", "OUTERWEAR 1", "OUTERWEAR 2"]), inSlots(["PANTS", "FOOTWEAR"]), inSlots(["ACCESSORY"])].filter(
     (group) => group.length > 0
   )
 }

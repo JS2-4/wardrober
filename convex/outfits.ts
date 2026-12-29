@@ -175,6 +175,7 @@ export const getAllOutfits = query({
 // lists them. OUTERWEAR 1 is the layer under OUTERWEAR 2.
 const SLOTS = [
   ["shirtId", "SHIRT"],
+  ["longSleeveId", "LONG SLEEVE"],
   ["pantsId", "PANTS"],
   ["shoesId", "FOOTWEAR"],
   ["hoodieId", "OUTERWEAR 1"],
@@ -410,6 +411,7 @@ export const forAI = internalQuery({
 // The category every piece of an outfit has to be from, by where it's worn.
 const SLOT_CATEGORIES = {
   shirtId: "SHIRTS",
+  longSleeveId: "SHIRTS",
   pantsId: "PANTS",
   shoesId: "SHOES",
   hoodieId: "OUTERWEAR",
@@ -423,6 +425,7 @@ export const MOST_ACCESSORIES = 20
 // The pieces an outfit is made of, as the builder sends them.
 const pieceArgs = {
   shirtId: v.optional(v.id("items")),
+  longSleeveId: v.optional(v.id("items")),
   pantsId: v.optional(v.id("items")),
   shoesId: v.optional(v.id("items")),
   hoodieId: v.optional(v.id("items")),
@@ -431,6 +434,7 @@ const pieceArgs = {
 }
 type Pieces = {
   shirtId?: Id<"items">
+  longSleeveId?: Id<"items">
   pantsId?: Id<"items">
   shoesId?: Id<"items">
   hoodieId?: Id<"items">
@@ -477,6 +481,7 @@ export const createOutfit = mutation({
     const id = await ctx.db.insert("outfits", {
       owner,
       shirtId: args.shirtId,
+      longSleeveId: args.longSleeveId,
       pantsId: args.pantsId,
       shoesId: args.shoesId,
       hoodieId: args.hoodieId,
@@ -507,6 +512,7 @@ export const updateOutfit = mutation({
     if (madeOf(outfit) === madeOf(args) && outfit.analyzedAt !== undefined && !outfit.needsAnalysis) return null
     await ctx.db.patch("outfits", args.id, {
       shirtId: args.shirtId,
+      longSleeveId: args.longSleeveId,
       pantsId: args.pantsId,
       shoesId: args.shoesId,
       hoodieId: args.hoodieId,
@@ -876,15 +882,15 @@ export async function removeOutfit(ctx: MutationCtx, outfit: Doc<"outfits">) {
   }
 }
 
-type Made = Pick<Doc<"outfits">, "shirtId" | "pantsId" | "shoesId" | "hoodieId" | "jacketId" | "accessoryIds">
+type Made = Pick<Doc<"outfits">, "shirtId" | "longSleeveId" | "pantsId" | "shoesId" | "hoodieId" | "jacketId" | "accessoryIds">
 
 /** What an outfit's made of, to tell whether that's changed: in whatever order its accessories were picked. */
-const madeOf = ({ shirtId, pantsId, shoesId, hoodieId, jacketId, accessoryIds }: Made): string =>
-  [shirtId, pantsId, shoesId, hoodieId, jacketId, ...[...accessoryIds].sort()].join()
+const madeOf = ({ shirtId, longSleeveId, pantsId, shoesId, hoodieId, jacketId, accessoryIds }: Made): string =>
+  [shirtId, pantsId, shoesId, hoodieId, jacketId, ...[...accessoryIds].sort(), ...(longSleeveId ? ["under", longSleeveId] : [])].join()
 
 /** The ids of every piece an outfit is made of. */
 export function pieceIdsOf(outfit: Made): Id<"items">[] {
-  return [outfit.shirtId, outfit.pantsId, outfit.shoesId, outfit.hoodieId, outfit.jacketId, ...outfit.accessoryIds].filter(
+  return [outfit.shirtId, outfit.longSleeveId, outfit.pantsId, outfit.shoesId, outfit.hoodieId, outfit.jacketId, ...outfit.accessoryIds].filter(
     (id): id is Id<"items"> => id !== undefined
   )
 }

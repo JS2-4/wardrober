@@ -380,9 +380,13 @@ export function pieceLabel(piece: AiPiece, all: AiPiece[]): string {
   const outerwear = has("OUTERWEAR 1") || has("OUTERWEAR 2")
   const role =
     piece.slot === "SHIRT"
-      ? outerwear
-        ? "shirt, the base layer worn under the outerwear"
-        : "shirt, the main upper-body garment"
+      ? has("LONG SLEEVE")
+        ? `shirt, worn over the long sleeve${outerwear ? " and under the outerwear" : ", the main upper-body garment"}`
+        : outerwear
+          ? "shirt, the base layer worn under the outerwear"
+          : "shirt, the main upper-body garment"
+      : piece.slot === "LONG SLEEVE"
+        ? "base layer, worn under the shirt on purpose: what shows of it is its sleeves, and its collar or hem"
       : piece.slot === "OUTERWEAR 1"
         ? has("OUTERWEAR 2")
           ? "intermediate layer, worn over the shirt and under the outer layer"

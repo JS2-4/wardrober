@@ -70,10 +70,10 @@ import { pageOf } from "../../address"
 // outfit, until a piece of it's changed.
 
 type Item = FunctionReturnType<typeof api.items.getAllItems>[number]
-type RowKey = "hoodie" | "jacket" | "shirt" | "pants" | "shoes" | "hat" | "accessories"
+type RowKey = "hoodie" | "jacket" | "longSleeve" | "shirt" | "pants" | "shoes" | "hat" | "accessories"
 // The rows that hold one piece each.
 type Slot = Exclude<RowKey, "accessories">
-const SLOTS: Slot[] = ["hoodie", "jacket", "shirt", "pants", "shoes", "hat"]
+const SLOTS: Slot[] = ["hoodie", "jacket", "longSleeve", "shirt", "pants", "shoes", "hat"]
 
 type Row = {
   key: RowKey
@@ -95,6 +95,8 @@ type Row = {
 }
 
 // Outerwear is split in two layers: hoodies go under, everything else over.
+// So are shirts: a long sleeve goes under a T-shirt or a button up, or is
+// worn on its own. An outfit needs one of the two, and can have both.
 // Accessories are split too: the hat, and everything else. In the order
 // every menu lists categories: outerwear, shirts, pants, footwear,
 // accessories. The first row is the one lit to begin with.
@@ -118,13 +120,22 @@ const ROWS: Row[] = [
     emptyNote: "NO JACKETS YET",
   },
   {
+    key: "longSleeve",
+    parts: ["shirt"],
+    caption: "LONG SLEEVE",
+    tab: "LONG SLEEVE",
+    noun: "long sleeve",
+    holds: (item) => item.category === "SHIRTS" && item.subcategory === "LONG SLEEVE",
+    emptyNote: "NO LONG SLEEVES YET",
+  },
+  {
     key: "shirt",
     parts: ["shirt"],
-    caption: "SHIRT",
-    tab: "SHIRT",
+    caption: "T-SHIRT / BUTTON UP",
+    tab: "T-SHIRT / BUTTON UP",
     noun: "shirt",
-    holds: (item) => item.category === "SHIRTS",
-    emptyNote: "NO SHIRTS YET",
+    holds: (item) => item.category === "SHIRTS" && item.subcategory !== "LONG SLEEVE",
+    emptyNote: "NO T-SHIRTS OR BUTTON UPS YET",
   },
   {
     key: "pants",
@@ -185,14 +196,12 @@ const ONE_OF: Record<string, string> = {
   FRAGRANCES: "FRAGRANCE",
 }
 
-// The row a part of the drawing belongs to.
-const rowOfPart = (part: ModelPart): RowKey => ROWS.find((row) => row.parts.includes(part))!.key
-
-// What an outfit can't be saved without, and how the reminder names each.
-const NEEDED: { slot: Slot; words: string; name: string }[] = [
-  { slot: "shirt", words: "A SHIRT", name: "SHIRT" },
-  { slot: "pants", words: "PANTS", name: "PANTS" },
-  { slot: "shoes", words: "FOOTWEAR", name: "FOOTWEAR" },
+// What an outfit can't be saved without, the rows it can come from, and how
+// the reminder names each.
+const NEEDED: { slots: Slot[]; words: string; name: string }[] = [
+  { slots: ["shirt", "longSleeve"], words: "A SHIRT", name: "SHIRT" },
+  { slots: ["pants"], words: "PANTS", name: "PANTS" },
+  { slots: ["shoes"], words: "FOOTWEAR", name: "FOOTWEAR" },
 ]
 
 // GUIDED SHUFFLE's tags, as typed, kept in this browser for next time. The
@@ -225,6 +234,7 @@ const useBuilderView = storedSetting<BuilderView>("builderView", "flatLay", (sto
 const WORN_AS: Record<Slot, string> = {
   hoodie: "OUTERWEAR 1",
   jacket: "OUTERWEAR 2",
+  longSleeve: "LONG SLEEVE",
   shirt: "SHIRT",
   pants: "PANTS",
   shoes: "FOOTWEAR",
@@ -342,10 +352,13 @@ export default function NewOutfitPage() {
   const fromPieces: Partial<Record<Slot, Id<"items">>> = {}
   let fromAccessories: Id<"items">[] | undefined
   if (fromOutfit) {
+    // A long sleeve on its own is the outfit's shirt.
+    const onlyLongSleeve = !fromOutfit.longSleeveId && items?.find((piece) => piece._id === fromOutfit.shirtId)?.subcategory === "LONG SLEEVE"
     Object.assign(fromPieces, {
       hoodie: fromOutfit.hoodieId,
       jacket: fromOutfit.jacketId,
-      shirt: fromOutfit.shirtId,
+      longSleeve: onlyLongSleeve ? fromOutfit.shirtId : fromOutfit.longSleeveId,
+      shirt: onlyLongSleeve ? undefined : fromOutfit.shirtId,
       pants: fromOutfit.pantsId,
       shoes: fromOutfit.shoesId,
     })
@@ -360,7 +373,10 @@ export default function NewOutfitPage() {
   const withRow = withItem ? ROWS.find((row) => row.holds(withItem))?.key : undefined
   // A wide screen starts on the first row; a phone on the shirt, where an
   // outfit starts (its empty flat lay says so).
-  const startRow: RowKey = width < 1024 ? "shirt" : ROWS[0].key
+  // On the long sleeves, if they're all there are.
+  const holdsAny = (key: RowKey) => items?.some(ROWS.find((row) => row.key === key)!.holds)
+  const firstShirt: Slot = !holdsAny("shirt") && holdsAny("longSleeve") ? "longSleeve" : "shirt"
+  const startRow: RowKey = width < 1024 ? firstShirt : ROWS[0].key
   const lit = chosenLit !== undefined ? chosenLit : (withRow ?? startRow)
 
   // A pick whose piece has since been deleted counts as nothing.
@@ -428,7 +444,9 @@ export default function NewOutfitPage() {
       const outer = box.getBoundingClientRect()
       const inner = el.getBoundingClientRect()
       if (el.dataset.tab) {
-        const by = inner.left < outer.left ? inner.left - outer.left - 12 : inner.right > outer.right ? inner.right - outer.right + 12 : 0
+        // Clear of the strip's faded ends too.
+        const clear = 44
+        const by = Math.min(0, inner.left - outer.left - clear) || Math.max(0, inner.right - outer.right + clear)
         if (by) box.scrollBy({ left: by, behavior: "smooth" })
       } else {
         const by = inner.top < outer.top ? inner.top - outer.top : inner.bottom > outer.bottom - 48 ? inner.bottom - outer.bottom + 48 : 0
@@ -616,14 +634,21 @@ export default function NewOutfitPage() {
   // The model lights the lit row's parts, and a part clicked on it brings up
   // its row.
   const litParts = litRow ? litRow.row.parts : null
-  const pickPart = (part: ModelPart) => setLit(rowOfPart(part))
+  const pickPart = (part: ModelPart) => {
+    const row = ROWS.filter(({ parts }) => parts.includes(part)).map(({ key }) => key)
+    // The shirt's two rows: the one with something in it, or, with something
+    // in both or neither, each in turn.
+    const full = row.filter((key) => key !== "accessories" && picked(key))
+    const from = full.length === 1 ? full : [...row].reverse()
+    setLit(from[(from.indexOf(lit!) + 1) % from.length])
+  }
   // The drawing's chain is any jewelry picked, and its bag any bag.
   const worn = (part: ModelPart) =>
     part === "chain"
       ? accessories.some((item) => item.subcategory === "JEWELRY")
       : part === "bag"
         ? accessories.some((item) => item.subcategory === "BAGS")
-        : picked(part) !== null
+        : picked(part) !== null || (part === "shirt" && picked("longSleeve") !== null)
 
   // The outfit so far, laid flat, and which of its pieces are the lit row's.
   const layPieces = [
@@ -639,7 +664,7 @@ export default function NewOutfitPage() {
   // one AI picked.
   const why = reason && !litRow && reason.of === outfitKey(layPieces.map((piece) => piece._id)) ? reason.why : null
 
-  const missing = NEEDED.filter(({ slot }) => !picked(slot))
+  const missing = NEEDED.filter(({ slots }) => !slots.some(picked))
   const canSave = missing.length === 0
 
   // Under a phone's SHUFFLE: where the three an outfit needs are at.
@@ -647,7 +672,7 @@ export default function NewOutfitPage() {
   // "SHIRT SELECTED · PANTS AND FOOTWEAR NEEDED".
   const listed = (names: string[]) =>
     names.length > 1 ? `${names.slice(0, -1).join(", ")} AND ${names[names.length - 1]}` : (names[0] ?? "")
-  const chosenNames = NEEDED.filter(({ slot }) => picked(slot)).map(({ name }) => name)
+  const chosenNames = NEEDED.filter((need) => !missing.includes(need)).map(({ name }) => name)
   const missingNames = missing.map(({ name }) => name)
   const neededLine =
     missingNames.length === 0
@@ -660,15 +685,17 @@ export default function NewOutfitPage() {
     if (isSaving) return
     if (!canSave) {
       // Take you to the first thing missing, and say what's needed.
-      setLit(missing[0].slot)
+      setLit(missing[0].slots.includes("shirt") ? firstShirt : missing[0].slots[0])
       showNote(`PICK ${listWords(missing.map((need) => need.words))} FIRST`)
       return
     }
     setIsSaving(true)
     // Saving has it rated. A no only saves it.
     await askForAi("own").catch(() => false)
+    const [shirt, longSleeve] = [picked("shirt")?._id, picked("longSleeve")?._id]
     const pieces = {
-      shirtId: picked("shirt")?._id,
+      shirtId: shirt ?? longSleeve,
+      longSleeveId: shirt && longSleeve,
       pantsId: picked("pants")?._id,
       shoesId: picked("shoes")?._id,
       hoodieId: picked("hoodie")?._id,
@@ -1154,7 +1181,7 @@ export default function NewOutfitPage() {
             {rows.map(({ row }) => {
               const on = sheet.row.key === row.key
               const has = row.multi ? accessories.length > 0 : picked(row.key as Slot) !== null
-              const needed = !has && NEEDED.some((need) => need.slot === row.key)
+              const needed = !has && missing.some((need) => need.slots.some((slot) => slot === row.key))
               return (
                 <button
                   key={row.key}

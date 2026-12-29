@@ -13,6 +13,7 @@ import {
   closetInWords,
   LONGEST_OCCASION,
   PICK_ROWS,
+  questionOf,
   readPicked,
   tagsFrom,
   type PickRow,
@@ -102,7 +103,7 @@ describe("the closet in words", () => {
   test("a reply that checks out: pieces by their number, and why", () => {
     expect(read(good)).toEqual({
       picked: {
-        picks: { shirt: knit._id, pants: jeans._id, shoes: boots._id, hoodie: null, jacket: coat._id, hat: null },
+        picks: { shirt: knit._id, longSleeve: null, pants: jeans._id, shoes: boots._id, hoodie: null, jacket: coat._id, hat: null },
         accessories: [belt._id],
         why,
       },
@@ -125,6 +126,29 @@ describe("the closet in words", () => {
     expect(problems([])).toContain('"pants"')
     // Nothing of a kind the closet hasn't got isn't a problem.
     expect(problems(good)).toBe("fine")
+  })
+
+  test("a long sleeve on its own or under the shirt, but one or the other", () => {
+    const thermal = made("SHIRTS", "LONG SLEEVE", "White Thermal")
+    const both = closetInWords([...wardrobe, thermal], PICK_ROWS)
+    expect(both.text).toMatch(/LONG SLEEVE, worn on its own or under the shirt[^]*"White Thermal"/)
+    const number = both.numbered.indexOf(thermal) + 1
+    const at = (piece: StylistPiece) => both.numbered.indexOf(piece) + 1
+    const reply = { pants: at(jeans), shoes: at(boots), hoodie: null, jacket: null, hat: null, accessories: [], why }
+    const readBoth = (more: object, fill: PickRow[] = PICK_ROWS, kept: StylistPiece[] = []) => readPicked({ ...reply, ...more }, both, fill, kept)
+    expect(readBoth({ shirt: at(tee), longSleeve: number })).toMatchObject({ picked: { picks: { shirt: tee._id, longSleeve: thermal._id } } })
+    expect(readBoth({ shirt: null, longSleeve: number })).toMatchObject({ picked: { picks: { shirt: null, longSleeve: thermal._id } } })
+    expect(readBoth({ shirt: null, longSleeve: null })).toEqual({ problems: [expect.stringContaining("can't both be null")] })
+    // With one of them picked already, the other can be nothing.
+    const others = PICK_ROWS.filter((row) => row !== "shirt")
+    expect(readBoth({ longSleeve: null }, others, [tee])).toMatchObject({ picked: { picks: { longSleeve: null } } })
+    const ask = { occasion: "Dinner", tags: [], today: "Monday", shown: [] }
+    expect(questionOf(both, PICK_ROWS, { ...ask, kept: [] })).toContain(`"shirt" and "longSleeve" can't both be null.`)
+    expect(questionOf(both, others, { ...ask, kept: [tee] })).not.toContain("can't both be null")
+    // Asked by a page from before there were two: a shirt, always.
+    const before = PICK_ROWS.filter((row) => row !== "longSleeve")
+    expect(questionOf(both, before, { ...ask, kept: [] })).toContain('"shirt": number,')
+    expect(readBoth({ shirt: null }, before)).toMatchObject({ problems: [expect.stringContaining('"shirt" must be a number')] })
   })
 
   test("a belt the pants can't take, a second belt and a fourth accessory are left out", () => {
@@ -199,7 +223,7 @@ describe("asking AI", () => {
     const { shirt2, pants, shoes, pick, used } = await town()
     answers = [reply]
     expect(await pick()).toEqual({
-      picks: { shirt: shirt2, pants, shoes, hoodie: null, jacket: null, hat: null },
+      picks: { shirt: shirt2, longSleeve: null, pants, shoes, hoodie: null, jacket: null, hat: null },
       accessories: [],
       why: reply.why,
     })

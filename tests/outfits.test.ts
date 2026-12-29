@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs"
 import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
+import { pieceLabel } from "../convex/analyzeOutfit"
 import schema from "../convex/schema"
 import { api, internal } from "../convex/_generated/api"
 import type { Id } from "../convex/_generated/dataModel"
@@ -153,6 +154,37 @@ describe("saving an outfit", () => {
     expect(listed.jacketImageUrl).toBeTruthy()
     expect(listed.hoodieImageUrl).not.toBe(listed.jacketImageUrl)
     expect(listed.accessoryImageUrls).toHaveLength(3)
+  })
+
+  test("a long sleeve under a T-shirt or button up: both kept, both worn, and AI told which is under", async () => {
+    const t = await yesToAi(convexTest(schema, modules))
+    const c = await closet(t)
+    const tee = await t.mutation(api.items.createItem, {
+      device: A, category: "SHIRTS", subcategory: "T-SHIRTS", code: "SH-02", frontImageId: await t.run((ctx) => ctx.storage.store(photo(9))),
+    })
+    const both = { ...basics(c), shirtId: tee, longSleeveId: c.shirt }
+    const id = await t.mutation(api.outfits.createOutfit, { device: A, ...both, accessoryIds: [], wornOn: { day: new Date().toISOString().slice(0, 10), tzOffset: 0 } })
+    const pieces = async () => (await t.query(api.outfits.getOutfit, { device: A, id }))!.pieces.map((piece) => [piece.code, piece.slot])
+    expect(await pieces()).toEqual([["SH-02", "SHIRT"], ["SH-01", "LONG SLEEVE"], ["PA-01", "PANTS"], ["SO-01", "FOOTWEAR"]])
+    for (const shirt of [tee, c.shirt]) expect((await t.run((ctx) => ctx.db.get(shirt)))?.timesWorn).toBe(1)
+
+    const label = (slot: string, slots: string[]) => {
+      const all = slots.map((each) => ({ slot: each, category: "SHIRTS", colors: [] }))
+      return pieceLabel(all.find((piece) => piece.slot === slot)!, all)
+    }
+    expect(label("SHIRT", ["SHIRT", "LONG SLEEVE"])).toContain("worn over the long sleeve, the main upper-body garment")
+    expect(label("SHIRT", ["SHIRT", "LONG SLEEVE", "OUTERWEAR 2"])).toContain("worn over the long sleeve and under the outerwear")
+    expect(label("LONG SLEEVE", ["SHIRT", "LONG SLEEVE"])).toContain("worn under the shirt on purpose")
+    expect(label("SHIRT", ["SHIRT"])).toContain("shirt, the main upper-body garment")
+
+    // Not without a shirt over it, not anything but a shirt, and not the same one twice.
+    const save = (more: object) => t.mutation(api.outfits.updateOutfit, { device: A, id, ...both, accessoryIds: [], ...more })
+    await expect(save({ shirtId: undefined })).rejects.toThrow("Pick a shirt")
+    await expect(save({ longSleeveId: c.hoodie })).rejects.toThrow("doesn't go in that part")
+    await expect(save({ longSleeveId: tee })).rejects.toThrow("same piece twice")
+    // Taken out again, it's as any other outfit is.
+    await save({ longSleeveId: undefined })
+    expect(await pieces()).toEqual([["SH-02", "SHIRT"], ["PA-01", "PANTS"], ["SO-01", "FOOTWEAR"]])
   })
 
   test("takes as many accessories as the builder's ACCESSORIES row picks, of every kind", async () => {

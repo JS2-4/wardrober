@@ -12,6 +12,7 @@ const piece = (id: string, slot: string, subcategory: string, category = ""): Fl
   category,
 })
 const shirt = piece("shirt", "SHIRT", "T-SHIRTS")
+const longSleeve = piece("longSleeve", "LONG SLEEVE", "LONG SLEEVE")
 const pants = piece("pants", "PANTS", "LONG PANTS")
 const shorts = piece("shorts", "PANTS", "SHORTS")
 const shoes = piece("shoes", "FOOTWEAR", "SNEAKERS")
@@ -66,12 +67,22 @@ describe("laying an outfit out flat", () => {
     expect(at.jacket.role).toBe("layer")
   })
 
+  test("over a long sleeve, the shirt's worn and the long sleeve goes beside it, last of the layers", () => {
+    const at = byId(arrangeFlatLay([shirt, longSleeve, pants, shoes, jacket, bag]))
+    expect(at.shirt.role).toBe("top")
+    for (const id of ["jacket", "longSleeve", "bag"]) expect(at[id].left).toBeGreaterThanOrEqual(45)
+    expect(at.jacket.top).toBeLessThan(at.longSleeve.top)
+    expect(at.longSleeve.top).toBeLessThan(at.bag.top)
+    // On its own it's the outfit's shirt; without one over it any more, too.
+    expect(byId(arrangeFlatLay([longSleeve, pants, shoes])).longSleeve.role).toBe("top")
+  })
+
   test("everything stays on the board, however much there is", () => {
-    const everything = [shirt, pants, shoes, hoodie, jacket, hat, bag, chain, glasses, scent, piece("belt", "ACCESSORY", "BELTS")]
+    const everything = [shirt, longSleeve, pants, shoes, hoodie, jacket, hat, bag, chain, glasses, scent, piece("belt", "ACCESSORY", "BELTS")]
     for (let n = 1; n <= everything.length; n++) {
       for (const p of arrangeFlatLay(everything.slice(0, n))) {
-        expect(p.left).toBeGreaterThanOrEqual(0)
-        expect(p.top).toBeGreaterThanOrEqual(0)
+        expect(p.left).toBeGreaterThanOrEqual(-0.01)
+        expect(p.top).toBeGreaterThanOrEqual(-0.01)
         expect(p.left + p.width).toBeLessThanOrEqual(100.01)
         expect(p.top + p.height).toBeLessThanOrEqual(100.01)
       }

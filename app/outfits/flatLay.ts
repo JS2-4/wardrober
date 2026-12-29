@@ -19,7 +19,7 @@ export type FlatLayPiece = {
   category?: string | null
   subcategory?: string | null
   // What it's worn as in the outfit (convex/outfits.ts piecesOf): SHIRT,
-  // PANTS, FOOTWEAR, OUTERWEAR 1 (the inner layer), OUTERWEAR 2, ACCESSORY.
+  // LONG SLEEVE (one under that), PANTS, FOOTWEAR, OUTERWEAR 1 (the inner layer), OUTERWEAR 2, ACCESSORY.
   slot?: string | null
   // A shoe photographed pointing left, which the closet turns to point
   // right (items' needsFlip), as it is here.
@@ -198,10 +198,12 @@ function framed(
   return { left: left - x0 * width, top: top - y0 * height, width, height }
 }
 
-function kindOf(piece: FlatLayPiece): "shirt" | "inner" | "outer" | "pants" | "shoes" | "accessory" {
+function kindOf(piece: FlatLayPiece): "shirt" | "under" | "inner" | "outer" | "pants" | "shoes" | "accessory" {
   switch (piece.slot) {
     case "SHIRT":
       return "shirt"
+    case "LONG SLEEVE":
+      return "under"
     case "PANTS":
       return "pants"
     case "FOOTWEAR":
@@ -300,6 +302,7 @@ function fitted(things: Beside[], columns: 1 | 2, height: number, most: number, 
 export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   const first = (kind: ReturnType<typeof kindOf>) => pieces.find((piece) => kindOf(piece) === kind)
   const shirt = first("shirt")
+  const under = first("under")
   const inner = first("inner")
   const outer = first("outer")
   const pants = first("pants")
@@ -313,10 +316,10 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   const smalls = [...others.filter((piece) => !isFragrance(piece)), ...others.filter(isFragrance)]
 
   // Worn: the inner layer if there is one (a hoodie's what shows), else the
-  // shirt, else the outer layer. Whichever tops that leaves go beside, the
+  // shirt (over a long sleeve), else the outer layer. Whichever tops that leaves go beside, the
   // outer layer first, as it's what you'd put on over it.
-  const top = inner ?? shirt ?? outer
-  const sideLayers = [outer, shirt].filter((piece): piece is FlatLayPiece => !!piece && piece !== top)
+  const top = inner ?? shirt ?? under ?? outer
+  const sideLayers = [outer, shirt, under].filter((piece): piece is FlatLayPiece => !!piece && piece !== top)
   const beside: Beside[] = [
     ...sideLayers.map((piece) => ({ piece, role: "layer" as Role, box: piece === outer ? jacketOver(piece, inner) : layerSize(piece) })),
     ...(bag ? [{ piece: bag, role: "bag" as Role, box: BAG }] : []),
@@ -460,7 +463,7 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
     // All down the one line, wherever the jacket has it.
     const column = { ...sideColumn, middle: jacketColumn.middle }
     // The accessories keep to the edge's margin where that's over to the right.
-    const under = { ...column, width: Math.min(column.width, 2 * (SIDE_RIGHT - column.middle)) }
+    const below = { ...column, width: Math.min(column.width, 2 * (SIDE_RIGHT - column.middle)) }
     const layersAt = (scale: number) =>
       over.flatMap((item) => inRows([item], 1, scale, item.piece === outer ? jacketColumn : column))
     let layerScale = wornScale
@@ -469,13 +472,13 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
     // In two columns under a layer. With nothing over them they've the whole
     // height, so they're in one, unless there are so many that they'd be
     // bigger in two.
-    let two = fitted(things, 2, left(), wornScale, under)
+    let two = fitted(things, 2, left(), wornScale, below)
     while (over.length > 0 && two.scale < SMALLEST && layerScale > wornScale / 2) {
       layerScale *= 0.98
       layers = layersAt(layerScale)
-      two = fitted(things, 2, left(), wornScale, under)
+      two = fitted(things, 2, left(), wornScale, below)
     }
-    const one = fitted(things, 1, left(), wornScale, under)
+    const one = fitted(things, 1, left(), wornScale, below)
     const rows = [...layers, ...(over.length > 0 || two.scale > one.scale ? two : one).rows]
     const used = rows.reduce((sum, row) => sum + row.height, 0)
     const gap = Math.min(SIDE_GAP_MOST, Math.max(SIDE_GAP, (room - used) / (rows.length + 1)))

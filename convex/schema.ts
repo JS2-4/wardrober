@@ -246,6 +246,10 @@ export default defineSchema({
 
   outfits: defineTable({
     shirtId: v.optional(v.id("items")),
+    // A long sleeve worn under the shirt, when that's a T-shirt or a button
+    // up. On its own a long sleeve is the shirt, as it was before there could
+    // be two.
+    longSleeveId: v.optional(v.id("items")),
     pantsId: v.optional(v.id("items")),
     shoesId: v.optional(v.id("items")),
     // The outfit builder's two outerwear layers: OUTERWEAR 1, the one worn

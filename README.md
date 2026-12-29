@@ -111,14 +111,16 @@ Built with Next.js, Convex and the Anthropic API.
 - **Fragrances** get their own treatment: note pyramid, longevity, projection,
   and when to wear them, grounded with live web search.
 - **Build outfits** from the catalogue. Each part of an outfit has its own
-  slider (two outerwear layers, shirt, pants, footwear, hat, accessories),
+  slider (two outerwear layers, long sleeve, T-shirt or button up, pants,
+  footwear, hat, accessories),
   and the part you're picking lights up on a line drawing of the model; click
   a part of the drawing to go to its slider. Parts you've picked something
   for show a shade lighter than the rest. Every slider takes one piece but
   ACCESSORIES, which takes several of everything but hats, though only one
   belt, bag, pair of sunglasses and fragrance (a second swaps for the
   first); jewelry and OTHER take as many as you like. An outfit needs at least a
-  shirt, pants and footwear. Everywhere, categories go outerwear, shirts,
+  shirt, pants and footwear. A long sleeve can be the shirt, or go under a
+  T-shirt or a button up. Everywhere, categories go outerwear, shirts,
   pants, footwear, accessories.
 - **Shuffle.** Under the model, SHUFFLE puts an outfit together in the rows
   you haven't picked in yourself (again re-picks what it picked): a shirt at

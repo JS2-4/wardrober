@@ -22,7 +22,8 @@ const goesWith = (...pairs: [string, string][]) => ({ complementaryColors: pairs
 const rows: { key: ShuffleRowKey; holds: (item: ShuffleItem) => boolean }[] = [
   { key: "hoodie", holds: (item) => item.category === "OUTERWEAR" && item.subcategory === "HOODIES" },
   { key: "jacket", holds: (item) => item.category === "OUTERWEAR" && item.subcategory !== "HOODIES" },
-  { key: "shirt", holds: (item) => item.category === "SHIRTS" },
+  { key: "longSleeve", holds: (item) => item.category === "SHIRTS" && item.subcategory === "LONG SLEEVE" },
+  { key: "shirt", holds: (item) => item.category === "SHIRTS" && item.subcategory !== "LONG SLEEVE" },
   { key: "pants", holds: (item) => item.category === "PANTS" },
   { key: "shoes", holds: (item) => item.category === "SHOES" },
   { key: "hat", holds: (item) => item.category === "ACCESSORIES" && item.subcategory === "HATS" },
@@ -87,6 +88,26 @@ describe("SHUFFLE", () => {
 
   test("the shirt is the chance: every one comes up", () => {
     expect(picksIn(outfits(), "shirt")).toEqual(new Set(["Black Tee", "White Tee", "Red Graphic Tee", "Brown Flannel Overshirt"]))
+  })
+
+  test("a long sleeve on its own, and now and then under a T-shirt or button up", () => {
+    const thermal = piece("SHIRTS", "LONG SLEEVE", "White Thermal", { ...color("WHITE"), tags: ["workwear", "minimalist"] })
+    const items = [...closet, thermal]
+    const results = outfits([], ALL, items)
+    // One of the two, always.
+    for (const { picks } of results) expect(picks.shirt || picks.longSleeve).toBeTruthy()
+    const [both, alone] = [results.filter(({ picks }) => picks.shirt && picks.longSleeve), results.filter(({ picks }) => !picks.shirt)]
+    expect(both.length).toBeGreaterThan(3)
+    expect(both.length).toBeLessThan(35)
+    expect(alone.length).toBeGreaterThan(3)
+    // Around a pick of your own: one can go with it, and your own's never doubled.
+    const under = outfits([blackTee], ALL.filter((key) => key !== "shirt"), items).filter(({ picks }) => picks.longSleeve)
+    expect(under.length).toBeGreaterThan(3)
+    expect(under.length).toBeLessThan(40)
+    for (const { picks } of outfits([thermal], ALL.filter((key) => key !== "longSleeve"), items)) expect(picks.longSleeve).toBeUndefined()
+    // With only long sleeves, that's the shirt.
+    const only = outfits([], ALL, items.filter((item) => item.category !== "SHIRTS" || item === thermal))
+    for (const { picks } of only) expect([picks.longSleeve, picks.shirt]).toEqual([thermal._id, null])
   })
 
   test("the rest go with it: a red tee gets neutral pants, never the green shorts", () => {
