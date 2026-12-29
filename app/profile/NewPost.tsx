@@ -130,6 +130,7 @@ export function NewPostSheet({ first, pick, onClose }: Posting & { onClose: () =
       {(close) =>
         choice ? (
           <form
+            data-swipe
             onSubmit={async (event) => {
               event.preventDefault()
               if (await attempt("post", () => post(choice))) close()
@@ -138,6 +139,7 @@ export function NewPostSheet({ first, pick, onClose }: Posting & { onClose: () =
           >
             <button
               type="button"
+              data-back
               onClick={() => {
                 setChoice(null)
                 setSelfie(null)

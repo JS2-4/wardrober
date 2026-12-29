@@ -33,7 +33,8 @@ import { useTipsSeen, useTutorials } from "./Tips"
 // SETTINGS: a menu of pages, one to a kind of setting, that open in the same
 // card, with SEARCH SETTINGS over them to go straight to one
 // (components/settingsSearch.ts). The arrow at the top goes back a page, to the
-// menu in the end, and closes it from there; so does ESC. The settings
+// menu in the end, and closes it from there; so does ESC, and so does a swipe to
+// the right (components/SwipeBack.tsx). The settings
 // themselves are in components/SettingsSections.tsx.
 
 // EDIT PROFILE's form, which only comes once PROFILE's opened.
@@ -260,6 +261,7 @@ function SettingsModal({
       <div className="flex min-h-[min(504px,var(--most))] w-[380px] max-w-[calc(100vw-2.75rem)] flex-col sm:min-h-[min(448px,var(--most))]">
         <div
           ref={dialog}
+          data-swipe
           tabIndex={-1}
           onClick={(e) => e.stopPropagation()}
           role="dialog"
@@ -273,6 +275,7 @@ function SettingsModal({
             <button
               type="button"
               onClick={page ? back : onClose}
+              data-back
               aria-label={page ? "Back" : "Close settings"}
               className="flex h-11 w-11 items-center justify-center text-black/70 transition-colors hover:text-black dark:text-white/80 dark:hover:text-white"
             >
@@ -283,7 +286,7 @@ function SettingsModal({
             </h2>
           </div>
 
-          <div ref={scroller} className="no-scrollbar min-h-0 overflow-x-hidden overflow-y-auto">
+          <div ref={scroller} data-moves={page ? "" : undefined} className="no-scrollbar min-h-0 overflow-x-hidden overflow-y-auto">
             <SmoothHeight>
               {!page && (
                 <div className={`flex flex-col gap-3 px-4 pb-5 ${comes}`}>

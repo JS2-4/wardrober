@@ -40,6 +40,7 @@ export default function SomeonesProfilePage() {
               type="button"
               // Opened by its link, there's nothing to go back to.
               onClick={() => (window.history.length > 1 ? router.back() : router.push("/profile"))}
+              data-back
               aria-label="Back"
               className="-ml-3.5 flex h-11 w-11 items-center justify-center"
             >

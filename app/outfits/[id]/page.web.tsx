@@ -149,7 +149,7 @@ export default function OutfitDetailPage() {
     return (
       <main className="relative flex h-dvh flex-col overflow-hidden bg-white text-black dark:bg-neutral-950 dark:text-white">
         <header className="flex shrink-0 items-center justify-between px-3 py-2 lg:border-b lg:border-black/10 lg:px-6 lg:py-3 dark:lg:border-white/10">
-          <Link href="/outfits" aria-label="Back to outfits" className={iconButton}>
+          <Link href="/outfits" data-back aria-label="Back to outfits" className={iconButton}>
             <ChevronLeftIcon className="h-6 w-6 lg:hidden" />
             <CloseIcon className="hidden h-6 w-6 lg:block" />
           </Link>
@@ -243,7 +243,7 @@ export default function OutfitDetailPage() {
   return (
     <main className="relative flex h-dvh flex-col overflow-hidden bg-white text-black dark:bg-neutral-950 dark:text-white">
       <header className="flex shrink-0 items-center justify-between px-3 py-2 lg:border-b lg:border-black/10 lg:px-6 lg:py-3 dark:lg:border-white/10">
-        <Link href="/outfits" aria-label="Back to outfits" className={iconButton}>
+        <Link href="/outfits" data-back aria-label="Back to outfits" className={iconButton}>
           <ChevronLeftIcon className="h-6 w-6 lg:hidden" />
           <CloseIcon className="hidden h-6 w-6 lg:block" />
         </Link>

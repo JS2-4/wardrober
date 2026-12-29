@@ -142,7 +142,7 @@ export default function AnalyticsPage() {
         <div className="hidden sm:block">
           <MenuPanel />
         </div>
-        <Link href="/" aria-label="Back to Wardrobe" className="-ml-2.5 flex h-11 w-11 items-center justify-center sm:hidden">
+        <Link href="/" data-back aria-label="Back to Wardrobe" className="-ml-2.5 flex h-11 w-11 items-center justify-center sm:hidden">
           <ChevronLeftIcon className="h-6 w-6" />
         </Link>
         <h1 className="pointer-events-none absolute inset-x-0 text-center text-sm tracking-[0.2em] sm:text-xs sm:tracking-widest">ANALYTICS</h1>

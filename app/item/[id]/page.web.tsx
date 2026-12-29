@@ -608,6 +608,7 @@ function ItemDetailPageContent() {
             <button
               type="button"
               onClick={hideDetails}
+              data-back
               aria-label="Back to the piece"
               className="z-10 flex h-11 w-11 items-center justify-center text-black/70 hover:text-black lg:hidden dark:text-white/70 dark:hover:text-white"
             >
@@ -616,6 +617,7 @@ function ItemDetailPageContent() {
           )}
           <Link
             href={closeHref}
+            data-back
             aria-label="Close"
             className={`z-10 h-11 w-11 items-center justify-center text-black/70 hover:text-black lg:-ml-3 dark:text-white/70 dark:hover:text-white ${
               detailsOpen ? "hidden lg:flex" : "flex"
@@ -714,6 +716,7 @@ function ItemDetailPageContent() {
                 back comes to the front again). A card on a wide screen; on a phone
                 the photo sits on the page itself. */}
             <div
+              data-swipes={photos.length > 1}
               onPointerDown={handlePhotoPointerDown}
               onPointerUp={handlePhotoPointerUp}
               onPointerCancel={() => {
@@ -1050,6 +1053,7 @@ function ItemDetailPageContent() {
                   in place of the column above on a wide screen. */}
               {detailsOpen && item && (
                 <section
+                  data-swipe
                   aria-label="Piece details"
                   className="piece-details-in fixed inset-x-0 bottom-0 top-[calc(72px+env(safe-area-inset-top,0px))] z-30 flex flex-col bg-white lg:absolute lg:inset-0 lg:z-auto lg:bg-transparent dark:bg-neutral-950 dark:lg:bg-transparent"
                 >
@@ -1057,6 +1061,7 @@ function ItemDetailPageContent() {
                     <button
                       type="button"
                       onClick={hideDetails}
+                      data-back
                       aria-label="Back to the piece"
                       className="hidden h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border border-black/15 text-black/70 transition-colors hover:text-black lg:flex dark:border-white/15 dark:text-white/70 dark:hover:text-white"
                     >

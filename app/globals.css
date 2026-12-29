@@ -349,6 +349,35 @@ html {
   );
 }
 
+/* The page that's gone back to, under the one that's being swiped off it
+   (components/SwipeBack.tsx): a still picture of it. */
+.page-under {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--color-white);
+  pointer-events: none;
+}
+.dark .page-under {
+  background: var(--color-neutral-950);
+}
+.page-under > :not(i),
+.page-under > :not(i) * {
+  animation: none !important;
+  transition: none !important;
+}
+/* It's darker the more it's under. */
+.page-under > i {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: black;
+  opacity: 0;
+}
+
 /* The splash screen (components/SplashScreen.tsx): hidden before it's ever
    painted on a reload in the same tab (the layout's script marks the page
    no-splash). */
@@ -356,23 +385,27 @@ html {
   display: none;
 }
 
-/* Its icon grows, and goes back to its own size, once. */
+/* Its icon pops: bigger, back, and just past its own size, once. */
 @keyframes iconPop {
   from,
   to {
     transform: scale(1);
   }
   from {
-    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+    animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
   }
-  42% {
-    transform: scale(1.2);
-    animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
+  36% {
+    transform: scale(1.15);
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
+  }
+  74% {
+    transform: scale(0.97);
+    animation-timing-function: ease-out;
   }
 }
 
 .icon-pops {
-  animation: iconPop 460ms 40ms;
+  animation: iconPop 280ms 40ms;
 }
 
 @media (prefers-reduced-motion: reduce) {

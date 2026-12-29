@@ -919,6 +919,8 @@ export default function NewOutfitPage() {
 
   return (
     <main
+      // Only from the edge, or a slip of the thumb could lose the outfit.
+      data-swipe-edge
       className="flex h-dvh flex-col overflow-hidden bg-white text-black dark:bg-neutral-950 dark:text-white"
       style={{ "--layout-width": `${px(DESIGN_WIDTH)}px`, "--layout-gutter": `${px(32)}px` } as CSSProperties}
     >
@@ -929,6 +931,7 @@ export default function NewOutfitPage() {
         <div className="relative mx-auto flex w-full items-center justify-between px-2 py-2 lg:max-w-[var(--layout-width)] lg:px-[var(--layout-gutter)] lg:py-4">
           <Link
             href={fromId ? pageOf("outfit", fromId) : (forDay?.back ?? toPost?.() ?? "/outfits")}
+            data-back
             aria-label="Close"
             className="z-10 flex h-11 w-11 items-center justify-center text-3xl leading-none text-black/70 hover:text-black lg:-ml-3 dark:text-white/70 dark:hover:text-white"
           >

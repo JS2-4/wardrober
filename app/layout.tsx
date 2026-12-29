@@ -5,6 +5,7 @@ import { ConvexClientProvider } from "./ConvexClientProvider";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { PendingUploadsProvider } from "./PendingUploadsContext";
 import { SplashScreen } from "@/components/SplashScreen";
+import { SwipeBack } from "@/components/SwipeBack";
 import { DemoModePrompt } from "@/components/DemoModePrompt";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { KeepClosetPrompt } from "@/components/KeepClosetPrompt"
@@ -99,6 +100,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 pending/skeleton-tile state survives navigating away from the
                 grid page and back — see PendingUploadsContext.tsx. */}
             <PendingUploadsProvider>{children}</PendingUploadsProvider>
+            {/* Swiping right to go back, on a phone. */}
+            <SwipeBack />
             {/* DEMO MODE's way out, on whichever page the app opens on,
                 once the splash screen has gone. */}
             <DemoModePrompt />

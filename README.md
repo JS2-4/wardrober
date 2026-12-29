@@ -214,8 +214,8 @@ Built with Next.js, Convex and the Anthropic API.
   analysis picks one to three, and the + on its page searches the list,
   with OTHER at the bottom for a tag of your own.
 - **Opens on its icon.** Opening the app, on a phone or a computer, shows
-  the Wardrober app icon alone on a plain screen until it's loaded, growing and
-  settling back to its size, once a visit: not when moving between pages, or reloading the same tab
+  the Wardrober app icon alone on a plain screen until it's loaded, with a small
+  pop, once a visit: not when moving between pages, or reloading the same tab
   (`components/SplashScreen.tsx`).
 
 ## Stack
@@ -538,6 +538,10 @@ After changing anything outside `convex/`, run `npm run iphone` again, then Run.
   it, unseen: a tap on the glass is passed on to it, and it's seen again when a
   sheet or a popup is over the page (`components/glassBar.ts`). The site, and
   an older iPhone, have only the page's.
+- **Swiping right goes back** (`components/SwipeBack.tsx`), with the page it came
+  from under the finger: on every page but the bar's four. It presses the page's
+  own back button, so a new page's gets `data-back`. A browser has its own swipe
+  for pages, so on the site it's only for what's inside one, like SETTINGS.
 - **Signing in** opens over the app in Safari's own view, since Google won't in
   an app's page. It ends on `public/back-to-app.html`, on the site, which hands
   the app what it needs to finish (`contexts/iphoneSignIn.ts`). So that page has

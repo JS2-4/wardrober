@@ -16,7 +16,7 @@ import { IPHONE_APP } from "@/app/address"
 // new tab, a new window, or the app opened from a phone's home screen is a
 // new visit, and shows it again.
 //
-// The icon grows and goes back to its own size once, as it opens (icon-pops in
+// The icon pops, bigger and back to its own size, once, as it opens (icon-pops in
 // app/globals.css). On the site that starts with the first paint. In the
 // iPhone app the launch picture is over the page until the page is up, with
 // the same icon in the same place, so it starts once that's gone.
@@ -25,7 +25,7 @@ import { IPHONE_APP } from "@/app/address"
 // doesn't just flicker, and goes once the page has loaded and the icon's back
 // to its size, or after MOST_MS whatever's still loading, fading out over
 // FADE_MS.
-const LEAST_MS = 900
+const LEAST_MS = 650
 const MOST_MS = 2000
 const FADE_MS = 300
 // The longest the icon's waited for: to start, in the app, and to finish.
