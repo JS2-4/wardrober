@@ -74,6 +74,10 @@ export default function TermsPage() {
           <li>Pretending to be someone you&apos;re not.</li>
           <li>Spam, scams, or anything against the law.</li>
         </List>
+        <p>
+          A username, name, bio or caption with an offensive word in it is refused, and others aren&apos;t shown a piece or an
+          outfit&apos;s name with a slur in it.
+        </p>
       </Section>
 
       <Section title="WHAT YOU CAN'T DO">

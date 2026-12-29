@@ -10,6 +10,7 @@ import { CAPTION_LINES, LONGEST_PROFILE } from "./profileRules"
 import { forgetVisitorRatings } from "./outfits"
 import { settleReports } from "./reportsSettle"
 import { forgetReactionsTo } from "./posts"
+import { wordRefused } from "./wordFilter"
 
 // BACKUP in SETTINGS, modelled on the finance app's: EXPORT saves the whole
 // closet into one file on your device, IMPORT puts a backup's contents back
@@ -527,14 +528,16 @@ export const restoreBackup = mutation({
         }
         // A post of something the backup didn't have is of nothing. Its
         // caption is for other people to read, so it's kept to what one
-        // typed can be.
+        // typed can be, or left out for what it says.
         if (table === "posts") {
           const post = value as Partial<Doc<"posts">>
           if (!post.itemId && !post.outfitId) {
             skipped++
             continue
           }
-          if (post.caption) post.caption = tidy(post.caption, LONGEST_PROFILE.caption, CAPTION_LINES)
+          if (post.caption) {
+            post.caption = wordRefused(post.caption) ? undefined : tidy(post.caption, LONGEST_PROFILE.caption, CAPTION_LINES)
+          }
           // Nobody's liked this one yet, whatever the file says.
           delete post.likes
           delete post.raters

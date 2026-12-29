@@ -6,11 +6,12 @@ import { tidy } from "./clip"
 import { checkRoom, LIMITS, ownerOf, owns } from "./device"
 import { settleReports } from "./reportsSettle"
 import { deleteFiles, smallCopyOf } from "./files"
-import { pictureUrlOf, pieceIdsOf, piecesOf } from "./outfits"
+import { outfitShown, pictureUrlOf, pieceIdsOf, piecesOf, piecesShown } from "./outfits"
 import { CAPTION_LINES, LONGEST_PROFILE } from "./profileRules"
 import { NO_PROFILE, profileOf, seenBy, type Seen } from "./profiles"
 import { forgetNotice, likedNotice, ratedNotice } from "./notices"
 import { claimSelfie, keepSelfie, logWear } from "./wears"
+import { forOthers, notAllowed, wordRefused } from "./wordFilter"
 
 // What's on a profile (convex/profiles.ts): pieces and outfits its closet has
 // posted, newest first. A post shows photos, name, brand, type, and an
@@ -48,6 +49,8 @@ export const add = mutation({
     if ((args.itemId === undefined) === (args.outfitId === undefined)) throw new ConvexError("Pick a piece or an outfit")
     if (args.selfie && !args.outfitId) throw new ConvexError("Only an outfit's post can have a selfie")
     if (args.wornOn && !args.outfitId) throw new ConvexError("Only an outfit goes on the calendar")
+    const refused = wordRefused(args.caption)
+    if (refused) throw new ConvexError(notAllowed("caption", refused))
 
     // The demo's pieces are someone else's clothes.
     const demos = "The demo's pieces can't be posted. Add your own"
@@ -297,8 +300,8 @@ export async function shownTo(ctx: QueryCtx, seen: Seen, post: Doc<"posts">) {
       // Where it is in the closet, for the closet itself.
       source: seen.you ? (item._id as string) : null,
       code: item.code,
-      name: item.name ?? null,
-      brand: item.brand ?? null,
+      name: (seen.you ? item.name : forOthers(item.name)) ?? null,
+      brand: (seen.you ? item.brand : forOthers(item.brand)) ?? null,
       category: item.category,
       subcategory: item.subcategory ?? null,
       frontImageUrl: item.frontImageId ? await ctx.storage.getUrl(item.frontImageId) : null,
@@ -312,18 +315,16 @@ export async function shownTo(ctx: QueryCtx, seen: Seen, post: Doc<"posts">) {
   const outfit = post.outfitId ? await ctx.db.get("outfits", post.outfitId) : null
   if (!owns(outfit, owner)) return null
   const pieces = await piecesOf(ctx, owner, outfit)
+  const { name, tags } = outfitShown(outfit, seen.you)
   return {
     ...about,
     kind: "OUTFIT" as const,
     source: seen.you ? (outfit._id as string) : null,
-    name: outfit.name ?? null,
-    tags: outfit.tags ?? [],
+    name: name ?? null,
+    tags,
     ...(post.selfieId ? { selfieUrl: await ctx.storage.getUrl(post.selfieId) } : {}),
     pictureUrl: await pictureUrlOf(ctx, outfit, pieces),
-    pieces: pieces.map(({ frontImageId, ...piece }) => {
-      void frontImageId
-      return piece
-    }),
+    pieces: piecesShown(pieces, seen.you),
   }
 }
 

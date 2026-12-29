@@ -17,6 +17,7 @@ import { isDailyLimit } from "./aiBudget"
 import { claimMade, deleteFiles, discard, LARGEST_PICTURE, smallCopyOf } from "./files"
 import { forgetPosts } from "./posts"
 import { LONGEST_TAG, MOST_TAGS } from "./outfitTags"
+import { forOthers } from "./wordFilter"
 
 // A piece as one closet sees it: missing if it's been deleted, or if it's
 // another device's. An outfit only ever shows pieces from its own closet.
@@ -183,6 +184,18 @@ const SLOTS = [
 // An outfit's pieces, in that order, each with what it's worn as.
 export async function piecesOf(ctx: QueryCtx, owner: string, outfit: Doc<"outfits">) {
   return (await readPieces(ctx, owner, outfit)).pieces
+}
+
+/** An outfit's name and tags as whoever's looking is shown them: its own closet, or anyone else. */
+export const outfitShown = ({ name, tags = [] }: Doc<"outfits">, yours: boolean) =>
+  yours ? { name, tags } : { name: forOthers(name), tags: tags.filter(forOthers) }
+
+/** And its pieces. */
+export function piecesShown(pieces: Awaited<ReturnType<typeof piecesOf>>, yours: boolean) {
+  return pieces.map(({ frontImageId, ...piece }) => {
+    void frontImageId
+    return yours ? piece : { ...piece, name: forOthers(piece.name), brand: forOthers(piece.brand) }
+  })
 }
 
 // The same, and whether any is one of the demo's (convex/examples.ts).
@@ -756,14 +769,10 @@ export const sharedOutfit = query({
         : null
     const pieces = await piecesOf(ctx, outfit.owner!, outfit)
     return {
-      name: outfit.name,
+      ...outfitShown(outfit, yours),
       description: outfit.description,
-      tags: outfit.tags,
       pictureUrl: await pictureUrlOf(ctx, outfit, pieces),
-      pieces: pieces.map(({ frontImageId, ...piece }) => {
-        void frontImageId
-        return piece
-      }),
+      pieces: piecesShown(pieces, yours),
       yours,
       yourStars: given?.stars ?? null,
     }

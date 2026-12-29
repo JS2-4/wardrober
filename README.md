@@ -61,6 +61,11 @@ Built with Next.js, Convex and the Anthropic API.
   they keep it, or take the post or the whole profile down
   (`convex/reports.ts`). Make your own profile one, once, with
   `npx convex run reports:setModerator '{"username": "yours"}'`.
+- **Offensive words.** A username, name, bio or caption with one in it is
+  refused, and others aren't shown a slur in a piece's or an outfit's name, its
+  brand or its tags (`convex/wordFilter.ts`). The list's short, so that brands
+  and garments get through. If it stops one it shouldn't, add it to `FINE`
+  there.
 - **Delete everything.** DELETE MY CLOSET, in SETTINGS, deletes the closet, its
   photos, profile and account for good (`convex/closet.ts`).
 - **The small print.** PRIVACY, TERMS and ACCESSIBILITY, linked from SETTINGS

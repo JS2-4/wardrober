@@ -66,7 +66,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
           ? "Checking…"
           : free
             ? "That one's free."
-            : "That one's taken."
+            : "That one's taken or not allowed."
 
   async function choose(file: File) {
     setProblem(null)

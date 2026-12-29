@@ -12,6 +12,7 @@ import { ConvexError, v } from "convex/values"
 import type { Id } from "./_generated/dataModel"
 import { ownerOf, owns } from "./device"
 import { SHARE_TOKEN, viewerOf } from "./outfits"
+import { forOthers } from "./wordFilter"
 
 export const sharePiece = mutation({
   args: { device: v.string(), id: v.id("items"), token: v.string(), showPrice: v.boolean() },
@@ -86,8 +87,8 @@ export const sharedPiece = query({
         : null
     return {
       code: item.code,
-      name: item.name ?? null,
-      brand: item.brand ?? null,
+      name: (yours ? item.name : forOthers(item.name)) ?? null,
+      brand: (yours ? item.brand : forOthers(item.brand)) ?? null,
       category: item.category,
       subcategory: item.subcategory ?? null,
       frontImageUrl: item.frontImageId ? await ctx.storage.getUrl(item.frontImageId) : null,

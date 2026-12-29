@@ -7,9 +7,10 @@ import { ownerOf } from "./device"
 import { settleReports } from "./reportsSettle"
 import { claimUploads, deleteFiles, freshUpload } from "./files"
 import { BIO_LINES, LONGEST_PROFILE, RESERVED, USERNAME, USERNAME_RULE, vCard } from "./profileRules"
+import { notAllowed, usernameRefused, wordRefused } from "./wordFilter"
 import { SIGN_IN } from "./signInServices"
 import { DAY, MOST_A_DAY } from "./wears"
-import { pictureUrlOf, piecesOf } from "./outfits"
+import { outfitShown, pictureUrlOf, piecesOf, piecesShown } from "./outfits"
 import { drop } from "./posts"
 import { followNotices } from "./notices"
 import { internal } from "./_generated/api"
@@ -213,8 +214,9 @@ export const view = query({
   },
 })
 
-/** Whether a username can be had: nobody else's, and not one that's kept. */
+/** Whether a username can be had: nobody else's, not one that's kept, and nothing offensive. */
 async function isFree(ctx: Ctx, username: string, mine: Doc<"profiles"> | null): Promise<boolean> {
+  if (usernameRefused(username)) return false
   if (mine?.username === username) return true
   return !RESERVED.has(username) && (await byUsername(ctx, username)) === null
 }
@@ -250,7 +252,11 @@ export const save = mutation({
     const username = args.username.toLowerCase()
     if (!USERNAME.test(username)) throw new ConvexError(USERNAME_RULE)
     const profile = await profileOf(ctx, owner)
-    if (!(await isFree(ctx, username, profile))) throw new ConvexError("That username is taken")
+    if (!(await isFree(ctx, username, profile))) throw new ConvexError("That username is taken or not allowed")
+    for (const [field, typed] of [["name", args.name], ["bio", args.bio]]) {
+      const refused = wordRefused(typed)
+      if (refused) throw new ConvexError(notAllowed(field, refused))
+    }
     const fields = {
       username,
       name: tidy(args.name, LONGEST_PROFILE.name),
@@ -418,15 +424,13 @@ export const calendar = query({
       const outfit = await ctx.db.get("outfits", id)
       if (outfit?.owner !== owner) continue
       const pieces = await piecesOf(ctx, owner, outfit)
+      const { name, tags } = outfitShown(outfit, seen.you)
       outfits.push({
         _id: outfit._id,
-        name: outfit.name ?? null,
-        tags: outfit.tags ?? [],
+        name: name ?? null,
+        tags,
         pictureUrl: await pictureUrlOf(ctx, outfit, pieces),
-        pieces: pieces.map(({ frontImageId, ...piece }) => {
-          void frontImageId
-          return piece
-        }),
+        pieces: piecesShown(pieces, seen.you),
       })
     }
     return {

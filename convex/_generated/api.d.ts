@@ -55,6 +55,7 @@ import type * as tone from "../tone.js";
 import type * as wardrobeReview from "../wardrobeReview.js";
 import type * as wardrobeSummary from "../wardrobeSummary.js";
 import type * as wears from "../wears.js";
+import type * as wordFilter from "../wordFilter.js";
 
 import type {
   ApiFromModules,
@@ -110,6 +111,7 @@ declare const fullApi: ApiFromModules<{
   wardrobeReview: typeof wardrobeReview;
   wardrobeSummary: typeof wardrobeSummary;
   wears: typeof wears;
+  wordFilter: typeof wordFilter;
 }>;
 
 /**
