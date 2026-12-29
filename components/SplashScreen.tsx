@@ -22,10 +22,11 @@ import { IPHONE_APP } from "@/app/address"
 // the same icon in the same place, so it starts once that's gone.
 //
 // It stays at least LEAST_MS from when the page started loading, so it
-// doesn't just flicker, and goes once the page has loaded and the icon's back
-// to its size, or after MOST_MS whatever's still loading, fading out over
+// doesn't just flicker, and goes once the page has loaded and the icon's been
+// back at its size for REST_MS, or after MOST_MS whatever's still loading, fading out over
 // FADE_MS.
-const LEAST_MS = 780
+const LEAST_MS = 930
+const REST_MS = 150
 const MOST_MS = 2000
 const FADE_MS = 300
 // The longest the icon's waited for: to start, in the app, and to finish.
@@ -90,12 +91,15 @@ export function SplashScreen() {
       window.addEventListener(LAUNCH_PICTURE_GONE, pop, { once: true })
       later(START_MS, pop)
     }
+    const rested = started
+      .then(() => Promise.allSettled((icon.current?.getAnimations() ?? []).map(({ finished }) => finished)))
+      .then(() => new Promise<void>((resolve) => later(REST_MS, resolve)))
     let leaving = false
     const leave = () => {
       if (leaving) return
       leaving = true
       later(Math.max(0, LEAST_MS - performance.now()), () => {
-        void started.then(() => Promise.allSettled((icon.current?.getAnimations() ?? []).map(({ finished }) => finished))).then(fade)
+        void rested.then(fade)
         later(START_MS + POP_MS, fade)
       })
     }

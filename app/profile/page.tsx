@@ -105,23 +105,25 @@ function MakeProfile() {
 
   if (account === undefined) return <LoadingProfile />
   return (
-    <div className="animate-fade-in mx-auto flex w-full max-w-[440px] flex-col gap-6 px-6 pt-7 sm:pt-12">
+    <div className="mx-auto flex w-full max-w-[440px] flex-col gap-6 px-6 pt-7 sm:pt-12">
       {started && signedIn ? (
-        <ProfileForm profile={null} onDone={done} />
+        <div className="animate-fade-in">
+          <ProfileForm profile={null} onDone={done} />
+        </div>
       ) : (
         <>
-          <div className="flex flex-col gap-3">
+          <div className="rise-in flex flex-col gap-3">
             <h2 className="text-[17px] leading-snug tracking-[0.12em]">Make a profile</h2>
             <p className={`${note} text-[14px]`}>
               Share selected pieces and outfits with approved followers. The rest of your wardrobe stays private.
             </p>
           </div>
           {signedIn ? (
-            <button type="button" onClick={() => setStarted(true)} className={doneButton}>
+            <button type="button" onClick={() => setStarted(true)} className={`rise-in ${doneButton}`} style={{ animationDelay: "70ms" }}>
               START
             </button>
           ) : (
-            <div className="flex flex-col gap-3">
+            <div className="rise-in flex flex-col gap-3" style={{ animationDelay: "70ms" }}>
               <SignInButtons className={doneButton} returnTo="/profile" />
               <p className={note}>Sign in to create your profile.</p>
             </div>

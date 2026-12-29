@@ -36,6 +36,14 @@ type Tab = "posts" | "calendar"
 // Posts shown at first, and how many more each SHOW MORE brings.
 const PAGE = 30
 
+// It comes in from the top down, as the other pages do (.rise-in in
+// app/globals.css): when each part of it does, in ms, and then each post after
+// the last, up to the most that are on a screen.
+const ENTER = { who: 0, about: 50, buttons: 100, tabs: 150, posts: 200 }
+const EACH_POST = 40
+const MOST_POSTS = 11
+const after = (ms: number) => ({ animationDelay: `${ms}ms` })
+
 // How far in from the sides everything on the page is.
 export const gutter = "px-6 sm:px-8"
 
@@ -59,6 +67,13 @@ export function ProfileView({
     setAnswered(asked)
     setTab("calendar")
   }
+  // Once a tab's been tapped, what's in it has nothing to come in after.
+  const [tapped, setTapped] = useState(false)
+  const show = (next: Tab) => {
+    setTab(next)
+    setTapped(true)
+  }
+  const wait = tapped ? 0 : ENTER.posts
   const [sheet, setSheet] = useState<SheetName | null>(null)
   const [reporting, setReporting] = useState(false)
   const closeSheet = () => setSheet(null)
@@ -66,7 +81,7 @@ export function ProfileView({
   if (profile === undefined) return <LoadingProfile />
   if (profile === null) {
     return (
-      <div className="flex flex-col items-center gap-4 px-6 pt-32 text-center">
+      <div className="rise-in flex flex-col items-center gap-4 px-6 pt-32 text-center">
         <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">THIS PROFILE ISN&apos;T HERE</p>
         <p className={`max-w-sm ${note}`}>
           Check the username. It may have changed, or the profile may have been deleted.
@@ -81,7 +96,7 @@ export function ProfileView({
   return (
     <div className="mx-auto w-full max-w-[820px]">
       <div className={`flex flex-col pt-6 sm:pt-9 ${gutter}`}>
-        <div className="flex items-center gap-5 sm:gap-7">
+        <div className="rise-in flex items-center gap-5 sm:gap-7" style={after(ENTER.who)}>
           <button type="button" disabled={!own} onClick={() => setSheet("edit")} aria-label="Change your photo" aria-hidden={!own} className="shrink-0">
             <Avatar username={profile.username} url={profile.pictureUrl} className="h-[70px] w-[70px] text-[27px] sm:h-24 sm:w-24 sm:text-[38px]" />
           </button>
@@ -95,29 +110,39 @@ export function ProfileView({
           </div>
         </div>
         {profile.bio && (
-          <p className="as-typed pt-3.5 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] sm:pt-4 sm:text-[15.5px]">{profile.bio}</p>
+          <p
+            className="rise-in as-typed pt-3.5 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] sm:pt-4 sm:text-[15.5px]"
+            style={after(ENTER.about)}
+          >
+            {profile.bio}
+          </p>
         )}
-        <p className="flex flex-wrap items-center gap-x-1.5 pt-3 text-[12px] tracking-[0.08em] text-black/55 dark:text-white/60">
+        <p
+          className="rise-in flex flex-wrap items-center gap-x-1.5 pt-3 text-[12px] tracking-[0.08em] text-black/55 dark:text-white/60"
+          style={after(ENTER.about)}
+        >
           <Count n={profile.followers} one="FOLLOWER" many="FOLLOWERS" onClick={profile.canSee ? () => setSheet("followers") : undefined} />
           <span aria-hidden>·</span>
           <Count n={profile.following} one="FOLLOWING" many="FOLLOWING" onClick={profile.canSee ? () => setSheet("following") : undefined} />
           {profile.followsYou && (
             <>
               <span aria-hidden>·</span>
-              <span className="text-black dark:text-white">FOLLOWS YOU</span>
+              <span className="as-typed text-[13px] text-black dark:text-white">Follows You</span>
             </>
           )}
         </p>
-        {own ? <OwnButtons onOpen={setSheet} /> : <TheirButtons profile={profile} onOpen={setSheet} />}
+        <div className="rise-in flex flex-col" style={after(ENTER.buttons)}>
+          {own ? <OwnButtons onOpen={setSheet} /> : <TheirButtons profile={profile} onOpen={setSheet} />}
+        </div>
       </div>
 
-      <div className={`pt-3 sm:pt-6 ${gutter}`}>
+      <div className={`rise-in pt-3 sm:pt-6 ${gutter}`} style={after(ENTER.tabs)}>
         <div role="tablist" aria-label="Profile" className={`grid border-b border-black/10 dark:border-white/10 ${calendar ? "grid-cols-2" : "grid-cols-1"}`}>
-          <TabButton on={shownTab === "posts"} label="Posts" onClick={() => setTab("posts")}>
+          <TabButton on={shownTab === "posts"} label="Posts" onClick={() => show("posts")}>
             <GridIcon className="h-[22px] w-[22px]" />
           </TabButton>
           {calendar && (
-            <TabButton on={shownTab === "calendar"} label="Calendar" onClick={() => setTab("calendar")}>
+            <TabButton on={shownTab === "calendar"} label="Calendar" onClick={() => show("calendar")}>
               <CalendarIcon className="h-[22px] w-[22px]" />
             </TabButton>
           )}
@@ -129,12 +154,13 @@ export function ProfileView({
           <Posts
             username={profile.username}
             own={own}
+            wait={wait}
             canReact={profile.canFollow}
             onNeedProfile={() => setSheet("makeToReact")}
             onPost={(first) => onPosting?.({ first })}
           />
         ) : (
-          <div className="flex flex-col items-center gap-3 px-8 pt-16 text-center">
+          <div className="rise-in flex flex-col items-center gap-3 px-8 pt-16 text-center" style={after(wait)}>
             <span className="flex h-14 w-14 items-center justify-center rounded-full border border-black/25 dark:border-white/30">
               <LockIcon className="h-6 w-6" />
             </span>
@@ -149,7 +175,7 @@ export function ProfileView({
           </div>
         )
       ) : (
-        <div className={`animate-fade-in pt-5 sm:pt-8 ${gutter}`}>
+        <div className={`animate-fade-in pt-5 sm:pt-8 ${gutter}`} style={after(wait)}>
           {own ? <OwnCalendar onEdit={() => setSheet("edit")} /> : <FollowerCalendar username={profile.username} />}
         </div>
       )}
@@ -292,12 +318,15 @@ function TheirButtons({ profile, onOpen }: { profile: Profile; onOpen: (sheet: S
 function Posts({
   username,
   own,
+  wait,
   canReact,
   onNeedProfile,
   onPost,
 }: {
   username: string
   own: boolean
+  // How long after they're put up they start coming in.
+  wait: number
   canReact: boolean
   onNeedProfile: () => void
   onPost: (first: Kind) => void
@@ -309,6 +338,8 @@ function Posts({
   if (fresh !== undefined && fresh !== last) setLast(fresh)
   const shown = fresh ?? last
   const open = useShownPost(useOpenPost(), shown?.posts)
+  // The rest of the page is in by the time they're here, if they had to load.
+  const [first] = useState(fresh === undefined ? 0 : wait)
 
   if (shown === undefined) {
     return (
@@ -324,7 +355,7 @@ function Posts({
   if (!shown?.total) {
     // Closer together on a short phone, to be all above the bar.
     return (
-      <div className={`pt-5 [@media(max-height:700px)]:pt-1 ${gutter}`}>
+      <div className={`rise-in pt-5 [@media(max-height:700px)]:pt-1 ${gutter}`} style={after(first)}>
         <div className="flex flex-col items-center pt-9 text-center sm:pt-16 [@media(max-height:700px)]:pt-4">
           <LookbookDrawing className="h-[100px] w-[97px] text-black/75 dark:text-white/75 [@media(max-height:700px)]:h-[58px] [@media(max-height:700px)]:w-[56px]" />
           {own ? (
@@ -358,16 +389,17 @@ function Posts({
 
   const { posts, total } = shown
   return (
-    <div className="animate-fade-in flex flex-col gap-3 pt-5">
+    <div className="flex flex-col gap-3 pt-5">
       <ul className="mx-6 grid grid-cols-3 gap-[3px] sm:mx-8">
-        {posts.map((post) => (
-          <li key={post._id}>
+        {posts.map((post, i) => (
+          // SHOW MORE's start again from the first of them.
+          <li key={post._id} className="rise-in" style={after(first + Math.min(i % PAGE, MOST_POSTS) * EACH_POST)}>
             <PostTile post={post} onOpen={() => openPost(post._id)} />
           </li>
         ))}
       </ul>
       {posts.length < total && (
-        <div className="flex justify-center pt-3">
+        <div className="rise-in flex justify-center pt-3" style={after(first + MOST_POSTS * EACH_POST)}>
           <button type="button" disabled={fresh === undefined} onClick={() => setLimit(limit + PAGE)} className={softButton}>
             {fresh === undefined ? "LOADING…" : "SHOW MORE"}
           </button>

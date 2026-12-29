@@ -396,7 +396,7 @@ function SettingsModal({
                       })}
                     </Rows>
                   ) : (
-                    <p className={`${note} px-1 py-3 text-center`}>Nothing in Settings by that name.</p>
+                    <p className="px-1 py-3 text-center text-[11px] tracking-[0.2em] text-black/55 dark:text-white/55">NO RESULTS</p>
                   )}
                   <p role="status" className="sr-only">
                     {searching ? `${found.length} found` : ""}
