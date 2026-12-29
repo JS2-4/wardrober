@@ -689,7 +689,7 @@ function SettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-title"
-        className={`no-scrollbar flex max-h-[calc(100dvh-2rem)] w-[380px] max-w-[calc(100vw-2rem)] flex-col gap-6 overflow-y-auto rounded-2xl border border-black/5 bg-white p-6 shadow-lg transition-all duration-200 ease-out dark:border-white/10 dark:bg-neutral-900 ${
+        className={`no-scrollbar flex max-h-[calc(100dvh-2*max(1rem,env(safe-area-inset-top,0px)))] w-[380px] max-w-[calc(100vw-2rem)] flex-col gap-6 overflow-y-auto rounded-2xl border border-black/5 bg-white p-6 shadow-lg transition-all duration-200 ease-out dark:border-white/10 dark:bg-neutral-900 ${
           isOpen ? "scale-100 opacity-100" : "scale-95 opacity-0"
         }`}
       >

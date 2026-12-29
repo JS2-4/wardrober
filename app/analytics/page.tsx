@@ -135,7 +135,7 @@ export default function AnalyticsPage() {
     <main className="min-h-screen bg-white text-black dark:bg-neutral-950 dark:text-white">
       {/* The pinned 72px the other pages have, so the menu button doesn't
           move between them; on a phone, the 60px every page's is. */}
-      <header className="sticky top-0 z-30 flex h-[60px] items-center sm:h-[72px] justify-between border-b border-black/10 bg-white px-5 sm:px-8 dark:border-white/10 dark:bg-neutral-950">
+      <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 flex h-[60px] items-center sm:h-[72px] justify-between border-b border-black/10 bg-white px-5 sm:px-8 dark:border-white/10 dark:bg-neutral-950">
         {/* On a phone, the bar along the bottom (PhoneNav) is the way
             between sections instead, and this is back to WARDROBE, whose
             header leads here. */}

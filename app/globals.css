@@ -104,6 +104,26 @@ body {
 
 main {
   transition: background-color 0.2s ease, color 0.2s ease;
+  /* In the iPhone app the page starts at the very top of the screen, behind
+     the time and battery, so what's in it starts under them. A browser, and
+     the site on a home screen, start under them already: 0 there. */
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* And on a page that scrolls as a whole, nothing scrolls past behind them. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--color-white);
+}
+.dark body::before {
+  background: var(--color-neutral-950);
+}
+html {
+  scroll-padding-top: env(safe-area-inset-top, 0px);
 }
 
 .no-scrollbar::-webkit-scrollbar {

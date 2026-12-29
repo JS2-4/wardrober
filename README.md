@@ -485,6 +485,10 @@ After changing anything outside `convex/`, run `npm run iphone` again, then Run.
   has one for them all: `/item?id=abc` where the site has `/item/abc`
   (`app/address.ts`). Files ending `.web.tsx` are only in the site, and
   `.iphone.tsx` only in the app. Links to share are always the site's.
+- **The top of the screen.** The app's pages start behind the time and battery,
+  where a browser's start under them, so `main` leaves room there
+  (`env(safe-area-inset-top)` in `app/globals.css`; 0 in a browser). Anything
+  else fixed to the top has to as well.
 - **Signing in** opens over the app in Safari's own view, since Google won't in
   an app's page. It ends on `public/back-to-app.html`, on the site, which hands
   the app what it needs to finish (`contexts/iphoneSignIn.ts`). So that page has

@@ -1050,7 +1050,7 @@ function ItemDetailPageContent() {
               {detailsOpen && item && (
                 <section
                   aria-label="Piece details"
-                  className="piece-details-in fixed inset-x-0 bottom-0 top-[72px] z-30 flex flex-col bg-white lg:absolute lg:inset-0 lg:z-auto lg:bg-transparent dark:bg-neutral-950 dark:lg:bg-transparent"
+                  className="piece-details-in fixed inset-x-0 bottom-0 top-[calc(72px+env(safe-area-inset-top,0px))] z-30 flex flex-col bg-white lg:absolute lg:inset-0 lg:z-auto lg:bg-transparent dark:bg-neutral-950 dark:lg:bg-transparent"
                 >
                   <div className="mx-auto flex w-full max-w-[560px] items-center gap-3 px-5 pt-2 lg:max-w-none lg:gap-[12px] lg:px-0 lg:pt-[8px]">
                     <button
@@ -1305,7 +1305,7 @@ function ItemDetailPageContent() {
         aria-hidden={!showEditForm}
         inert={!showEditForm}
         onClick={() => setShowEditForm(false)}
-        className={`fixed inset-0 z-40 flex items-center justify-center bg-black/30 p-4 transition-opacity duration-200 ${
+        className={`fixed inset-0 z-40 flex items-center justify-center bg-black/30 px-4 py-[max(1rem,env(safe-area-inset-top,0px))] transition-opacity duration-200 ${
           showEditForm ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >

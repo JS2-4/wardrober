@@ -78,7 +78,7 @@ export function Popup({
   children: ReactNode
 }) {
   return (
-    <div data-leaving={leaving || undefined} className={`popup-ground fixed inset-0 ${layer} flex items-center justify-center bg-black/20 p-4`} onClick={onDismiss}>
+    <div data-leaving={leaving || undefined} className={`popup-ground fixed inset-0 ${layer} flex items-center justify-center bg-black/20 px-4 py-[max(1rem,env(safe-area-inset-top,0px))]`} onClick={onDismiss}>
       <div
         ref={cardRef}
         tabIndex={-1}

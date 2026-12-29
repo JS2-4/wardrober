@@ -48,7 +48,7 @@ function Modal({ label: name, onClose, wide = false, children }: { label: string
         aria-modal="true"
         aria-label={name}
         onClick={(e) => e.stopPropagation()}
-        className={`flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-5 overflow-hidden rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900 ${
+        className={`flex max-h-[calc(100dvh-2*max(1rem,env(safe-area-inset-top,0px)))] w-full flex-col gap-5 overflow-hidden rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900 ${
           wide ? "max-w-[640px]" : "max-w-[380px]"
         }`}
       >
