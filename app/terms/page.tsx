@@ -86,7 +86,7 @@ export default function TermsPage() {
 
       <Section title="REPORTING SOMETHING">
         <p>
-          If you see something that breaks these rules, or your own work used without your permission, tell me through <MySite />,
+          If you see something that breaks these rules, or your own work used without your permission, contact me through <MySite />,
           with the person&apos;s username or the link. You can also block someone from their profile.
         </p>
         <p>I can remove a post, a profile or a closet that breaks these rules, and stop someone from using Wardrober.</p>

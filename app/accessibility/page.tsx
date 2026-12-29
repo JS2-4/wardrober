@@ -63,9 +63,9 @@ export default function AccessibilityPage() {
         <p>Signing in happens on Google&apos;s own page, which I can&apos;t change.</p>
       </Section>
 
-      <Section title="TELL ME WHAT'S IN YOUR WAY">
+      <Section title="CONTACT ME">
         <p>
-          If something is hard to use, or you can&apos;t do something at all, tell me through <MySite />. It helps to say which page
+          If something is hard to use, or you can&apos;t do something at all, contact me through <MySite />. It helps to say which page
           you were on and what you use, such as VoiceOver on an iPhone. I&apos;ll do my best to fix it, or to find you another way.
         </p>
       </Section>
