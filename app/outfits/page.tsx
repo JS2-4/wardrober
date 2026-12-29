@@ -270,7 +270,7 @@ function EmptyOutfits({ closetEmpty }: { closetEmpty: boolean }) {
       </h2>
       <p className="sentence mt-4 max-w-[380px] text-[14px] text-balance text-black/60 dark:text-white/60">
         {closetEmpty
-          ? "Add pieces to organize your clothing, build outfits, and get styling insights."
+          ? "A shirt, pants and shoes are enough for your first outfit. Add the rest whenever you like."
           : "Build outfits from the pieces in your closet and get styling insights on them."}
       </p>
       {/* BUILD AN OUTFIT first (on top on a phone): with the example pieces

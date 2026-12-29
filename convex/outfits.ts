@@ -348,6 +348,23 @@ export async function forgetPicturesWith(ctx: MutationCtx, owner: string, item: 
   }
 }
 
+/**
+ * Whether this closet has an outfit of its own pieces: not one made with any
+ * of the demo's, which goes when they do (convex/examples.ts).
+ */
+export const hasOwn = query({
+  args: { device: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
+    for await (const outfit of ctx.db.query("outfits").withIndex("by_owner", (q) => q.eq("owner", owner))) {
+      const pieces = await Promise.all(pieceIdsOf(outfit).map((id) => ctx.db.get("items", id)))
+      if (!pieces.some((piece) => piece?.example)) return true
+    }
+    return false
+  },
+})
+
 export const getOutfit = query({
   args: { device: v.string(), id: v.id("outfits") },
   handler: async (ctx, args) => {

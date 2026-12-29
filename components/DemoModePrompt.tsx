@@ -276,10 +276,10 @@ export function DemoModePrompt() {
               TRY WARDROBER
             </h2>
             <p id="demo-mode-detail" className="pt-1.5 text-[12px] leading-[1.7] tracking-[0.08em] text-balance">
-              Explore a sample wardrobe and build your first outfit.
+              Add a few favorites. Build your first look.
             </p>
             <p className="sentence text-black/60 dark:text-white/60">
-              Demo changes stay on this device. Starting your wardrobe replaces the samples.
+              A shirt, pants and shoes are enough to start. Or look around the demo first: starting your wardrobe replaces it.
             </p>
           </div>
           <div className="flex flex-col gap-2">

@@ -24,6 +24,12 @@ Built with Next.js, Convex and the Anthropic API.
   DEMO. An empty closet can load the sample again, and SETTINGS can
   START THE DEMO OVER, back to the sample as it was published. On a
   computer, a QR code in both opens the app on a phone.
+- **A first look from three pieces.** A new closet asks for a shirt, pants and
+  shoes, not a whole wardrobe. ADD ITEM starts on whichever of them is next (a
+  suggestion, changed with a tap), and a line over the closet says what's left,
+  then opens the builder with all three picked. It counts pieces of your own
+  that are done and have a photo, and goes with the first outfit or its ×
+  (`app/firstLook.ts`).
 - **Inside Instagram.** A link tapped in Instagram, TikTok or the like opens
   in that app's own browser, where Google won't sign anyone in, nothing can be
   added to the home screen, and a wardrobe started stays behind. There, TRY

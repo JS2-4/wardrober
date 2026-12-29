@@ -6,8 +6,8 @@ import { addSheetClass, SheetGrabber, useSheetDrag } from "./addItemParts"
 
 // ADD ITEM's first page, until the closet has a piece of its own (see
 // hasOwnPiece in ./firstPiece.ts): how to photograph a piece, under an
-// animation of a phone photographing one piece after another. TAKE FIRST
-// PHOTO goes on to the camera (or the photo library, as the phone offers)
+// animation of a phone photographing one piece after another. ADD FIRST
+// PHOTO goes on to the camera or the photo library, as the phone offers,
 // and then the form with that photo in it; SKIP goes straight to the form.
 // It follows SETTINGS → TUTORIALS like the other tips (components/Tips.tsx).
 // The closet page decides when it shows (app/page.tsx); this draws it, in the
@@ -30,7 +30,7 @@ const TIPS: { icon: React.ReactNode; text: string }[] = [
         <path d="M10 9l2 1.3L14 9l2 2-1.3 1.2V16H9.3v-3.8L8 11z" />
       </>
     ),
-    text: "One piece, all of it in frame",
+    text: "One piece, all of it in frame. Crop a screenshot to just the piece",
   },
   {
     icon: (
@@ -79,14 +79,15 @@ export function FirstPhotoTutorial({
         </div>
       </div>
 
-      <PhoneCamera className="mx-auto h-[212px] w-auto shrink-0 sm:h-[236px]" />
+      {/* Smaller on a short screen, to leave ADD FIRST PHOTO on it. */}
+      <PhoneCamera className="mx-auto h-[clamp(130px,24dvh,212px)] w-auto shrink-0 sm:h-[236px]" />
 
       <div className="flex flex-col items-center gap-2 text-center">
         <h3 id={titleId} className="text-xs tracking-[0.22em]">
           HOW TO PHOTOGRAPH A PIECE
         </h3>
-        <p className="sentence max-w-[300px] text-black/60 dark:text-white/60">
-          The app cuts it out and reads its colors. A good photo makes both work.
+        <p className="sentence max-w-[300px] text-balance text-black/60 dark:text-white/60">
+          Take one, or choose one you already have. The app cuts it out.
         </p>
       </div>
 
@@ -119,7 +120,7 @@ export function FirstPhotoTutorial({
           className="flex h-12 items-center justify-center gap-2.5 rounded-lg bg-black text-xs tracking-[0.22em] text-white transition-opacity hover:opacity-90 dark:bg-neutral-200 dark:text-black"
         >
           <CameraIcon className="h-[17px] w-[17px]" />
-          TAKE FIRST PHOTO
+          ADD FIRST PHOTO
         </button>
         <button
           type="button"

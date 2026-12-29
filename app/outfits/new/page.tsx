@@ -56,7 +56,9 @@ import { pageOf } from "../../address"
 // tapped again), all of them in a grid grouped by type.
 //
 // Opened as /outfits/new?with=<piece>, it starts with that piece picked and
-// its row lit (BUILD OUTFIT WITH THIS PIECE on a piece's page). Opened as
+// its row lit (BUILD OUTFIT WITH THIS PIECE on a piece's page); with several,
+// commas between, they all are, and the first's is lit
+// (app/FirstLookLine.tsx). Opened as
 // ?edit=<outfit> (the pencil on an outfit's page), it starts with that
 // outfit's pieces picked, and saving changes that outfit; as ?copy=<outfit>
 // (the copy icon), the same, saved as a new one.
@@ -338,7 +340,7 @@ export default function NewOutfitPage() {
   // The piece this page was opened with, and the row it goes in.
   const search = useSyncExternalStore(noSubscription, windowSearch, () => "")
   const query = new URLSearchParams(search)
-  const withId = query.get("with")
+  const withIds = (query.get("with") ?? "").split(",")
   // The outfit this page was opened to change (edit) or copy.
   const editId = query.get("edit") as Id<"outfits"> | null
   const fromId = editId ?? (query.get("copy") as Id<"outfits"> | null)
@@ -369,8 +371,9 @@ export default function NewOutfitPage() {
       else fromAccessories.push(id)
     }
   }
-  const withItem = withId ? itemsById.get(withId as Id<"items">) : undefined
-  const withRow = withItem ? ROWS.find((row) => row.holds(withItem))?.key : undefined
+  const withItems = withIds.flatMap((id) => itemsById.get(id as Id<"items">) ?? [])
+  const withIn = (key: RowKey) => withItems.find(ROWS.find((row) => row.key === key)!.holds)
+  const withRow = withItems.length > 0 ? ROWS.find((row) => row.holds(withItems[0]))?.key : undefined
   // A wide screen starts on the first row; a phone on the shirt, where an
   // outfit starts (its empty flat lay says so).
   // On the long sleeves, if they're all there are.
@@ -381,12 +384,12 @@ export default function NewOutfitPage() {
 
   // A pick whose piece has since been deleted counts as nothing.
   const picked = (slot: Slot): Item | null => {
-    const id = slot in picks ? picks[slot] : (fromPieces[slot] ?? (slot === withRow ? withItem?._id : null))
+    const id = slot in picks ? picks[slot] : (fromPieces[slot] ?? withIn(slot)?._id)
     return id ? (itemsById.get(id) ?? null) : null
   }
   // The accessories, in the order they were picked, without any deleted since.
   const accessories = (
-    accessoryPicks ?? fromAccessories ?? (withRow === "accessories" && withItem ? [withItem._id] : [])
+    accessoryPicks ?? fromAccessories ?? [withIn("accessories")?._id].filter((id) => id !== undefined)
   ).flatMap(
     (id) => itemsById.get(id) ?? []
   )
@@ -476,7 +479,7 @@ export default function NewOutfitPage() {
     const kinds = ["", ...choices.map((item) => item.subcategory ?? "")]
     if (row.multi) {
       const inOutfit = new Set<string>(accessories.map((item) => item._id))
-      const startOn = withRow === row.key && withItem ? withItem._id : fromAccessories?.[0]
+      const startOn = withIn(row.key)?._id ?? fromAccessories?.[0]
       const opened = startOn ? 1 + choices.findIndex((item) => item._id === startOn) : 0
       const only = accessories.length === 1 ? accessories[0] : null
       return {

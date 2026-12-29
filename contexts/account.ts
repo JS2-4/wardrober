@@ -62,6 +62,7 @@ export const afterProfile = remember(() => sessionStorage, "afterProfile")
 function startAfresh(askAboutDemo: boolean) {
   try {
     localStorage.removeItem("examplesGiven")
+    localStorage.removeItem("firstLookHidden")
     if (askAboutDemo) sessionStorage.removeItem("demoModeAsked")
     else sessionStorage.setItem("demoModeAsked", "1")
   } catch {}

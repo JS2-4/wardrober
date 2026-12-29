@@ -25,6 +25,8 @@ import { addSheetClass, detailField, PhotoTile, SheetGrabber, SwitchRow, useShee
 import { Tips, useTutorials } from "@/components/Tips"
 import { FirstPhotoTutorial } from "./FirstPhotoTutorial"
 import { hasOwnPiece } from "./firstPiece"
+import { firstLook, suggestedCategory } from "./firstLook"
+import { FirstLookLine } from "./FirstLookLine"
 import { backToPosting } from "./profile/postAsked"
 import { useSmallCopies } from "./smallPhotos"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
@@ -74,6 +76,9 @@ function HomePageContent() {
   const [activeCategory, setActiveCategory] = useState<Category>(
     categoryParam && categories.includes(categoryParam) ? categoryParam : categories[0]
   )
+  // Whether that tab was tapped, since the last piece was added, rather than
+  // only being where the closet opened: ADD ITEM goes by a tapped one.
+  const [tabTapped, setTabTapped] = useState(false)
   // Opened as /?add=1 (ADD PIECES on the empty outfits page), the Add Item
   // form starts open.
   const [showAddForm, setShowAddForm] = useState(() => searchParams.get("add") === "1")
@@ -84,6 +89,9 @@ function HomePageContent() {
   // The Add Item form's category and type: the pill at the top of the modal.
   const [newItemCategory, setNewItemCategory] = useState<Category>(categories[0])
   const [newItemSubcategory, setNewItemSubcategory] = useState<string>(subcategoryOptions[categories[0]][0])
+  // Whether that's what a new closet needs next (./firstLook.ts) and nobody's
+  // changed it: the pill says it's only a suggestion.
+  const [categorySuggested, setCategorySuggested] = useState(false)
   // Remembers the last TYPE (subcategory) actually used in a submitted add
   // per category — e.g. once you've added a SHORTS item, opening the Add
   // Item form for PANTS again defaults TYPE to SHORTS instead of resetting
@@ -369,7 +377,7 @@ function HomePageContent() {
 
   // Until the closet has a piece of its own, ADD ITEM opens on how to
   // photograph one (./FirstPhotoTutorial.tsx) rather than the form, unless
-  // tutorials are off (SETTINGS → TUTORIALS). TAKE FIRST PHOTO or SKIP moves
+  // tutorials are off (SETTINGS → TUTORIALS). ADD FIRST PHOTO or SKIP moves
   // on to the form for as long as it's open; it's back the next time ADD ITEM
   // opens, until a piece of your own is in.
   const [tutorials] = useTutorials()
@@ -557,14 +565,27 @@ function HomePageContent() {
   // the grid remounted, e.g. from switching category tabs).
   const pendingStagger = 150
 
-  // Opens the Add Item form on the tab you're on, with the type you last
-  // added there, from the header's ADD ITEM button (and the empty closet's
-  // ADD A PIECE). Anything already typed or picked in the form stays.
-  function openAddForm() {
+  // What a new closet needs next for its first outfit, for the form to start
+  // on, unless you've gone to a tab yourself.
+  const suggested = items === undefined || tabTapped ? null : suggestedCategory(items, pendingUploads)
+
+  // Opens the Add Item form on that, or else the tab you're on, with the type
+  // you last added there, from the header's ADD ITEM button (and the empty
+  // closet's ADD A PIECE). Anything already typed or picked in the form stays.
+  function openAddForm(asked: Category | null = suggested) {
     setPastPhotoTutorial(false)
-    setNewItemCategory(activeCategory)
-    setNewItemSubcategory(lastSubcategoryByCategory[activeCategory] ?? subcategoryOptions[activeCategory][0])
+    chooseAddCategory(asked ?? activeCategory)
+    setCategorySuggested(asked !== null)
     setShowAddForm(true)
+  }
+  // Opened by the address (/?add=1), it's up before the closet's here to go by.
+  const [addressWaiting, setAddressWaiting] = useState(showAddForm)
+  if (addressWaiting && items !== undefined) {
+    setAddressWaiting(false)
+    if (suggested && !frontImageFile) {
+      chooseAddCategory(suggested)
+      setCategorySuggested(true)
+    }
   }
 
   // Closing also folds the picker and the details away, so the form opens
@@ -593,6 +614,7 @@ function HomePageContent() {
   function chooseAddCategory(category: Category) {
     setNewItemCategory(category)
     setNewItemSubcategory(lastSubcategoryByCategory[category] ?? subcategoryOptions[category][0])
+    setCategorySuggested(false)
   }
 
   // ---- the category check ---------------------------------------------------
@@ -630,6 +652,7 @@ function HomePageContent() {
       if (switches) {
         setNewItemCategory(guess.category)
         setNewItemSubcategory(guess.subcategory)
+        setCategorySuggested(false)
       }
       setCategoryCheck((current) =>
         current && current.file === file ? { ...current, guess, ...(switches ? { switchedFrom: pill } : {}) } : current
@@ -804,6 +827,7 @@ function HomePageContent() {
 
     closeAddForm()
     setActiveCategory(categoryForUpload)
+    setTabTapped(false)
     // Back to RECENTLY ADDED, where the new piece goes at the end of its
     // type; and off a TYPE filter that would hide it (one from another tab
     // would hide everything).
@@ -919,6 +943,7 @@ function HomePageContent() {
       key={category}
       onClick={() => {
         setActiveCategory(category)
+        setTabTapped(true)
         // Subcategory options are category-specific — clear any active filter
         // so a stale selection from the previous category can't silently keep
         // filtering the new one.
@@ -1034,7 +1059,7 @@ function HomePageContent() {
   )
 
   const addItemButton = (
-    <HeaderActionButton label="ADD ITEM" onClick={openAddForm}>
+    <HeaderActionButton label="ADD ITEM" onClick={() => openAddForm()}>
       <PlusIcon />
     </HeaderActionButton>
   )
@@ -1311,30 +1336,29 @@ function HomePageContent() {
       <div className="no-scrollbar flex-1 overflow-y-auto">
         {closetEmpty && !examplesPending && (
           <div className={`animate-fade-in-up mx-auto flex max-w-md flex-col items-center gap-5 px-6 pt-20 text-center sm:pt-28 ${clearsPhoneNav}`}>
-            <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">YOUR CLOSET IS EMPTY</p>
-            <p className="sentence text-black/55 dark:text-white/55">
-              {sample
-                ? `Add a piece by photographing it, or look around with a sample closet first: ${countOf(sample.pieces, "piece")} and ${countOf(sample.outfits, "outfit")}, yours to sort, build with and delete.`
-                : "Add a piece by photographing it."}
+            <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">BUILD YOUR FIRST LOOK</p>
+            <p className="sentence text-balance text-black/55 dark:text-white/55">
+              A shirt, pants and shoes you wear often are enough to start. Add the rest whenever you like.
             </p>
             <div className="flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => openAddForm()}
+                className="rounded-full bg-black px-5 py-2.5 text-[11px] tracking-[0.2em] text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-black"
+              >
+                ADD A PIECE
+              </button>
               {sample && (
                 <button
                   type="button"
                   onClick={loadSampleCloset}
                   disabled={loadingSample}
-                  className="rounded-full bg-black px-5 py-2.5 text-[11px] tracking-[0.2em] text-white transition-opacity disabled:opacity-40 dark:bg-white dark:text-black"
+                  title={`${countOf(sample.pieces, "piece")} and ${countOf(sample.outfits, "outfit")}, yours to sort, build with and delete`}
+                  className="rounded-full border border-black/20 px-5 py-2.5 text-[11px] tracking-[0.2em] transition-colors hover:border-black/40 disabled:opacity-40 dark:border-white/20 dark:hover:border-white/40"
                 >
                   {loadingSample ? "LOADING…" : "LOAD SAMPLE CLOSET"}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={openAddForm}
-                className="rounded-full border border-black/20 px-5 py-2.5 text-[11px] tracking-[0.2em] transition-colors hover:border-black/40 dark:border-white/20 dark:hover:border-white/40"
-              >
-                ADD A PIECE
-              </button>
             </div>
             {sampleError && (
               <p role="alert" className="sentence text-red-500">
@@ -1343,6 +1367,7 @@ function HomePageContent() {
             )}
           </div>
         )}
+        {items !== undefined && <FirstLookLine look={firstLook(items, pendingUploads)} onAdd={openAddForm} />}
         {/* Item grid — keyed by activeCategory + gridRefreshKey so switching
             tabs, or completing an add-item submission, both remount the grid
             and replay the entrance animation on the tiles */}
@@ -1459,7 +1484,7 @@ function HomePageContent() {
         </section>
       </div>
 
-      <PhoneNav current="wardrobe" add={{ label: "ADD ITEM", onClick: openAddForm }} />
+      <PhoneNav current="wardrobe" add={{ label: "ADD ITEM", onClick: () => openAddForm() }} />
 
       {/* ADD ITEM. On a phone, a sheet that rises from the bottom edge, with
           a grabber to drag it back down by; on a wider screen, a card in the
@@ -1494,7 +1519,7 @@ function HomePageContent() {
           />
         )}
         {/* Hidden, not taken away, while the tutorial stands in for it, so its
-            photo input is there for TAKE FIRST PHOTO to open. */}
+            photo input is there for ADD FIRST PHOTO to open. */}
         <form
           onSubmit={handleAddItem}
           onClick={(e) => e.stopPropagation()}
@@ -1533,8 +1558,11 @@ function HomePageContent() {
             aria-controls="add-item-picker"
             className="flex min-h-11 items-center justify-between gap-4 border-b border-black/10 text-left dark:border-white/10"
           >
-            <span className="shrink-0 text-[11px] tracking-[0.16em] text-black/55 dark:text-white/55">CATEGORY</span>
-            <span className="flex min-w-0 items-center gap-2.5 text-[11px] tracking-[0.16em]">
+            <span className="flex min-w-0 flex-col gap-0.5 py-1.5">
+              <span className="text-[11px] tracking-[0.16em] text-black/55 dark:text-white/55">CATEGORY</span>
+              {categorySuggested && <span className="sentence text-[12px] text-black/50 dark:text-white/50">Suggested. Tap to change.</span>}
+            </span>
+            <span className="flex max-w-[68%] shrink-0 items-center gap-2.5 text-[11px] tracking-[0.16em]">
               <span className="truncate">
                 {categoryDisplayName(newItemCategory)} / {newItemSubcategory}
               </span>
@@ -1583,6 +1611,7 @@ function HomePageContent() {
                         aria-pressed={active}
                         onClick={() => {
                           setNewItemSubcategory(subcategory)
+                          setCategorySuggested(false)
                           setAddPickerOpen(false)
                         }}
                         className="flex w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-black/[0.03] dark:hover:bg-white/5"
@@ -1626,8 +1655,6 @@ function HomePageContent() {
               if (file) {
                 setFrontImageFile(file)
                 startCategoryCheck(file)
-                // With a photo in, the details are what's left to fill in.
-                setAddDetailsOpen(true)
               }
             }}
           />
@@ -1639,10 +1666,7 @@ function HomePageContent() {
             onChange={(e) => {
               const file = e.target.files?.[0]
               e.target.value = ""
-              if (file) {
-                setBackImageFile(file)
-                setAddDetailsOpen(true)
-              }
+              if (file) setBackImageFile(file)
             }}
           />
 
@@ -1677,8 +1701,8 @@ function HomePageContent() {
             </button>
           )}
 
-          {/* Everything else, all optional, folding open right here: a photo
-              alone is enough to save. */}
+          {/* Everything else, all optional, folded until it's asked for: a
+              photo alone is enough to save. */}
           <div className="border-y border-black/10 dark:border-white/10">
             <button
               type="button"
@@ -1695,7 +1719,7 @@ function HomePageContent() {
                   {[newItemName, materialHint, silhouetteHint, itemValue]
                     .map((value) => value.trim())
                     .filter(Boolean)
-                    .join(" · ") || "Name, material, fit and price"}
+                    .join(" · ") || "Optional: name, material, fit and price"}
                 </span>
               </span>
               <ChevronRightIcon
