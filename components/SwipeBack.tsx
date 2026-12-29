@@ -362,6 +362,8 @@ class Swipes extends Component<Props> {
     const were = staying.map((element) => element.getBoundingClientRect().top)
     way.moves.style.willChange = "transform"
     way.moves.style.boxShadow = "0 0 28px rgb(0 0 0 / 0.18)"
+    // Nor cut off where the page now ends.
+    if (staying.length > 0) way.moves.style.overflow = "visible"
     way.stays = staying.map((element, i) => ({
       element,
       down: element.getBoundingClientRect().top - were[i],
@@ -498,7 +500,7 @@ class Swipes extends Component<Props> {
 
   private clear({ moves, stays = [] }: Way) {
     for (const { style } of [moves, ...stays.map(({ element }) => element)]) {
-      for (const what of ["transition", "will-change", "transform", "opacity", "box-shadow"]) style.removeProperty(what)
+      for (const what of ["transition", "will-change", "transform", "opacity", "box-shadow", "overflow"]) style.removeProperty(what)
     }
   }
 

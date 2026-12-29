@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { ConvexError } from "convex/values"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
@@ -9,6 +10,7 @@ import type { Id } from "@/convex/_generated/dataModel"
 import { MenuPanel } from "@/components/MenuPanel"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
+import { ChevronLeftIcon } from "@/components/icons"
 import { GARMENT_OPTIONS, describeProfile, INPUT_CLASS, FIELD_CLASS } from "./shared"
 import { StatsPanel } from "./StatsPanel"
 import { ChartDetail, ChartSwitcher } from "./ChartDetail"
@@ -341,10 +343,14 @@ export default function SizingPage() {
           flex-centred title would sit off-centre. */}
       <header className="relative flex h-[60px] items-center justify-between border-b border-black/10 px-5 dark:border-white/10 sm:h-[72px] sm:px-8">
         {/* On a phone, the bar along the bottom (PhoneNav) is the way
-            between sections instead, and its + is ADD CHART. */}
+            between sections instead, and its + is ADD CHART. This is back
+            to PROFILE, whose SETTINGS leads here. */}
         <div className="hidden sm:block">
           <MenuPanel />
         </div>
+        <Link href="/profile" data-back aria-label="Back to Profile" className="-ml-2.5 flex h-11 w-11 items-center justify-center sm:hidden">
+          <ChevronLeftIcon className="h-6 w-6" />
+        </Link>
         <h1 className="pointer-events-none absolute inset-x-0 text-center text-sm tracking-[0.2em] sm:text-xs sm:tracking-widest">
           SIZING HELP
         </h1>
