@@ -89,8 +89,8 @@ async function saveFile(file: File): Promise<boolean> {
 }
 
 /**
- * BACKUP in SETTINGS (beside RECOVERY CODE, one at a time: SettingsModal
- * names them, so there's no heading here), like the finance app's. EXPORT gathers everything,
+ * BACKUP in SETTINGS (under RECOVERY CODE in DATA & BACKUP: SettingsModal
+ * names it, so there's no heading here), like the finance app's. EXPORT gathers everything,
  * photos included, into one .zip, then SAVE hands it over. That's a second
  * tap because gathering takes a moment, and phones only let a page save a
  * file straight after a tap. IMPORT replaces everything with a backup's

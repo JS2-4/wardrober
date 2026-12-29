@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 // app/accessibility): how the three are laid out, and the links to them, in
 // SETTINGS, TRY WARDROBER and along the bottom of each.
 
-const POLICIES = [
+export const POLICIES = [
   { href: "/privacy", label: "PRIVACY" },
   { href: "/terms", label: "TERMS" },
   { href: "/accessibility", label: "ACCESSIBILITY" },

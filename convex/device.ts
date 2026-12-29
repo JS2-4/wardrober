@@ -18,7 +18,7 @@ import type { QueryCtx } from "./_generated/server"
 const KEY_FORMAT = /^[0-9A-HJKMNP-TV-Z]{25}$/
 
 /**
- * The key a recovery code stands for (SETTINGS → RECOVERY CODE), read the way
+ * The key a recovery code stands for (SETTINGS → DATA & BACKUP), read the way
  * SETTINGS reads a typed one (parseRecoveryCode in contexts/device.ts):
  * dashes and case don't matter, O is 0, I and L are 1. Null if it isn't one.
  */

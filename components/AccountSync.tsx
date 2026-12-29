@@ -277,7 +277,7 @@ function AccountDialog({
     kept: "This closet is on your account now. Sign in anywhere to open it. Its recovery code still works too.",
     opened: "This is your account's closet.",
     signedOut:
-      "Your closet's recovery code was changed on another device, which signed this one out. Sign in again to open it here, or use the new code in Settings.",
+      "Your closet's recovery code was changed on another device, which signed this one out. Sign in again to open it here, or use the new code, from Settings → Data & Backup there.",
     deleted: "Everything in it is gone, and so is its account if it had one. You're back at the demo.",
     conflict: `Your account has a closet already, and this browser has another with ${pieces} in it. They stay separate. Copy this one's recovery code before you leave it: it's the only way back.`,
     taken: "This closet is on a different account, so it can't go on this one. Sign in with the one it's on.",

@@ -12,7 +12,7 @@ import { AI_OFF } from "./aiOff"
 // to midnight UTC.
 //
 // The owner's own devices have no limit: their recovery codes (SETTINGS →
-// RECOVERY CODE) go in a Convex setting, comma-separated, set once from the
+// DATA & BACKUP) go in a Convex setting, comma-separated, set once from the
 // terminal:
 //
 //   npx convex env set AI_OWNER_CODES "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"

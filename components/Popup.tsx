@@ -112,7 +112,7 @@ export function PopupItems({ from = "below", className = "", children }: { from?
 
 // Glides to its new height when what's in it changes: from TRY WARDROBER to
 // LOG IN, or a line saying what went wrong.
-function SmoothHeight({ children }: { children: ReactNode }) {
+export function SmoothHeight({ children }: { children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {

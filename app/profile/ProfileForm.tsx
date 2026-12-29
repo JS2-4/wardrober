@@ -223,7 +223,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
               </div>
             </div>
           ) : (
-            <button type="button" onClick={() => setDeleting(true)} className={quietButton}>
+            <button type="button" data-setting="DELETE PROFILE" onClick={() => setDeleting(true)} className={quietButton}>
               DELETE PROFILE
             </button>
           ))}
@@ -240,7 +240,7 @@ function Blocked() {
   if (!people || people.length === 0) return null
   return (
     <div className="flex flex-col gap-1 border-t border-black/10 pt-6 dark:border-white/10">
-      <h3 className={fieldName}>BLOCKED</h3>
+      <h3 data-setting="BLOCKED" className={fieldName}>BLOCKED</h3>
       <ul>
         {people.map((person) => (
           <PersonRow key={person.username} person={person}>

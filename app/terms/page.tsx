@@ -44,12 +44,12 @@ export default function TermsPage() {
       <Section title="LOOKING AFTER YOUR CLOSET">
         <List>
           <li>
-            Anyone with your recovery code can open your closet, so keep it private. If someone else may have it, use New Code in
-            Settings.
+            Anyone with your recovery code can open your closet, so keep it private. If someone else may have it, use New Code, in
+            Settings → Data &amp; Backup.
           </li>
           <li>
             If you lose it, clear your browser{service && " and haven't signed in"}, your closet can&apos;t be given back. Backup, in
-            Settings, saves a copy you can restore.
+            the same place, saves a copy you can restore.
           </li>
           <li>You&apos;re responsible for what&apos;s done from your closet and your profile.</li>
         </List>
@@ -101,7 +101,7 @@ export default function TermsPage() {
       </Section>
 
       <Section title="AI AND SIZING">
-        <p>AI is only used with your clothes if you say it can be. You can change that in Settings.</p>
+        <p>AI is only used with your clothes if you say it can be. You can change that in Settings → AI Features.</p>
         <p>
           The names, descriptions, ratings, outfit ideas and fragrance details that AI writes can be wrong. A photo tidied up by
           Enhance Photos is redrawn by AI, so it may not match the real piece exactly.
@@ -127,7 +127,7 @@ export default function TermsPage() {
       <Section title="CHANGES AND ENDING">
         <List>
           <li>
-            You can stop whenever you like. Delete My Closet, in Settings, deletes everything. What else can be deleted is in the{" "}
+            You can stop whenever you like. Delete My Closet, in Settings → Data &amp; Backup, deletes everything. What else can be deleted is in the{" "}
             <To href="/privacy">Privacy Policy</To>.
           </li>
           <li>Wardrober may change, or close one day. If it&apos;s closing, I&apos;ll try to say so in the app first, so you can save a backup.</li>

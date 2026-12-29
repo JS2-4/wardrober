@@ -73,7 +73,7 @@ export function OpenOutside({ className, children = "OPEN IN YOUR BROWSER" }: { 
     <div className="flex flex-col gap-3">
       {(mode?.own ?? 0) > 0 && (
         <p className={text}>
-          Your wardrobe here won&apos;t be there by itself. Copy your code from Settings → Recovery Code first, then use Log In there.
+          Your wardrobe here won&apos;t be there by itself. Copy your recovery code from Settings → Data &amp; Backup first, then use Log In there.
         </p>
       )}
       <button type="button" onClick={open} className={className}>

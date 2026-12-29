@@ -26,7 +26,8 @@ export default function ProfilePage() {
   const [posting, setPosting] = usePosting()
   const [settings, setSettings] = useState(false)
 
-  // ESC closes SETTINGS, as it does opened from the menu (MenuPanel).
+  // ESC closes SETTINGS, as it does opened from the menu (MenuPanel), once
+  // it's back from any page of it.
   useEffect(() => {
     if (!settings) return
     const onKey = (event: KeyboardEvent) => {

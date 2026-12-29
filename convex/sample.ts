@@ -14,7 +14,7 @@ import { demoNumbers } from "./demoNumbers"
 // build outfits with, or delete.
 //
 // The owner publishes it from the terminal, with the recovery code of the
-// closet to copy (SETTINGS → RECOVERY CODE), and again whenever it should
+// closet to copy (SETTINGS → DATA & BACKUP), and again whenever it should
 // change:
 //
 //   npx convex run sample:publish '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'
@@ -223,7 +223,7 @@ export const publish = internalMutation({
   }),
   handler: async (ctx, args) => {
     const from = keyFromCode(args.code)
-    if (!from) throw new ConvexError("That isn't a recovery code. Copy it from SETTINGS → RECOVERY CODE.")
+    if (!from) throw new ConvexError("That isn't a recovery code. Copy it from SETTINGS → DATA & BACKUP.")
     const pieces = await ctx.db
       .query("items")
       .withIndex("by_owner", (q) => q.eq("owner", from))
@@ -233,7 +233,7 @@ export const publish = internalMutation({
     if (pieces.length > 0 && pieces.every((piece) => piece.example === true)) {
       throw new ConvexError(
         `${args.dryRun ? "Checked, nothing changed" : "Nothing was published"}: that's the code of a browser that's showing the demo, ` +
-          "so it would only publish the same demo again. Copy the code from SETTINGS → RECOVERY CODE where you see your own pieces."
+          "so it would only publish the same demo again. Copy the code from SETTINGS → DATA & BACKUP where you see your own pieces."
       )
     }
     // Checked before the last sample goes, so a bad name leaves it in place.

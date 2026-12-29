@@ -201,7 +201,7 @@ function HomePageContent() {
   // it's sorted another way, which this browser remembers (useSortMode).
   const [sortMode, setSortMode] = useSortMode()
   const [showSortMenu, setShowSortMenu] = useState(false)
-  // SETTINGS → TYPE HEADINGS: the grid grouped by type, a heading over each,
+  // SETTINGS → GROUP BY TYPE: the grid grouped by type, a heading over each,
   // however it's sorted.
   const [typeHeadings] = useTypeHeadings()
 
@@ -490,7 +490,7 @@ function HomePageContent() {
       (activeSubcategoryFilter === null || pending.subcategory === activeSubcategoryFilter)
   )
 
-  // The grid, in order. With TYPE HEADINGS on (SETTINGS), each type's
+  // The grid, in order. With GROUP BY TYPE on (SETTINGS), each type's
   // pieces are together under a heading, the types in the TYPE filter's
   // order and the pieces sorted within each. A piece still being added has
   // its loading tile in its type's place, at the end of it: where it lands
@@ -545,7 +545,7 @@ function HomePageContent() {
     return () => clearTimeout(timer)
   }, [trimmedSearchQuery])
 
-  // TYPE HEADINGS too: switching it regroups the grid, or ungroups it.
+  // GROUP BY TYPE too: switching it regroups the grid, or ungroups it.
   const gridEpoch = `${activeCategory}|${activeSubcategoryFilter ?? ""}|${sortMode}|${typeHeadings}|${debouncedSearchQuery}`
 
   // While the real item list is still loading (e.g. right after navigating
@@ -1432,7 +1432,7 @@ function HomePageContent() {
           </Link>
         )}
         {gridEntries.flatMap((entry, position) => {
-          // A heading where each type's group starts (grouped: TYPE HEADINGS
+          // A heading where each type's group starts (grouped: GROUP BY TYPE
           // on), across the whole grid, so each group starts a row of its
           // own. Filtered or not: what the TYPE filter or a search leaves
           // stays under its heading. It comes in with the first tile under

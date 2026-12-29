@@ -2,7 +2,7 @@ import { storedSetting } from "@/contexts/storedSetting"
 import { type Category, subcategoryOptions } from "./closetCatalog"
 
 // The closet's SORT BY, and the grouping by type that goes with every sort
-// (SETTINGS → TYPE HEADINGS).
+// (SETTINGS → GROUP BY TYPE).
 
 // SORT BY options for the grid, in the order they appear in the dropdown.
 export type SortMode = "RECENTLY_ADDED" | "NAME" | "COLOR" | "FAVORITES"
@@ -22,7 +22,7 @@ export const useSortMode = storedSetting<SortMode>("closetSort", "RECENTLY_ADDED
   sortOptions.find((option) => option.key === stored)?.key ?? "RECENTLY_ADDED"
 )
 
-// Where a type's group comes in the closet, grouped by type (TYPE HEADINGS):
+// Where a type's group comes in the closet, grouped by type (GROUP BY TYPE):
 // the order the TYPE filter lists them in. A type the list doesn't have
 // comes after those, and a piece with no type at all last.
 export function typeRank(category: string, subcategory: string | undefined): number {

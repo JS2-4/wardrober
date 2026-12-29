@@ -172,7 +172,7 @@ export function AiPermission() {
           <li>Photos and details of your clothes, and your size charts, to Anthropic</li>
           <li>Photos you enhance, to Google</li>
         </ul>
-        <p className={text}>Your selfies, measurements, prices and calendar are never sent. You can change this in Settings.</p>
+        <p className={text}>Your selfies, measurements, prices and calendar are never sent. You can change this in Settings → AI Features.</p>
         <div className="flex flex-col gap-2">
           <button
             type="button"

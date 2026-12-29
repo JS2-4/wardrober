@@ -75,7 +75,7 @@ export function Problem({ children }: { children: string | null }) {
 /** A setting with a switch, and what it does under it. */
 export function Setting({ label, checked, onChange, children }: { label: string; checked: boolean; onChange: (next: boolean) => void; children: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div data-setting={label} className="flex flex-col gap-2">
       <label className="flex items-center justify-between gap-4 text-xs tracking-widest">
         {label}
         <button

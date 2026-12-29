@@ -28,14 +28,14 @@ export const aiStatus = query({
 //
 //   npx convex run ai:claimOldCloset '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'
 //
-// with the code from SETTINGS → RECOVERY CODE. Run it again until it says 0
+// with the code from SETTINGS → DATA & BACKUP. Run it again until it says 0
 // if the closet is big; each run moves up to CLAIM_BATCH of each table.
 export const claimOldCloset = internalMutation({
   args: { code: v.string() },
   returns: v.object({ moved: v.number() }),
   handler: async (ctx, args) => {
     const key = keyFromCode(args.code)
-    if (!key) throw new ConvexError("That isn't a recovery code. Copy it from SETTINGS → RECOVERY CODE.")
+    if (!key) throw new ConvexError("That isn't a recovery code. Copy it from SETTINGS → DATA & BACKUP.")
     return { moved: await claimUnowned(ctx, ownerOf(key)) }
   },
 })

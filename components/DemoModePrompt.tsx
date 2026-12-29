@@ -25,7 +25,7 @@ import { SERVICES } from "@/contexts/account"
 // sample again.
 //
 // LOG IN is for someone who already has a closet, on a device that's
-// new to them: its recovery code (SETTINGS → RECOVERY CODE where they use it)
+// new to them: its recovery code (SETTINGS → DATA & BACKUP where they use it)
 // opens it here, as USE ANOTHER CODE in SETTINGS does, or a backup they
 // exported puts it in place of the demo, as IMPORT there does. Or signing in
 // does, to the account it's on (contexts/account.ts), once a service is on.
@@ -214,8 +214,8 @@ export function DemoModePrompt() {
             </h2>
             <p id="log-back-in-detail" className="sentence text-black/60 dark:text-white/60">
               {SERVICES.length > 0
-                ? "Sign in to the account your closet is on, or open it with its recovery code, from Settings → Recovery Code where you use it, or from a backup you exported."
-                : "Open your closet here with its recovery code, from Settings → Recovery Code where you use it, or bring it back from a backup you exported."}
+                ? "Sign in to the account your closet is on, or open it with its recovery code, from Settings → Data & Backup where you use it, or from a backup you exported."
+                : "Open your closet here with its recovery code, from Settings → Data & Backup where you use it, or bring it back from a backup you exported."}
             </p>
           </div>
           {SERVICES.length > 0 && (

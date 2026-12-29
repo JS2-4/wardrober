@@ -57,6 +57,11 @@ Built with Next.js, Convex and the Anthropic API.
   can be blocked.
   Making one takes signing in, while that's on. SETTINGS is the gear at its
   top.
+- **Settings.** A menu of pages (PROFILE, ACCOUNT, APPEARANCE, WARDROBE,
+  NOTIFICATIONS, AI FEATURES, DATA & BACKUP, HELP & ABOUT) that open in the same
+  card (`components/SettingsModal.tsx`), with SEARCH SETTINGS over them. A new
+  setting goes in the list it searches too (`components/settingsSearch.ts`).
+  Choosing which notifications to get isn't made yet, and NOTIFICATIONS says so.
 - **AI only with a yes.** Before the first photo of someone's own goes to
   AI, the app asks (`components/AiPermission.tsx`), and USE AI in SETTINGS
   changes the answer. The server holds to it (`convex/aiChoice.ts`): without a
@@ -112,8 +117,8 @@ Built with Next.js, Convex and the Anthropic API.
   kept, to switch back to. A piece with a back photo can show its back first,
   on its closet tile and its page (FIRST PHOTO in its edit menu).
 - **Sort and filter the closet.** Pieces are grouped by type (subcategory),
-  under a heading each, however they're sorted or filtered, unless TYPE
-  HEADINGS is off in SETTINGS. Sort by when they were added (the default),
+  under a heading each, however they're sorted or filtered, unless
+  GROUP BY TYPE is off in SETTINGS → WARDROBE. Sort by when they were added (the default),
   name, colour, or favourites first; the closet keeps the sort until it's
   changed, and goes back to RECENTLY ADDED when a piece is added, its
   loading tile in its type's place. Filter by type, or search by name.
@@ -174,7 +179,7 @@ Built with Next.js, Convex and the Anthropic API.
   smaller, short of ten or so of them. Nothing is generated for
   it, so it's there the moment the outfit's saved and always matches the
   pieces. Pictures of the outfit on the model are paused for now (Settings
-  shows SWITCH TO MODELS as COMING SOON); see below.
+  says so under OUTFIT VIEW); see below.
 - **Small pictures in the grids.** A page of tiles doesn't download every
   piece's full photo (about 1MB) to show it the size of a stamp. Each photo has
   a small copy (about 30KB), and each outfit's laid-out pieces are one picture
@@ -320,7 +325,7 @@ who opens the site gets a closet of their own, and nobody can reach anyone
 else's. Signing in, once it's set up (below), is another way to be given the
 key.
 
-- **Recovery code.** SETTINGS shows the key as a recovery code. Typed into any
+- **Recovery code.** SETTINGS → DATA & BACKUP shows the key as a recovery code. Typed into any
   browser, it opens the same closet: that's how a browser whose data was
   cleared gets its closet back, and how two devices can share one. Keep it
   private, since it's the key to the closet. If it gets out, NEW CODE beside it
@@ -354,7 +359,7 @@ key.
   has another photo since the last one. The code has to be from where you see
   your own pieces: a browser showing the demo has a code too, and that one's
   turned down. A browser that already has the demo keeps its copy until
-  SETTINGS → START THE DEMO OVER. What you paid, label sizes, condition and
+  SETTINGS → WARDROBE → START THE DEMO OVER. What you paid, label sizes, condition and
   wears are never published: a demo's pieces get made-up wears and prices
   instead (`convex/demoNumbers.ts`). Copies share its photos rather than
   duplicating them, and those photos are never deleted with anything
@@ -363,7 +368,7 @@ key.
   closet have no owner and are hidden from everyone. To bring them into your
   closet, copy its recovery code from SETTINGS and run
   `npx convex run ai:claimOldCloset '{"code": "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"}'`.
-- **Backups** (BACKUP in SETTINGS, switched to from RECOVERY CODE) are of
+- **Backups** (BACKUP in SETTINGS → DATA & BACKUP) are of
   one device's closet and can be restored on any device, or on another copy
   of the app.
 

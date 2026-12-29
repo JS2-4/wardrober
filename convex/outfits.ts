@@ -54,7 +54,7 @@ async function running(ctx: QueryCtx, job: Id<"_scheduled_functions"> | undefine
 // Whether outfits are pictured on the model (convex/look.ts). Off for now:
 // the pictures weren't coming out consistently enough, so an outfit is shown
 // as its pieces laid out flat instead (components/FlatLay.tsx), and Settings
-// has SWITCH TO MODELS as COMING SOON. Nothing's asked of Cloudflare while
+// has it as coming soon, under OUTFIT VIEW. Nothing's asked of Cloudflare while
 // it's off, and the pictures outfits already have are kept. To turn it back
 // on: npx convex env set OUTFIT_MODELS on, and add Cloudflare to PRIVACY
 // (app/privacy/page.tsx), since it'd be sent the pieces' photos.

@@ -104,7 +104,7 @@ export default function PrivacyPage() {
       <Section title="WHO ELSE SEES IT">
         <p>
           Wardrober asks before anything of yours goes to AI. Until you say yes, nothing is sent to Anthropic or Google&apos;s AI. You
-          can change your answer with Use AI, in Settings.
+          can change your answer with Use AI, in Settings → AI Features.
         </p>
         <List>
           <li>
@@ -205,12 +205,12 @@ export default function PrivacyPage() {
             selfie. A copy may stay in Convex&apos;s own backups for a while.
           </li>
           {service && (
-            <li>Remove Account, in Settings, forgets your {service} account. Your closet stays, on its recovery code.</li>
+            <li>Remove Account, in Settings → Account, forgets your {service} account. Your closet stays, on its recovery code.</li>
           )}
           <li>Delete Profile, in Edit Profile, deletes your profile, its photo, its posts, its followers and the likes and stars you gave. Your closet stays.</li>
-          <li>Backup, in Settings, saves a copy of your whole closet as a file you can keep.</li>
+          <li>Backup, in Settings → Data &amp; Backup, saves a copy of your whole closet as a file you can keep.</li>
           <li>
-            Delete My Closet, in Settings, deletes everything: your pieces, outfits, calendar, selfies, measurements, size charts,
+            Delete My Closet, in Settings → Data &amp; Backup, deletes everything: your pieces, outfits, calendar, selfies, measurements, size charts,
             profile, posts and account. It can&apos;t be undone, though Convex&apos;s backups may hold a copy for a while too. If you
             reported something, the report stays, but not that it was you.
           </li>
@@ -223,7 +223,7 @@ export default function PrivacyPage() {
 
       <Section title="KEEPING IT SAFE">
         <p>
-          Your recovery code opens your closet, so treat it like a password. If someone else may have it, use New Code in Settings:
+          Your recovery code opens your closet, so treat it like a password. If someone else may have it, use New Code, in Settings → Data &amp; Backup:
           the old one stops working straight away.
         </p>
       </Section>

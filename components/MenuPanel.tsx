@@ -19,7 +19,8 @@ function MenuPanel() {
 
   // ESC closes whichever layer is actually open — settings first (since it
   // sits on top), then the slide-out menu itself. Lives here rather than in
-  // SettingsModal because this component already owns both pieces of state.
+  // SettingsModal because this component already owns both pieces of state;
+  // SettingsModal only takes it to go back from a page to its menu.
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape") return
@@ -88,7 +89,7 @@ function MenuPanel() {
 
           <div className="flex-1" />
 
-          {/* BACKUP is in SETTINGS, beside RECOVERY CODE. */}
+          {/* BACKUP is in SETTINGS, under RECOVERY CODE. */}
           <div className="flex flex-col gap-4 border-t border-black/10 px-8 py-6 dark:border-white/10">
             <button
               onClick={() => {

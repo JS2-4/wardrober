@@ -41,7 +41,7 @@ export default function AccessibilityPage() {
           <li>You can get around with a keyboard. What you&apos;re on has an outline, and Esc closes menus and windows.</li>
           <li>With Reduce Motion on, on your phone or computer, things stop sliding and pulsing.</li>
           <li>You can zoom in, and pages fit a small screen without scrolling sideways.</li>
-          <li>There&apos;s a dark mode, in Settings.</li>
+          <li>There&apos;s a dark mode, in Settings → Appearance.</li>
         </List>
       </Section>
 
