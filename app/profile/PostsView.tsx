@@ -157,9 +157,10 @@ export function PostsView({
   }, [posts, ready, first])
 
   const leave = useCallback(() => {
-    if (leaving.current) return
+    const mine = view.current
+    // Gone already, with the post it was of.
+    if (!mine || leaving.current) return
     leaving.current = true
-    const mine = view.current!
     // Swiped away already.
     if (mine.style.transform) return closePost()
     const id = at.current?.id ?? first

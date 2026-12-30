@@ -148,7 +148,7 @@ describe("what a visitor sees once it's used up", () => {
     for (let i = 0; i < AI_DAILY.claude.device; i++) await spend(t, V, "claude")
     expect(await t.query(api.aiBudget.enhancesLeft, { device: V })).toBe(20)
     // Each photo asked for counts, whatever Google makes of it.
-    for (let i = 0; i < 20; i++) await expect(enhance(t, V)).rejects.toThrow("Nothing should be asked")
+    for (let i = 0; i < 20; i++) await expect(enhance(t, V)).rejects.toThrow("Google didn't answer")
     expect(asked).toHaveLength(20)
     expect(await t.query(api.aiBudget.enhancesLeft, { device: V })).toBe(0)
     // The 21st never reaches Google, and says why.
@@ -157,7 +157,7 @@ describe("what a visitor sees once it's used up", () => {
     // Someone else's closet has its own, and the owner's isn't counted.
     expect(await t.query(api.aiBudget.enhancesLeft, { device: W })).toBe(20)
     expect(await t.query(api.aiBudget.enhancesLeft, { device: OWNER })).toBeNull()
-    for (let i = 0; i < 25; i++) await expect(enhance(t, OWNER)).rejects.toThrow("Nothing should be asked")
+    for (let i = 0; i < 25; i++) await expect(enhance(t, OWNER)).rejects.toThrow("Google didn't answer")
     // And tomorrow there are 20 more.
     vi.setSystemTime(new Date("2026-12-11T00:00:01Z"))
     expect(await t.query(api.aiBudget.enhancesLeft, { device: V })).toBe(20)

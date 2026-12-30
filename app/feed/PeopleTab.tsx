@@ -10,13 +10,16 @@ import { NeedProfile } from "../profile/NeedProfile"
 import { FollowButton, LoadingPeople, PersonRow, RequestsSheet } from "../profile/People"
 import { PullToReload } from "@/components/PullToReload"
 import { useStill } from "@/components/SwipeTabs"
-import { note, Problem } from "../profile/parts"
+import { Problem } from "../profile/parts"
 import { left, useLastShown } from "./left"
 import { column, DidntLoad, useSlow } from "./parts"
 
 // PEOPLE: finding someone by their username or name, your own followers and
 // who you follow, each with where you stand, and under them a few people you
 // might follow (convex/follows.ts).
+
+// What's said when there's nobody to show, in capitals as the tabs over it are.
+const capitals = "text-[11px] leading-relaxed tracking-[0.1em] text-black/60 dark:text-white/60"
 
 // The fewest letters worth searching for, as the server has it
 // (SHORTEST_SEARCH in convex/follows.ts).
@@ -189,7 +192,7 @@ function FoundNow({ text, settled, onReady, onRetry }: { text: string; settled: 
       {data === undefined || (!settled && !data?.length) ? (
         <LoadingPeople />
       ) : !data || data.length === 0 ? (
-        <p className={`${note} pt-8 text-center`}>No one found for “<span className="as-typed">{text}</span>”. Check the spelling, or ask for their username.</p>
+        <p className={`${capitals} pt-8 text-center`}>No one found for “<span className="as-typed">{text}</span>”. Check the spelling, or ask for their username.</p>
       ) : (
         <Rows people={data} onReady={onReady} />
       )}
@@ -214,7 +217,7 @@ function CircleNow({ list, onReady, onRetry }: { list: "following" | "followers"
   if (data === undefined) return <LoadingPeople />
   if (!data || data.length === 0) {
     return (
-      <p className={`${note} pt-6`}>
+      <p className={`${capitals} pt-6`}>
         {list === "following" ? "You're not following anyone yet. Search for someone you know." : "No followers yet. Share your profile so people can find you."}
       </p>
     )
@@ -268,7 +271,7 @@ function Suggested({ again }: { again: Suggestions | undefined }) {
       {people === undefined ? (
         <LoadingPeople />
       ) : people.length === 0 ? (
-        <p className={note}>No one to suggest yet. People your friends follow show up here.</p>
+        <p className={capitals}>No one to suggest yet. People your friends follow show up here.</p>
       ) : (
         <>
           <Problem>{problem}</Problem>

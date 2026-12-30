@@ -275,7 +275,7 @@ function SettingsModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="settings-title"
-          className={`flex max-h-[var(--most)] flex-col overflow-hidden rounded-2xl border border-black/10 bg-white text-black shadow-lg outline-none transition-[scale,opacity] duration-200 ease-out dark:border-white/20 dark:bg-neutral-950 dark:text-white ${
+          className={`in-capitals flex max-h-[var(--most)] flex-col overflow-hidden rounded-2xl border border-black/10 bg-white text-black shadow-lg outline-none transition-[scale,opacity] duration-200 ease-out dark:border-white/20 dark:bg-neutral-950 dark:text-white ${
             isOpen ? "scale-100 opacity-100" : "scale-95 opacity-0"
           }`}
         >

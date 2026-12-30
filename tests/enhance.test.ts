@@ -7,7 +7,7 @@ import type { FunctionArgs } from "convex/server"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import schema from "../convex/schema"
 import { api } from "../convex/_generated/api"
-import { buildPrompt, CREDIT_USED } from "../convex/enhance"
+import { aspectFor, buildPrompt, CREDIT_USED } from "../convex/enhance"
 import { encodePng } from "../convex/lookImages"
 
 const modules = import.meta.glob("../convex/**/*.*s")
@@ -61,6 +61,15 @@ describe("the prompt", () => {
     expect(buildPrompt("ACCESSORIES", "SUNGLASSES", "WHITE")).toContain("Show them upright, seen straight from the front, with the arms open")
     // Something the closet has no wording for still gets a plain product shot.
     expect(buildPrompt("ACCESSORIES", undefined, "WHITE")).toContain("Show it seen straight from the front, arranged neatly, centred.")
+  })
+
+  test("lays a belt out as its silhouette is: one low loop, never rolled up", () => {
+    const prompt = buildPrompt("ACCESSORIES", "BELTS", "WHITE")
+    expect(prompt).toContain("buckled into one single loop, lying on its side as a wide, low oval, about twice as wide as it's tall")
+    expect(prompt).toContain("no coil, no spiral, no swirl")
+    expect(prompt).not.toContain("neatly coiled")
+    // Wider, as shoes' are; the rest are square.
+    expect([aspectFor("ACCESSORIES", "BELTS"), aspectFor("SHOES", "BOOTS"), aspectFor("ACCESSORIES", "BAGS")]).toEqual(["4:3", "4:3", "1:1"])
   })
 
   test("asks for every detail of the piece as it is, and nothing else in frame", () => {

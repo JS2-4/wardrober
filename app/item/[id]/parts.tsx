@@ -4,91 +4,12 @@ import { api } from "@/convex/_generated/api"
 import { smallBack, smallFront } from "../../smallPhotos"
 import { pieceHref } from "../../pieceHref"
 import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
+import { CheckIcon } from "@/components/icons"
 
-// Smaller parts of the piece page: the photo version controls, the edit
-// menu's switch and field styles, closet piece tiles, and two icons.
+// Smaller parts of the piece page: the edit menu's switch, checkbox and field
+// styles, closet piece tiles, and two icons.
 
 export type PhotoSide = "front" | "back"
-
-// Under each saved photo in the edit menu: make an AI clean-up of it, or —
-// once there is one — switch between it and the original, or redo it. These
-// act straight away rather than on SAVE: they work on the photo that's
-// already saved, both versions are always kept, and any of them can be
-// undone from right here. The segmented control is the same one as the
-// sizing page's IN / LB · CM / KG switch.
-export function PhotoVersionControls({
-  version,
-  busy,
-  error,
-  onEnhance,
-  onShow,
-}: {
-  version: "ORIGINAL" | "ENHANCED" | null
-  busy: boolean
-  error: string | null
-  // Left out while the AI clean-up is off: no ENHANCE PHOTO or REDO.
-  onEnhance?: () => void
-  onShow: (version: "ORIGINAL" | "ENHANCED") => void
-}) {
-  return (
-    <div className="flex flex-col gap-1.5 text-[10px] tracking-widest">
-      {version === null ? (
-        onEnhance && (
-        <button
-          type="button"
-          onClick={onEnhance}
-          disabled={busy}
-          className="self-start text-black/60 underline-offset-4 transition-colors duration-200 hover:text-black hover:underline disabled:no-underline disabled:opacity-50 dark:text-white/60 dark:hover:text-white"
-        >
-          {busy ? "ENHANCING…" : "ENHANCE PHOTO"}
-        </button>
-        )
-      ) : (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <div
-            role="group"
-            aria-label="Photo version"
-            className="flex overflow-hidden rounded-lg border border-black/10 dark:border-white/10"
-          >
-            {(["ORIGINAL", "ENHANCED"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={version === option}
-                disabled={busy}
-                onClick={() => {
-                  if (version !== option) onShow(option)
-                }}
-                className={`px-2.5 py-1 transition-colors duration-200 ${
-                  version === option
-                    ? "bg-black text-white dark:bg-white dark:text-black"
-                    : "text-black/50 hover:text-black disabled:opacity-50 dark:text-white/50 dark:hover:text-white"
-                }`}
-              >
-                {option}
-              </button>
-            ))}
-          </div>
-          {onEnhance && (
-          <button
-            type="button"
-            onClick={onEnhance}
-            disabled={busy}
-            className="text-black/50 transition-colors duration-200 hover:text-black disabled:opacity-50 dark:text-white/50 dark:hover:text-white"
-          >
-            {busy ? "ENHANCING…" : "REDO"}
-          </button>
-          )}
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="sentence text-red-500 dark:text-red-400">
-          {error}
-        </p>
-      )}
-    </div>
-  )
-}
 
 // The edit menu's fields and pills, as the closet's Add Item modal has them
 // (detailField and its category pills in app/page.tsx).
@@ -129,6 +50,23 @@ export function EditSwitch({
         />
       </button>
     </label>
+  )
+}
+
+/** One to tick, under a switch. */
+export function EditCheck({ label, checked, onChange }: { label: string; checked: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <button type="button" role="checkbox" aria-checked={checked} onClick={() => onChange(!checked)} className="flex min-h-9 items-center gap-2.5 text-left">
+      <span
+        aria-hidden
+        className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors duration-200 ${
+          checked ? "border-black bg-black text-white dark:border-white dark:bg-white dark:text-black" : "border-black/30 dark:border-white/35"
+        }`}
+      >
+        <CheckIcon className={`h-3 w-3 transition-[opacity,scale] duration-200 ${checked ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} />
+      </span>
+      {label}
+    </button>
   )
 }
 

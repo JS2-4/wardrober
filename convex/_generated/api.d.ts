@@ -27,6 +27,7 @@ import type * as deleted from "../deleted.js";
 import type * as demoNumbers from "../demoNumbers.js";
 import type * as device from "../device.js";
 import type * as enhance from "../enhance.js";
+import type * as enhancements from "../enhancements.js";
 import type * as examples from "../examples.js";
 import type * as feed from "../feed.js";
 import type * as files from "../files.js";
@@ -87,6 +88,7 @@ declare const fullApi: ApiFromModules<{
   demoNumbers: typeof demoNumbers;
   device: typeof device;
   enhance: typeof enhance;
+  enhancements: typeof enhancements;
   examples: typeof examples;
   feed: typeof feed;
   files: typeof files;

@@ -577,6 +577,31 @@ export default defineSchema({
     unlockedAt: v.number(),
   }).index("by_owner", ["owner"]),
 
+  // Photos being enhanced, from being asked for till the new one's on the piece
+  // (convex/enhancements.ts, which says what each `step` is). `of` is the plain
+  // cut-out it's made of, `input` what's sent to Google, and `raw` what came
+  // back, which are only there meanwhile. `aside`: it's to be kept but not
+  // shown, the switch having been turned off since. `by` and `since`: which
+  // browser's doing its part. Not part of a backup.
+  enhancements: defineTable({
+    owner: v.string(),
+    item: v.id("items"),
+    side: v.union(v.literal("front"), v.literal("back")),
+    of: v.id("_storage"),
+    step: v.union(v.literal("asked"), v.literal("making"), v.literal("made"), v.literal("failed")),
+    input: v.optional(v.id("_storage")),
+    backdrop: v.optional(v.union(v.literal("WHITE"), v.literal("GREY"))),
+    shape: v.optional(v.object({ coverage: v.number(), aspect: v.number() })),
+    raw: v.optional(v.id("_storage")),
+    error: v.optional(v.string()),
+    aside: v.optional(v.boolean()),
+    by: v.optional(v.string()),
+    since: v.optional(v.number()),
+    at: v.number(),
+  })
+    .index("by_owner", ["owner"])
+    .index("by_item", ["item", "side"]),
+
   // How much AI each device has used today, and all visitors together
   // (owner VISITORS): convex/aiBudget.ts. A day is a UTC date, "2026-12-10".
   // Not part of a backup.

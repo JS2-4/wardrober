@@ -344,6 +344,11 @@ export function ExamplePiecesSection({ isOpen }: { isOpen: boolean }) {
   )
 }
 
+// The address it's signed in with, as it's written among the capitals.
+function Address({ children }: { children: string }) {
+  return <span className="as-typed text-[12px]">{children}</span>
+}
+
 // ACCOUNT: signing in with Google or Apple (contexts/account.ts), which puts
 // this closet on an account that opens it anywhere; the account it's on, once
 // it is; and the ways off it. While no service is on
@@ -390,15 +395,35 @@ export function AccountSection({ isOpen }: { isOpen: boolean }) {
       <div className="flex flex-col gap-2">
         <span className={settingName}>{account ? `${serviceName(account.service)} ACCOUNT` : "SIGN IN"}</span>
         <p className={note}>
-          {confirming === "out"
-            ? "Sign out? Your closet stays on your account, and this browser goes back to the demo."
-            : confirming === "remove"
-              ? "Remove your account? It's signed out everywhere and forgotten. Your closet stays here, on its recovery code alone."
-              : account
-                ? `Signed in with ${SERVICE_NAMES[account.service]}${account.label ? ` as ${account.label}` : ""}.`
-                : other
-                  ? `This closet's account is with ${SERVICE_NAMES[other.service]}${other.label ? ` (${other.label})` : ""}. Sign in to it to change the recovery code.`
-                  : "Sign in to keep your closet on an account and open it on any device."}
+          {confirming === "out" ? (
+            "Sign out? Your closet stays on your account, and this browser goes back to the demo."
+          ) : confirming === "remove" ? (
+            "Remove your account? It's signed out everywhere and forgotten. Your closet stays here, on its recovery code alone."
+          ) : account ? (
+            <>
+              Signed in with {SERVICE_NAMES[account.service]}
+              {account.label && (
+                <>
+                  {" "}
+                  as <Address>{account.label}</Address>
+                </>
+              )}
+              .
+            </>
+          ) : other ? (
+            <>
+              This closet&apos;s account is with {SERVICE_NAMES[other.service]}
+              {other.label && (
+                <>
+                  {" "}
+                  (<Address>{other.label}</Address>)
+                </>
+              )}
+              . Sign in to it to change the recovery code.
+            </>
+          ) : (
+            "Sign in to keep your closet on an account and open it on any device."
+          )}
         </p>
       </div>
       {!account ? (
@@ -518,9 +543,20 @@ export function KeptSection({ isOpen }: { isOpen: boolean }) {
       <div className="flex flex-col gap-2">
         <h3 className={settingName}>{on ? "ON YOUR ACCOUNT" : "NOT ON AN ACCOUNT"}</h3>
         <p className={note}>
-          {on
-            ? `Your closet is on your ${SERVICE_NAMES[on.service]} account${on.label ? ` (${on.label})` : ""}. ${account ? "Sign in on any device to open it." : "You're signed out of it here."}`
-            : "For now it only opens here, or with its recovery code. Sign in to keep it on an account and open it on any device."}
+          {on ? (
+            <>
+              Your closet is on your {SERVICE_NAMES[on.service]} account
+              {on.label && (
+                <>
+                  {" "}
+                  (<Address>{on.label}</Address>)
+                </>
+              )}
+              . {account ? "Sign in on any device to open it." : "You're signed out of it here."}
+            </>
+          ) : (
+            "For now it only opens here, or with its recovery code. Sign in to keep it on an account and open it on any device."
+          )}
         </p>
       </div>
       {account === null && other !== undefined && <SignInButtons className={`${button} w-full`} />}

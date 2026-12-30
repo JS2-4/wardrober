@@ -6,6 +6,7 @@ import { api } from "@/convex/_generated/api"
 import { asUsername, LONGEST_PROFILE, USERNAME } from "@/convex/profileRules"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { CameraIcon } from "@/components/icons"
+import { questionLine, QuestionPopup } from "@/components/QuestionPopup"
 import { squareJpeg, uploadImage } from "../photoPipeline"
 import { useObjectUrl } from "../useObjectUrl"
 import { PersonRow } from "./People"
@@ -38,6 +39,9 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
   const [name, setName] = useState(profile?.name ?? "")
   const [bio, setBio] = useState(profile?.bio ?? "")
   const [isPrivate, setIsPrivate] = useState(profile?.isPrivate ?? true)
+  // PRIVATE PROFILE pressed, and not yet said yes to.
+  const [switching, setSwitching] = useState(false)
+  const waiting = useDeviceQuery(api.follows.waiting, switching && profile?.isPrivate ? {} : "skip") ?? 0
   const [showCalendar, setShowCalendar] = useState(profile?.showCalendar ?? false)
   const [showFitPics, setShowFitPics] = useState(profile?.showFitPics ?? false)
   const [suggest, setSuggest] = useState(profile?.suggest ?? true)
@@ -90,7 +94,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6">
+    <form onSubmit={submit} className="in-capitals flex flex-col gap-6">
       <div className="flex items-center gap-5">
         <Avatar username={username || "?"} url={shown} className="h-[76px] w-[76px] text-[28px]" />
         <div className="flex flex-wrap gap-2">
@@ -157,7 +161,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
       </label>
 
       <div className="flex flex-col gap-5 border-t border-black/10 pt-6 dark:border-white/10">
-        <Setting label="PRIVATE PROFILE" checked={isPrivate} onChange={setIsPrivate} help="private">
+        <Setting label="PRIVATE PROFILE" checked={isPrivate} onChange={() => setSwitching(true)} help="private">
           {isPrivate
             ? "Only followers you approve see your posts. Anyone can see your username, name, photo, bio and counts."
             : "Anyone can see your posts, and follow you without asking."}
@@ -185,6 +189,32 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
               : "You may be suggested to anyone with a profile."}
         </Setting>
       </div>
+
+      {switching && (
+        <QuestionPopup
+          title={isPrivate ? "MAKE YOUR PROFILE PUBLIC?" : "MAKE YOUR PROFILE PRIVATE?"}
+          yes={isPrivate ? "MAKE PUBLIC" : "MAKE PRIVATE"}
+          onYes={() => {
+            setIsPrivate(!isPrivate)
+            setSwitching(false)
+          }}
+          onNo={() => setSwitching(false)}
+        >
+          {isPrivate ? (
+            <>
+              <p className={questionLine}>ANYONE WILL SEE YOUR POSTS, AND CAN FOLLOW YOU WITHOUT ASKING.</p>
+              {showCalendar && <p className={questionLine}>WHOEVER FOLLOWS YOU WILL SEE YOUR CALENDAR TOO.</p>}
+              {waiting > 0 && <p className={questionLine}>{waiting === 1 ? "1 FOLLOW REQUEST" : `${waiting} FOLLOW REQUESTS`} WILL BE ACCEPTED.</p>}
+            </>
+          ) : (
+            <>
+              <p className={questionLine}>ONLY FOLLOWERS YOU APPROVE WILL SEE YOUR POSTS.</p>
+              {profile && <p className={questionLine}>THE FOLLOWERS YOU HAVE NOW WILL STAY.</p>}
+            </>
+          )}
+          {profile && <p className={questionLine}>IT CHANGES WHEN YOU SAVE.</p>}
+        </QuestionPopup>
+      )}
 
       {profile && <Blocked />}
 

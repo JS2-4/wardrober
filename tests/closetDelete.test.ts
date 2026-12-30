@@ -43,6 +43,7 @@ async function full(t: T, owner: string, username: string) {
     await ctx.db.insert("bodyProfile", { owner, heightCm: 180, updatedAt: 1 } as never)
     await ctx.db.insert("sizeCharts", { owner, imageId: await claimed(6), garmentType: "SHIRT", createdAt: 1 } as never)
     await ctx.db.insert("aiChoices", { owner, on: true, at: 1 })
+    await ctx.db.insert("enhancements", { owner, item: shirt, side: "front", of: await claimed(8), step: "made", raw: await claimed(9), at: 1 })
     // Uploaded, and in nothing.
     await claimed(7)
     return { shirt, outfit }
@@ -86,7 +87,7 @@ describe("deleting a closet", () => {
     const post = await t.run(async (ctx) => (await ctx.db.query("posts").collect()).find(({ owner }) => owner === BEN)!._id)
     await t.mutation(api.posts.like, { device: ANN, id: post, liked: true })
     const before = await leftOf(t, BEN)
-    expect(await files(t)).toBe(14)
+    expect(await files(t)).toBe(18)
 
     await t.mutation(api.closet.remove, { device: ANN })
     // What anyone else could see is gone before the rest is.
@@ -94,7 +95,7 @@ describe("deleting a closet", () => {
     await settle(t)
 
     expect(await leftOf(t, ANN)).toEqual({})
-    expect(await files(t)).toBe(7)
+    expect(await files(t)).toBe(9)
     // Ben has all he had, but for what he gave hers.
     expect(await leftOf(t, BEN)).toEqual({ ...before, visitorRatings: undefined, reactions: undefined, follows: undefined })
     expect(await t.query(api.profiles.view, { device: BEN, username: "ben" })).toMatchObject({ followers: 0, following: 0 })

@@ -56,6 +56,7 @@ const NOT_BACKED_UP = new Set([
   "reactions",
   "notices",
   "aiChoices",
+  "enhancements",
   "reports",
   "suspended",
 ])

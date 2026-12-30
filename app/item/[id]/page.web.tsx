@@ -3,19 +3,19 @@
 import { Suspense, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useConvex } from "convex/react"
 import { ConvexError } from "convex/values"
-import { useDevice, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { DeletePopup } from "@/components/DeletePopup"
 import { useAiAction, useAskForAi } from "@/components/AiPermission"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
-import { cutOutPhoto, ENHANCE_ENABLED, enhanceSavedPhoto, reasonOf } from "../../photoPipeline"
-import { type Enhancing, enhanceMeanwhile, sayOfPhoto, stopEnhancing, useEnhancing } from "../../enhancing"
+import { cutOutPhoto, ENHANCE_ENABLED } from "../../photoPipeline"
+import { type Enhancing, holdPhoto, useEnhancing } from "../../enhancing"
 import { useObjectUrl } from "../../useObjectUrl"
 import { categoryDisplayName, isFragrance, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, colorWords, titleCase } from "./pieceInfo"
 import { FragrancePanel } from "./fragrance"
-import { type PhotoSide, PhotoVersionControls, editField, editPillOn, editPillOff, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
+import { enhancePlan, offersRedo, type Photo, startsOn } from "./enhancePlan"
+import { type PhotoSide, editField, editPillOn, editPillOff, EditCheck, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
 import { DETAILS_TABS, type DetailsTab as TabKey, subscribeToHash, hashOf, showDetails, pickTab, hideDetails, swapPiece } from "./detailsNav"
 import { useBeside } from "./beside"
 import { pairsFor } from "./pairs"
@@ -202,16 +202,16 @@ function ItemDetailPageContent({
   // the closet or another piece), so its page isn't empty meanwhile.
   const inCloset = asked === undefined ? allItems?.find((other) => other._id === id) : undefined
   const item = inCloset
-    ? { ...inCloset, frontOriginalImageUrl: null, backOriginalImageUrl: null, frontPhotoVersion: null, backPhotoVersion: null }
+    ? { ...inCloset, frontOriginalImageUrl: null, backOriginalImageUrl: null, frontEnhancedImageUrl: null, backEnhancedImageUrl: null, frontPhotoVersion: null, backPhotoVersion: null }
     : asked
   const analyzeItem = useAiAction(api.analyze.analyzeItem, "pressed")
   const deleteItem = useDeviceMutation(api.items.deleteItem)
   const updateItem = useDeviceMutation(api.items.updateItem)
   const generateUploadUrl = useDeviceMutation(api.items.generateUploadUrl)
-  const enhancePhoto = useAiAction(api.enhance.enhancePhoto, "pressed")
+  const enhance = useDeviceMutation(api.enhancements.ask)
+  const dismissFailed = useDeviceMutation(api.enhancements.dismiss)
   const askForAi = useAskForAi()
   const aiOff = useDeviceQuery(api.aiChoice.mine)?.on === false
-  const setEnhancedPhoto = useDeviceMutation(api.items.setEnhancedPhoto)
   const showPhotoVersion = useDeviceMutation(api.items.showPhotoVersion)
   const [isAnalyzing, setIsAnalyzing] = useState(false)
   // Why the last ANALYZE WITH AI didn't work, said under the button that
@@ -321,17 +321,28 @@ function ItemDetailPageContent({
   const [editNotesMiddle, setEditNotesMiddle] = useState("")
   const [editNotesBase, setEditNotesBase] = useState("")
   const [isSavingEdit, setIsSavingEdit] = useState(false)
-  // Whether newly chosen photos get the AI clean-up on SAVE — the edit menu's
-  // twin of ENHANCE PHOTOS in the Add Item form, and on by default like it.
-  const [editEnhance, setEditEnhance] = useState(true)
-  // The per-photo controls under each preview act straight away rather than
-  // on SAVE (see PhotoVersionControls), so each side tracks its own work.
-  // An enhancing goes on after the menu's closed, and the page: it's kept in
-  // app/enhancing.ts, with why the last one on each side didn't work.
+  // ENHANCED PHOTOS, for both sides together: whether they're to be the AI
+  // clean-ups, from SAVE on (./enhancePlan.ts). Until it's pressed (null), it's
+  // how they are. `wentOff`: it's been off since the menu opened.
+  const [enhancedPressed, setEnhancedPressed] = useState<{ on: boolean | null; wentOff: boolean; redo: boolean }>({ on: null, wentOff: false, redo: false })
+  // It's seen through whatever's on the screen (components/Enhancements.tsx),
+  // with why the last on each side didn't work.
   const enhancing: Record<PhotoSide, Enhancing> = { front: useEnhancing(id, "front"), back: useEnhancing(id, "back") }
   const enhanceError = enhancing.front.error ?? enhancing.back.error
-  const convex = useConvex()
-  const device = useDevice()
+  // As they are now, for what SAVE's to do about each.
+  const editPhotos: Photo[] = [
+    { side: "front", chosen: editFrontImageFile !== null, saved: !!item?.frontImageUrl, version: item?.frontPhotoVersion ?? null, busy: enhancing.front.busy, aside: enhancing.front.aside },
+    { side: "back", chosen: editBackImageFile !== null, saved: !!item?.backImageUrl, version: item?.backPhotoVersion ?? null, busy: enhancing.back.busy, aside: enhancing.back.aside },
+  ]
+  const enhancedNow = startsOn(editPhotos, aiOff)
+  const editEnhanced = {
+    on: enhancedPressed.on ?? enhancedNow,
+    touched: enhancedPressed.on !== null,
+    // Off since they were enhanced, which is when they can be done again.
+    wasOff: !enhancedNow || enhancedPressed.wentOff,
+    redo: enhancedPressed.redo,
+  }
+  const redoOffered = ENHANCE_ENABLED && offersRedo(editPhotos, editEnhanced)
 
   // The back photo can go first, here and on its closet tile.
   const backFirst = !!item && backGoesFirst(item)
@@ -503,9 +514,8 @@ function ItemDetailPageContent({
     setEditNotesBase((item.fragranceNotes?.base ?? []).join(", "))
     setEditFrontImageFile(null)
     setEditBackImageFile(null)
-    setEditEnhance(true)
-    sayOfPhoto(id, "front", null)
-    sayOfPhoto(id, "back", null)
+    setEnhancedPressed({ on: null, wentOff: false, redo: false })
+    if (enhanceError) dismissFailed({ id }).catch(() => {})
     setShowEditForm(true)
   }
 
@@ -642,49 +652,12 @@ function ItemDetailPageContent({
     }
   }
 
-  // Has a photo enhanced, with the edit menu closed or not, and with the page
-  // left or not (app/enhancing.ts).
-  function enhanceNow(side: PhotoSide, make: () => Promise<Id<"_storage">>) {
-    void enhanceMeanwhile(id, side, {
-      make,
-      save: async (enhancedImageId) => {
-        await setEnhancedPhoto({ id, side, enhancedImageId })
-        // It's saved: this only has the new one here before it's shown.
-        if (!device) return
-        const now = await convex.query(api.items.getItem, { device, id }).catch(() => null)
-        await loadPhoto(side === "front" ? now?.frontImageUrl : now?.backImageUrl)
-      },
-      words: reasonOf,
-    })
-  }
-
-  // Cleans up the photo that's already saved on one side, from its plain
-  // original when it has one — a second clean-up starts from the real photo,
-  // never from the first clean-up's output — and puts the result on show.
-  function handleEnhanceSaved(side: PhotoSide) {
-    if (!item) return
-    const source =
-      side === "front"
-        ? (item.frontOriginalImageUrl ?? item.frontImageUrl)
-        : (item.backOriginalImageUrl ?? item.backImageUrl)
-    if (!source) return
-    const options = {
-      category: editCategory,
-      subcategory: editSubcategory,
-      side: side === "front" ? "FRONT" : "BACK",
-      enhancePhoto,
-      generateUploadUrl,
-    } as const
-    enhanceNow(side, () => enhanceSavedPhoto(source, options))
-  }
-
-  async function handleShowVersion(side: PhotoSide, version: "ORIGINAL" | "ENHANCED") {
-    sayOfPhoto(id, side, null)
-    try {
-      await showPhotoVersion({ id, side, version })
-    } catch (err) {
-      sayOfPhoto(id, side, reasonOf(err))
-    }
+  // ENHANCED PHOTOS pressed: nothing's done till SAVE. With AI off, or not
+  // asked about yet, that's asked now if any would be sent.
+  async function setEnhanced(on: boolean, redo = false) {
+    const sends = Object.values(enhancePlan(editPhotos, { on, touched: true, redo: on && redo })).includes("ENHANCE")
+    if (sends && aiOff && !(await askForAi("pressed"))) return
+    setEnhancedPressed((was) => ({ on, wentOff: was.wentOff || !on, redo: on && redo }))
   }
 
   // Splits a comma-separated note field into clean note names, dropping empty
@@ -712,19 +685,17 @@ function ItemDetailPageContent({
 
     setIsSavingEdit(true)
     try {
-      const photoOptions = {
-        enhance: ENHANCE_ENABLED && editEnhance && !aiOff,
-        category: editCategory,
-        subcategory: editSubcategory,
-        enhancePhoto,
-        generateUploadUrl,
-      }
+      // What becomes of each photo, by the switch. Those to be enhanced have
+      // to be all right with AI first.
+      const plan = enhancePlan(editPhotos, editEnhanced)
+      const wanted = (["front", "back"] as const).filter((side) => plan[side] === "ENHANCE")
+      const toEnhance = wanted.length > 0 && ENHANCE_ENABLED && (await askForAi("pressed")) ? wanted : []
+
       // Cut out, and saved like that. Enhancing them comes after, with the
       // menu closed.
-      const front = editFrontImageFile ? await cutOutPhoto(editFrontImageFile, { ...photoOptions, side: "FRONT" }) : undefined
-      const back = editBackImageFile ? await cutOutPhoto(editBackImageFile, { ...photoOptions, side: "BACK" }) : undefined
-      if (front) stopEnhancing(id, "front")
-      if (back) stopEnhancing(id, "back")
+      const photoOptions = { category: editCategory, subcategory: editSubcategory, generateUploadUrl }
+      const front = editFrontImageFile ? await cutOutPhoto(editFrontImageFile, photoOptions) : undefined
+      const back = editBackImageFile ? await cutOutPhoto(editBackImageFile, photoOptions) : undefined
 
       await updateItem({
         id,
@@ -733,8 +704,8 @@ function ItemDetailPageContent({
         name: editName || undefined,
         colors: editColors.length > 0 ? editColors : undefined,
         colorShade: editColorShade || undefined,
-        frontImageId: front?.imageId,
-        backImageId: back?.imageId,
+        frontImageId: front,
+        backImageId: back,
         materialHint: editMaterialHint || undefined,
         silhouetteHint: editSilhouetteHint || undefined,
         itemValue: priceText(editItemValue) || undefined,
@@ -753,8 +724,24 @@ function ItemDetailPageContent({
           : undefined,
       })
 
-      if (front?.enhance) enhanceNow("front", front.enhance)
-      if (back?.enhance) enhanceNow("back", back.enhance)
+      for (const side of ["front", "back"] as const) {
+        const version = plan[side]
+        if (version !== "ORIGINAL" && version !== "ENHANCED") continue
+        // Here before it's shown, or as good as.
+        const [original, enhanced] = side === "front" ? [item.frontOriginalImageUrl, item.frontEnhancedImageUrl] : [item.backOriginalImageUrl, item.backEnhancedImageUrl]
+        await Promise.race([loadPhoto(version === "ORIGINAL" ? original : enhanced), new Promise((resolve) => setTimeout(resolve, 2500))])
+        await showPhotoVersion({ id, side, version })
+      }
+      if (toEnhance.length > 0) {
+        // Its silhouette's there from now. The server has it from here on, and
+        // it's seen through whatever happens to this page.
+        const letGo = toEnhance.map((side) => holdPhoto(id, side))
+        try {
+          await enhance({ id, sides: toEnhance })
+        } finally {
+          window.setTimeout(() => letGo.forEach((done) => done()), 600)
+        }
+      }
       setShowEditForm(false)
     } catch (err) {
       console.error(err)
@@ -1560,8 +1547,6 @@ function ItemDetailPageContent({
                       preview: editFrontPreviewUrl ?? item?.frontImageUrl ?? null,
                       chosen: editFrontImageFile !== null,
                       choose: setEditFrontImageFile,
-                      saved: item?.frontImageUrl,
-                      version: item?.frontPhotoVersion ?? null,
                     },
                     {
                       side: "back",
@@ -1569,8 +1554,6 @@ function ItemDetailPageContent({
                       preview: editBackPreviewUrl ?? item?.backImageUrl ?? null,
                       chosen: editBackImageFile !== null,
                       choose: setEditBackImageFile,
-                      saved: item?.backImageUrl,
-                      version: item?.backPhotoVersion ?? null,
                     },
                   ] as const
                 ).map((photo) => (
@@ -1627,15 +1610,6 @@ function ItemDetailPageContent({
                         className="sr-only"
                       />
                     </label>
-                    {!photo.chosen && photo.saved && (ENHANCE_ENABLED || photo.version !== null) && (
-                      <PhotoVersionControls
-                        version={photo.version}
-                        busy={enhancing[photo.side].busy}
-                        error={enhancing[photo.side].error}
-                        onEnhance={ENHANCE_ENABLED ? () => handleEnhanceSaved(photo.side) : undefined}
-                        onShow={(version) => handleShowVersion(photo.side, version)}
-                      />
-                    )}
                   </div>
                 ))}
               </div>
@@ -1667,15 +1641,18 @@ function ItemDetailPageContent({
                 </div>
               )}
 
-              {/* Only when there's a new photo for it to apply to. */}
-              {ENHANCE_ENABLED && (editFrontImageFile || editBackImageFile) && (
+              {/* Which of its photos the piece has, the AI clean-ups or the plain
+                  ones, from SAVE on. Turned on again, the ones from before are
+                  back, unless they're to be made anew. */}
+              {editPhotos.some((photo) => photo.chosen || (photo.saved && (ENHANCE_ENABLED || photo.version !== null))) && (
                 <div className="flex flex-col gap-2">
-                  <EditSwitch
-                    label="ENHANCE NEW PHOTOS"
-                    checked={editEnhance && !aiOff}
-                    onChange={async (on) => setEditEnhance(on && (!aiOff || (await askForAi("pressed"))))}
-                  />
-                  <EnhancesLeft on={showEditForm && editEnhance && !aiOff} />
+                  <EditSwitch label="ENHANCED PHOTOS" checked={editEnhanced.on} onChange={(on) => void setEnhanced(on)} />
+                  <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${redoOffered ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+                    <div inert={!redoOffered} className="overflow-hidden">
+                      <EditCheck label="REDO ENHANCEMENT" checked={editEnhanced.redo} onChange={(redo) => void setEnhanced(true, redo)} />
+                    </div>
+                  </div>
+                  <EnhancesLeft on={showEditForm && Object.values(enhancePlan(editPhotos, editEnhanced)).includes("ENHANCE")} />
                 </div>
               )}
 

@@ -11,7 +11,9 @@
 //      cut-out goes to Google's Nano Banana 3, which redraws it as
 //      the product photo a store would show of that side of the piece (laid
 //      flat, front or back up), and the result comes back through the worker
-//      to be cut out and framed like any other photo.
+//      to be cut out and framed like any other photo. The piece is saved with
+//      its plain cut-out first, and this comes after, whatever's on the screen
+//      (components/Enhancements.tsx).
 //
 // The plain cut-out from step 1 is always kept. The AI step is allowed to fail
 // — not set up, the day's photos used up (convex/aiBudget.ts), a picture that won't cut out
@@ -19,7 +21,6 @@
 
 import { ConvexError } from "convex/values"
 import type { Id } from "@/convex/_generated/dataModel"
-import type { PhotoSide } from "@/convex/enhance"
 import type { Backdrop } from "./photoMath"
 
 // Where the background-removal model's files are served from. Self-hosted in
@@ -120,28 +121,10 @@ export async function squareJpeg(file: Blob, side = 512): Promise<Blob> {
 
 // The AI clean-up (ENHANCE PHOTOS), on Nano Banana 3 (convex/enhance.ts).
 // false hides its switches and buttons and enhances no new photo; photos
-// already enhanced keep their ORIGINAL / ENHANCED switch either way.
+// already enhanced can be switched back and forth either way.
 export const ENHANCE_ENABLED = true
 
 export type GenerateUploadUrl = () => Promise<string>
-
-export type EnhancePhoto = (args: {
-  image: ArrayBuffer
-  backdrop: Backdrop
-  category: string
-  subcategory?: string
-  side: PhotoSide
-}) => Promise<{ url: string }>
-
-type CleanUpOptions = {
-  category: string
-  subcategory?: string
-  // Which side of the piece the photo is of: the clean-up makes the product
-  // photo of that side.
-  side: PhotoSide
-  enhancePhoto: EnhancePhoto
-  generateUploadUrl: GenerateUploadUrl
-}
 
 export async function uploadImage(
   generateUploadUrl: GenerateUploadUrl,
@@ -166,9 +149,13 @@ export async function uploadImage(
 // (cropToContent in the worker), so the two compare, and a cut-out that lost
 // most of the piece, or kept the model's backdrop with it, is a long way out
 // on one or the other: then the original is better than half a shirt.
-export function plausibleCutout(original: Shape, cleaned: Shape): boolean {
+//
+// A belt's is only held to being something: rolled up, or straight, in the
+// photo, it's a loop in what comes back, which is nothing like the shape.
+export function plausibleCutout(original: Shape, cleaned: Shape, subcategory?: string): boolean {
   const coverage = cleaned.coverage / original.coverage
   const aspect = cleaned.aspect / original.aspect
+  if (subcategory === "BELTS") return coverage >= 0.15 && coverage <= 12 && cleaned.coverage < 0.9
   return coverage >= 0.4 && coverage <= 2.5 && aspect >= 0.33 && aspect <= 3
 }
 
@@ -181,103 +168,36 @@ export const reasonOf = (error: unknown): string =>
       ? error.message
       : String(error)
 
-async function cleanUp(
-  aiInput: AiInput,
-  original: Shape,
-  options: CleanUpOptions
-): Promise<Id<"_storage">> {
-  const { url } = await options.enhancePhoto({
-    image: await aiInput.blob.arrayBuffer(),
-    backdrop: aiInput.backdrop,
-    category: options.category,
-    subcategory: options.subcategory,
-    side: options.side,
-  })
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`Couldn't download the cleaned-up photo (HTTP ${response.status})`)
-  const finished = await runPhotoTask({
-    task: "finish",
-    file: await response.blob(),
-    publicPath: bgRemovalPath(),
-    category: options.category,
-    subcategory: options.subcategory,
-  })
-  if (!finished.blob || !finished.shape) throw new Error("The cleaned-up photo couldn't be processed")
-  if (!plausibleCutout(original, finished.shape)) {
-    throw new Error("The cleaned-up photo didn't cut out cleanly, so the original was kept")
-  }
-  return await uploadImage(options.generateUploadUrl, finished.blob)
-}
+/** What came back can't be used, however often it's tried. */
+export class CantUse extends Error {}
 
-export type ProcessedPhoto = {
-  /** The photo to show — the cleaned-up one when there is one. */
-  imageId: Id<"_storage">
-  /** Both set only when a cleaned-up version was made. */
-  originalImageId?: Id<"_storage">
-  enhancedImageId?: Id<"_storage">
-  /** Why the clean-up didn't happen, when it was asked for and failed. */
-  enhanceError?: string
-}
-
-/**
- * Cuts out and uploads a new photo. `enhance`, when it's asked for, then makes
- * the AI clean-up of it: apart, as it takes a good deal longer, for a piece's
- * edit menu to save the photo and close meanwhile.
- */
-export async function cutOutPhoto(
-  file: File,
-  options: CleanUpOptions & { enhance: boolean }
-): Promise<{ imageId: Id<"_storage">; enhance: (() => Promise<Id<"_storage">>) | null }> {
-  const processed = await runPhotoTask({
-    task: "process",
-    file,
-    publicPath: bgRemovalPath(),
-    prepareAiInput: options.enhance,
-    category: options.category,
-    subcategory: options.subcategory,
-  })
-  const { blob, aiInput, shape } = processed
+/** Cuts out a new photo and uploads it, for a piece to be saved with. */
+export async function cutOutPhoto(file: File, { category, subcategory, generateUploadUrl }: { category: string; subcategory?: string; generateUploadUrl: GenerateUploadUrl }): Promise<Id<"_storage">> {
+  const { blob } = await runPhotoTask({ task: "process", file, publicPath: bgRemovalPath(), category, subcategory })
   if (!blob) throw new Error("Photo processing returned nothing")
-  const imageId = await uploadImage(options.generateUploadUrl, blob)
-  return { imageId, enhance: options.enhance && aiInput && shape ? () => cleanUp(aiInput, shape, options) : null }
+  return await uploadImage(generateUploadUrl, blob)
 }
 
-/**
- * Processes and uploads a new photo. With `enhance`, also makes the AI
- * clean-up — and if that fails for any reason, returns the plain cut-out
- * with the reason, rather than failing the upload.
- */
-export async function processPhoto(
-  file: File,
-  options: CleanUpOptions & { enhance: boolean }
-): Promise<ProcessedPhoto> {
-  const { imageId: originalImageId, enhance } = await cutOutPhoto(file, options)
-  if (!enhance) return { imageId: originalImageId }
+async function photoAt(url: string): Promise<Blob> {
+  const response = await fetch(url)
+  if (response.status === 404) throw new CantUse("The photo isn't there any more")
+  if (!response.ok) throw new Error(`Couldn't load the photo (HTTP ${response.status})`)
+  return await response.blob()
+}
 
-  try {
-    const enhancedImageId = await enhance()
-    return { imageId: enhancedImageId, originalImageId, enhancedImageId }
-  } catch (err) {
-    console.error("Photo clean-up failed; keeping the plain cut-out.", err)
-    return {
-      imageId: originalImageId,
-      enhanceError: reasonOf(err),
-    }
+/** A saved cut-out as it's sent to be enhanced: on a backdrop, with the shape of it. */
+export async function photoForAi(url: string): Promise<AiInput & { shape: Shape }> {
+  const { aiInput, shape } = await runPhotoTask({ task: "prepare", file: await photoAt(url) })
+  if (!aiInput || !shape) throw new Error("The photo couldn't be prepared")
+  return { ...aiInput, shape }
+}
+
+/** What came back, cut out and framed like any other photo, if it still looks like the piece it's `original` of. */
+export async function finishedPhoto(url: string, original: Shape | null, { category, subcategory }: { category: string; subcategory?: string }): Promise<Blob> {
+  const finished = await runPhotoTask({ task: "finish", file: await photoAt(url), publicPath: bgRemovalPath(), category, subcategory })
+  if (!finished.blob || !finished.shape) throw new Error("The cleaned-up photo couldn't be processed")
+  if (original && !plausibleCutout(original, finished.shape, subcategory)) {
+    throw new CantUse("The cleaned-up photo didn't cut out cleanly, so the original was kept")
   }
-}
-
-/**
- * Makes the AI clean-up of a photo that's already saved — its plain cut-out,
- * at `sourceUrl` — and uploads it. Throws with a readable reason on failure;
- * nothing is saved in that case.
- */
-export async function enhanceSavedPhoto(
-  sourceUrl: string,
-  options: CleanUpOptions
-): Promise<Id<"_storage">> {
-  const response = await fetch(sourceUrl)
-  if (!response.ok) throw new Error(`Couldn't load the current photo (HTTP ${response.status})`)
-  const prepared = await runPhotoTask({ task: "prepare", file: await response.blob() })
-  if (!prepared.aiInput || !prepared.shape) throw new Error("The current photo couldn't be prepared")
-  return await cleanUp(prepared.aiInput, prepared.shape, options)
+  return finished.blob
 }

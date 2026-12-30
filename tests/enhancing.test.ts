@@ -1,67 +1,90 @@
 // @vitest-environment node
-// Photos enhanced while something else is on the screen (app/enhancing.ts).
-import { expect, test, vi } from "vitest"
-import type { Id } from "../convex/_generated/dataModel"
-import { enhanceMeanwhile, enhancingNow, sayOfPhoto, stopEnhancing } from "../app/enhancing"
+// Which photos are being enhanced, as the pages are told (app/enhancing.ts),
+// and what the edit menu's switch comes to (app/item/[id]/enhancePlan.ts).
+import { beforeEach, describe, expect, test } from "vitest"
+import { enhancingNow, holdPhoto, putJobs } from "../app/enhancing"
+import { enhancePlan, offersRedo, type Photo, startsOn } from "../app/item/[id]/enhancePlan"
 
-const photo = (name: string) => name as Id<"_storage">
-const words = (error: unknown) => (error instanceof Error ? error.message : "?")
-const NOT = { busy: false, error: null }
+const NOT = { busy: false, aside: false, error: null }
+const BUSY = { ...NOT, busy: true }
+const job = (item: string, side: "front" | "back", more: Partial<Parameters<typeof putJobs>[0][number]> = {}) => ({ item, side, step: "making" as const, aside: false, error: null, ...more })
 
-/** One that's done when it's told to be. */
-function later() {
-  let done!: (made: Id<"_storage">) => void
-  let fail!: (error: Error) => void
-  const made = new Promise<Id<"_storage">>((resolve, reject) => ([done, fail] = [resolve, reject]))
-  return { make: () => made, done, fail }
-}
+describe("what's being enhanced", () => {
+  beforeEach(() => putJobs([]))
 
-test("it's busy until the new one's saved, and only on its own side", async () => {
-  const front = later()
-  let saved!: () => void
-  const save = vi.fn(() => new Promise<void>((resolve) => (saved = resolve)))
-  const going = enhanceMeanwhile("shirt", "front", { make: front.make, save, words })
-  expect(enhancingNow("shirt", "front")).toEqual({ busy: true, error: null })
-  expect(enhancingNow("shirt", "back")).toEqual(NOT)
-  expect(enhancingNow("jeans", "front")).toEqual(NOT)
-  front.done(photo("new"))
-  await vi.waitFor(() => expect(save).toHaveBeenCalledWith("new"))
-  expect(enhancingNow("shirt", "front").busy).toBe(true)
-  saved()
-  await going
-  expect(enhancingNow("shirt", "front")).toEqual(NOT)
+  test("is what the server says, on its own side", () => {
+    putJobs([job("shirt", "front"), job("jeans", "back", { step: "failed", error: "No more today." }), job("hat", "front", { aside: true })])
+    expect(enhancingNow("shirt", "front")).toEqual(BUSY)
+    expect(enhancingNow("shirt", "back")).toEqual(NOT)
+    expect(enhancingNow("jeans", "back")).toEqual({ ...NOT, error: "No more today." })
+    // Switched off since: the photo that's there stays.
+    expect(enhancingNow("hat", "front")).toEqual({ ...NOT, aside: true })
+    putJobs([])
+    expect(enhancingNow("shirt", "front")).toEqual(NOT)
+  })
+
+  test("and what's held here, until it's let go of, by everything that held it", () => {
+    const [one, other] = [holdPhoto("shirt", "front"), holdPhoto("shirt", "front")]
+    expect(enhancingNow("shirt", "front")).toEqual(BUSY)
+    one()
+    one()
+    expect(enhancingNow("shirt", "front")).toEqual(BUSY)
+    other()
+    expect(enhancingNow("shirt", "front")).toEqual(NOT)
+  })
+
+  test("is the same answer while nothing's changed", () => {
+    putJobs([job("shirt", "front")])
+    const before = enhancingNow("shirt", "front")
+    putJobs([job("shirt", "front", { step: "made" }), job("jeans", "front")])
+    expect(enhancingNow("shirt", "front")).toBe(before)
+  })
 })
 
-test("what went wrong is said, until it's tried again or put away", async () => {
-  const save = vi.fn()
-  const fails = { make: () => Promise.reject(new Error("No more today.")), save, words }
-  await enhanceMeanwhile("shirt", "back", fails)
-  expect(enhancingNow("shirt", "back")).toEqual({ busy: false, error: "No more today." })
-  expect(save).not.toHaveBeenCalled()
-  const again = later()
-  const going = enhanceMeanwhile("shirt", "back", { ...again, save, words })
-  expect(enhancingNow("shirt", "back")).toEqual({ busy: true, error: null })
-  sayOfPhoto("shirt", "back", null)
-  expect(enhancingNow("shirt", "back").busy).toBe(true)
-  again.fail(new Error("Still not."))
-  await going
-  sayOfPhoto("shirt", "back", null)
-  expect(enhancingNow("shirt", "back")).toEqual(NOT)
-})
+describe("ENHANCED PHOTOS, on SAVE", () => {
+  const photo = (side: "front" | "back", more: Partial<Photo> = {}): Photo => ({ side, chosen: false, saved: true, version: null, busy: false, aside: false, ...more })
+  const none = (side: "front" | "back") => photo(side, { saved: false })
+  const on = { on: true, touched: true, redo: false }
+  const off = { on: false, touched: true, redo: false }
 
-test("a photo that's been changed since doesn't get the old one's", async () => {
-  const [old, next] = [later(), later()]
-  const save = vi.fn(async () => {})
-  const first = enhanceMeanwhile("shoes", "front", { make: old.make, save, words })
-  stopEnhancing("shoes", "front")
-  expect(enhancingNow("shoes", "front")).toEqual(NOT)
-  const second = enhanceMeanwhile("shoes", "front", { make: next.make, save, words })
-  old.done(photo("of the old one"))
-  await first
-  expect(save).not.toHaveBeenCalled()
-  expect(enhancingNow("shoes", "front").busy).toBe(true)
-  next.done(photo("of the new one"))
-  await second
-  expect(save.mock.calls).toEqual([["of the new one"]])
-  expect(enhancingNow("shoes", "front")).toEqual(NOT)
+  test("starts as the photos are", () => {
+    expect(startsOn([photo("front", { version: "ENHANCED" }), photo("back")], false)).toBe(true)
+    expect(startsOn([photo("front", { busy: true }), none("back")], false)).toBe(true)
+    expect(startsOn([photo("front"), none("back")], false)).toBe(false)
+    expect(startsOn([photo("front", { version: "ORIGINAL", aside: true }), none("back")], false)).toBe(false)
+    // Nothing there yet: on for what's to come, unless AI's off.
+    expect(startsOn([none("front"), none("back")], false)).toBe(true)
+    expect(startsOn([none("front"), none("back")], true)).toBe(false)
+  })
+
+  test("not pressed, it changes nothing that's there, but it's what a new photo gets", () => {
+    const photos = [photo("front", { version: "ENHANCED" }), photo("back")]
+    expect(enhancePlan(photos, { on: true, touched: false, redo: false })).toEqual({})
+    expect(enhancePlan([photo("front", { chosen: true, version: "ENHANCED" }), photo("back")], { on: true, touched: false, redo: false })).toEqual({ front: "ENHANCE" })
+    expect(enhancePlan([photo("front", { chosen: true }), photo("back")], { on: false, touched: false, redo: false })).toEqual({})
+  })
+
+  test("on enhances what hasn't been, and brings back what has", () => {
+    expect(enhancePlan([photo("front"), none("back")], on)).toEqual({ front: "ENHANCE" })
+    expect(enhancePlan([photo("front", { version: "ORIGINAL" }), photo("back")], on)).toEqual({ front: "ENHANCED", back: "ENHANCE" })
+    expect(enhancePlan([photo("front", { version: "ENHANCED" }), none("back")], on)).toEqual({})
+    // One that's on its way is shown once it's there, not started again.
+    expect(enhancePlan([photo("front", { aside: true }), photo("back", { busy: true })], on)).toEqual({ front: "ENHANCED", back: "ENHANCED" })
+  })
+
+  test("off goes back to the plain ones", () => {
+    expect(enhancePlan([photo("front", { version: "ENHANCED" }), photo("back", { version: "ORIGINAL" })], off)).toEqual({ front: "ORIGINAL" })
+    expect(enhancePlan([photo("front", { busy: true }), photo("back")], off)).toEqual({ front: "ORIGINAL" })
+  })
+
+  test("REDO is offered once it's been off and is on again, and makes them anew", () => {
+    const back = [photo("front", { version: "ORIGINAL" }), none("back")]
+    expect(offersRedo(back, { on: true, wasOff: true })).toBe(true)
+    expect(offersRedo(back, { on: false, wasOff: true })).toBe(false)
+    expect(offersRedo([photo("front", { version: "ENHANCED" })], { on: true, wasOff: false })).toBe(false)
+    // Nothing to redo: never enhanced, or a new photo's taking its place.
+    expect(offersRedo([photo("front")], { on: true, wasOff: true })).toBe(false)
+    expect(offersRedo([photo("front", { version: "ORIGINAL", chosen: true })], { on: true, wasOff: true })).toBe(false)
+    expect(enhancePlan(back, { ...on, redo: true })).toEqual({ front: "ENHANCE" })
+  })
 })

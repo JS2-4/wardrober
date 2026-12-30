@@ -127,8 +127,9 @@ export default function PrivacyPage() {
             longer, such as for safety or the law. (<Out href="https://www.anthropic.com/legal/privacy">Anthropic&apos;s privacy policy</Out>)
           </li>
           <li>
-            Google makes the AI behind Enhance Photos, which is on unless you switch it off when you add a photo.
-            It&apos;s sent the photo with its background removed. Google says it doesn&apos;t use this to improve its products,
+            Google makes the AI behind Enhance Photos, which is on unless you switch it off when you add a photo, and which you
+            can switch on or off when you edit a piece. It&apos;s sent the photo with its background removed. Wardrober keeps what&apos;s
+            sent, and what comes back, only until the photo&apos;s finished, or for a week at most. Google says it doesn&apos;t use this to improve its products,
             and keeps it for a limited time only to catch misuse. (
             <Out href="https://policies.google.com/privacy">Google&apos;s privacy policy</Out>)
           </li>

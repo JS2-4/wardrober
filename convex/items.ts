@@ -6,6 +6,7 @@ import { bin } from "./deleted"
 import { checkRoom, ownerOf, owns } from "./device"
 import { claimMade, claimUploads, deleteFiles, discard, filesOfPiece, LARGEST_SMALL, smallCopyOf } from "./files"
 import { clip, clipColors, clipNotes, clipped, LONGEST } from "./clip"
+import { forgetEnhancing, showOnceMade } from "./enhancements"
 import { removeExamples } from "./examples"
 import { forgetPieceRatings } from "./pieceShare"
 import { forgetPosts } from "./posts"
@@ -192,6 +193,9 @@ export const getItem = query({
       backOriginalImageUrl: item.backOriginalImageId
         ? await ctx.storage.getUrl(item.backOriginalImageId)
         : null,
+      // And the cleaned-up ones, whichever's on show.
+      frontEnhancedImageUrl: item.frontEnhancedImageId ? await ctx.storage.getUrl(item.frontEnhancedImageId) : null,
+      backEnhancedImageUrl: item.backEnhancedImageId ? await ctx.storage.getUrl(item.backEnhancedImageId) : null,
       frontPhotoVersion: photoVersion(item.frontImageId, item.frontEnhancedImageId),
       backPhotoVersion: photoVersion(item.backImageId, item.backEnhancedImageId),
     }
@@ -357,8 +361,10 @@ export const updateItem = mutation({
       ])
       // An outfit's picture has the old photo in it (convex/outfits.ts).
       await forgetPicturesWith(ctx, owner, existing._id)
+      await forgetEnhancing(ctx, existing._id, "front")
     }
     if (newBack) {
+      await forgetEnhancing(ctx, existing._id, "back")
       await deleteFiles(ctx, [
         existing.backImageId,
         existing.backOriginalImageId,
@@ -453,6 +459,8 @@ export const deleteItem = mutation({
     await forgetPieceRatings(ctx, item._id)
     // And off the closet's profile, if it was on it (convex/posts.ts).
     await forgetPosts(ctx, { itemId: item._id })
+    // And nothing more's made of its photos.
+    await forgetEnhancing(ctx, item._id)
 
     // One of the demo's goes. One of yours is in RECENTLY DELETED, photos and
     // all, until it does (convex/deleted.ts).
@@ -557,7 +565,8 @@ export const setEnhancedPhoto = mutation({
 })
 
 // WRITE: switch which version of a cleaned-up photo is on show. Both files
-// are kept, so this is free to flip back and forth.
+// are kept, so this is free to flip back and forth. One that's still being
+// made is shown, or isn't, once it's there.
 export const showPhotoVersion = mutation({
   args: {
     id: v.id("items"),
@@ -569,6 +578,7 @@ export const showPhotoVersion = mutation({
   handler: async (ctx, args) => {
     const item = await ctx.db.get("items", args.id)
     if (!owns(item, ownerOf(args.device))) return null
+    await showOnceMade(ctx, item._id, args.side, args.version === "ENHANCED")
     const target =
       args.side === "front"
         ? args.version === "ORIGINAL"

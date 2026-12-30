@@ -167,6 +167,7 @@ export const CLOSET_TABLES = [
   "posts",
   "blocks",
   "aiChoices",
+  "enhancements",
   "reports",
   "suspended",
 ] as const satisfies readonly TableNames[]

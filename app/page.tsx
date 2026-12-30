@@ -18,7 +18,7 @@ import { NotificationBell } from "@/components/NotificationBell"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { CameraIcon, ChartIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, PencilIcon } from "@/components/icons"
 import { usePendingUploads } from "./PendingUploadsContext"
-import { ENHANCE_ENABLED, processPhoto, smallJpeg } from "./photoPipeline"
+import { cutOutPhoto, ENHANCE_ENABLED, smallJpeg } from "./photoPipeline"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
 import { useObjectUrl } from "./useObjectUrl"
 import { type Category, categories, categoryPrefix, categoryDisplayName, subcategoryOptions, pickerIcon, getImageScale } from "./closetCatalog"
@@ -357,7 +357,7 @@ function HomePageContent() {
   const analyzeItem = useAiAction(api.analyze.analyzeItem, "adding")
   const checkCategory = useAiAction(api.analyze.checkCategory, "adding")
   const identifyFragrance = useAiAction(api.analyze.identifyFragrance, "adding")
-  const enhancePhoto = useAiAction(api.enhance.enhancePhoto, "adding")
+  const enhance = useDeviceMutation(api.enhancements.ask)
   const askForAi = useAskForAi()
   const aiOff = useDeviceQuery(api.aiChoice.mine)?.on === false
   const toggleFavorite = useDeviceMutation(api.items.toggleFavorite)
@@ -881,31 +881,28 @@ function HomePageContent() {
       // Front and back one after the other, as before: each runs its own
       // background-removal model, and two at once would only halve the speed
       // of both on a phone.
-      const photoOptions = {
-        enhance: enhanceForUpload,
-        category: categoryForUpload,
-        subcategory: subcategoryForUpload,
-        enhancePhoto,
-        generateUploadUrl,
-      }
-      const front = frontFile ? await processPhoto(frontFile, { ...photoOptions, side: "FRONT" }) : undefined
-      const back = backFile ? await processPhoto(backFile, { ...photoOptions, side: "BACK" }) : undefined
+      const photoOptions = { category: categoryForUpload, subcategory: subcategoryForUpload, generateUploadUrl }
+      const front = frontFile ? await cutOutPhoto(frontFile, photoOptions) : undefined
+      const back = backFile ? await cutOutPhoto(backFile, photoOptions) : undefined
 
       const newItemId = await createItem({
         category: categoryForUpload,
         subcategory: subcategoryForUpload,
         code,
         name: nameForUpload || undefined,
-        frontImageId: front?.imageId,
-        backImageId: back?.imageId,
-        frontOriginalImageId: front?.originalImageId,
-        frontEnhancedImageId: front?.enhancedImageId,
-        backOriginalImageId: back?.originalImageId,
-        backEnhancedImageId: back?.enhancedImageId,
+        frontImageId: front,
+        backImageId: back,
         materialHint: materialForUpload,
         silhouetteHint: silhouetteForUpload,
         itemValue: itemValueForUpload,
       })
+
+      // Enhancing them comes after, on its own, whatever's on the screen
+      // (components/Enhancements.tsx): the piece has its plain ones till then.
+      if (enhanceForUpload && (front || back) && (await askForAi("adding"))) {
+        const sides = [front ? ("front" as const) : [], back ? ("back" as const) : []].flat()
+        await enhance({ id: newItemId, sides }).catch((error) => console.error("The photos won't be enhanced:", error))
+      }
 
       if (front) {
         // Attaches the real item's id to this still-alive pending upload —

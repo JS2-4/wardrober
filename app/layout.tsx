@@ -11,6 +11,7 @@ import { InstallPrompt } from "@/components/InstallPrompt";
 import { KeepClosetPrompt } from "@/components/KeepClosetPrompt"
 import { AccountSync } from "@/components/AccountSync";
 import { AiPermission } from "@/components/AiPermission";
+import { Enhancements } from "@/components/Enhancements";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -114,6 +115,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <KeepClosetPrompt />
             {/* Before anything of someone's own goes to AI. */}
             <AiPermission />
+            {/* Photos being enhanced, seen through whatever page is up. */}
+            <Enhancements />
           </ThemeProvider>
         </ConvexClientProvider>
       </body>

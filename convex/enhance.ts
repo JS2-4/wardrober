@@ -1,5 +1,6 @@
-import { action, internalMutation } from "./_generated/server"
+import { action, internalMutation, type ActionCtx } from "./_generated/server"
 import { internal } from "./_generated/api"
+import type { Id } from "./_generated/dataModel"
 import { v } from "convex/values"
 import { ownerOf } from "./device"
 import { spendAi } from "./aiBudget"
@@ -34,8 +35,11 @@ import { spendAi } from "./aiBudget"
 export const MODEL = "gemini-nano-banana-3"
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`
 
-// The browser fetches the model's picture straight from storage, runs it
-// through background removal, and uploads the finished cut-out on its own.
+// A photo's enhanced step by step, so that it always finishes
+// (convex/enhancements.ts), and this is what it asks Google with. enhancePhoto,
+// at the end, does it all in one go for a page that waits: only ones opened
+// from before. Those fetch the model's picture straight from storage, run it
+// through background removal, and upload the finished cut-out on their own.
 // The raw picture is only needed for that round trip, so it's deleted on a
 // timer rather than relying on the browser to come back and do it — a closed
 // tab would otherwise leave it in storage forever.
@@ -43,7 +47,7 @@ const RAW_OUTPUT_LIFETIME_MS = 10 * 60 * 1000
 
 // The most the browser sends on either side (AI_INPUT_MAX_SIDE in
 // app/photoMath.ts). Anything bigger is turned away here, before it costs.
-const MAX_INPUT_SIDE = 1536
+export const MAX_INPUT_SIDE = 1536
 
 // What the piece is called in the prompt, by the closet's own subcategories
 // (app/page.tsx), falling back to the category. "Footwear" and the plural
@@ -130,7 +134,14 @@ function presentation(category: string, subcategory: string | undefined, side: P
     case "JEWELRY":
       return "Lay it out flat, seen from straight above, arranged neatly and symmetrically, centred."
     case "BELTS":
-      return "Lay it out flat, seen from straight above, neatly coiled with the buckle in view, centred."
+      // As its loading silhouette is (accessories-belts.svg), so that the two
+      // sit the same on a tile.
+      return [
+        "Show it the way a belt shop does: buckled into one single loop, lying on its side as a wide, low oval, about twice as wide as it's tall, and seen from the front and a little above.",
+        `The buckle is at the top of the loop, just left of the middle, facing the camera${side === "BACK" ? " from behind" : ""}, and the strap goes through it and on to the right, its rounded end showing in full past the loop's right edge.`,
+        "The rest of the belt curves round underneath in one smooth, even band, with the plain background showing through the middle of the loop.",
+        "Never roll it up: no coil, no spiral, no swirl, no layers wound round each other. Centred and filling most of the frame's width.",
+      ].join(" ")
     case "SUNGLASSES":
       return `Show them upright, seen straight from the ${view}, with the arms open, centred.`
     case "FRAGRANCES":
@@ -171,9 +182,9 @@ export function buildPrompt(
 
 // The product photo's shape, the same for every photo of a kind of piece
 // rather than the photo's own, as the piece is laid out anew: square, or
-// wider for shoes, seen side on. At 1K, the cheapest size.
-export function aspectFor(category: string): "1:1" | "4:3" {
-  return category === "SHOES" ? "4:3" : "1:1"
+// wider for shoes, seen side on, and a belt's loop. At 1K, the cheapest size.
+export function aspectFor(category: string, subcategory?: string): "1:1" | "4:3" {
+  return category === "SHOES" || (category === "ACCESSORIES" && subcategory === "BELTS") ? "4:3" : "1:1"
 }
 const IMAGE_SIZE = "1K"
 
@@ -339,6 +350,9 @@ export function whyNoImage(reply: GeminiReply): string {
   return `Google's model answered without a picture${finish ? ` (${finish})` : ""}.`
 }
 
+const NOT_SET_UP = "Photo clean-up isn't set up yet. Make an API key in Google AI Studio, then run: npx convex env set GEMINI_API_KEY <key>"
+const TOO_FAST = "Google's limit on photo clean-ups for now is reached. Try again in a minute."
+
 /** What a failure because the prepaid credit has run out says. */
 export const CREDIT_USED = "The photo clean-up's prepaid Gemini credit has run out. Top it up on the billing page in Google AI Studio."
 
@@ -355,7 +369,7 @@ export function describeGeminiFailure(status: number, reply: GeminiReply | null,
   if (status === 429 && /limit:\s*0\b|free[_ ]?tier/i.test(message)) {
     return "Nano Banana 3 needs a paid Gemini API project. Turn on billing for the key's project in Google AI Studio."
   }
-  if (status === 429) return "Google's limit on photo clean-ups for now is reached. Try again in a minute."
+  if (status === 429) return TOO_FAST
   if (status === 403) return `Google turned the request away (HTTP 403): ${message || "permission denied"}`
   if (status === 404) return `Google doesn't offer the model ${MODEL} to this key (HTTP 404).`
   const detail = message || text.slice(0, 200) || "no details"
@@ -366,6 +380,49 @@ export function describeGeminiFailure(status: number, reply: GeminiReply | null,
 // picture's size and shape): worth asking again without it.
 function unknownField(status: number, reply: GeminiReply | null): boolean {
   return status === 400 && /Unknown name|Cannot find field|image_?config|aspect_?ratio|image_?size/i.test(reply?.error?.message ?? "")
+}
+
+type Asked = { category: string; subcategory?: string; backdrop: "WHITE" | "GREY"; side: PhotoSide }
+
+/**
+ * Has Google make the product photo, and puts it in storage: `raw`. Or `why`
+ * not, and whether they were only too `busy`, so it's worth asking again.
+ */
+export async function makeProductPhoto(ctx: ActionCtx, photo: Uint8Array, { category, subcategory, backdrop, side }: Asked): Promise<{ raw: Id<"_storage"> } | { why: string; busy: boolean }> {
+  const key = process.env.GEMINI_API_KEY
+  if (!key) return { why: NOT_SET_UP, busy: false }
+  const prompt = buildPrompt(category, subcategory, backdrop, side)
+  const ask = async (withImageConfig: boolean) => {
+    const response = await fetch(GEMINI_URL, {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify(geminiRequest(prompt, photo, imageType(photo), aspectFor(category, subcategory), withImageConfig)),
+    })
+    const text = await response.text()
+    let reply: GeminiReply | null = null
+    try {
+      reply = JSON.parse(text) as GeminiReply
+    } catch {
+      reply = null
+    }
+    return { response, text, reply }
+  }
+
+  let answer: Awaited<ReturnType<typeof ask>>
+  try {
+    answer = await ask(true)
+    if (unknownField(answer.response.status, answer.reply)) answer = await ask(false)
+  } catch {
+    return { why: "Google didn't answer. Try again.", busy: true }
+  }
+  const { response, text, reply } = answer
+  if (!response.ok || !reply) {
+    const why = describeGeminiFailure(response.status, reply, text)
+    return { why, busy: response.status >= 500 || (response.status === 429 && why === TOO_FAST) }
+  }
+  const bytes = imageFromReply(reply)
+  if (!bytes || bytes.length === 0) return { why: whyNoImage(reply), busy: false }
+  return { raw: await ctx.storage.store(new Blob([new Uint8Array(bytes)], { type: imageType(bytes) })) }
 }
 
 export const enhancePhoto = action({
@@ -388,10 +445,7 @@ export const enhancePhoto = action({
   handler: async (ctx, args): Promise<{ url: string }> => {
     // Only a device's own key may ask (ownerOf throws for anything else).
     const owner = ownerOf(args.device)
-    const key = process.env.GEMINI_API_KEY
-    if (!key) {
-      throw new Error("Photo clean-up isn't set up yet. Make an API key in Google AI Studio, then run: npx convex env set GEMINI_API_KEY <key>")
-    }
+    if (!process.env.GEMINI_API_KEY) throw new Error(NOT_SET_UP)
 
     const input = new Uint8Array(args.image)
     const size = imageSize(input)
@@ -403,30 +457,9 @@ export const enhancePhoto = action({
     // One of this closet's photos for the day (convex/aiBudget.ts).
     await spendAi(ctx, owner, "enhance")
 
-    const prompt = buildPrompt(args.category, args.subcategory, args.backdrop, args.side ?? "FRONT")
-    const ask = async (withImageConfig: boolean) => {
-      const response = await fetch(GEMINI_URL, {
-        method: "POST",
-        headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
-        body: JSON.stringify(geminiRequest(prompt, input, imageType(input), aspectFor(args.category), withImageConfig)),
-      })
-      const text = await response.text()
-      let reply: GeminiReply | null = null
-      try {
-        reply = JSON.parse(text) as GeminiReply
-      } catch {
-        reply = null
-      }
-      return { response, text, reply }
-    }
-
-    let { response, text, reply } = await ask(true)
-    if (unknownField(response.status, reply)) ({ response, text, reply } = await ask(false))
-    if (!response.ok || !reply) throw new Error(describeGeminiFailure(response.status, reply, text))
-    const bytes = imageFromReply(reply)
-    if (!bytes || bytes.length === 0) throw new Error(whyNoImage(reply))
-
-    const storageId = await ctx.storage.store(new Blob([new Uint8Array(bytes)], { type: imageType(bytes) }))
+    const made = await makeProductPhoto(ctx, input, { ...args, side: args.side ?? "FRONT" })
+    if ("why" in made) throw new Error(made.why)
+    const storageId = made.raw
     await ctx.scheduler.runAfter(RAW_OUTPUT_LIFETIME_MS, internal.enhance.discardRawOutput, {
       storageId,
     })
