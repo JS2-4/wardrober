@@ -157,12 +157,12 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
       </label>
 
       <div className="flex flex-col gap-5 border-t border-black/10 pt-6 dark:border-white/10">
-        <Setting label="PRIVATE PROFILE" checked={isPrivate} onChange={setIsPrivate}>
+        <Setting label="PRIVATE PROFILE" checked={isPrivate} onChange={setIsPrivate} help="private">
           {isPrivate
             ? "Only followers you approve see your posts. Anyone can see your username, name, photo, bio and counts."
             : "Anyone can see your posts, and follow you without asking."}
         </Setting>
-        <Setting label="SHOW MY CALENDAR" checked={showCalendar} onChange={(next) => {
+        <Setting label="SHOW MY CALENDAR" checked={showCalendar} help="calendar" onChange={(next) => {
             setShowCalendar(next)
             if (!next) setShowFitPics(false)
           }}>
@@ -171,13 +171,13 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
         {/* The calendar's selfies are on its days, so there's nowhere to show
             them without it: off with it, and off again once it's back. */}
         {showCalendar && (
-          <Setting label="SHOW MY FIT PICTURES" checked={showFitPics} onChange={setShowFitPics}>
+          <Setting label="SHOW MY FIT PICTURES" checked={showFitPics} onChange={setShowFitPics} help="fitPictures">
             {showFitPics
               ? "Your followers see the selfies on your calendar too, including the ones already there."
               : "Only you see the selfies on your calendar."}
           </Setting>
         )}
-        <Setting label="SUGGEST MY PROFILE" checked={suggest} onChange={setSuggest}>
+        <Setting label="SUGGEST MY PROFILE" checked={suggest} onChange={setSuggest} help="suggest">
           {!suggest
             ? "You're never suggested to anyone. People can still find you by searching."
             : isPrivate

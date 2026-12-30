@@ -1,25 +1,21 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import Link from "next/link"
+import { useEffect, useState } from "react"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
-import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { useDeviceQuery } from "@/contexts/device"
 import { FlatLay } from "@/components/FlatLay"
 import { Sheet } from "@/components/Sheet"
-import { ChevronRightIcon, MoreIcon } from "@/components/icons"
 import { categoryDisplayName, PieceRow, Viewer } from "../outfits/OutfitParts"
 import { smallBack, smallFront } from "../smallPhotos"
-import { pageOf } from "../address"
-import { EditPost } from "./EditPost"
 import { closePost } from "./openPost"
 import { Reactions } from "./Reactions"
-import { note, Problem, quietButton, softButton, useAttempt } from "./parts"
+import { quietButton } from "./parts"
 import { ReportSheet } from "./Report"
 
-// A post (convex/posts.ts): its tile in a profile's grid, and opened, the
-// same for a piece and an outfit, there or on the feed: its picture first,
-// then what it is, its caption, what people make of it, and when.
+// A post (convex/posts.ts): its tile in a profile's grid, and opened from the
+// feed, the same for a piece and an outfit: its picture first, then what it
+// is, its caption, what people make of it, and when.
 
 export type Post = NonNullable<FunctionReturnType<typeof api.posts.list>>["posts"][number]
 type OutfitPieces = Extract<Post, { kind: "OUTFIT" }>["pieces"]
@@ -89,96 +85,13 @@ export function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
+      // Where it comes in from as it opens, and goes back to (./PostsView.tsx).
+      data-tile={post._id}
       aria-label={`Open ${postTitle(post)}`}
       className="relative block aspect-[4/5] w-full overflow-hidden bg-[#F3F3F3] transition-colors hover:bg-[#ECECEC] dark:bg-[#191919] dark:hover:bg-[#212121]"
     >
       {post.kind === "OUTFIT" ? <TilePicture pieces={post.pieces} picture={post.pictureUrl} label="" /> : <TilePicture {...frontOf(post)} label="" />}
     </button>
-  )
-}
-
-/** Its owner's ••• beside the ×: EDIT POST, and REMOVE POST, asked twice. */
-function PostMenu({ post, onEdit, onRemoved }: { post: Post; onEdit: () => void; onRemoved: () => void }) {
-  const remove = useDeviceMutation(api.posts.remove)
-  const { busy, problem, attempt } = useAttempt()
-  const [open, setOpen] = useState(false)
-  const [sure, setSure] = useState(false)
-  const box = useRef<HTMLSpanElement>(null)
-  // Closed by a tap anywhere else, or ESC, which leaves the post open.
-  useEffect(() => {
-    if (!open) return
-    const away = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) setOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return
-      event.stopImmediatePropagation()
-      setOpen(false)
-    }
-    document.addEventListener("pointerdown", away)
-    document.addEventListener("keydown", onKey, true)
-    return () => {
-      document.removeEventListener("pointerdown", away)
-      document.removeEventListener("keydown", onKey, true)
-    }
-  }, [open])
-  return (
-    <span ref={box} className="relative">
-      <button
-        type="button"
-        onClick={() => {
-          setSure(false)
-          setOpen(!open)
-        }}
-        aria-label="Post options"
-        aria-expanded={open}
-        className="flex h-11 w-11 items-center justify-center rounded-full text-black/80 transition-colors hover:bg-black/5 hover:text-black dark:text-white/80 dark:hover:bg-white/10 dark:hover:text-white"
-      >
-        <MoreIcon className="h-5 w-5" />
-      </button>
-      {open && (
-        <span className="animate-fade-in absolute top-11 right-0 z-20 flex w-60 flex-col rounded-xl border border-black/10 bg-white p-1.5 shadow-lg dark:border-white/15 dark:bg-neutral-800">
-          {sure ? (
-            <span className="flex flex-col gap-3 p-2.5">
-              <span className={note}>Remove this post, and its likes and ratings? It stays in your closet.</span>
-              <Problem>{problem}</Problem>
-              <span className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={async () => {
-                    if (await attempt("remove", () => remove({ id: post._id }))) onRemoved()
-                  }}
-                  className="flex h-11 flex-1 items-center justify-center rounded-lg bg-red-600 text-[11px] tracking-[0.14em] text-white disabled:opacity-40"
-                >
-                  {busy ? "REMOVING…" : "REMOVE"}
-                </button>
-                <button type="button" onClick={() => setOpen(false)} className={`${softButton} h-11! flex-1 px-0!`}>
-                  KEEP IT
-                </button>
-              </span>
-            </span>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={onEdit}
-                className="flex h-11 items-center rounded-lg px-3 text-left text-[11px] tracking-[0.14em] transition-colors hover:bg-black/[0.05] dark:hover:bg-white/10"
-              >
-                EDIT POST
-              </button>
-              <button
-                type="button"
-                onClick={() => setSure(true)}
-                className="flex h-11 items-center rounded-lg px-3 text-left text-[11px] tracking-[0.14em] text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400"
-              >
-                REMOVE POST
-              </button>
-            </>
-          )}
-        </span>
-      )}
-    </span>
   )
 }
 
@@ -199,6 +112,7 @@ export function useShownPost(id: string | null, posts: Post[] | undefined): Post
   return id === null ? null : (here ?? fetched)
 }
 
+/** A post from the feed, opened. (A profile's open one after another: ./PostsView.tsx.) */
 export function PostSheet({
   post,
   canReact,
@@ -212,18 +126,11 @@ export function PostSheet({
 }) {
   const title = postTitle(post)
   const [reporting, setReporting] = useState(false)
-  const [editing, setEditing] = useState(false)
   // In its place, rather than over it.
   if (reporting) return <ReportSheet of={{ post: post._id }} onClose={onClose} />
   return (
-    <Sheet
-      title={editing ? "EDIT POST" : "POST"}
-      onClose={onClose}
-      width="sm:w-[520px]"
-      action={post.source && !editing ? (close) => <PostMenu post={post} onEdit={() => setEditing(true)} onRemoved={close} /> : undefined}
-    >
-      {editing && <EditPost post={post} onDone={() => setEditing(false)} />}
-      <div className={editing ? "hidden" : "flex flex-col gap-5 pb-1"}>
+    <Sheet title="POST" onClose={onClose} width="sm:w-[520px]">
+      <div className="flex flex-col gap-5 pb-1">
         {post.kind === "PIECE" ? (
           <PiecePhotos post={post} />
         ) : (
@@ -241,12 +148,9 @@ export function PostSheet({
           <time dateTime={new Date(post.createdAt).toISOString()} className="text-[12px] text-black/55 dark:text-white/50">
             {new Date(post.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
           </time>
-          {/* Someone else's. */}
-          {!post.source && (
-            <button type="button" onClick={() => setReporting(true)} className={`${quietButton} -mb-2 self-start`}>
-              REPORT POST
-            </button>
-          )}
+          <button type="button" onClick={() => setReporting(true)} className={`${quietButton} -mb-2 self-start`}>
+            REPORT POST
+          </button>
         </div>
         {post.kind === "OUTFIT" && post.pieces.length > 0 && (
           <div className="flex flex-col border-t border-black/10 pt-4 dark:border-white/10">
@@ -257,16 +161,6 @@ export function PostSheet({
               ))}
             </ul>
           </div>
-        )}
-        {/* Only the closet it's from is told where it is there. */}
-        {post.source && (
-          <Link
-            href={pageOf(post.kind === "PIECE" ? "item" : "outfit", post.source)}
-            className="flex min-h-12 items-center justify-between rounded-lg border border-black/15 px-4 text-[12px] tracking-[0.12em] transition-colors hover:border-black/40 dark:border-white/20 dark:hover:border-white/45"
-          >
-            OPEN IN YOUR CLOSET
-            <ChevronRightIcon className="h-4 w-4 text-black/60 dark:text-white/60" />
-          </Link>
         )}
       </div>
     </Sheet>

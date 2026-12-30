@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react"
 import { ChevronDownIcon, CloseIcon, SearchIcon, ShuffleIcon, SlidersIcon, TagIcon } from "@/components/icons"
+import { HelpNote } from "@/components/HelpNote"
 import { LONGEST_OCCASION, MOST_PICK_TAGS, tagsFrom } from "@/convex/stylist"
 import { Problem } from "../../profile/parts"
 
@@ -180,9 +181,7 @@ export function GuidedShufflePanel({
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>
-        <p className="sentence pt-1 text-black/60 dark:text-white/60">
-          AI picks an outfit from your closet. Pieces you picked yourself stay.
-        </p>
+        <HelpNote id="guidedShuffle" className="pt-1">AI picks an outfit from your closet. Pieces you picked yourself stay.</HelpNote>
 
         <form
           onSubmit={(event) => {

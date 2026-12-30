@@ -16,7 +16,7 @@ export function storedSetting<T extends string | boolean>(
   key: string,
   fallback: T,
   parse: (stored: string | null) => T
-): () => [T, (value: T) => void] {
+): (() => [T, (value: T) => void]) & { read: () => T } {
   const changed = `wardrober:${key}`
   // What was set this visit, for a browser that won't keep it (private
   // browsing): the setting still holds until the page is closed.
@@ -52,9 +52,11 @@ export function storedSetting<T extends string | boolean>(
   }
 
   // The server has no storage, and renders the fallback.
-  return function useSetting(): [T, (value: T) => void] {
+  function useSetting(): [T, (value: T) => void] {
     return [useSyncExternalStore(subscribe, read, () => fallback), set]
   }
+  // `read`: what it is this moment, for adding to it after the page was drawn.
+  return Object.assign(useSetting, { read })
 }
 
 const subscribeToNothing = () => () => {}

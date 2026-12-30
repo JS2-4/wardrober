@@ -24,7 +24,7 @@ import { ClosetTile, LoadingTile } from "./closetTiles"
 import { sortOptions, useSortMode, typeRank, typeHeading, byRank, colorSortRank, lighterFirst } from "./closetSort"
 import { priceText, typedPrice } from "./price"
 import { addSheetClass, detailField, Optional, PhotoTile, SheetGrabber, SwitchRow, useSheetDrag } from "./addItemParts"
-import { Tips, useTutorials } from "@/components/Tips"
+import { Tips, useTips } from "@/components/Tips"
 import { FirstPhotoTutorial } from "./FirstPhotoTutorial"
 import { hasOwnPiece } from "./firstPiece"
 import { firstLook, suggestedCategory } from "./firstLook"
@@ -404,11 +404,19 @@ function HomePageContent() {
   // photograph one (./FirstPhotoTutorial.tsx) rather than the form, unless
   // tutorials are off (SETTINGS → TUTORIALS). ADD FIRST PHOTO or SKIP moves
   // on to the form for as long as it's open; it's back the next time ADD ITEM
-  // opens, until a piece of your own is in.
-  const [tutorials] = useTutorials()
+  // opens, until a piece of your own is in. With tips switched back on it's
+  // shown once more, whatever's in the closet.
+  const { on: tipsOn, guide, guideShown } = useTips()
   const [pastPhotoTutorial, setPastPhotoTutorial] = useState(false)
-  const photoTutorial =
-    hydrated && tutorials && !pastPhotoTutorial && items !== undefined && !hasOwnPiece(items, pendingUploads.length)
+  const ownPiece = items !== undefined && hasOwnPiece(items, pendingUploads.length)
+  const photoTutorial = tipsOn && !pastPhotoTutorial && items !== undefined && (guide === "again" || !ownPiece)
+  useEffect(() => {
+    if (ownPiece && guide === "") guideShown(true)
+  })
+  const pastPhotos = () => {
+    setPastPhotoTutorial(true)
+    if (guide === "again") guideShown(ownPiece)
+  }
   const givingExamples = useRef(false)
   const examplesPending = hydrated && !examplesGiven && closetEmpty && sample !== null
   useEffect(() => {
@@ -1537,11 +1545,12 @@ function HomePageContent() {
         {photoTutorial && (
           <FirstPhotoTutorial
             open={showAddForm}
+            first={!ownPiece}
             onTakePhoto={() => {
-              setPastPhotoTutorial(true)
+              pastPhotos()
               frontPhotoInput.current?.click()
             }}
-            onSkip={() => setPastPhotoTutorial(true)}
+            onSkip={pastPhotos}
             onClose={leaveAddForm}
           />
         )}

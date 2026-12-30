@@ -17,7 +17,11 @@ Built with Next.js, Convex and the Anthropic API.
   outfits (a copy of the sample closet), so the outfit builder works before
   anything's been photographed. Each kind makes way for your own: your first
   shirt replaces the example shirts, and the outfits made with them. A small
-  tips card on each page says where to start, until it's put away.
+  tips card on each page says where to start, and a small note under some
+  things says what they do, each until it's put away (GOT IT, HIDE). Once
+  they all have been, SETTINGS → TUTORIALS goes off by itself; switched back
+  on, they're all there again, the photo guide in ADD ITEM included
+  (`components/tipsLeft.ts` has the list, for adding one).
 - **Demo mode.** While a closet is only example pieces, the app says so as
   soon as it opens, after the splash screen, once a visit: START MY WARDROBE,
   which clears the example pieces and the outfits made with them, or EXPLORE
@@ -53,7 +57,9 @@ Built with Next.js, Convex and the Anthropic API.
   both or neither, chosen as it's posted: everyone sees the likes, and only
   you the stars. EDIT POST, in its •••, changes its caption and which of the
   two it takes; what it's been given already is kept, out of sight, while
-  they're off. It starts private: people ask to follow it, and only those
+  they're off. A tap on a post in the grid opens it with the rest of that
+  profile's over and under it, to scroll through (`app/profile/PostsView.tsx`).
+  It starts private: people ask to follow it, and only those
   you accept see the posts. SHOW MY CALENDAR lets followers see the outfits
   worn each day too, and SHOW MY FIT PICTURES the calendar's selfies. Anyone
   can be blocked.

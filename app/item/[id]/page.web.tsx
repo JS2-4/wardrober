@@ -21,6 +21,7 @@ import { PieceOptions } from "./PieceOptions"
 import { sayGoingBack, useAsLeft } from "@/components/asLeft"
 import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
 import { PhotoViewer } from "@/components/PhotoViewer"
+import { HelpNote } from "@/components/HelpNote"
 import { Tips } from "@/components/Tips"
 import { AddIcon, MoreIcon, ShareIcon } from "@/components/icons"
 import { PieceShareDialog } from "./PieceShareDialog"
@@ -1425,7 +1426,7 @@ function ItemDetailPageContent() {
                       />
                     </label>
                   ))}
-                  <p className="sentence text-black/55 dark:text-white/55">Separate them with commas. Leave all three empty to clear them.</p>
+                  <HelpNote id="scentNotes">Separate them with commas. Leave all three empty to clear them.</HelpNote>
                 </div>
               )}
             </div>

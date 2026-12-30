@@ -14,6 +14,7 @@ import { ChevronLeftIcon } from "@/components/icons"
 import { GARMENT_OPTIONS, describeProfile, INPUT_CLASS, FIELD_CLASS } from "./shared"
 import { StatsPanel } from "./StatsPanel"
 import { ChartDetail, ChartSwitcher } from "./ChartDetail"
+import { HelpNote } from "@/components/HelpNote"
 import { Tips } from "@/components/Tips"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { withoutCameraData } from "../photoPipeline"
@@ -580,10 +581,10 @@ export default function SizingPage() {
                   </option>
                 ))}
               </select>
-              <span className="sentence text-black/55 dark:text-white/55">
+              <HelpNote id="garment">
                 Decides how much room the piece is expected to have — a hoodie
                 is cut far wider than a shirt at the same chest.
-              </span>
+              </HelpNote>
             </label>
 
             <div className="flex gap-2">

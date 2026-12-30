@@ -19,8 +19,9 @@ export function useSmallBar(): [boolean, () => void] {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
     function onScroll({ target }: Event) {
       const page = target instanceof Document ? target.scrollingElement : (target as Element)
-      // The page itself, not a strip or a list in it, nor what's in a popup.
-      if (!page || page.clientHeight < window.innerHeight / 2 || page.closest("[role=dialog]")) return
+      // The page itself, not a strip or a list in it, nor what's in a popup or
+      // over the page, as a profile's posts are.
+      if (!page || page.clientHeight < window.innerHeight / 2 || page.closest("[role=dialog], [data-swipe]")) return
       // An iPhone's pages bounce past both ends, which isn't scrolling back.
       const top = Math.min(Math.max(page.scrollTop, 0), page.scrollHeight - page.clientHeight)
       const last = places.current.get(page) ?? { top, turned: top }

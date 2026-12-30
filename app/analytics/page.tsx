@@ -14,6 +14,7 @@ import { Tips } from "@/components/Tips"
 import { useDeviceQuery } from "@/contexts/device"
 import { AiOffNote, useAiAction, useAiOff } from "@/components/AiPermission"
 import { storedSetting } from "@/contexts/storedSetting"
+import { HelpNote } from "@/components/HelpNote"
 import { categories, categoryDisplayName } from "../closetCatalog"
 import { LoadingBar } from "../outfits/OutfitParts"
 import { Badge, Bar, Card, cardTitle, CountUp, counted, CriterionRow, muted, PriceRow, riseIn, scoreText, Stat, WornRow, WornTile } from "./parts"
@@ -346,7 +347,7 @@ export default function AnalyticsPage() {
                     <span id="dress-for-label" className="text-[10px] tracking-[0.15em]">
                       I DRESS FOR
                     </span>
-                    <span className={muted}>Balance checks your saved outfits cover these.</span>
+                    <HelpNote id="dressFor">Balance checks your saved outfits cover these.</HelpNote>
                   </span>
                   <div role="group" aria-labelledby="dress-for-label" className="flex flex-wrap gap-1.5">
                     {OUTFIT_OCCASIONS.map((occasion) => (

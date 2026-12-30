@@ -1,0 +1,539 @@
+"use client"
+
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { ChevronLeftIcon, ChevronRightIcon, HangerDrawing, MoreIcon } from "@/components/icons"
+import { Skeleton, SkeletonPage } from "@/components/Skeleton"
+import { agoInWords } from "../feed/ago"
+import { fromTop } from "../feed/place"
+import { PieceRow } from "../outfits/OutfitParts"
+import { smallBack, smallFront } from "../smallPhotos"
+import { Arriving } from "./Arriving"
+import { closePost, justOpened, movePost } from "./openPost"
+import { postKind, postTitle, TagPills, TilePicture, type Post } from "./Post"
+import { PostOptions } from "./PostOptions"
+import { Avatar } from "./parts"
+import { Reactions } from "./Reactions"
+import { ReportSheet } from "./Report"
+
+// A profile's posts, one after another, from a tap on one of its grid: over
+// the whole page, at the one that was tapped, with the newer ones over it and
+// the older under. Each is whose it is, its pictures from side to side, what
+// people make of it, its caption, and how long ago it was.
+//
+// Its picture flies here from its tile, and the one you've got to flies back
+// to its own, which the grid's gone down to meanwhile. ‹, ESC, swiping back
+// and the browser's back button all leave it, and which post it's at is in
+// the address (./openPost.ts).
+
+const FLY_MS = 380
+const LEAVE_MS = 320
+const EASE = "cubic-bezier(0.32, 0.72, 0, 1)"
+// How long it's been still for, to have come to rest on one.
+const REST_MS = 140
+// The longest a picture that's flown here is kept over its place for the one
+// that's there to load.
+const HOLD_MS = 900
+
+const quiet = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+const tileOf = (id: string) => document.querySelector<HTMLElement>(`main:not(.page-under *) [data-tile="${CSS.escape(id)}"]`)
+const cardIn = (list: HTMLElement | null, id: string) => [...(list?.children ?? [])].find((card) => (card as HTMLElement).dataset.post === id)
+const isSeen = (element: Element) => {
+  const { top, bottom } = element.getBoundingClientRect()
+  return bottom > 60 && top < window.innerHeight - 40
+}
+
+/** Has the grid under this be where a post's tile is seen, clear of the bar along the bottom. */
+function goToTile(tile: HTMLElement) {
+  let box = tile.parentElement
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+  if (!box) return
+  const [{ top, bottom }, edges] = [tile.getBoundingClientRect(), box.getBoundingClientRect()]
+  const over = edges.top + 12 - top
+  const under = bottom - (edges.bottom - 110)
+  if (over > 0) box.scrollTop -= over
+  else if (under > 0) box.scrollTop += under
+}
+
+/** A copy of a picture, moving from one place on the screen to another over everything. */
+function fly(picture: Element, from: DOMRect, to: DOMRect, { ms, fades = false }: { ms: number; fades?: boolean }) {
+  const copy = picture.cloneNode(true) as HTMLElement
+  copy.removeAttribute("id")
+  copy.setAttribute("aria-hidden", "true")
+  copy.inert = true
+  // Laid out as big as it gets, so it's sharp when it's there.
+  const big = from.width > to.width ? from : to
+  Object.assign(copy.style, {
+    position: "fixed",
+    zIndex: "33",
+    left: `${to.left}px`,
+    top: `${to.top}px`,
+    width: `${big.width}px`,
+    height: `${big.height}px`,
+    margin: "0",
+    transformOrigin: "0 0",
+    pointerEvents: "none",
+  })
+  document.body.append(copy)
+  const at = (place: DOMRect) => `translate3d(${place.left - to.left}px, ${place.top - to.top}px, 0) scale(${place.width / big.width}, ${place.height / big.height})`
+  const moving = copy.animate([{ transform: at(from) }, { transform: at(to) }], { duration: ms, easing: EASE, fill: "forwards" })
+  if (fades) copy.animate([{ opacity: 1, offset: 0.55 }, { opacity: 0 }], { duration: ms, fill: "forwards" })
+  return { copy, done: moving.finished.catch(() => {}) }
+}
+
+/** The view coming in: its picture from its tile, where that's seen. */
+function enter(mine: HTMLElement, tile: HTMLElement | null, there: HTMLElement | null) {
+  if (quiet() || !tile || !there || !isSeen(tile)) {
+    mine.animate(quiet() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: EASE })
+    return
+  }
+  const { copy, done } = fly(tile, tile.getBoundingClientRect(), there.getBoundingClientRect(), { ms: FLY_MS })
+  mine.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" })
+  tile.style.visibility = there.style.visibility = "hidden"
+  void done.then(async () => {
+    tile.style.visibility = there.style.visibility = ""
+    // What's flown here stays till what it's a copy of is all there.
+    const since = performance.now()
+    const drawn = () => [...there.querySelectorAll("img")].slice(0, 1).every((image) => image.complete)
+    while (copy.isConnected && !drawn() && performance.now() - since < HOLD_MS) await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+    copy.remove()
+  })
+}
+
+type Whose = { username: string; pictureUrl: string | null }
+
+export function PostsView({
+  whose,
+  opensAt,
+  posts,
+  more,
+  onMore,
+  canReact,
+  onNeedProfile,
+  covered,
+}: {
+  whose: Whose
+  /** The one it opens at. (It says which it's got to after that: movePost.) */
+  opensAt: string
+  posts: Post[] | undefined
+  /** Whether there are older ones than these, and how to have them. */
+  more: boolean
+  onMore: () => void
+  canReact: boolean
+  onNeedProfile: () => void
+  /** A sheet of the profile's is over it, whose ESC is its own. */
+  covered: boolean
+}) {
+  const [first] = useState(opensAt)
+  const view = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLUListElement>(null)
+  const end = useRef<HTMLDivElement>(null)
+  // The one it's come to rest on, whose photos are loaded in full.
+  const [here, setHere] = useState(first)
+  // Where that is, for keeping it there when there's more over it.
+  const at = useRef<{ id: string; from: number } | null>(null)
+  const leaving = useRef(false)
+  const [options, setOptions] = useState<Post | null>(null)
+  const [reporting, setReporting] = useState<Post | null>(null)
+  const ready = posts?.some((post) => post._id === first) === true
+
+  // It opens at its post, and stays at whichever it's got to when newer ones
+  // come in over it. Safari won't see to that itself.
+  const entered = useRef(false)
+  useLayoutEffect(() => {
+    const box = scroller.current
+    if (!box || !ready) return
+    const { id, from } = at.current ?? { id: first, from: 0 }
+    const card = cardIn(list.current, id)
+    if (card) box.scrollTop += fromTop(card, box) - from
+    if (entered.current) return
+    entered.current = true
+    at.current = { id: first, from: 0 }
+    if (justOpened()) enter(view.current!, tileOf(first), card?.querySelector<HTMLElement>("[data-pictures]") ?? null)
+  }, [posts, ready, first])
+
+  const leave = useCallback(() => {
+    if (leaving.current) return
+    leaving.current = true
+    const mine = view.current!
+    // Swiped away already.
+    if (mine.style.transform) return closePost()
+    const id = at.current?.id ?? first
+    const [tile, picture] = [tileOf(id), cardIn(list.current, id)?.querySelector<HTMLElement>("[data-pictures]")]
+    mine.style.pointerEvents = "none"
+    mine.animate([{ opacity: 1 }, { opacity: 0 }], { duration: quiet() ? 160 : 240, easing: "ease-out", fill: "forwards" })
+    if (quiet() || !tile || !picture || !isSeen(picture)) return void window.setTimeout(closePost, 220)
+    goToTile(tile)
+    // Whichever of its pictures is showing; any but the first fades into the
+    // tile, which is of that.
+    const [shown, slide] = [picture.querySelector("[data-shown]") ?? picture, Number(picture.dataset.pictures)]
+    const { copy, done } = fly(shown, picture.getBoundingClientRect(), tile.getBoundingClientRect(), { ms: LEAVE_MS, fades: slide > 0 })
+    copy.classList.add("bg-[#F3F3F3]", "dark:bg-[#191919]", "overflow-hidden")
+    if (slide === 0) tile.style.visibility = "hidden"
+    void done.then(() => {
+      tile.style.visibility = ""
+      copy.remove()
+      closePost()
+    })
+  }, [first])
+
+  // Nothing under it is for a keyboard or a screen reader, till it's gone.
+  useEffect(() => {
+    const mine = view.current!
+    const before = document.activeElement
+    const others = [...(mine.parentElement?.children ?? [])].filter((other): other is HTMLElement => other !== mine && other instanceof HTMLElement && !other.inert)
+    for (const other of others) other.inert = true
+    mine.focus({ preventScroll: true })
+    return () => {
+      for (const other of others) other.inert = false
+      if (before instanceof HTMLElement) before.focus({ preventScroll: true })
+    }
+  }, [])
+
+  const busy = covered || options !== null || reporting !== null
+  useEffect(() => {
+    if (busy) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") leave()
+    }
+    document.addEventListener("keydown", onKey)
+    return () => document.removeEventListener("keydown", onKey)
+  }, [busy, leave])
+
+  // Which one it's at: the last whose top is over a third of the way down.
+  const resting = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(resting.current), [])
+  function onScroll() {
+    const box = scroller.current
+    if (!box || !list.current || !entered.current || leaving.current) return
+    let on: { id: string; from: number } | null = null
+    for (const card of list.current.children) {
+      const from = fromTop(card, box)
+      if (on && from > box.clientHeight / 3) break
+      on = { id: (card as HTMLElement).dataset.post!, from }
+    }
+    if (!on) return
+    at.current = on
+    const { id } = on
+    window.clearTimeout(resting.current)
+    resting.current = window.setTimeout(() => {
+      setHere(id)
+      movePost(id)
+      const tile = tileOf(id)
+      if (tile) goToTile(tile)
+    }, REST_MS)
+  }
+
+  // More, a screen or two before the end.
+  const latest = useRef(onMore)
+  useEffect(() => {
+    latest.current = onMore
+  })
+  useEffect(() => {
+    if (!more || !ready || !end.current) return
+    const watch = new IntersectionObserver(([entry]) => entry.isIntersecting && latest.current(), { root: scroller.current, rootMargin: "0px 0px 900px 0px" })
+    watch.observe(end.current)
+    return () => watch.disconnect()
+  }, [more, ready, posts?.length])
+
+  return (
+    <div
+      ref={view}
+      data-swipe
+      role="region"
+      aria-label={`Posts from ${whose.username}`}
+      tabIndex={-1}
+      // Over the bar along the bottom, and what's behind the time and battery.
+      className="fixed inset-0 z-[31] flex flex-col bg-white pt-[env(safe-area-inset-top,0px)] text-black outline-none dark:bg-neutral-950 dark:text-white"
+    >
+      <header className="grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center px-3 sm:h-[72px] sm:px-6">
+        <button type="button" data-back onClick={leave} aria-label="Back to the profile" className="flex h-11 w-11 items-center justify-center">
+          <ChevronLeftIcon className="h-6 w-6" />
+        </button>
+        <h2 className="flex flex-col items-center gap-0.5">
+          <span className="text-sm tracking-[0.2em] sm:text-xs">POSTS</span>
+          <span className="as-typed max-w-[52vw] truncate text-[13px] leading-tight text-black/60 dark:text-white/60">{whose.username}</span>
+        </h2>
+      </header>
+      <div
+        ref={scroller}
+        // It goes to its post by itself.
+        data-own-place
+        onScroll={onScroll}
+        className="no-scrollbar relative flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none]"
+      >
+        <div className="mx-auto w-full max-w-[520px] pb-[calc(2.5rem+env(safe-area-inset-bottom,0px))]">
+          {!ready || !posts ? (
+            <LoadingPost />
+          ) : (
+            <>
+              <ul ref={list}>
+                {posts.map((post) => (
+                  <li key={post._id} data-post={post._id} className="pb-7">
+                    <PostCard post={post} whose={whose} here={here === post._id} explain={first === post._id} canReact={canReact} onNeedProfile={onNeedProfile} onOptions={post.source ? setOptions : setReporting} />
+                  </li>
+                ))}
+              </ul>
+              <div ref={end} />
+              {more ? (
+                <div role="status" className="flex justify-center pt-4">
+                  <span className="sr-only">Loading more</span>
+                  <HangerDrawing className="breathe w-11" />
+                </div>
+              ) : (
+                // Room under the last for it to be come to.
+                <div aria-hidden className="h-[18dvh]" />
+              )}
+            </>
+          )}
+        </div>
+      </div>
+
+      {options && (
+        <PostOptions
+          post={posts?.find((post) => post._id === options._id) ?? options}
+          onRemoved={() => {
+            setOptions(null)
+            leave()
+          }}
+          onClose={() => setOptions(null)}
+        />
+      )}
+      {reporting && <ReportSheet of={{ post: reporting._id }} onClose={() => setReporting(null)} />}
+    </div>
+  )
+}
+
+const PostCard = memo(function PostCard({
+  post,
+  whose,
+  here,
+  explain,
+  canReact,
+  onNeedProfile,
+  onOptions,
+}: {
+  post: Post
+  whose: Whose
+  here: boolean
+  /** Who sees a rating, on the one it opened at. */
+  explain: boolean
+  canReact: boolean
+  onNeedProfile: () => void
+  onOptions: (post: Post) => void
+}) {
+  const title = post.name ?? (post.kind === "PIECE" ? post.code : null)
+  return (
+    <article aria-label={`${postTitle(post)}, from ${whose.username}`}>
+      <div className="flex items-center gap-3 px-4 pt-1 pb-2.5 sm:px-0">
+        <Avatar username={whose.username} url={whose.pictureUrl} className="h-10 w-10 text-[16px]" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="as-typed truncate text-[15px] leading-5 font-semibold">{whose.username}</span>
+          <span className="truncate text-[10.5px] leading-4 tracking-[0.12em] text-black/65 uppercase dark:text-white/70">{postKind(post)}</span>
+        </span>
+        <button
+          type="button"
+          onClick={() => onOptions(post)}
+          aria-label={post.source ? "Post options" : "Report this post"}
+          aria-haspopup="dialog"
+          className="-mr-3 flex h-11 w-11 shrink-0 items-center justify-center"
+        >
+          <MoreIcon className="h-5 w-5" />
+        </button>
+      </div>
+
+      <Pictures post={post} full={here} />
+
+      <div className="flex flex-col gap-1.5 px-4 sm:px-0">
+        <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} explain={explain} />
+        {title && <h3 className="text-[13.5px] leading-snug tracking-[0.12em] uppercase [overflow-wrap:anywhere]">{title}</h3>}
+        {post.caption && (
+          <p className="as-typed text-[14.5px] leading-[1.4] whitespace-pre-line [overflow-wrap:anywhere]">
+            <span className="font-semibold">{whose.username}</span> {post.caption}
+          </p>
+        )}
+        {post.kind === "OUTFIT" && post.pieces.length > 0 && <Pieces post={post} />}
+        <time dateTime={new Date(post.createdAt).toISOString()} title={new Date(post.createdAt).toLocaleString()} className="sentence pt-0.5 text-[12.5px] text-black/55 dark:text-white/55">
+          {agoInWords(post.createdAt)}
+        </time>
+      </div>
+    </article>
+  )
+})
+
+/** What an outfit's made of, and its tags, folded away till they're asked for. */
+function Pieces({ post }: { post: Extract<Post, { kind: "OUTFIT" }> }) {
+  const [open, setOpen] = useState(false)
+  const said = post.pieces.length === 1 ? "PIECE" : `${post.pieces.length} PIECES`
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="-my-1 flex min-h-10 items-center gap-1.5 text-[11px] tracking-[0.14em] text-black/60 transition-colors hover:text-black dark:text-white/60 dark:hover:text-white"
+      >
+        {open ? "HIDE" : "SEE"} {said}
+        <ChevronRightIcon className={`h-3.5 w-3.5 transition-transform duration-300 ${open ? "-rotate-90" : "rotate-90"}`} />
+      </button>
+      <div inert={!open} className={`grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+        <div className="overflow-hidden">
+          {post.tags.length > 0 && (
+            <div className="pt-2 pb-1">
+              <TagPills tags={post.tags} />
+            </div>
+          )}
+          <ul className="pb-3">
+            {post.pieces.map((piece) => (
+              <PieceRow key={piece._id} piece={piece} linked={false} />
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+type Slide = { key: string; says: string; picture: ReactNode }
+
+/**
+ * A post's pictures, swiped through: an outfit laid flat, a selfie in it, and
+ * each of its pieces; or a piece's front and back. The first is as its tile
+ * is. `full`: photos in full, not their small copies.
+ */
+function Pictures({ post, full }: { post: Post; full: boolean }) {
+  const strip = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState(0)
+  // The one it's come to rest on: the photos it slides past aren't loaded in full.
+  const [on, setOn] = useState(0)
+  useEffect(() => {
+    const timer = setTimeout(() => setOn(at), 200)
+    return () => clearTimeout(timer)
+  }, [at])
+
+  const slides: Slide[] = []
+  const sharp = (index: number) => full && on === index
+  if (post.kind === "OUTFIT") {
+    slides.push({
+      key: "laid",
+      says: "All the pieces",
+      picture: (
+        <Arriving>
+          <TilePicture pieces={post.pieces} picture={post.pictureUrl} label={`The pieces of ${postTitle(post)}, laid out`} />
+        </Arriving>
+      ),
+    })
+    if (post.selfieUrl) slides.push({ key: "selfie", says: "A selfie", picture: <img src={post.selfieUrl} alt={`A selfie in ${postTitle(post)}`} loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> })
+    for (const piece of post.pieces) {
+      if (!piece.frontImageUrl) continue
+      const name = piece.name ?? piece.code
+      slides.push({
+        key: piece._id,
+        says: name,
+        picture: (
+          <>
+            <Photo small={smallFront(piece)} full={sharp(slides.length) ? piece.frontImageUrl : null} flip={piece.needsFlip} alt={name} />
+            <span className="absolute inset-x-6 bottom-3.5 truncate text-center text-[10px] tracking-[0.2em] text-black/60 uppercase dark:text-white/65">{name}</span>
+          </>
+        ),
+      })
+    }
+  } else {
+    const backs = post.backFirst || !post.frontImageUrl ? (["back", "front"] as const) : (["front", "back"] as const)
+    for (const side of backs) {
+      const url = side === "back" ? post.backImageUrl : post.frontImageUrl
+      if (!url) continue
+      const alt = `${postTitle(post)}${side === "back" ? " (back)" : ""}`
+      slides.push({
+        key: side,
+        says: side === "back" ? "The back" : "The front",
+        picture: <Photo small={side === "back" ? smallBack(post) : smallFront(post)} full={sharp(slides.length) ? url : null} flip={post.needsFlip && side === "front"} alt={alt} />,
+      })
+    }
+  }
+
+  const go = (to: number) => strip.current?.scrollTo({ left: to * strip.current.clientWidth, behavior: "smooth" })
+  const arrow = "absolute top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-black shadow-sm transition-opacity disabled:opacity-0 [@media(hover:hover)]:flex dark:bg-neutral-800/80 dark:text-white"
+  return (
+    <div role="group" aria-roledescription="carousel" aria-label={slides.length > 1 ? `Picture ${at + 1} of ${slides.length}` : undefined}>
+      {/* On the same ground as its tile, and the same shape. */}
+      <div data-pictures={at} className="relative aspect-[4/5] w-full overflow-hidden bg-[#F3F3F3] sm:rounded-xl dark:bg-[#191919]">
+        <div
+          ref={strip}
+          onScroll={({ currentTarget: { scrollLeft, clientWidth } }) => setAt(Math.round(scrollLeft / Math.max(1, clientWidth)))}
+          className="no-scrollbar flex h-full w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden"
+        >
+          {slides.map(({ key, says, picture }, index) => (
+            <div key={key} data-shown={index === at ? "" : undefined} aria-hidden={index !== at} aria-label={says} className="relative h-full w-full shrink-0 snap-center snap-always overflow-hidden">
+              {picture}
+            </div>
+          ))}
+        </div>
+        {slides.length > 1 && (
+          <>
+            <span aria-hidden className="absolute top-3.5 right-3.5 flex h-7 items-center rounded-full bg-black/45 px-3 text-[12px] text-white tabular-nums dark:bg-white/20">
+              {at + 1}/{slides.length}
+            </span>
+            <button type="button" onClick={() => go(at - 1)} disabled={at === 0} aria-label="The picture before" className={`${arrow} left-3`}>
+              <ChevronLeftIcon className="h-5 w-5" />
+            </button>
+            <button type="button" onClick={() => go(at + 1)} disabled={at === slides.length - 1} aria-label="The next picture" className={`${arrow} right-3`}>
+              <ChevronRightIcon className="h-5 w-5" />
+            </button>
+          </>
+        )}
+      </div>
+      {slides.length > 1 ? <Dots of={slides.length} at={at} /> : <div className="h-2.5" />}
+    </div>
+  )
+}
+
+/** A photo as its tile has it, and in full over that once it's asked for and here. */
+function Photo({ small, full, flip, alt }: { small: string | null; full: string | null; flip?: boolean; alt: string }) {
+  // Once asked for, it stays.
+  const [asked, setAsked] = useState(full)
+  if (full && full !== asked) setAsked(full)
+  const [here, setHere] = useState<string | null>(null)
+  const place = `absolute inset-0 h-full w-full scale-108 object-contain p-[3%] ${flip ? "-scale-x-108" : ""}`
+  return (
+    <>
+      {small && <img src={small} alt={alt} loading="lazy" draggable={false} className={place} />}
+      {asked && asked !== small && (
+        <img src={asked} alt="" draggable={false} onLoad={() => setHere(asked)} className={`${place} transition-opacity duration-200 ${here === asked ? "" : "opacity-0"}`} />
+      )}
+    </>
+  )
+}
+
+// The most dots there are, before those furthest off are smaller, and then not there.
+const DOTS = 5
+
+function Dots({ of, at }: { of: number; at: number }) {
+  const start = Math.max(0, Math.min(at - Math.floor(DOTS / 2), of - DOTS))
+  const last = start + DOTS - 1
+  return (
+    <div aria-hidden className="flex h-7 items-center justify-center">
+      {Array.from({ length: of }, (_, i) => {
+        const off = Math.max(start - i, i - last)
+        const size = off > 0 ? "w-0 opacity-0" : (i === start && start > 0) || (i === last && last < of - 1) ? "w-3 *:scale-60" : "w-3"
+        return (
+          <span key={i} className={`flex justify-center transition-[width,opacity] duration-300 ${size}`}>
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full transition-[scale,background-color] duration-300 ${i === at ? "bg-black dark:bg-white" : "bg-black/25 dark:bg-white/30"}`} />
+          </span>
+        )
+      })}
+    </div>
+  )
+}
+
+const LoadingPost = () => (
+  <SkeletonPage label="Loading posts" className="flex flex-col">
+    <span className="flex items-center gap-3 px-4 pt-1 pb-2.5 sm:px-0">
+      <Skeleton className="h-10 w-10 rounded-full" />
+      <Skeleton className="h-3 w-28 rounded-full" />
+    </span>
+    <Skeleton className="aspect-[4/5] w-full" />
+    <Skeleton className="mx-4 mt-5 h-3 w-44 rounded-full sm:mx-0" />
+  </SkeletonPage>
+)

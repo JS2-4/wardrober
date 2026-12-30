@@ -3,10 +3,11 @@ import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import type { WhenKey, WhenToApply } from "@/convex/scentWhen"
 import { useDeviceMutation } from "@/contexts/device"
+import { HelpNote } from "@/components/HelpNote"
 import { Sheet } from "@/components/Sheet"
 import { problemText } from "@/components/problemText"
 import { WHEN_TO_APPLY_CATEGORIES } from "./fragrance"
-import { detailsNote, editPillOff, editPillOn } from "./parts"
+import { editPillOff, editPillOn } from "./parts"
 
 // EDIT STYLING on a fragrance's page: when to wear it, and with what. It
 // starts on what's picked now, which analysis did unless it's been changed.
@@ -46,7 +47,7 @@ export function EditStyling({ id, now, onClose }: { id: Id<"items">; now: WhenTo
               </div>
             </div>
           ))}
-          <p className={detailsNote}>Analyzing it again replaces these.</p>
+          <HelpNote id="scentStyling">Analyzing it again replaces these.</HelpNote>
           {problem && (
             <p role="alert" className="sentence text-red-500 dark:text-red-400">
               {problem}

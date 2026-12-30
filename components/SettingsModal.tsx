@@ -28,7 +28,9 @@ import {
   SettingSwitch,
 } from "./SettingsSections"
 import { findSettings, labelOf, SETTINGS_PAGES, SETTINGS_SUBPAGES, type FoundSetting, type SettingsPage } from "./settingsSearch"
-import { useTipsSeen, useTutorials } from "./Tips"
+import { HelpNote } from "./HelpNote"
+import { useTips } from "./Tips"
+import { placesText } from "./tipsLeft"
 
 // SETTINGS: a menu of pages, one to a kind of setting, that open in the same
 // card, with SEARCH SETTINGS over them to go straight to one
@@ -83,9 +85,9 @@ function OutfitView() {
           </button>
         </span>
       </div>
-      <p id="outfit-view-note" className={note}>
+      <HelpNote id="outfitView" textId="outfit-view-note">
         Shows each outfit as its pieces laid out flat. Seeing them on a model is coming soon.
-      </p>
+      </HelpNote>
     </div>
   )
 }
@@ -102,8 +104,7 @@ function SettingsModal({
 }) {
   const { darkMode, toggleDarkMode } = useTheme()
   const [typeHeadings, setTypeHeadings] = useTypeHeadings()
-  const [tutorials, setTutorials] = useTutorials()
-  const [, setTipsSeen] = useTipsSeen()
+  const tips = useTips()
 
   // The page that's open, and the ones it was reached through, or none for the
   // menu; which way it's come from; and, from SEARCH SETTINGS, the setting to
@@ -443,9 +444,9 @@ function SettingsModal({
                           </span>
                           <SettingSwitch checked={typeHeadings} onChange={setTypeHeadings} labelledBy="type-headings-label" describedBy="type-headings-note" />
                         </div>
-                        <p id="type-headings-note" className={note}>
+                        <HelpNote id="typeHeadings" textId="type-headings-note">
                           Groups the closet by type, under a heading each, however it&apos;s sorted.
-                        </p>
+                        </HelpNote>
                       </div>
                       <OutfitView />
                       <ExamplePiecesSection isOpen={isOpen} />
@@ -491,25 +492,25 @@ function SettingsModal({
 
                   {page === "help" && (
                     <>
-                      {/* Each page's tips card (components/Tips.tsx). Switched
-                          back on, every page shows its card again. */}
+                      {/* Each page's tips card (components/Tips.tsx), the notes
+                          and the photo guide. Off by itself once they've all
+                          been put away; switched back on, they all show again. */}
                       <div data-setting="TUTORIALS" className="flex flex-col gap-2">
                         <div className="flex items-center justify-between">
                           <span id="tutorials-label" className={settingName}>
                             TUTORIALS
                           </span>
                           <SettingSwitch
-                            checked={tutorials}
-                            onChange={(on) => {
-                              if (on) setTipsSeen("")
-                              setTutorials(on)
-                            }}
+                            checked={tips.on}
+                            onChange={tips.turn}
                             labelledBy="tutorials-label"
                             describedBy="tutorials-note"
                           />
                         </div>
                         <p id="tutorials-note" className={note}>
-                          A few tips on each page, until you put them away.
+                          {tips.on
+                            ? `Tips on each page, and notes under some settings, until you put them away. This goes off after the last. Still to go: ${placesText(tips.left)}.`
+                            : "Switch it on to see every tip and note again, and the photo guide in Add Item."}
                         </p>
                       </div>
                       <PhoneSection />

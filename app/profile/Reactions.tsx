@@ -3,9 +3,10 @@
 import { useState } from "react"
 import { api } from "@/convex/_generated/api"
 import { useDeviceMutation } from "@/contexts/device"
+import { HelpNote } from "@/components/HelpNote"
 import { HeartIcon, StarIcon } from "@/components/icons"
 import type { Post } from "./Post"
-import { note, Problem, useAttempt } from "./parts"
+import { Problem, useAttempt } from "./parts"
 
 // Under a post (convex/posts.ts), here and on the feed: the like on the left
 // and five stars on the right, whichever its closet chose. What you tap shows
@@ -115,9 +116,9 @@ export function Reactions({
         )}
       </div>
       {explain && stars && (
-        <p className={`${note} pt-0.5`}>
+        <HelpNote id="ratings" className="pt-0.5 pb-1">
           Only whoever posted it sees ratings, and never who gave them.{given !== null && " Tap your star again to take it back."}
-        </p>
+        </HelpNote>
       )}
       <Problem>{problem}</Problem>
     </div>

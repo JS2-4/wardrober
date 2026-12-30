@@ -6,6 +6,7 @@ import { problemText } from "@/components/problemText"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { HelpNote } from "@/components/HelpNote"
 import { newToken, VisitorStars } from "../../outfits/ShareDialog"
 import { EditSwitch } from "./parts"
 import { siteOrigin } from "../../address"
@@ -107,10 +108,10 @@ export function PieceShareDialog({
         <h2 id="share-piece-title" className="text-xs tracking-widest">
           SHARE PIECE
         </h2>
-        <p className={small}>
+        <HelpNote id="sharePiece">
           Anyone with the link can see {title}: its photos, name, brand and type{priceShown && price ? ", and what it cost" : ""}, and give
           it stars. Nothing else in your closet.
-        </p>
+        </HelpNote>
         {/* Only offered when there's a price to show. */}
         {price && (
           <div className="flex flex-col gap-1 text-[10px] tracking-widest">

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useConvex } from "convex/react"
+import { HelpNote } from "@/components/HelpNote"
 import { problemText } from "@/components/problemText"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
@@ -296,9 +297,7 @@ export function BackupControls({
   return (
     <div>
       {!restoreOnly && (
-        <p className="sentence text-black/60 dark:text-white/60">
-          A copy of your closet, photos and all, saved as a file. Importing one puts it back in place of everything here.
-        </p>
+        <HelpNote id="backups">A copy of your closet, photos and all, saved as a file. Importing one puts it back in place of everything here.</HelpNote>
       )}
       <p
         aria-live="polite"

@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useDeviceMutation } from "@/contexts/device"
+import { HelpNote } from "@/components/HelpNote"
 import { api } from "@/convex/_generated/api"
 import type { Doc } from "@/convex/_generated/dataModel"
 import { FIT_OPTIONS, type TapeKey, TAPE_FIELDS, IN_TO_CM, splitFeetInches, trim, INPUT_CLASS, FIELD_CLASS, type NumericField, lengthField, weightField, parseLength, parseWeight, round1, round2 } from "./shared"
@@ -295,10 +296,10 @@ export function StatsPanel({
             style={{ gridTemplateRows: showTape ? "1fr" : "0fr" }}
           >
             <div className="overflow-hidden">
-              <p className="sentence pt-4 text-black/55 dark:text-white/55">
+              <HelpNote id="tape" className="pt-4">
                 Anything you fill in here replaces the estimate made from your
                 height and weight.
-              </p>
+              </HelpNote>
               <div className="flex flex-col gap-3 pt-3">
                 {TAPE_FIELDS.map((field) => (
                   <label key={field.key} className={FIELD_CLASS}>

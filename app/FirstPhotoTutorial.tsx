@@ -5,7 +5,8 @@ import { CameraIcon } from "@/components/icons"
 import { addSheetClass, SheetGrabber, useSheetDrag } from "./addItemParts"
 
 // ADD ITEM's first page, until the closet has a piece of its own (see
-// hasOwnPiece in ./firstPiece.ts): how to photograph a piece, under an
+// hasOwnPiece in ./firstPiece.ts), and once more whenever tips are switched
+// back on: how to photograph a piece, under an
 // animation of a phone photographing one piece after another. ADD FIRST
 // PHOTO goes on to the camera or the photo library, as the phone offers,
 // and then the form with that photo in it; SKIP goes straight to the form.
@@ -49,12 +50,15 @@ const TIPS: { icon: React.ReactNode; text: string }[] = [
 
 export function FirstPhotoTutorial({
   open,
+  first,
   onTakePhoto,
   onSkip,
   onClose,
 }: {
   // Whether ADD ITEM is open: the page eases in and out with it, as the form does.
   open: boolean
+  // Before the first piece, rather than again since tips were switched back on.
+  first: boolean
   onTakePhoto: () => void
   onSkip: () => void
   // Dragged down by its top on a phone, as the form's sheet is.
@@ -75,7 +79,7 @@ export function FirstPhotoTutorial({
         <SheetGrabber />
         <div className="flex min-h-9 items-center justify-between gap-4">
           <h2 className="text-sm tracking-[0.2em]">ADD ITEM</h2>
-          <span className="text-[10px] tracking-[0.2em] text-black/55 dark:text-white/55">YOUR FIRST PIECE</span>
+          <span className="text-[10px] tracking-[0.2em] text-black/55 dark:text-white/55">{first ? "YOUR FIRST PIECE" : "PHOTO GUIDE"}</span>
         </div>
       </div>
 
@@ -120,7 +124,7 @@ export function FirstPhotoTutorial({
           className="flex h-12 items-center justify-center gap-2.5 rounded-lg bg-black text-xs tracking-[0.22em] text-white transition-opacity hover:opacity-90 dark:bg-neutral-200 dark:text-black"
         >
           <CameraIcon className="h-[17px] w-[17px]" />
-          ADD FIRST PHOTO
+          {first ? "ADD FIRST PHOTO" : "ADD A PHOTO"}
         </button>
         <button
           type="button"

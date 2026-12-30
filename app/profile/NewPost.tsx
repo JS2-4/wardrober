@@ -8,6 +8,7 @@ import type { Id } from "@/convex/_generated/dataModel"
 import { LONGEST_PROFILE } from "@/convex/profileRules"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { storedSetting } from "@/contexts/storedSetting"
+import { HelpNote } from "@/components/HelpNote"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { AddIcon, CalendarIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, HangerDrawing } from "@/components/icons"
@@ -190,10 +191,10 @@ export function NewPostSheet({ first, pick, onClose }: Posting & { onClose: () =
               )}
               <Reacting canLike={canLike} onLike={setCanLike} canRate={canRate} onRate={setCanRate} />
             </div>
-            <p className={note}>
+            <HelpNote id="newPost">
               Shows its photos, name and brand{"outfitId" in choice.of ? ", its pieces and tags" : ""}. Never what it cost or how
               often it&apos;s worn.{selfie ? " Whoever can see your posts sees the selfie too." : ""}
-            </p>
+            </HelpNote>
             <Problem>{problem}</Problem>
             <button type="submit" disabled={busy !== null} className={doneButton}>
               {busy ? "POSTING…" : "POST"}
@@ -299,6 +300,14 @@ function OnCalendar({
   const today = dayOf(new Date())
   const worn = useDeviceQuery(api.wears.getWears, on ? { from: day, to: day } : "skip")
   const already = worn?.find((wear) => wear.outfitId === outfitId)
+  // Something about that day, rather than only what the switch does.
+  const said = !on
+    ? null
+    : already
+      ? `It's on your calendar that day already${selfie ? (already.selfieUrl ? ", with a selfie, which stays" : ". Your selfie goes with it") : ""}.`
+      : worn && worn.length >= MOST_A_DAY
+        ? "That day has all the outfits it can. Pick another."
+        : null
   const step = (by: number) => {
     const [year, month, date] = day.split("-").map(Number)
     onDay(dayOf(new Date(year, month - 1, date + by)))
@@ -306,14 +315,8 @@ function OnCalendar({
   const arrow = "flex h-11 w-11 shrink-0 items-center justify-center text-black/70 transition-colors hover:text-black disabled:opacity-20 dark:text-white/70 dark:hover:text-white"
   return (
     <div className="flex flex-col gap-3">
-      <Setting label="ADD TO MY CALENDAR" checked={on} onChange={onSwitch}>
-        {!on
-          ? "It stays off your calendar."
-          : already
-            ? `It's on your calendar that day already${selfie ? (already.selfieUrl ? ", with a selfie, which stays" : ". Your selfie goes with it") : ""}.`
-            : worn && worn.length >= MOST_A_DAY
-              ? "That day has all the outfits it can. Pick another."
-              : `Marks it worn that day${selfie ? ", with your selfie" : ""}.`}
+      <Setting label="ADD TO MY CALENDAR" checked={on} onChange={onSwitch} help={said ? undefined : "worn"}>
+        {said ?? (!on ? "It stays off your calendar." : `Marks it worn that day${selfie ? ", with your selfie" : ""}.`)}
       </Setting>
       {on && (
         <div className="flex items-center rounded-lg border border-black/15 dark:border-white/20">

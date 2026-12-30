@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { ConvexError } from "convex/values"
+import { HelpNote } from "@/components/HelpNote"
 import { problemText } from "@/components/problemText"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { StarIcon } from "@/components/icons"
@@ -88,10 +89,10 @@ export function ShareDialog({
         <h2 id="share-title" className="text-xs tracking-widest">
           SHARE OUTFIT
         </h2>
-        <p className="sentence text-black/60 dark:text-white/60">
+        <HelpNote id="shareOutfit">
           Anyone with the link can see {title}: its picture and its pieces, and give it stars. Not its analysis, and nothing else in
           your closet.
-        </p>
+        </HelpNote>
         {url ? (
           <>
             <input

@@ -2,6 +2,8 @@
 
 import { useState } from "react"
 import { ConvexError } from "convex/values"
+import { HelpNote } from "@/components/HelpNote"
+import type { NoteId } from "@/components/tipsLeft"
 
 // What the profile's parts share: how its buttons and notes look, a person's
 // picture, and running something that might not work.
@@ -72,8 +74,8 @@ export function Problem({ children }: { children: string | null }) {
   )
 }
 
-/** A setting with a switch, and what it does under it. */
-export function Setting({ label, checked, onChange, children }: { label: string; checked: boolean; onChange: (next: boolean) => void; children: React.ReactNode }) {
+/** A setting with a switch, and what it does under it: a note that can be hidden, if it's `help`. */
+export function Setting({ label, checked, onChange, help, children }: { label: string; checked: boolean; onChange: (next: boolean) => void; help?: NoteId; children: React.ReactNode }) {
   return (
     <div data-setting={label} className="flex flex-col gap-2">
       <label className="flex items-center justify-between gap-4 text-xs tracking-widest">
@@ -94,7 +96,7 @@ export function Setting({ label, checked, onChange, children }: { label: string;
           />
         </button>
       </label>
-      <p className={note}>{children}</p>
+      {help ? <HelpNote id={help}>{children}</HelpNote> : children && <p className={note}>{children}</p>}
     </div>
   )
 }
@@ -118,16 +120,19 @@ export function Reacting({
   likes?: number
   ratings?: number
 }) {
+  // That there are some isn't only help: it's there whether or not that is.
   const kept = (count: number, one: string) =>
-    count > 0 ? ` Its ${count === 1 ? one : `${count} ${one}s`} ${count === 1 ? "is" : "are"} hidden, and back if you turn this on again.` : ""
+    count > 0 && <p className={`${note} -mt-3`}>{`Its ${count === 1 ? one : `${count} ${one}s`} ${count === 1 ? "is" : "are"} hidden, and back if you turn this on again.`}</p>
   return (
     <>
-      <Setting label="LIKES" checked={canLike} onChange={onLike}>
-        {canLike ? "People can like it, and see how many do." : `Nobody can like it.${kept(likes, "like")}`}
+      <Setting label="LIKES" checked={canLike} onChange={onLike} help="likes">
+        {canLike ? "People can like it, and see how many do." : "Nobody can like it."}
       </Setting>
-      <Setting label="STAR RATINGS" checked={canRate} onChange={onRate}>
-        {canRate ? "People can give it 1 to 5 stars. Only you see them." : `Nobody can rate it.${kept(ratings, "rating")}`}
+      {!canLike && kept(likes, "like")}
+      <Setting label="STAR RATINGS" checked={canRate} onChange={onRate} help="stars">
+        {canRate ? "People can give it 1 to 5 stars. Only you see them." : "Nobody can rate it."}
       </Setting>
+      {!canRate && kept(ratings, "rating")}
     </>
   )
 }

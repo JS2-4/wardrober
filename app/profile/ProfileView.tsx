@@ -1,9 +1,11 @@
 "use client"
 
 import { useState } from "react"
+import { createPortal } from "react-dom"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { HelpNote } from "@/components/HelpNote"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { useAsLeft } from "@/components/asLeft"
@@ -14,10 +16,11 @@ import { FollowerCalendar } from "./FollowerCalendar"
 import { DayLook } from "./DayLook"
 import { NewPostSheet } from "./NewPost"
 import type { Kind, Posting } from "./postAsked"
-import { closePost, openPost, useOpenPost } from "./openPost"
+import { openPost, useOpenPost } from "./openPost"
 import { NeedProfileSheet } from "./NeedProfile"
 import { PeopleSheet, RequestsSheet, UnfollowSheet } from "./People"
-import { PostSheet, PostTile, useShownPost } from "./Post"
+import { PostTile, useShownPost } from "./Post"
+import { PostsView } from "./PostsView"
 import { ProfileForm } from "./ProfileForm"
 import { ShareProfileSheet } from "./ShareProfile"
 import { Avatar, doneButton, note, Problem, softButton, tapRoom, useAttempt } from "./parts"
@@ -62,6 +65,7 @@ export function ProfileView({
   const [sheet, setSheet] = useState<SheetName | null>(null)
   const [reporting, setReporting] = useState(false)
   const closeSheet = () => setSheet(null)
+  const open = useOpenPost() !== null
 
   if (profile === undefined) return <LoadingProfile />
   if (profile === null) {
@@ -77,7 +81,8 @@ export function ProfileView({
 
   const own = profile.you
   const calendar = profile.canSeeCalendar
-  const shownTab = calendar ? tab : "posts"
+  // An open post is over the grid it's in.
+  const shownTab = calendar && !open ? tab : "posts"
   return (
     <div className="mx-auto w-full max-w-[820px]">
       <div className={`flex flex-col pt-6 sm:pt-9 ${gutter}`}>
@@ -128,8 +133,10 @@ export function ProfileView({
         profile.canSee ? (
           <Posts
             username={profile.username}
+            pictureUrl={profile.pictureUrl}
             own={own}
             canReact={profile.canFollow}
+            covered={sheet !== null}
             onNeedProfile={() => setSheet("makeToReact")}
             onPost={(first) => onPosting?.({ first })}
           />
@@ -294,17 +301,21 @@ function TheirButtons({ profile, onOpen }: { profile: Profile; onOpen: (sheet: S
   )
 }
 
-/** What's posted, newest first: a grid of it, with a line between each. */
+/** What's posted, newest first: a grid of it, and one after another once one's opened. */
 function Posts({
   username,
+  pictureUrl,
   own,
   canReact,
+  covered,
   onNeedProfile,
   onPost,
 }: {
   username: string
+  pictureUrl: string | null
   own: boolean
   canReact: boolean
+  covered: boolean
   onNeedProfile: () => void
   onPost: (first: Kind) => void
 }) {
@@ -315,6 +326,10 @@ function Posts({
   if (fresh !== undefined && fresh !== last) setLast(fresh)
   const shown = fresh ?? last
   const open = useShownPost(useOpenPost(), shown?.posts)
+  // One from a notification can be further down than these go.
+  if (open && shown && limit < shown.total && !shown.posts.some((post) => post._id === open._id)) setLimit(shown.total)
+  // The page, for what's opened to be over all of.
+  const [page, setPage] = useState<HTMLElement | null>(null)
 
   if (shown === undefined) {
     return (
@@ -364,7 +379,7 @@ function Posts({
 
   const { posts, total } = shown
   return (
-    <div className="animate-fade-in flex flex-col gap-3 pt-5">
+    <div ref={(grid) => void (grid && setPage(grid.closest("main")))} className="animate-fade-in flex flex-col gap-3 pt-5">
       <ul className="mx-6 grid grid-cols-3 gap-[3px] sm:mx-8">
         {posts.map((post) => (
           <li key={post._id}>
@@ -379,18 +394,21 @@ function Posts({
           </button>
         </div>
       )}
-      {open && (
-        <PostSheet
-          key={open._id}
-          post={open}
-          canReact={canReact}
-          onNeedProfile={() => {
-            closePost()
-            onNeedProfile()
-          }}
-          onClose={closePost}
-        />
-      )}
+      {open &&
+        page &&
+        createPortal(
+          <PostsView
+            whose={{ username, pictureUrl }}
+            opensAt={open._id}
+            posts={posts}
+            more={posts.length < total}
+            onMore={() => fresh !== undefined && setLimit(limit + PAGE)}
+            canReact={canReact}
+            onNeedProfile={onNeedProfile}
+            covered={covered}
+          />,
+          page
+        )}
     </div>
   )
 }
@@ -410,7 +428,7 @@ function OwnCalendar({ onEdit }: { onEdit: () => void }) {
   return (
     <div className="flex flex-col gap-6">
       <WearCalendar outfits={outfits} look={(worn) => <DayLook {...worn} />} />
-      <p className={`${note} text-center`}>
+      <HelpNote id="ownCalendar" centered>
         {!mine.showCalendar
           ? "Only you see this."
           : mine.showFitPics
@@ -419,7 +437,7 @@ function OwnCalendar({ onEdit }: { onEdit: () => void }) {
         <button type="button" onClick={onEdit} className={`${tapRoom} underline underline-offset-4`}>
           Change
         </button>
-      </p>
+      </HelpNote>
     </div>
   )
 }

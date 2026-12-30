@@ -13,13 +13,31 @@ export function useOpenPost(): string | null {
   return hash.startsWith(PREFIX) ? hash.slice(PREFIX.length) : null
 }
 
+// When one was last opened from a tile, or a notification over the profile:
+// it comes in from there. One the address had already is just there.
+let opened = -Infinity
+export const justOpened = () => performance.now() - opened < 700
+
 export function openPost(id: string) {
+  opened = performance.now()
   window.history.pushState({ profilePost: true }, "", `${pageAddress()}#${PREFIX}${id}`)
   window.dispatchEvent(new Event(HASH_CHANGED))
 }
 
+/** Gone down to from another, one after the other: it's the one to come back to. */
+export function movePost(id: string) {
+  if (window.location.hash === `#${PREFIX}${id}`) return
+  window.history.replaceState({ profilePost: window.history.state?.profilePost === true }, "", `${pageAddress()}#${PREFIX}${id}`)
+}
+
+// On its way back already: twice would leave the profile too.
+let closing = false
+
 export function closePost() {
+  if (closing) return
   if (window.history.state?.profilePost === true) {
+    closing = true
+    window.addEventListener("popstate", () => (closing = false), { once: true })
     window.history.back()
     return
   }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type SyntheticEvent } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
 import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
@@ -10,6 +10,7 @@ import { FeedIcon, HangerDrawing, MoreIcon, PersonIcon } from "@/components/icon
 import { PullToReload } from "@/components/PullToReload"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
+import { Arriving } from "../profile/Arriving"
 import { NeedProfile } from "../profile/NeedProfile"
 import { closePost, openPost, useOpenPost } from "../profile/openPost"
 import { profileHref, UnfollowSheet } from "../profile/People"
@@ -20,6 +21,7 @@ import { Reactions } from "../profile/Reactions"
 import { agoOf } from "./ago"
 import { left, PAGE, useLastShown } from "./left"
 import { column, DidntLoad, Quiet, useSlow } from "./parts"
+import { fromTop, lookingAt } from "./place"
 
 // POSTS: everything the people you follow have posted (convex/feed.ts),
 // newest first. More come as the end gets near, and it opens where it was
@@ -205,18 +207,6 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
   )
 }
 
-const fromTop = (card: Element, box: Element) => card.getBoundingClientRect().top - box.getBoundingClientRect().top
-
-// The first post that's still in sight, unless it's as good as at the top.
-function lookingAt(box: HTMLElement, list: HTMLElement | null) {
-  if (!list || box.scrollTop <= 40) return null
-  for (const card of list.children) {
-    const from = fromTop(card, box)
-    if (from + card.clientHeight > 0) return { id: (card as HTMLElement).dataset.post!, from }
-  }
-  return null
-}
-
 const option = "flex min-h-12 w-full items-center border-b border-black/10 text-left text-xs tracking-[0.16em] last:border-b-0 dark:border-white/10"
 
 function PostCard({ post, now, canReact, onNeedProfile, onAbout }: { post: FeedPost; now: number; canReact: boolean; onNeedProfile: () => void; onAbout: () => void }) {
@@ -268,46 +258,6 @@ function PostCard({ post, now, canReact, onNeedProfile, onAbout }: { post: FeedP
         </div>
       </div>
     </article>
-  )
-}
-
-/** A tile's picture: a hanger, breathing, till it's all here, and then it fades in. */
-function Arriving({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<"coming" | "came" | "there">("coming")
-  const all = (box: HTMLElement) => {
-    const pictures = [...box.querySelectorAll("img")]
-    return pictures.length > 0 && pictures.every((picture) => picture.complete)
-  }
-  // The browser may have it already, and then it's simply there.
-  const drawn = useCallback((box: HTMLElement | null) => {
-    if (box && all(box)) setState("there")
-  }, [])
-  const look = (event: SyntheticEvent<HTMLElement>) => {
-    if (state === "coming" && all(event.currentTarget)) setState("came")
-  }
-  // If it never comes, whatever there is shows all the same.
-  useEffect(() => {
-    const enough = setTimeout(() => setState((now) => (now === "coming" ? "came" : now)), 12_000)
-    return () => clearTimeout(enough)
-  }, [])
-  return (
-    <>
-      {state === "coming" && (
-        <span className="absolute inset-0 flex items-center justify-center">
-          <HangerDrawing className="breathe w-[22%]" />
-        </span>
-      )}
-      <span
-        ref={drawn}
-        onLoadCapture={look}
-        onErrorCapture={look}
-        className={`absolute inset-0 duration-500 ease-out ${state === "there" ? "" : "transition-[opacity,scale] motion-reduce:transition-opacity"} ${
-          state === "coming" ? "scale-[0.97] opacity-0" : ""
-        }`}
-      >
-        {children}
-      </span>
-    </>
   )
 }
 

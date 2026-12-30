@@ -82,7 +82,7 @@ const SETTINGS: Setting[] = [
   { name: "BACKUP", page: "codes", words: "export import save download restore file zip copy" },
   { name: "DELETE MY CLOSET", page: "data", words: "remove erase everything all", when: (have) => have.closet },
   { name: "SIZING HELP", page: "help", href: "/sizing", words: "sizes measurements fit chart" },
-  { name: "TUTORIALS", page: "help", words: "tips guide how" },
+  { name: "TUTORIALS", page: "help", words: "tips guide how notes hints hide help" },
   { name: "OPEN ON YOUR PHONE", page: "help", words: "qr code scan install iphone android", when: (have) => have.computer },
   { name: "PRIVACY", page: "help", href: "/privacy", words: "policy" },
   { name: "TERMS", page: "help", href: "/terms", words: "service rules legal" },

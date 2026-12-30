@@ -1,9 +1,10 @@
 "use client"
 
 import { useState } from "react"
+import { HelpNote } from "@/components/HelpNote"
 import { Sheet } from "@/components/Sheet"
 import { siteOrigin } from "../address"
-import { doneButton, note, Problem, softButton } from "./parts"
+import { doneButton, Problem, softButton } from "./parts"
 
 // SHARE PROFILE: its link, which opens the same page for everyone
 // (app/u/[username]/page.web.tsx) and shows each what they can see of it.
@@ -26,13 +27,13 @@ export function ShareProfileSheet({ username, isPrivate, own, onClose }: { usern
   return (
     <Sheet title="SHARE PROFILE" onClose={onClose}>
       <div className="flex flex-col gap-4 pb-1">
-        <p className={note}>
+        <HelpNote id="shareProfile">
           {own
             ? isPrivate
               ? "Your profile is private, so this link shows your name, photo and bio. Only followers you approve see your posts."
               : "Anyone with this link can see your posts."
             : "The link shows each person only what they can see of this profile."}
-        </p>
+        </HelpNote>
         <input
           readOnly
           value={url}
