@@ -54,7 +54,7 @@ export const PencilIcon = (p: IconProps) => (
   </Svg>
 )
 
-// ⓘ, beside a heading that has more to say (./InfoNote.tsx).
+// ⓘ, across from a heading that has more to say (./InfoNote.tsx).
 export const InfoIcon = (p: IconProps) => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="9" />

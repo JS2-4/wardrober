@@ -1740,7 +1740,7 @@ function ItemDetailPageContent({
                   )}
 
                   <div className="flex flex-col gap-1.5">
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center justify-between gap-3">
                       <label htmlFor={`price-${id}`}>PRICE</label>
                       <PriceInfo />
                     </span>

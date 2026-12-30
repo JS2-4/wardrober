@@ -7,10 +7,11 @@ import { InfoIcon } from "./icons"
 // How long it takes to fade, in and out.
 const FADE_MS = 200
 const GAP = 10
-const EDGE = 14
+// How near the side of the screen it comes: past the ⓘ by more than its corner.
+const EDGE = 8
 
 /**
- * An ⓘ beside a heading, and what it's about, in a small card that fades in
+ * An ⓘ across from a heading, and what it's about, in a small card that fades in
  * right over it. A press anywhere else fades it out again, and so do the ⓘ,
  * ESC and scrolling away from it.
  *
@@ -91,7 +92,7 @@ export function InfoNote({ about, children }: { about: string; children: ReactNo
             // A press on it is only on it.
             onClick={(event) => event.stopPropagation()}
             style={at ? { left: at.left, bottom: at.bottom, transitionDuration: `${FADE_MS}ms` } : { visibility: "hidden" }}
-            className={`fixed z-[70] w-[236px] rounded-xl border border-black/10 bg-white px-3.5 py-3 text-[10.5px] leading-[1.65] tracking-[0.1em] text-pretty text-black/75 shadow-lg transition-opacity ease-out dark:border-white/15 dark:bg-neutral-800 dark:text-white/85 ${
+            className={`fixed z-[70] w-max max-w-[236px] rounded-xl border border-black/10 bg-white px-3.5 py-3 text-[10.5px] leading-[1.65] tracking-[0.1em] text-pretty text-black/75 shadow-lg transition-opacity ease-out dark:border-white/15 dark:bg-neutral-800 dark:text-white/85 ${
               at && state === "open" ? "opacity-100" : "opacity-0"
             }`}
           >
@@ -110,9 +111,9 @@ export function InfoNote({ about, children }: { about: string; children: ReactNo
   )
 }
 
-/** The one beside PRICE, in ADD ITEM and a piece's edit menu. */
+/** The one over the end of PRICE's box, in ADD ITEM and a piece's edit menu. */
 export const PriceInfo = () => (
   <InfoNote about="What the price is for">
-    WHAT YOU PAID FOR IT. IT GOES TOWARD YOUR ANALYTICS: WHAT YOUR WARDROBE COST IN ALL, AND BY CATEGORY. LEAVE IT EMPTY IF YOU&apos;RE NOT CURIOUS.
+    USED FOR YOUR ANALYTICS.
   </InfoNote>
 )
