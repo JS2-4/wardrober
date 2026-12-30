@@ -4,7 +4,6 @@ import { api } from "@/convex/_generated/api"
 import { smallBack, smallFront } from "../../smallPhotos"
 import { pieceHref } from "../../pieceHref"
 import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
-import { CheckIcon } from "@/components/icons"
 
 // Smaller parts of the piece page: the edit menu's switch, checkbox and field
 // styles, closet piece tiles, and two icons.
@@ -50,23 +49,6 @@ export function EditSwitch({
         />
       </button>
     </label>
-  )
-}
-
-/** One to tick, under a switch. */
-export function EditCheck({ label, checked, onChange }: { label: string; checked: boolean; onChange: (next: boolean) => void }) {
-  return (
-    <button type="button" role="checkbox" aria-checked={checked} onClick={() => onChange(!checked)} className="flex min-h-9 items-center gap-2.5 text-left">
-      <span
-        aria-hidden
-        className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors duration-200 ${
-          checked ? "border-black bg-black text-white dark:border-white dark:bg-white dark:text-black" : "border-black/30 dark:border-white/35"
-        }`}
-      >
-        <CheckIcon className={`h-3 w-3 transition-[opacity,scale] duration-200 ${checked ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} />
-      </span>
-      {label}
-    </button>
   )
 }
 

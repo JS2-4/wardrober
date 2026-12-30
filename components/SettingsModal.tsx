@@ -11,7 +11,7 @@ import { api } from "@/convex/_generated/api"
 import { BackupControls } from "./BackupControls"
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./icons"
 import { useOnComputer } from "./PhoneQr"
-import { POLICIES } from "./PolicyPage"
+import { POLICIES } from "./policies"
 import { SmoothHeight } from "./Popup"
 import {
   AccountSection,

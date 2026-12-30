@@ -26,6 +26,9 @@
 // can't be known yet (no AI rating, no outfit to make) is left out, and the
 // others share its weight, once they're half of it or more: under that
 // there's not enough to rate.
+//
+// How much of the closet gets worn has nothing to do with it: that's
+// UTILIZATION (./utilization.ts).
 
 import { OUTFIT_TAGS } from "../../convex/outfitTags"
 import { goesWith, pairing, tagsOf, type ShuffleItem } from "../outfits/new/shuffle"
@@ -452,30 +455,6 @@ export function priceByCategory(
 /** An amount as the page shows it: "$2,480". */
 export function moneyText(amount: number, symbol: string): string {
   return `${symbol}${Math.round(amount).toLocaleString("en-US")}`
-}
-
-// ——— Wear ———
-
-const wearsOf = (piece: RatingPiece) => piece.timesWorn ?? 0
-
-/** How many pieces have been worn at all. */
-export function utilization(pieces: RatingPiece[]): { worn: number; of: number; percent: number } {
-  const worn = pieces.filter((piece) => wearsOf(piece) > 0).length
-  return { worn, of: pieces.length, percent: pieces.length === 0 ? 0 : Math.round((worn / pieces.length) * 100) }
-}
-
-/** The most worn pieces, in one category or all ("ALL"): ones worn at all. */
-export function mostWorn<T extends RatingPiece>(pieces: T[], category: string, count: number): T[] {
-  return pieces
-    .filter((piece) => wearsOf(piece) > 0 && (category === "ALL" || piece.category === category))
-    .sort((a, b) => wearsOf(b) - wearsOf(a) || (a.createdAt ?? 0) - (b.createdAt ?? 0))
-    .slice(0, count)
-}
-
-/** The least worn pieces: fewest wears first, and of those, the ones in the
- *  closet longest. */
-export function leastWorn<T extends RatingPiece>(pieces: T[], count: number): T[] {
-  return [...pieces].sort((a, b) => wearsOf(a) - wearsOf(b) || (a.createdAt ?? 0) - (b.createdAt ?? 0)).slice(0, count)
 }
 
 /** How many pieces each category has, in the closet's order. */

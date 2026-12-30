@@ -429,6 +429,14 @@ export function fragranceText(piece: AiPiece): string {
   }`
 }
 
+/** For an outfit without a shirt, pants or footwear, which it can be saved without: that they're not a fault. */
+export function leftOutText(pieces: { slot: string }[]): string | null {
+  const has = (slot: string) => pieces.some((piece) => piece.slot === slot)
+  const out = [!has("SHIRT") && "shirt", !has("PANTS") && "pants", !has("FOOTWEAR") && "footwear"].filter((name) => name !== false)
+  if (out.length === 0) return null
+  return `This outfit was saved on purpose without ${out.length === 1 ? out[0] : `${out.slice(0, -1).join(", ")} or ${out.at(-1)}`}. Judge only the pieces there are: don't lower a score, or name a weakness, for what was left out, and don't guess at what it might be.`
+}
+
 // Rates an outfit as soon as it's saved, and again when its page asks
 // (outfits.createOutfit, outfits.requestAnalysis). It runs on its own, so
 // what goes wrong is saved on the outfit for its page to show, rather than
@@ -481,6 +489,8 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
   }
   const fragrances = outfit.pieces.filter(isFragrance)
   for (const fragrance of fragrances) photos.push({ type: "text", text: fragranceText(fragrance) })
+  const leftOut = leftOutText(outfit.pieces)
+  if (leftOut) photos.push({ type: "text", text: leftOut })
 
   let reading: Reading | null = null
   let correction = ""

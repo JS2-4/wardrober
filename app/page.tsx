@@ -20,6 +20,7 @@ import { CameraIcon, ChartIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, Cl
 import { usePendingUploads } from "./PendingUploadsContext"
 import { cutOutPhoto, ENHANCE_ENABLED, smallJpeg } from "./photoPipeline"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
+import { PriceInfo } from "@/components/InfoNote"
 import { useObjectUrl } from "./useObjectUrl"
 import { type Category, categories, categoryPrefix, categoryDisplayName, subcategoryOptions, pickerIcon, getImageScale } from "./closetCatalog"
 import { ClosetTile, editPieceHref, LoadingTile, photoOf, TypeHeading } from "./closetTiles"
@@ -1740,18 +1741,22 @@ function HomePageContent() {
                       </label>
                     </div>
 
-                    <label className="flex flex-col gap-1.5">
-                      <span>
-                        PRICE <Optional />
+                    <div className="flex flex-col gap-1.5">
+                      <span className="flex items-center gap-1.5">
+                        <label htmlFor="new-price">
+                          PRICE <Optional />
+                        </label>
+                        <PriceInfo />
                       </span>
                       <input
+                        id="new-price"
                         value={itemValue}
                         onChange={(e) => setItemValue(typedPrice(e.target.value))}
                         onBlur={() => setItemValue(priceText(itemValue))}
                         placeholder="$67"
                         className={detailField}
                       />
-                    </label>
+                    </div>
 
                     {/* The AI clean-up of the photos into product shots (see
                         app/photoPipeline.ts). When it can't run, the piece

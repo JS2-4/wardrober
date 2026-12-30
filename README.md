@@ -87,6 +87,18 @@ Built with Next.js, Convex and the Anthropic API.
   hasn't read are left out rather than counted as clashing, there's no overall
   until half of the rating is known, and under ten pieces it's called an early
   estimate.
+- **Utilization.** At the top of ANALYTICS is how much of the closet's been
+  worn in the last 60 days, by the calendar, each piece once
+  (`app/analytics/utilization.ts`, `convex/utilization.ts`). It's an A from
+  80%, a B from 60, a C from 40, and a D under that, once there's 60 days to go
+  by; till then it says how far along it is, without a grade. A piece counts a
+  week after it's added, and one switched to OUT OF SEASON in VIEW UTILIZATION
+  doesn't. An outfit whose pieces are changed keeps the ones it was worn with on
+  the days it's had, and one that's deleted takes its days with it. The rating
+  has nothing to do with any of it.
+  The demo's wears are made up, as so many days ago each, so it's always an A
+  (`convex/demoNumbers.ts`): the first piece of your own takes them all back
+  out, and none ever count towards yours.
 - **Reports.** REPORT is in the menu of a post and of a profile, for anyone.
   Reports go to moderators, in their notifications, and `/reports` is where
   they keep it, or take the post or the whole profile down
@@ -182,8 +194,9 @@ Built with Next.js, Convex and the Anthropic API.
   in `app/closetSort.ts`). Every slider takes one piece but
   ACCESSORIES, which takes several of everything but hats, though only one
   belt, bag, pair of sunglasses, scarf and fragrance (a second swaps for the
-  first); jewelry and OTHER take as many as you like. An outfit needs at least a
-  shirt, pants and footwear. A long sleeve can be the shirt, or go under a
+  first); jewelry and OTHER take as many as you like. A full outfit has a
+  shirt, pants and footwear; without any of those, SAVE says what's missing
+  and asks if it's to be saved as it is. A long sleeve can be the shirt, or go under a
   T-shirt or a button up. Everywhere, categories go outerwear, shirts,
   pants, footwear, accessories.
 - **Shuffle.** Under the model, SHUFFLE puts an outfit together in the rows

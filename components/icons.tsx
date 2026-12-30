@@ -54,6 +54,14 @@ export const PencilIcon = (p: IconProps) => (
   </Svg>
 )
 
+// ⓘ, beside a heading that has more to say (./InfoNote.tsx).
+export const InfoIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5.5M12 7.6v.1" />
+  </Svg>
+)
+
 export const CheckIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M5 12.5l4.5 4.5L19 7.5" />

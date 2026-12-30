@@ -12,6 +12,10 @@ import { pieceIdsOf } from "./outfits"
 // outfit's lastWornAt and previousWornAt are its two latest days, for
 // RECENTLY WORN.
 //
+// What was worn is what the outfit was made of that day. It's as the outfit
+// is, till its pieces are changed: then the days it's had keep what they were
+// (keepWorn, `pieces`). UTILIZATION goes by these (convex/utilization.ts).
+//
 // A day is the phone's: "YYYY-MM-DD" where it was worn, with `tzOffset`,
 // what Date.getTimezoneOffset() says there (minutes behind UTC), to turn
 // one into a time and back.
@@ -109,10 +113,20 @@ async function settle(ctx: MutationCtx, outfitId: Id<"outfits">) {
   await ctx.db.patch("outfits", outfitId, { lastWornAt: ats[0], previousWornAt: ats[1] })
 }
 
-/** One more wear (or one less) on the outfit and each of its pieces. */
-async function count(ctx: MutationCtx, outfit: Doc<"outfits">, owner: string, by: 1 | -1) {
+/** The pieces an outfit was made of on a day it was worn. */
+export const wornPieces = (wear: Doc<"wears">, outfit: Doc<"outfits">): Set<Id<"items">> => new Set(wear.pieces ?? pieceIdsOf(outfit))
+
+/** For an outfit whose pieces are about to change (outfits.updateOutfit): the days it's had keep the ones it was worn with. */
+export async function keepWorn(ctx: MutationCtx, outfit: Doc<"outfits">) {
+  for (const wear of await wearsOf(ctx, outfit._id)) {
+    if (!wear.pieces) await ctx.db.patch("wears", wear._id, { pieces: pieceIdsOf(outfit) })
+  }
+}
+
+/** One more wear (or one less) on the outfit and each of the pieces it was worn with. */
+async function count(ctx: MutationCtx, outfit: Doc<"outfits">, pieces: Set<Id<"items">>, owner: string, by: 1 | -1) {
   await ctx.db.patch("outfits", outfit._id, { timesWorn: Math.max(0, (outfit.timesWorn ?? 0) + by) })
-  for (const id of new Set(pieceIdsOf(outfit))) {
+  for (const id of pieces) {
     const item = await ctx.db.get(id)
     if (!owns(item, owner)) continue
     await ctx.db.patch("items", id, { timesWorn: Math.max(0, (item.timesWorn ?? 0) + by) })
@@ -145,7 +159,7 @@ export async function logWear(ctx: MutationCtx, owner: string, outfit: Doc<"outf
     .take(MOST_A_DAY)
   if (thatDay.length >= MOST_A_DAY) throw new ConvexError(`A day can have up to ${MOST_A_DAY} outfits`)
   await ctx.db.insert("wears", { owner, outfitId: outfit._id, day, at })
-  await count(ctx, outfit, owner, 1)
+  await count(ctx, outfit, new Set(pieceIdsOf(outfit)), owner, 1)
   await settle(ctx, outfit._id)
 }
 
@@ -160,7 +174,7 @@ export async function unlogWear(ctx: MutationCtx, owner: string, outfit: Doc<"ou
   if (!wear) return
   await deleteFiles(ctx, [wear.selfieId])
   await ctx.db.delete("wears", wear._id)
-  await count(ctx, outfit, owner, -1)
+  await count(ctx, outfit, wornPieces(wear, outfit), owner, -1)
   await settle(ctx, outfit._id)
 }
 
@@ -193,21 +207,25 @@ export const unlogWearOn = mutation({
 })
 
 /**
- * The calendar, as it opens: every outfit of the closet worn before there
- * was one gets its days, from when it was last worn and the time before.
- * Changes nothing a second time.
+ * Every outfit of the closet worn before there was a calendar gets its days,
+ * from when it was last worn and the time before. Changes nothing a second
+ * time.
  */
+export async function seedAll(ctx: MutationCtx, owner: string, tzOffset: number) {
+  checkOffset(tzOffset)
+  const outfits = await ctx.db
+    .query("outfits")
+    .withIndex("by_owner", (q) => q.eq("owner", owner))
+    .collect()
+  for (const outfit of outfits) await seed(ctx, outfit, owner, tzOffset)
+}
+
+/** The calendar, as it opens (seedAll). */
 export const seedWears = mutation({
   args: { device: v.string(), tzOffset: v.number() },
   returns: v.null(),
   handler: async (ctx, args) => {
-    checkOffset(args.tzOffset)
-    const owner = ownerOf(args.device)
-    const outfits = await ctx.db
-      .query("outfits")
-      .withIndex("by_owner", (q) => q.eq("owner", owner))
-      .collect()
-    for (const outfit of outfits) await seed(ctx, outfit, owner, args.tzOffset)
+    await seedAll(ctx, ownerOf(args.device), args.tzOffset)
     return null
   },
 })

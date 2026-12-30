@@ -354,23 +354,19 @@ describe("made-up numbers for the demo", () => {
     return () => values[i++ % values.length]
   }
 
-  test("wears and a price in a believable range for what the piece is", async () => {
-    const { demoNumbers } = await import("../convex/demoNumbers")
+  test("a price in a believable range for what the piece is, or none", async () => {
+    const { demoPrice } = await import("../convex/demoNumbers")
     for (let i = 0; i < 200; i++) {
-      const boots = demoNumbers({ category: "SHOES", subcategory: "BOOTS" })
-      expect(boots.timesWorn).toBeGreaterThanOrEqual(0)
-      expect(boots.timesWorn).toBeLessThanOrEqual(24)
-      if (boots.itemValue) {
-        const amount = Number(boots.itemValue.slice(1))
-        expect(boots.itemValue).toMatch(/^\$\d+$/)
-        expect(amount % 5).toBe(0)
-        expect(amount).toBeGreaterThanOrEqual(120)
-        expect(amount).toBeLessThanOrEqual(320)
-      }
+      const price = demoPrice({ category: "SHOES", subcategory: "BOOTS" })
+      if (price === undefined) continue
+      const amount = Number(price.slice(1))
+      expect(price).toMatch(/^\$\d+$/)
+      expect(amount % 5).toBe(0)
+      expect(amount).toBeGreaterThanOrEqual(120)
+      expect(amount).toBeLessThanOrEqual(320)
     }
-    // Some unworn, some without a price.
-    expect(demoNumbers({ category: "SHIRTS", subcategory: "T-SHIRTS" }, seq(0.1, 0.5, 0.5))).toEqual({ timesWorn: 0, itemValue: "$40" })
-    expect(demoNumbers({ category: "PANTS" }, seq(0.9, 0.99, 0.05))).toEqual({ timesWorn: 24 })
+    expect(demoPrice({ category: "SHIRTS", subcategory: "T-SHIRTS" }, seq(0.5, 0.5))).toBe("$40")
+    expect(demoPrice({ category: "PANTS" }, seq(0.05))).toBeUndefined()
   })
 })
 

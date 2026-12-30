@@ -7,7 +7,7 @@ import {
   type QueryCtx,
 } from "./_generated/server"
 import { ConvexError, v } from "convex/values"
-import { forgetWears, logWear, unlogWear } from "./wears"
+import { forgetWears, keepWorn, logWear, unlogWear } from "./wears"
 import { internal } from "./_generated/api"
 import { Doc, Id } from "./_generated/dataModel"
 import { bin, moveWears } from "./deleted"
@@ -464,14 +464,11 @@ type Pieces = {
   accessoryIds: Id<"items">[]
 }
 
-// Throws unless the pieces make an outfit: at least a shirt, pants and
-// footwear, each of this closet, of the part it's in, and none twice.
+// Throws unless the pieces can be an outfit: at least one, each of this
+// closet, of the part it's in, and none twice. Without a shirt, pants or
+// footwear, the builder asks if that's what's meant (app/outfits/new).
 async function checkPieces(ctx: QueryCtx, owner: string, args: Pieces): Promise<void> {
-  // The builder won't offer to save without them either; this is for
-  // anything that asks anyway.
-  if (!args.shirtId || !args.pantsId || !args.shoesId) {
-    throw new ConvexError("Pick a shirt, pants and footwear first")
-  }
+  if (args.longSleeveId && !args.shirtId) throw new ConvexError("Pick a shirt to go over the long sleeve")
   if (args.accessoryIds.length > MOST_ACCESSORIES) {
     throw new ConvexError(`An outfit can have up to ${MOST_ACCESSORIES} accessories`)
   }
@@ -481,6 +478,7 @@ async function checkPieces(ctx: QueryCtx, owner: string, args: Pieces): Promise<
     if (id) wanted.push({ id, category })
   }
   for (const id of args.accessoryIds) wanted.push({ id, category: "ACCESSORIES" })
+  if (wanted.length === 0) throw new ConvexError("Pick a piece first")
 
   const seen = new Set<string>()
   for (const { id, category } of wanted) {
@@ -532,6 +530,7 @@ export const updateOutfit = mutation({
     if (!owns(outfit, owner)) throw new ConvexError("Outfit not found")
     await checkPieces(ctx, owner, args)
     if (madeOf(outfit) === madeOf(args) && outfit.analyzedAt !== undefined && !outfit.needsAnalysis) return null
+    if (madeOf(outfit) !== madeOf(args)) await keepWorn(ctx, outfit)
     await ctx.db.patch("outfits", args.id, {
       shirtId: args.shirtId,
       longSleeveId: args.longSleeveId,

@@ -2,7 +2,7 @@ import { internalMutation } from "./_generated/server"
 import { v } from "convex/values"
 import { internal } from "./_generated/api"
 import type { Doc } from "./_generated/dataModel"
-import { demoNumbers } from "./demoNumbers"
+import { demoPrice } from "./demoNumbers"
 import { SAMPLE } from "./sample"
 
 // ============================================================
@@ -57,7 +57,7 @@ export const scrubDemoCopies = internalMutation({
       const original = byPhoto.get(item.frontImageId)
       if (!original) continue
       const patch: Partial<Doc<"items">> = {}
-      if (original.itemValue !== undefined && item.itemValue === original.itemValue) patch.itemValue = demoNumbers(item).itemValue
+      if (original.itemValue !== undefined && item.itemValue === original.itemValue) patch.itemValue = demoPrice(item)
       if (original.size !== undefined && item.size === original.size) patch.size = undefined
       if (original.condition !== undefined && item.condition === original.condition) patch.condition = undefined
       if (Object.keys(patch).length === 0) continue

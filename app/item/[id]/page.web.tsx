@@ -15,7 +15,7 @@ import { useObjectUrl } from "../../useObjectUrl"
 import { categoryDisplayName, isFragrance, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, colorWords, titleCase } from "./pieceInfo"
 import { FragrancePanel } from "./fragrance"
 import { enhancePlan, offersRedo, shownInMenu, type Photo, startsOn } from "./enhancePlan"
-import { type PhotoSide, editField, editPillOn, editPillOff, EditCheck, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
+import { type PhotoSide, editField, editPillOn, editPillOff, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
 import { DETAILS_TABS, type DetailsTab as TabKey, subscribeToHash, hashOf, showDetails, pickTab, hideDetails, swapPiece } from "./detailsNav"
 import { useBeside } from "./beside"
 import { pairsFor } from "./pairs"
@@ -34,7 +34,9 @@ import { PieceShareDialog } from "./PieceShareDialog"
 import { backPath } from "../../pieceHref"
 import { priceText, typedPrice } from "../../price"
 import { Skeleton } from "@/components/Skeleton"
+import { Check } from "@/components/Check"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
+import { PriceInfo } from "@/components/InfoNote"
 import { EnhancingPhoto } from "@/components/EnhancingPhoto"
 import { SwipeTabs, useStill } from "@/components/SwipeTabs"
 import { IPHONE_APP, pageOf } from "../../address"
@@ -1669,7 +1671,7 @@ function ItemDetailPageContent({
                   <EditSwitch label="ENHANCED PHOTOS" checked={editEnhanced.on} onChange={(on) => void setEnhanced(on)} />
                   <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${redoOffered ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
                     <div inert={!redoOffered} className="overflow-hidden">
-                      <EditCheck label="REDO ENHANCEMENT" checked={editEnhanced.redo} onChange={(redo) => void setEnhanced(true, redo)} />
+                      <Check label="REDO ENHANCEMENT" checked={editEnhanced.redo} onChange={(redo) => void setEnhanced(true, redo)} />
                     </div>
                   </div>
                   <EnhancesLeft on={showEditForm && Object.values(enhancePlan(editPhotos, editEnhanced)).includes("ENHANCE")} />
@@ -1737,16 +1739,20 @@ function ItemDetailPageContent({
                     </div>
                   )}
 
-                  <label className="flex flex-col gap-1.5">
-                    PRICE
+                  <div className="flex flex-col gap-1.5">
+                    <span className="flex items-center gap-1.5">
+                      <label htmlFor={`price-${id}`}>PRICE</label>
+                      <PriceInfo />
+                    </span>
                     <input
+                      id={`price-${id}`}
                       value={editItemValue}
                       onChange={(e) => setEditItemValue(typedPrice(e.target.value))}
                       onBlur={() => setEditItemValue(priceText(editItemValue))}
                       placeholder="$67"
                       className={editField}
                     />
-                  </label>
+                  </div>
                 </div>
               </details>
             </div>

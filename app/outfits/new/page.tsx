@@ -13,6 +13,7 @@ import { Id } from "@/convex/_generated/dataModel"
 import { OutfitModel, type ModelPart } from "@/components/OutfitModel"
 import { FlatLay } from "@/components/FlatLay"
 import { OutfitSlider, type SliderEntry } from "@/components/OutfitSlider"
+import { questionLine, QuestionPopup } from "@/components/QuestionPopup"
 import { Tips } from "@/components/Tips"
 import { HeaderActionButton, TickIcon } from "@/components/HeaderActionButton"
 import { ShuffleIcon, SlidersIcon } from "@/components/icons"
@@ -98,7 +99,7 @@ type Row = {
 
 // Outerwear is split in two layers: hoodies go under, everything else over.
 // So are shirts: a long sleeve goes under a T-shirt or a button up, or is
-// worn on its own. An outfit needs one of the two, and can have both.
+// worn on its own, and an outfit can have both.
 // Accessories are split too: the hat, and everything else. In the order
 // every menu lists categories: outerwear, shirts, pants, footwear,
 // accessories. The first row is the one lit to begin with.
@@ -195,9 +196,9 @@ const ONE_OF: Record<string, string> = {
   FRAGRANCES: "FRAGRANCE",
 }
 
-// What an outfit can't be saved without, the rows it can come from, and how
-// the reminder names each.
-const NEEDED: { slots: Slot[]; words: string; name: string }[] = [
+// What a full outfit has, the rows it can come from, and how each is named.
+// Any of it can be left out, once SAVE has asked if that's what's meant.
+const FULL: { slots: Slot[]; words: string; name: string }[] = [
   { slots: ["shirt", "longSleeve"], words: "A SHIRT", name: "SHIRT" },
   { slots: ["pants"], words: "PANTS", name: "PANTS" },
   { slots: ["shoes"], words: "FOOTWEAR", name: "FOOTWEAR" },
@@ -297,6 +298,8 @@ export default function NewOutfitPage() {
   // first row.
   const [chosenLit, setLit] = useState<RowKey | null | undefined>(undefined)
   const [isSaving, setIsSaving] = useState(false)
+  // SAVE pressed without a shirt, pants or footwear: whether that's what's meant.
+  const [asking, setAsking] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // The rows the last shuffle filled (or left empty): the next one picks
@@ -664,31 +667,32 @@ export default function NewOutfitPage() {
   // one AI picked.
   const why = reason && !litRow && reason.of === outfitKey(layPieces.map((piece) => piece._id)) ? reason.why : null
 
-  const missing = NEEDED.filter(({ slots }) => !slots.some(picked))
-  const canSave = missing.length === 0
+  const missing = FULL.filter(({ slots }) => !slots.some(picked))
+  const canSave = layPieces.length > 0
 
-  // Under a phone's SHUFFLE: where the three an outfit needs are at.
-  // "SHIRT, PANTS AND FOOTWEAR SELECTED", or what's still to pick:
-  // "SHIRT SELECTED · PANTS AND FOOTWEAR NEEDED".
+  // Under a phone's SHUFFLE: where the three of a full outfit are at.
+  // "SHIRT, PANTS AND FOOTWEAR SELECTED", or what isn't:
+  // "SHIRT SELECTED · NO PANTS OR FOOTWEAR YET".
   const listed = (names: string[]) =>
     names.length > 1 ? `${names.slice(0, -1).join(", ")} AND ${names[names.length - 1]}` : (names[0] ?? "")
-  const chosenNames = NEEDED.filter((need) => !missing.includes(need)).map(({ name }) => name)
-  const missingNames = missing.map(({ name }) => name)
-  const neededLine =
-    missingNames.length === 0
-      ? `${listed(chosenNames)} SELECTED`
-      : chosenNames.length === 0
-        ? `${listed(missingNames)} NEEDED`
-        : `${listed(chosenNames)} SELECTED · ${listed(missingNames)} NEEDED`
+  const chosenNames = FULL.filter((part) => !missing.includes(part)).map(({ name }) => name)
+  const notYet = missing.length > 0 ? `NO ${listed(missing.map(({ name }) => name)).replace(" AND ", " OR ")} YET` : null
+  const partsLine = [chosenNames.length > 0 ? `${listed(chosenNames)} SELECTED` : null, notYet].filter(Boolean).join(" · ")
 
-  async function handleSave() {
+  // The first thing that's missing, brought up to be picked.
+  const goToMissing = () => {
+    if (missing.length > 0) setLit(missing[0].slots.includes("shirt") ? firstShirt : missing[0].slots[0])
+  }
+
+  async function handleSave(asItIs = false) {
     if (isSaving) return
     if (!canSave) {
-      // Take you to the first thing missing, and say what's needed.
-      setLit(missing[0].slots.includes("shirt") ? firstShirt : missing[0].slots[0])
-      showNote(`PICK ${listWords(missing.map((need) => need.words))} FIRST`)
+      goToMissing()
+      showNote("PICK A PIECE FIRST")
       return
     }
+    if (missing.length > 0 && !asItIs) return setAsking(true)
+    setAsking(false)
     setIsSaving(true)
     // Saving has it rated. A no only saves it.
     await askForAi("own").catch(() => false)
@@ -943,15 +947,15 @@ export default function NewOutfitPage() {
           </span>
 
           {/* SAVE OUTFIT: a square with a tick, like the closet's ADD ITEM.
-              Not disabled when something's missing: it's dimmed, and
-              pressing it says what's missing and takes you there. */}
+              Dimmed, not disabled, with nothing picked. Without all of a
+              full outfit, it asks first (asking). */}
           <div className="mr-1 flex lg:mr-0">
             <HeaderActionButton
               label={isSaving ? "SAVING" : "SAVE OUTFIT"}
               ariaLabel={isSaving ? "Saving" : "Save outfit"}
-              onClick={handleSave}
+              onClick={() => void handleSave()}
               muted={!canSave || isSaving}
-              title={canSave ? undefined : "Pick a shirt, pants and footwear first"}
+              title={canSave ? undefined : "Pick a piece first"}
             >
               <TickIcon />
             </HeaderActionButton>
@@ -1135,7 +1139,7 @@ export default function NewOutfitPage() {
                 className="builder-fade-in -mt-0.5 shrink-0 truncate text-[10px] tracking-[0.2em] text-black/50 dark:text-white/50"
                 style={{ "--delay": "1050ms" } as CSSProperties}
               >
-                {neededLine}
+                {partsLine}
               </p>
             </>
           )}
@@ -1175,7 +1179,7 @@ export default function NewOutfitPage() {
             )}
           </div>
           {/* Scrolls sideways only, like the closet's category tabs. A dot:
-              something's picked; a ring: needed before it can be saved.
+              something's picked; a ring: a full outfit has one.
               The lit row's tab, tapped again, pulls the sheet up or down. */}
           <div
             ref={edgeFade}
@@ -1184,7 +1188,7 @@ export default function NewOutfitPage() {
             {rows.map(({ row }) => {
               const on = sheet.row.key === row.key
               const has = row.multi ? accessories.length > 0 : picked(row.key as Slot) !== null
-              const needed = !has && missing.some((need) => need.slots.some((slot) => slot === row.key))
+              const without = !has && missing.some(({ slots }) => slots.some((slot) => slot === row.key))
               return (
                 <button
                   key={row.key}
@@ -1200,13 +1204,13 @@ export default function NewOutfitPage() {
                 >
                   {row.tab}
                   {has && <span aria-hidden className={`h-[5px] w-[5px] rounded-full ${on ? "bg-white dark:bg-black" : "bg-black dark:bg-white"}`} />}
-                  {needed && (
+                  {without && (
                     <span
                       aria-hidden
                       className={`h-[5px] w-[5px] rounded-full border ${on ? "border-white dark:border-black" : "border-black/50 dark:border-white/50"}`}
                     />
                   )}
-                  <span className="sr-only">{has ? ", picked" : needed ? ", needed" : ""}</span>
+                  <span className="sr-only">{has ? ", picked" : without ? ", not picked yet" : ""}</span>
                 </button>
               )
             })}
@@ -1220,6 +1224,20 @@ export default function NewOutfitPage() {
           )}
         </div>
       </div>
+      {asking && (
+        <QuestionPopup
+          title={editId ? "SAVE THE OUTFIT AS IT IS?" : "BUILD THE OUTFIT AS IT IS?"}
+          yes={editId ? "SAVE AS IS" : "BUILD AS IS"}
+          onYes={() => void handleSave(true)}
+          onNo={() => {
+            setAsking(false)
+            goToMissing()
+          }}
+        >
+          <p className={questionLine}>YOU&apos;RE MISSING {listWords(missing.map(({ words }) => words))}.</p>
+          <p className={questionLine}>ARE YOU SURE YOU WANT TO {editId ? "SAVE" : "BUILD"} IT WITHOUT {missing.length === 1 && missing[0].name === "SHIRT" ? "ONE" : "THEM"}?</p>
+        </QuestionPopup>
+      )}
       {guidedOpen && (
         <GuidedShufflePanel
           occasion={occasion}

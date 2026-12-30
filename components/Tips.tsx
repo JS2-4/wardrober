@@ -95,7 +95,7 @@ const TIPS: Record<TipsPage, string[]> = {
   outfits: ["Pick a top, bottoms, and shoes to build a look."],
   builder: [
     "Pick a piece for each part by moving along its row, or tap the model to jump to a part.",
-    "A shirt, pants and footwear are needed; the rest is up to you.",
+    "A shirt, pants and footwear make a full outfit. You can save it without any of them.",
     "SHUFFLE fills the rest at random. GUIDED SHUFFLE has AI pick for where you're going.",
     "SAVE OUTFIT (✓) lays its pieces out and rates it.",
   ],
@@ -112,7 +112,7 @@ const TIPS: Record<TipsPage, string[]> = {
   feed: ["Follow friends to see the looks they share."],
   analytics: [
     "The rating is worked out from your pieces. RATE MY WARDROBE has AI judge their quality, style and materials.",
-    "WORE IT TODAY on an outfit counts its pieces' wears. PURCHASE COST adds up each piece's price: ADD PRICES fills them in.",
+    "UTILIZATION is how much of your wardrobe you've worn lately: WORE IT TODAY on an outfit counts its pieces. PURCHASE COST adds up each piece's price.",
   ],
 }
 

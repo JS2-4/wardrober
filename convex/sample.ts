@@ -6,7 +6,7 @@ import { isSampleFile, smallCopyOf } from "./files"
 import { jobFields, MissingLink, shapeOf, swapIds } from "./backup"
 import { pieceIdsOf } from "./outfits"
 import { removeExamples } from "./examples"
-import { demoNumbers } from "./demoNumbers"
+import { demoPrice, demoWears } from "./demoNumbers"
 
 // LOAD SAMPLE CLOSET. A new visitor's closet is empty, which shows them
 // nothing of the app, so an empty closet can take a copy of a sample one:
@@ -48,11 +48,11 @@ type SampleTable = (typeof TABLES)[number]
 
 // Not copied: a sample starts unworn, and without the errors the owner's
 // closet had (an outfit without a picture just has it made again). Nor what
-// the owner paid for a piece, its size or the shape it's in: those stay
-// theirs, and a demo's pieces get made-up wears and prices instead
+// the owner paid for a piece, its size, the shape it's in or whether it's out
+// of season: those stay theirs, and a demo's pieces get made-up wears and prices instead
 // (convex/demoNumbers.ts).
 const LEFT_OUT: Record<SampleTable, Set<string>> = {
-  items: new Set(["timesWorn", "example", "itemValue", "size", "condition", "shareToken", "sharePrice"]),
+  items: new Set(["timesWorn", "example", "itemValue", "size", "condition", "shareToken", "sharePrice", "outOfSeason", "demoWears"]),
   outfits: new Set(["lastWornAt", "previousWornAt", "timesWorn", "lookError", "lookFailedAt", "analysisError", "analysisAskedAt", "needsAnalysis", "shareToken"]),
 }
 
@@ -83,7 +83,8 @@ async function copyCloset(
       .query(table)
       .withIndex("by_owner", (q) => q.eq("owner", from))
       .collect()
-    for (const doc of docs) {
+    const made = asExamples && table === "items" ? demoWears(docs as Doc<"items">[]) : []
+    for (const [at, doc] of docs.entries()) {
       if (skip.has(doc._id)) continue
       if (table === "outfits" && pieceIdsOf(doc as Doc<"outfits">).some((id) => skip.has(id))) continue
       const fields: Record<string, unknown> = {}
@@ -111,7 +112,7 @@ async function copyCloset(
       }
       // Loaded into a closet, the pieces are its example pieces
       // (convex/examples.ts), with made-up wears and prices.
-      const marked = asExamples && table === "items" ? { example: true, ...demoNumbers(doc as Doc<"items">) } : {}
+      const marked = asExamples && table === "items" ? { example: true, demoWears: made[at], timesWorn: made[at].length, itemValue: demoPrice(doc as Doc<"items">) } : {}
       ids.set(doc._id, await ctx.db.insert(table, { ...(copy as object), ...marked, owner: to } as never))
       for (const file of files) await onFile(file)
       counts[table]++

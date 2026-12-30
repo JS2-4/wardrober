@@ -61,7 +61,7 @@ export default function PrivacyPage() {
         <List>
           <li>
             Your clothes and outfits: their photos, what you or the AI write about them (such as name, brand,
-            color, size and price), your collections, and how often you&apos;ve worn them.
+            color, size and price), your collections, how often you&apos;ve worn them, and which you&apos;ve marked out of season.
           </li>
           <li>
             Your calendar: the days you wore each outfit, and any selfies you add.

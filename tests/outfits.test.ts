@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs"
 import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
-import { pieceLabel } from "../convex/analyzeOutfit"
+import { leftOutText, pieceLabel } from "../convex/analyzeOutfit"
 import schema from "../convex/schema"
 import { api, internal } from "../convex/_generated/api"
 import type { Id } from "../convex/_generated/dataModel"
@@ -70,21 +70,29 @@ const basics = (c: Closet) => ({ shirtId: c.shirt, pantsId: c.pants, shoesId: c.
 const fileExists = (t: T, id: Id<"_storage">) => t.run(async (ctx) => (await ctx.db.system.get("_storage", id)) !== null)
 
 describe("saving an outfit", () => {
-  test("needs a shirt, pants and footwear", async () => {
+  test("takes any pieces, without a shirt, pants or footwear too, but not none", async () => {
     const t = await yesToAi(convexTest(schema, modules))
     const c = await closet(t)
+    await expect(t.mutation(api.outfits.createOutfit, { device: A, accessoryIds: [] })).rejects.toThrow("Pick a piece first")
     for (const missing of ["shirtId", "pantsId", "shoesId"] as const) {
       const args = { device: A, ...basics(c), accessoryIds: [] as Id<"items">[] }
       delete args[missing]
-      await expect(t.mutation(api.outfits.createOutfit, args)).rejects.toThrow(
-        "Pick a shirt, pants and footwear first"
-      )
+      const id = await t.mutation(api.outfits.createOutfit, args)
+      expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.pieces).toHaveLength(2)
     }
-    // Outerwear and accessories alone don't make an outfit either.
-    await expect(
-      t.mutation(api.outfits.createOutfit, { device: A, hoodieId: c.hoodie, jacketId: c.jacket, accessoryIds: [c.hat] })
-    ).rejects.toThrow("Pick a shirt, pants and footwear first")
-    expect(await t.query(api.outfits.getAllOutfits, { device: A })).toEqual([])
+    const layers = await t.mutation(api.outfits.createOutfit, { device: A, hoodieId: c.hoodie, jacketId: c.jacket, accessoryIds: [c.hat] })
+    expect((await t.query(api.outfits.getOutfit, { device: A, id: layers }))?.pieces).toHaveLength(3)
+    // It's worn like any other.
+    await t.mutation(api.wears.logWearOn, { device: A, id: layers, day: "2026-01-02", tzOffset: 0 })
+    expect((await t.run((ctx) => ctx.db.get(c.hat)))?.timesWorn).toBe(1)
+  })
+
+  test("a rating's told what was left out, so that it isn't held against it", () => {
+    const of = (...slots: string[]) => leftOutText(slots.map((slot) => ({ slot })))
+    expect(of("SHIRT", "PANTS", "FOOTWEAR", "ACCESSORY")).toBeNull()
+    expect(of("SHIRT", "PANTS")).toContain("on purpose without footwear. Judge only the pieces there are")
+    expect(of("OUTERWEAR 2", "FOOTWEAR")).toContain("without shirt or pants.")
+    expect(of("ACCESSORY")).toContain("without shirt, pants or footwear.")
   })
 
   test("each piece has to be the kind its place in the outfit takes", async () => {
@@ -686,7 +694,7 @@ describe("rating an outfit", () => {
     await runScheduled(t)
     expect(requests).toHaveLength(2)
     // The same rules as saving one.
-    await expect(t.mutation(api.outfits.updateOutfit, { device: A, id, ...basics(c), shoesId: undefined, accessoryIds: [] })).rejects.toThrow("Pick a shirt, pants and footwear first")
+    await expect(t.mutation(api.outfits.updateOutfit, { device: A, id, shirtId: undefined, accessoryIds: [] })).rejects.toThrow("Pick a piece first")
     await expect(t.mutation(api.outfits.updateOutfit, { device: A, id, ...basics(c), accessoryIds: [c.shirt] })).rejects.toThrow("doesn't go in that part")
     await expect(t.mutation(api.outfits.updateOutfit, { device: B, id, ...basics(c), accessoryIds: [] })).rejects.toThrow("Outfit not found")
   })

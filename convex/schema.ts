@@ -82,6 +82,14 @@ export default defineSchema({
     // createItem time, and counted up (or back down) with WORE IT TODAY on
     // any outfit the piece is in (setWornToday in convex/outfits.ts).
     timesWorn: v.optional(v.number()),
+    // The demo's example pieces only (convex/demoNumbers.ts): the wears made
+    // up for one, each as how many days ago it was, so that the last 60 days
+    // are always full whenever the demo's opened. Counted in timesWorn, and
+    // taken back out with the first piece of your own (convex/examples.ts).
+    demoWears: v.optional(v.array(v.number())),
+    // OUT OF SEASON in VIEW UTILIZATION on the analytics page, set by hand and
+    // by nothing else: UTILIZATION leaves the piece out (convex/utilization.ts).
+    outOfSeason: v.optional(v.boolean()),
     // Heart toggle on the closet grid tile. Optional rather than defaulted so
     // every item that already exists stays valid without a migration — an
     // unset value and `false` mean the same thing everywhere it's read, and
@@ -378,7 +386,8 @@ export default defineSchema({
   // `selfieId`: a photo of the fit that day, private to the closet unless
   // SHOW MY FIT PICTURES is on (convex/profiles.ts). `hidden`: SHARE switched
   // off on that day, so it's left out of the calendar others see, whatever
-  // SHOW MY CALENDAR says. Unset is shared.
+  // SHOW MY CALENDAR says. Unset is shared. `pieces`: what the outfit was made
+  // of that day, once its pieces have been changed since; unset, they haven't.
   wears: defineTable({
     owner: v.string(),
     outfitId: v.id("outfits"),
@@ -386,6 +395,7 @@ export default defineSchema({
     at: v.number(),
     selfieId: v.optional(v.id("_storage")),
     hidden: v.optional(v.boolean()),
+    pieces: v.optional(v.array(v.id("items"))),
   })
     .index("by_owner", ["owner", "day"])
     .index("by_outfit", ["outfitId", "day"]),

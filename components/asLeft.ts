@@ -22,7 +22,8 @@ export const isGoingBack = () => goingBack
 export const wasLeft = <T>(what: string, start: T): T => (left.has(what) ? (left.get(what) as T) : start)
 
 // Whether the address is changing to another of the same thing, in the place of
-// the one that's open: a piece that's swiped to from another. The page it came
+// the one that's open: a piece that's swiped to from another, or one of the
+// policies from another (./PolicyLink.tsx). The page it came
 // from is still the one before it.
 let passing = false
 export function sayPassing(yes: boolean) {

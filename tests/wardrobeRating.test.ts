@@ -10,17 +10,14 @@ import {
   CRITERIA,
   cohesionOf,
   individualityOf,
-  leastWorn,
   MOST_CHECKED,
   moneyText,
-  mostWorn,
   overallOf,
   parseValue,
   priceByCategory,
   purchaseCost,
   qualityOf,
   rateWardrobe,
-  utilization,
   versatilityOf,
   type Part,
   type RatingPiece,
@@ -395,7 +392,7 @@ describe("ADD PRICES", () => {
   })
 })
 
-describe("wear", () => {
+describe("the closet, counted", () => {
   const worn = [
     piece("SHIRTS", "T-SHIRTS", { timesWorn: 3 }),
     piece("SHIRTS", "T-SHIRTS", { timesWorn: 9 }),
@@ -403,21 +400,6 @@ describe("wear", () => {
     piece("SHOES", "SNEAKERS", { timesWorn: 5 }),
     piece("SHOES", "BOOTS"),
   ]
-
-  test("utilization is the share of pieces worn at all", () => {
-    expect(utilization(worn)).toEqual({ worn: 3, of: 5, percent: 60 })
-    expect(utilization([])).toEqual({ worn: 0, of: 0, percent: 0 })
-  })
-
-  test("most worn: by category or all, only pieces worn", () => {
-    expect(mostWorn(worn, "ALL", 3).map((p) => p.timesWorn)).toEqual([9, 5, 3])
-    expect(mostWorn(worn, "SHIRTS", 5).map((p) => p.timesWorn)).toEqual([9, 3])
-    expect(mostWorn(worn, "PANTS", 5)).toEqual([])
-  })
-
-  test("least worn: fewest wears, longest in the closet first", () => {
-    expect(leastWorn(worn, 3).map((p) => p._id)).toEqual([worn[2]._id, worn[4]._id, worn[0]._id])
-  })
 
   test("breakdown counts each category, in order", () => {
     expect(breakdown(worn, ["OUTERWEAR", "SHIRTS", "PANTS", "SHOES"])).toEqual([

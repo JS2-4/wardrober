@@ -1,32 +1,24 @@
-import Link from "next/link"
 import type { ReactNode } from "react"
 import { PageHeader, PageIn } from "./PageHeader"
+import { POLICIES } from "./policies"
+import { PolicyLink } from "./PolicyLink"
 
 // PRIVACY, TERMS and ACCESSIBILITY (app/privacy, app/terms,
 // app/accessibility): how the three are laid out, and the links to them, in
 // SETTINGS, TRY WARDROBER and along the bottom of each.
 
-export const POLICIES = [
-  { href: "/privacy", label: "PRIVACY" },
-  { href: "/terms", label: "TERMS" },
-  { href: "/accessibility", label: "ACCESSIBILITY" },
-] as const
-
-/** Whether a page is one of them. */
-export const isPolicyPage = (pathname: string) => POLICIES.some(({ href }) => href === pathname)
-
 export function PolicyLinks({ className = "", onGo }: { className?: string; onGo?: () => void }) {
   return (
     <nav aria-label="Policies" className={`flex flex-wrap items-center justify-center gap-x-5 ${className}`}>
       {POLICIES.map(({ href, label }) => (
-        <Link
+        <PolicyLink
           key={href}
           href={href}
-          onClick={onGo}
+          onGo={onGo}
           className="py-2 text-[10px] tracking-widest text-black/60 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/60 dark:hover:text-white"
         >
           {label}
-        </Link>
+        </PolicyLink>
       ))}
     </nav>
   )
@@ -75,10 +67,11 @@ export const Out = ({ href, children }: { href: string; children: ReactNode }) =
     {children}
   </a>
 )
+/** To another of the policies. */
 export const To = ({ href, children }: { href: string; children: ReactNode }) => (
-  <Link href={href} className={link}>
+  <PolicyLink href={href} className={link}>
     {children}
-  </Link>
+  </PolicyLink>
 )
 
 /** Where to reach Joseph, on all three. */

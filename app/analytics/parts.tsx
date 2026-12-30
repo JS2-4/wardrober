@@ -5,12 +5,15 @@ import type { ClosetItem } from "../closetTiles"
 import { moneyText, type Part } from "./wardrobeRating"
 import { pieceHref } from "../pieceHref"
 import { smallBack, smallFront } from "../smallPhotos"
+import { ChevronRightIcon } from "@/components/icons"
 
 // The analytics page's pieces (./page.tsx): its cards, bars and piece tiles,
 // in the outfit page's ScoreCards style.
 
 export const cardTitle = "text-[11px] tracking-[0.2em] text-black/60 dark:text-white/60"
 export const muted = "sentence text-black/55 dark:text-white/55"
+// A line under a number, in the cards along the top.
+export const caption = "text-[10px] leading-[1.6] tracking-[0.12em] text-black/55 dark:text-white/55"
 // "6 PIECES", across from a card's title.
 export const counted = "text-[11px] leading-relaxed text-black/55 dark:text-white/55"
 
@@ -46,7 +49,7 @@ export function Card({
 }
 
 // Opening the page, its cards rise in one after another (each Card's
-// `enter`, and the row of three numbers), and once the closet's in, the
+// `enter`, and the numbers along the top), and once the closet's in, the
 // numbers count up from nothing (CountUp) as the bars grow out (Bar), row by
 // row. Each is given a delay in ms from when it first shows (./page.tsx works
 // them out). Reduce Motion shows everything as it is, at once.
@@ -138,11 +141,33 @@ export function Bar({ value, label, thick = false, delay = 0 }: { value: number;
   )
 }
 
-// One of the three numbers along the top.
+// What a card leads to, along its foot, under a line of its own.
+export function CardAction({ label, href, onClick, expanded, className = "" }: { label: string; href?: string; onClick?: () => void; expanded?: boolean; className?: string }) {
+  const inside = (
+    <>
+      {label}
+      <ChevronRightIcon
+        className={`h-3.5 w-3.5 shrink-0 text-black/50 transition-transform duration-200 dark:text-white/60 ${expanded ? "-rotate-90" : expanded === undefined ? "group-hover:translate-x-0.5" : "rotate-90"}`}
+      />
+    </>
+  )
+  // A thumb's height, some of it out of the card's own padding.
+  const look = `group -mb-3 flex min-h-11 w-full items-center justify-between gap-3 border-t border-black/10 pt-0.5 text-left text-[10px] tracking-[0.18em] text-black/75 transition-colors hover:text-black lg:text-[11px] dark:border-white/10 dark:text-white/80 dark:hover:text-white ${className}`
+  return href ? (
+    <Link href={href} className={look}>
+      {inside}
+    </Link>
+  ) : (
+    <button type="button" onClick={onClick} aria-expanded={expanded} className={look}>
+      {inside}
+    </button>
+  )
+}
+
+// WARDROBE RATING and PURCHASE COST, beside UTILIZATION.
 export function Stat({
   title,
   value,
-  unit,
   bar,
   note,
   action,
@@ -151,33 +176,21 @@ export function Stat({
 }: {
   title: string
   value: ReactNode
-  unit?: string
   bar?: number | null
   // When its bar grows (see Bar).
   delay?: number
   note: ReactNode
-  // A small link under the note, like ADD PRICES.
+  // What it leads to, like ADD PRICES.
   action?: { label: string; onClick: () => void }
   className?: string
 }) {
   return (
-    <div className={`flex min-w-0 flex-col gap-2.5 rounded-xl border border-black/10 p-4 lg:gap-3 lg:p-6 dark:border-white/10 ${className}`}>
-      <span className="truncate text-[10px] tracking-[0.15em] text-black/60 lg:text-[11px] dark:text-white/60">{title}</span>
-      <span className="flex items-baseline gap-1">
-        <span className="text-[26px] leading-none tabular-nums lg:text-[34px]">{value}</span>
-        {unit && <span className="text-[12px] text-black/50 dark:text-white/50">{unit}</span>}
-      </span>
-      {bar !== undefined && <Bar value={bar ?? 0} label={title} delay={delay} />}
-      <span className={`${muted} line-clamp-2 text-balance`}>{note}</span>
-      {action && (
-        <button
-          type="button"
-          onClick={action.onClick}
-          className="mt-auto self-start pt-0.5 text-[10px] tracking-[0.2em] text-black/50 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/50 dark:hover:text-white"
-        >
-          {action.label}
-        </button>
-      )}
+    <div className={`flex min-w-0 flex-col gap-3 rounded-xl border border-black/10 p-4 lg:gap-4 lg:p-6 dark:border-white/10 ${className}`}>
+      <span className="truncate text-[10px] tracking-[0.13em] text-black/60 lg:text-[11px] lg:tracking-[0.15em] dark:text-white/60">{title}</span>
+      <span className="text-[25px] leading-none tracking-normal whitespace-nowrap tabular-nums lg:text-[32px]">{value}</span>
+      {bar !== undefined && <Bar value={bar ?? 0} label={title} thick delay={delay} />}
+      <span className={caption}>{note}</span>
+      {action && <CardAction {...action} className="mt-auto" />}
     </div>
   )
 }
@@ -210,60 +223,20 @@ export function PiecePhoto({ piece, className }: { piece: ClosetItem; className:
   )
 }
 
-// MOST WORN's tiles: the photo, and under it the name and wears. `from`,
-// here and below: the address of this page to come back to from the piece's
-// (../pieceHref.ts).
-export function WornTile({ piece, from }: { piece: ClosetItem; from: string }) {
-  return (
-    <Link href={pieceHref(piece._id, from)} className="group flex min-w-0 flex-col gap-2.5">
-      <PiecePhoto piece={piece} className="aspect-square w-full p-[10%] transition-transform duration-150 group-hover:scale-[1.02]" />
-      <span className="flex min-w-0 flex-col gap-1">
-        {/* Two lines on a phone, as on a closet tile; one from there up. */}
-        <span className="line-clamp-2 text-[11px] tracking-widest uppercase sm:truncate lg:text-xs">{piece.name ?? piece.code}</span>
-        <span className="text-[10px] tracking-[0.15em] text-black/50 dark:text-white/50">{wearsText(piece.timesWorn ?? 0)}</span>
-      </span>
-    </Link>
-  )
-}
-
-// LEAST WORN's rows: a thumbnail, the name, what it is and since when, and
-// its wears.
-export function WornRow({ piece, from }: { piece: ClosetItem; from: string }) {
-  const since = new Date(piece.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" }).toUpperCase()
-  return (
-    <li>
-      <Link href={pieceHref(piece._id, from)} className="group flex items-center gap-3.5 border-b border-black/10 py-2.5 last:border-b-0 dark:border-white/10">
-        <PiecePhoto piece={piece} className="h-12 w-12 p-1" />
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate text-[11px] tracking-widest uppercase lg:text-xs">{piece.name ?? piece.code}</span>
-          <span className="text-[10px] leading-snug tracking-[0.15em] text-black/50 dark:text-white/50">
-            {categoryDisplayName(piece.category)} · SINCE {since}
-          </span>
-        </span>
-        <span className="shrink-0 text-[10px] tracking-[0.15em] text-black/60 dark:text-white/60">{wearsText(piece.timesWorn ?? 0)}</span>
-      </Link>
-    </li>
-  )
-}
-
-// PRICES' rows: a thumbnail, the name and price, what it is, and a bar
-// against the most expensive piece.
-export function PriceRow({ piece, price, share, from, delay = 0 }: { piece: ClosetItem; price: string; share: number; from: string; delay?: number }) {
+// PRICES' rows: a thumbnail, the name, what it is, and the price.
+export function PriceRow({ piece, price, from }: { piece: ClosetItem; price: string; from: string }) {
   return (
     <li>
       <Link href={pieceHref(piece._id, from)} className="group flex items-center gap-3.5 border-b border-black/10 py-2.5 dark:border-white/10">
-        <PiecePhoto piece={piece} className="h-12 w-12 p-1" />
-        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="truncate text-[11px] tracking-widest uppercase lg:text-xs">{piece.name ?? piece.code}</span>
-            <span className="shrink-0 text-[12px] tabular-nums lg:text-[13px]">{price}</span>
-          </span>
+        <PiecePhoto piece={piece} className="h-14 w-14 p-1" />
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="line-clamp-2 text-[11px] tracking-widest uppercase lg:text-xs">{piece.name ?? piece.code}</span>
           <span className="truncate text-[10px] tracking-[0.15em] text-black/50 dark:text-white/50">
             {categoryDisplayName(piece.category)}
             {piece.subcategory ? ` · ${piece.subcategory}` : ""}
           </span>
-          <Bar value={share} delay={delay} />
         </span>
+        <span className="shrink-0 text-[13px] tabular-nums">{price}</span>
       </Link>
     </li>
   )
@@ -278,9 +251,9 @@ export function Badge({ children }: { children: ReactNode }) {
   )
 }
 
-// A criterion of the wardrobe rating: its name and weight, score and bar,
-// and why (shimmering while AI is at it). Marked AI, or ESTIMATE while it's
-// standing in for AI's read.
+// A criterion of the wardrobe rating: its name, bar and score in a row, and
+// under it its weight and why (shimmering while AI is at it). Marked AI, or
+// ESTIMATE while it's standing in for AI's read.
 export function CriterionRow({
   label,
   weight,
@@ -299,25 +272,34 @@ export function CriterionRow({
   const badge = part.estimate ? "ESTIMATE" : part.ai && part.score !== null ? "AI" : null
   return (
     <li className="flex flex-col gap-2 border-b border-black/10 py-3.5 first:pt-0 last:border-b-0 last:pb-0 dark:border-white/10">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-[11px] tracking-[0.15em]">{label}</span>
-          {weight !== undefined && <span className="text-[10px] tracking-[0.1em] text-black/40 dark:text-white/40">{weight}%</span>}
-          {badge && <Badge>{badge}</Badge>}
-        </span>
-        <span className="flex shrink-0 items-baseline gap-0.5">
-          <span className="text-[15px] tabular-nums">{part.score === null ? scoreText(null) : <CountUp value={part.score} kind="score" delay={delay} />}</span>
-          <span className="text-[11px] text-black/50 dark:text-white/50">/10</span>
+      <div className="grid grid-cols-[108px_minmax(0,1fr)_62px] items-center gap-3 lg:grid-cols-[124px_minmax(0,1fr)_66px]">
+        <span className="truncate text-[10px] tracking-[0.13em] lg:text-[11px] lg:tracking-[0.15em]">{label}</span>
+        <Bar value={(part.score ?? 0) / 10} label={label} thick delay={delay} />
+        <span className={`text-right whitespace-nowrap tabular-nums ${part.score === null ? "text-[9px] tracking-[0.12em] text-black/55 dark:text-white/55" : "text-[12px]"}`}>
+          {part.score === null ? (
+            "NOT RATED"
+          ) : (
+            <>
+              <CountUp value={part.score} kind="score" delay={delay} /> / 10
+            </>
+          )}
         </span>
       </div>
-      <Bar value={(part.score ?? 0) / 10} label={label} delay={delay} />
       {analyzing ? (
         <span className="flex flex-col gap-1.5 pt-0.5">
           <span className="animate-shimmer block h-2.5 w-11/12 rounded bg-neutral-200 dark:bg-neutral-800" />
           <span className="animate-shimmer block h-2.5 w-2/3 rounded bg-neutral-200 dark:bg-neutral-800" />
         </span>
       ) : (
-        <p className="sentence text-black/65 dark:text-white/65">{part.why}</p>
+        <p className="sentence text-black/65 dark:text-white/65">
+          {weight !== undefined && <span className="mr-2 text-[11px] tabular-nums text-black/45 dark:text-white/45">{weight}%</span>}
+          {badge && (
+            <span className="mr-2 inline-block -translate-y-px">
+              <Badge>{badge}</Badge>
+            </span>
+          )}
+          {part.why}
+        </p>
       )}
     </li>
   )
