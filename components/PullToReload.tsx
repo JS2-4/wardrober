@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type 
 // The part of a page that scrolls, which reloads when it's pulled down from
 // its top. What's in it follows the finger, and above it is a circle of lines,
 // lit one after another, clockwise, the further it's pulled. Once they all
-// are it reloads: the light goes round them till it's done (.lines in
-// app/globals.css).
+// are it reloads: they fade, the first one lit the most, and the light goes on
+// round them from the last, till it's done (.lines in app/globals.css).
 //
 // The pages are kept up to date as they are (Convex), so `onReload` is to make
 // sure of it: it asks the server something, and what's on the page is as new
@@ -157,14 +157,16 @@ export function PullToReload({
   return (
     <div ref={scroller} {...rest} className={`relative ${className}`}>
       <div ref={mark} className="pointer-events-none absolute inset-x-0 top-0 flex h-0 items-center justify-center opacity-0">
-        <span aria-hidden className={`lines relative h-7 w-7 shrink-0 text-black dark:text-white ${state === "failed" ? "hidden" : ""}`} data-reloading={state === "reloading" ? "" : undefined}>
+        <span aria-hidden className={`lines relative h-7 w-7 shrink-0 scale-90 text-neutral-500 dark:text-neutral-400 ${state === "failed" ? "hidden" : ""}`} data-reloading={state === "reloading" ? "" : undefined}>
           {Array.from({ length: LINES }, (_, i) => (
             <span
               key={i}
-              className="absolute top-1/2 left-1/2 -mt-[3.5px] -ml-px h-[7px] w-[2px]"
-              style={{ transform: `rotate(${(i * 360) / LINES}deg) translateY(-10px)` }}
+              // Whole pixels, and made smaller as a whole: parts of one are rounded
+              // off a line that stands straight up, but not the others.
+              className="absolute top-1/2 left-1/2 h-[7px] w-[2px]"
+              style={{ transform: `translate(-50%, -50%) rotate(${(i * 360) / LINES}deg) translateY(-10px)` }}
             >
-              <span data-line className="block h-full w-full rounded-full bg-current opacity-20" style={{ animationDelay: `${(i * 1000) / LINES}ms` }} />
+              <span data-line className="block h-full w-full rounded-full bg-current opacity-20" style={{ animationDelay: `${((i + 1 - LINES) * 1000) / LINES}ms` }} />
             </span>
           ))}
         </span>
