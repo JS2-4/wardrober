@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useConvex } from "convex/react"
 import { ConvexError } from "convex/values"
 import { useDevice, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
@@ -16,12 +16,13 @@ import { useObjectUrl } from "../../useObjectUrl"
 import { categoryDisplayName, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, colorWords, titleCase } from "./pieceInfo"
 import { isFragrance, FragrancePanel } from "./fragrance"
 import { type PhotoSide, PhotoVersionControls, editField, editPillOn, editPillOff, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
-import { DETAILS_TABS, type DetailsTab as TabKey, subscribeToHash, hashOf, showDetails, pickTab, hideDetails } from "./detailsNav"
+import { DETAILS_TABS, type DetailsTab as TabKey, subscribeToHash, hashOf, showDetails, pickTab, hideDetails, swapPiece } from "./detailsNav"
+import { useBeside } from "./beside"
 import { AnalyticsTab, DetailsTab, FROM_WARDROBE, StylingTab, WideButton } from "./tabs"
 import { EditStyling } from "./EditStyling"
 import { PieceOptions } from "./PieceOptions"
-import { sayGoingBack, useAsLeft } from "@/components/asLeft"
-import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
+import { sayGoingBack, sayPassing, useAsLeft } from "@/components/asLeft"
+import { dontWait, FlyingPhoto, letPhotosFly } from "@/components/FlyingPhoto"
 import { PhotoViewer } from "@/components/PhotoViewer"
 import { HelpNote } from "@/components/HelpNote"
 import { Tips } from "@/components/Tips"
@@ -32,7 +33,8 @@ import { priceText, typedPrice } from "../../price"
 import { Skeleton } from "@/components/Skeleton"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
 import { EnhancingPhoto } from "@/components/EnhancingPhoto"
-import { pageOf, useWhich } from "../../address"
+import { SwipeTabs, useStill } from "@/components/SwipeTabs"
+import { IPHONE_APP, pageOf } from "../../address"
 
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up — lives in app/photoPipeline.ts, shared with
@@ -102,11 +104,67 @@ function useOnceLoaded(photo: string | null | undefined, meanwhile: string | nul
 const windowWidth = () => window.innerWidth
 const windowHeight = () => window.innerHeight
 
-function ItemDetailPageContent() {
+/**
+ * The piece the address has. That's all that changes when it's swiped to
+ * another: on the site, the route's own `id` is still the one it was opened by.
+ */
+const useShownPiece: () => string = IPHONE_APP
+  ? () => useSearchParams().get("id") ?? ""
+  : () => decodeURIComponent(usePathname().split("/").at(-1) ?? "")
+
+/**
+ * PIECE DETAILS, and on a phone the ones before and after it, swiped between
+ * (./beside.ts): from the middle, that is. From the left edge of the screen
+ * it's back to the page it was opened from.
+ */
+function ItemDetailPages() {
+  const id = useShownPiece()
+  const from = backPath(useSearchParams().get("from"))
+  const beside = useBeside(id, from)
+  const wide = useSyncExternalStore(subscribeToResize, () => window.innerWidth >= WIDE, () => true)
+  // The tab that's open, which the next one's on too.
+  const [tab, setTab] = useState<TabKey>("details")
+  const alone = wide || beside.length < 2
+
+  function go(to: string) {
+    // In this one's place: going back is still to the page they were opened from.
+    sayPassing(true)
+    letPhotosFly(false)
+    window.setTimeout(() => letPhotosFly(true), 600)
+    swapPiece(pageOf("item", to, { from: from ?? undefined }), tab)
+  }
+
+  return (
+    <div className="flex h-dvh flex-col">
+      <SwipeTabs tabs={alone ? [id] : beside} at={id} onSwipe={go} edgeGoesBack>
+        {(piece) => <ItemDetailPageContent id={piece as Id<"items">} open={piece === id} alone={alone} beside={tab} onTab={setTab} />}
+      </SwipeTabs>
+    </div>
+  )
+}
+
+/**
+ * One piece's. `open`: it's the one in the address, rather than one that's being
+ * swiped to or away from, which is on the tab `beside` it is. `alone`: there's
+ * none to swipe to.
+ */
+function ItemDetailPageContent({
+  id,
+  open,
+  alone,
+  beside,
+  onTab,
+}: {
+  id: Id<"items">
+  open: boolean
+  alone: boolean
+  beside: TabKey
+  onTab: (tab: TabKey) => void
+}) {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const id = useWhich("id") as Id<"items">
-  const previewImageUrl = searchParams.get("img")
+  const still = useStill()
+  const previewImageUrl = open ? searchParams.get("img") : null
 
   const allItems = useDeviceQuery(api.items.getAllItems)
   const asked = useDeviceQuery(api.items.getItem, { id })
@@ -172,14 +230,17 @@ function ItemDetailPageContent() {
   // PIECE DETAILS, when open on a wide screen, and on which tab. A phone
   // always has it, and starts on DETAILS.
   const hash = useSyncExternalStore(subscribeToHash, () => hashOf(id), () => "")
-  const openTab = DETAILS_TABS.find((tab) => tab.key === hash)?.key ?? null
+  const openTab = (open && DETAILS_TABS.find((tab) => tab.key === hash)?.key) || null
   const detailsOpen = openTab !== null
   const [tabsWereOpen, setTabsWereOpen] = useState(detailsOpen)
   if (tabsWereOpen !== detailsOpen) setTabsWereOpen(detailsOpen)
   // On a phone, gone back to from a piece it goes with, it's on the tab it was.
   const [leftOn, setLeftOn] = useAsLeft<TabKey | null>(`tab of ${id}`, null)
   if (openTab && openTab !== leftOn) setLeftOn(openTab)
-  const tabShown = openTab ?? (wide ? null : leftOn) ?? "details"
+  const tabShown = openTab ?? (wide ? null : open ? leftOn : beside) ?? "details"
+  useEffect(() => {
+    if (open) onTab(tabShown)
+  }, [open, tabShown, onTab])
   // Going from one to another, it comes in from its own side. Arriving on the
   // page, it doesn't.
   const tabAt = DETAILS_TABS.findIndex((tab) => tab.key === tabShown)
@@ -305,6 +366,11 @@ function ItemDetailPageContent() {
     photoSwiped.current = false
   }
 
+  // Which ways it's swiped between them. On a phone, the first is swiped back
+  // to the piece before it and the last on to the one after, so each of them
+  // only the other way.
+  const photoSwipes = photos.length < 2 ? false : alone ? true : shownPhoto === 0 ? "left" : shownPhoto === photos.length - 1 ? "right" : true
+
   function handlePhotoPointerUp(e: React.PointerEvent<HTMLDivElement>) {
     const start = photoSwipe.current
     photoSwipe.current = null
@@ -312,6 +378,7 @@ function ItemDetailPageContent() {
     const dx = e.clientX - start.x
     photoSwiped.current = Math.abs(dx) > 10
     if (photos.length < 2 || Math.abs(dx) < 40) return
+    if (e.pointerType !== "mouse" && typeof photoSwipes === "string" && photoSwipes !== (dx < 0 ? "left" : "right")) return
     // Round and round: swiping on from the last photo comes back to the
     // first, and back from the first goes to the last.
     setPhotoIndex((shownPhoto + (dx < 0 ? 1 : -1) + photos.length) % photos.length)
@@ -391,7 +458,7 @@ function ItemDetailPageContent() {
   // conditionally.
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key !== "Escape" || showOptions || editingStyling) return
+      if (e.key !== "Escape" || !open || showOptions || editingStyling) return
       if (sharing) {
         setSharing(false)
       } else if (showDeleteConfirm) {
@@ -407,7 +474,7 @@ function ItemDetailPageContent() {
     }
     document.addEventListener("keydown", handleKeyDown)
     return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [showOptions, editingStyling, sharing, showDeleteConfirm, showEditForm, wide, detailsOpen, closeHref, router])
+  }, [open, showOptions, editingStyling, sharing, showDeleteConfirm, showEditForm, wide, detailsOpen, closeHref, router])
 
   function openEditForm() {
     if (!item) return
@@ -443,7 +510,7 @@ function ItemDetailPageContent() {
   // Opened with EDIT PIECE, from its closet tile's menu (?edit=1): the edit
   // menu comes up over the page once it's here, and its photo's done flying
   // to it. The 1 goes off the address, so it doesn't on a reload.
-  const askedToEdit = searchParams.get("edit") === "1"
+  const askedToEdit = open && searchParams.get("edit") === "1"
   const editAsAsked = useEffectEvent(() => {
     const address = new URL(window.location.href)
     address.searchParams.delete("edit")
@@ -705,6 +772,8 @@ function ItemDetailPageContent() {
 
   return (
     <main
+      // Gone back from by its edge alone, where it's swiped to other pieces.
+      data-swipe-edge={alone ? undefined : ""}
       className="flex h-dvh flex-col overflow-hidden bg-white text-black dark:bg-neutral-950 dark:text-white"
       style={
         {
@@ -827,10 +896,11 @@ function ItemDetailPageContent() {
                 round if the back's been put first), one at a time.
                 The bars at the bottom switch between them, and so does a
                 swipe across the photo, which keeps going round (on from the
-                back comes to the front again). A card on a wide screen; on a phone
-                the photo sits on the page itself. */}
+                back comes to the front again) unless there are other pieces to
+                go on to. A card on a wide screen; on a phone the photo sits on
+                the page itself. */}
             <div
-              data-swipes={photos.length > 1}
+              data-swipes={photoSwipes}
               onPointerDown={handlePhotoPointerDown}
               onPointerUp={handlePhotoPointerUp}
               onPointerCancel={() => {
@@ -1092,7 +1162,7 @@ function ItemDetailPageContent() {
               <section
                 data-swipe={wide && detailsOpen ? "" : undefined}
                 aria-label="Piece details"
-                className={`piece-details-in flex flex-col lg:absolute lg:inset-0 ${detailsOpen ? "" : "lg:hidden"}`}
+                className={`${still ? "" : "piece-details-in"} flex flex-col lg:absolute lg:inset-0 ${detailsOpen ? "" : "lg:hidden"}`}
               >
                 <div className="shrink-0 px-6 pt-2.5 lg:px-0 lg:pt-[16px]">{heading}</div>
                 <div className="mt-3.5 flex shrink-0 items-center gap-[12px] px-5 lg:mt-[22px] lg:px-0">
@@ -1737,7 +1807,7 @@ function ItemDetailPageContent() {
       {editingStyling && item && <EditStyling id={item._id} now={item.whenToApply} onClose={() => setEditingStyling(false)} />}
       {/* This page's small tutorial (components/Tips.tsx), out of the way of
           the edit menu. */}
-      {!showEditForm && !askedToEdit && <Tips page="piece" />}
+      {open && !showEditForm && !askedToEdit && <Tips page="piece" />}
     </main>
   )
 }
@@ -1745,7 +1815,7 @@ function ItemDetailPageContent() {
 export default function ItemDetailPage() {
   return (
     <Suspense fallback={null}>
-      <ItemDetailPageContent />
+      <ItemDetailPages />
     </Suspense>
   )
 }

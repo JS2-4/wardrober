@@ -27,7 +27,7 @@ import { SERVICE_NAMES, SIGN_IN, type Service } from "@/convex/signInServices"
 // Not on it, since it's off: outfits pictured on the model, which would send
 // Cloudflare the pieces' photos (modelsOn in convex/outfits.ts).
 
-const UPDATED = "December 29, 2026"
+const UPDATED = "December 30, 2026"
 
 export const metadata: Metadata = {
   title: "Privacy policy · Wardrober",
@@ -161,7 +161,10 @@ export default function PrivacyPage() {
       <Section title="WHAT A PROFILE SHOWS">
         <p>You don&apos;t have a profile unless you make one. If you do:</p>
         <List>
-          <li>Anyone can see its username, name, photo and bio, and how many followers and people followed it has.</li>
+          <li>
+            Anyone can see its username, name, photo and bio, how many outfits it&apos;s posted, and how many followers and people
+            followed it has.
+          </li>
           <li>Anyone with a profile of their own can find it by searching for its username or name, private or not.</li>
           <li>
             It may be suggested to other people with a profile. A private one is only suggested to people it follows, and to people
@@ -177,18 +180,19 @@ export default function PrivacyPage() {
             add a selfie to an outfit&apos;s post, everyone who can see the post sees it.
           </li>
           <li>
-            If you turn on likes for a post, everyone who can see it sees how many it has, and you&apos;re told who liked it. If
-            you turn on star ratings, only you see how many there are and their average. You&apos;re told when there&apos;s a new
-            one, but never who gave it.
+            If you turn on likes for a post, everyone who can see it sees how many it has. Only you see who they&apos;re from:
+            you&apos;re told of each one, and the number of likes on your post lists them. If you turn on star ratings, only you see
+            how many there are and their average. You&apos;re told when there&apos;s a new one, but never who gave it.
           </li>
           <li>
             Only you see your calendar, unless you switch on Show My Calendar. Then your followers see every outfit you wore, and on
-            which day, posted or not.
+            which day, posted or not, except any you switch off with Share On My Profile, on its day. They aren&apos;t told
+            there&apos;s one.
           </li>
           <li>
-            Only you see the selfies on your calendar, unless you also switch on Show My Fit Pictures. Then your followers see all of
-            them, including ones you added before. Switch it off and they&apos;re hidden again, but someone who saved a photo, or
-            copied its address, still has it. Deleting the selfie stops the address working.
+            Only you see the selfies on your calendar, unless you also switch on Show My Fit Pictures. Then your followers see the
+            ones with every outfit you share there, including ones you added before. Switch it off and they&apos;re hidden again, but
+            someone who saved a photo, or copied its address, still has it. Deleting the selfie stops the address working.
           </li>
           <li>
             Posting an outfit marks it worn on your calendar too, on the day you pick, with a copy of the post&apos;s selfie, unless

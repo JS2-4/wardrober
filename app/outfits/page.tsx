@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { Id } from "@/convex/_generated/dataModel"
 import Link from "next/link"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
@@ -14,10 +14,11 @@ import { OutfitModel } from "@/components/OutfitModel"
 import { FlatLay } from "@/components/FlatLay"
 import { useToday, wornWhen } from "./wear"
 import { Tips } from "@/components/Tips"
-import { AddIcon, CheckIcon, HeartIcon } from "@/components/icons"
+import { AddIcon, HeartIcon } from "@/components/icons"
 import { AddToCollection, CollectionEditor, DeleteCollection, type Collection } from "./CollectionDialogs"
 import { useAiOff } from "@/components/AiPermission"
-import { collectionTabs, sortOutfits, SORTS, type OutfitSort } from "./collections"
+import { COLLECTION_SORTS, collectionTabs, foundOutfits, sortOutfits, SORTS, useOutfitSort } from "./collections"
+import { ListControls } from "./ListControls"
 import { LoadingBar } from "./OutfitParts"
 import { OutfitOptions } from "./OutfitOptions"
 import { useDayAsked } from "./dayAsked"
@@ -31,16 +32,17 @@ import { pageOf } from "../address"
 
 // The outfits page: the outfits as cards, each its picture (its pieces laid
 // out flat, components/FlatLay.tsx) over its name and how many pieces it has,
-// in four tabs. FAVORITES are the hearted ones; COLLECTIONS has a side tab
-// for each style their analysis gave them, then each collection of your own
-// (+ OTHER makes one), showing one at a time; RECENTLY WORN are the ones
-// you've pressed WORE IT TODAY on, last worn first; CALENDAR is the days you
-// wore them, month by month (./WearCalendar.tsx).
-type Tab = "ALL" | "FAVORITES" | "COLLECTIONS" | "WORN" | "CALENDAR"
+// in four tabs. COLLECTIONS has a side tab for each style their analysis gave
+// them, then each collection of your own (+ OTHER makes one), showing one at a
+// time; RECENTLY WORN are the ones you've pressed WORE IT TODAY on, last worn
+// first; CALENDAR is the days you wore them, month by month
+// (./WearCalendar.tsx). Under the tabs, all but the calendar are searched, and
+// ALL OUTFITS and a collection sorted (./ListControls.tsx): by FAVORITES, the
+// hearted ones come first.
+type Tab = "ALL" | "COLLECTIONS" | "WORN" | "CALENDAR"
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "ALL", label: "ALL OUTFITS" },
-  { key: "FAVORITES", label: "FAVORITES" },
   { key: "COLLECTIONS", label: "COLLECTIONS" },
   { key: "WORN", label: "RECENTLY WORN" },
   { key: "CALENDAR", label: "CALENDAR" },
@@ -349,12 +351,21 @@ export default function OutfitsPage() {
   const [options, setOptions] = useState<{ outfit: Outfit; inCollection?: Collection } | null>(null)
   const [isDeletingOutfit, setIsDeletingOutfit] = useState(false)
 
-  // COLLECTIONS: the side tab shown (the first, until one's picked), how
-  // its outfits are sorted, and the menu open in its heading.
+  // SEARCH and SORT BY, which are every tab's. The cards come in again once
+  // what's searched for has stopped changing, as they do when they're sorted
+  // another way, rather than rearranging themselves; not at each letter.
+  const [search, setSearch] = useAsLeft("outfits search", "")
+  const [sort, setSort] = useOutfitSort()
+  const [searched, setSearched] = useState(search)
+  useEffect(() => {
+    const timer = setTimeout(() => setSearched(search), 200)
+    return () => clearTimeout(timer)
+  }, [search])
+  // COLLECTIONS: the side tab shown (the first, until one's picked), and
+  // whether its heading's ••• is open.
   const [shownCollection, setShownCollection] = useAsLeft<string | null>("outfits collection", null)
-  const [sort, setSort] = useAsLeft<OutfitSort>("outfits sort", "newest")
   const aiOff = useAiOff()
-  const [headingMenu, setHeadingMenu] = useState<"sort" | "collection" | null>(null)
+  const [headingMenu, setHeadingMenu] = useState(false)
   // The dialogs for collections of your own (./CollectionDialogs.tsx).
   const [editor, setEditor] = useState<{ editing?: Collection; startWith?: string[] } | null>(null)
   const [addingTo, setAddingTo] = useState<Outfit | null>(null)
@@ -388,7 +399,7 @@ export default function OutfitsPage() {
     <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${cols}`}>
       {list.map((outfit, i) => (
         <OutfitCard
-          key={`${inCollection?._id ?? shownCollection ?? ""}-${outfit._id}`}
+          key={`${inCollection?._id ?? shownCollection ?? ""}-${sort}-${searched.trim()}-${outfit._id}`}
           outfit={outfit}
           index={i}
           subtitle={subtitle(outfit)}
@@ -410,23 +421,21 @@ export default function OutfitsPage() {
     </div>
   )
 
+  // What a search leaves of a list; and when that's nothing, that it's so.
+  const nothingFound = <EmptyTab title="NO RESULTS" hint="No outfit here has that in its name, or in the name of a piece it's made of." />
+
   function content(tab: Exclude<Tab, "COLLECTIONS">) {
-    if (tab === "FAVORITES") {
-      const favorites = newestFirst.filter((outfit) => outfit.favorite)
-      return favorites.length > 0
-        ? grid(favorites)
-        : <EmptyTab title="NO FAVORITES YET" hint="Tap the heart on an outfit to keep it here." />
-    }
     if (tab === "WORN") {
       const worn = newestFirst
         .filter((outfit) => outfit.lastWornAt !== undefined)
         .sort((a, b) => b.lastWornAt! - a.lastWornAt!)
-      return worn.length > 0
-        ? grid(worn, (outfit) => `WORN ${wornWhen(outfit.lastWornAt!, today)}`)
-        : <EmptyTab title="NOTHING WORN YET" hint="Press WORE IT TODAY on an outfit's page, and it'll show up here." />
+      if (worn.length === 0) return <EmptyTab title="NOTHING WORN YET" hint="Press WORE IT TODAY on an outfit's page, and it'll show up here." />
+      const found = foundOutfits(worn, search)
+      return found.length > 0 ? grid(found, (outfit) => `WORN ${wornWhen(outfit.lastWornAt!, today)}`) : nothingFound
     }
     if (tab === "CALENDAR") return <WearCalendar outfits={newestFirst} />
-    return grid(newestFirst)
+    const found = foundOutfits(sortOutfits(newestFirst, sort), search)
+    return found.length > 0 ? grid(found) : nothingFound
   }
 
   // COLLECTIONS: a side tab for each collection (on a phone, a row of them
@@ -435,160 +444,134 @@ export default function OutfitsPage() {
   function collectionsView() {
     // With AI off, nothing's rated, so there's no sorting by it.
     const tabs = collectionTabs(newestFirst, collections ?? [], aiOff ? "No style yet" : undefined)
-    const sorts = SORTS.filter(({ key }) => key !== "rating" || !aiOff)
+    const sorts = COLLECTION_SORTS.filter(({ key }) => key !== "rating" || !aiOff)
     const sorted = sorts.some(({ key }) => key === sort) ? sort : "newest"
     const current = tabs.find((t) => t.key === shownCollection) ?? tabs[0]
     const mine = current?.mine ? collections?.find((c) => c._id === current.mine) : undefined
-    const shown = current ? sortOutfits(newestFirst.filter((outfit) => current.outfitIds.includes(outfit._id)), sorted) : []
+    const all = current ? newestFirst.filter((outfit) => current.outfitIds.includes(outfit._id)) : []
+    const shown = foundOutfits(sortOutfits(all, sorted), search)
     const menuItem =
       "flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
     const round =
       "flex h-10 w-10 items-center justify-center rounded-full border border-black/15 transition-colors hover:border-black/40 dark:border-white/15 dark:hover:border-white/40"
     return (
-      <FadesIn className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <aside className="shrink-0 lg:no-scrollbar lg:w-[272px] lg:overflow-y-auto lg:border-r lg:border-black/10 lg:px-6 lg:py-8 dark:lg:border-white/10">
-          <p className="mb-4 hidden px-1 text-[11px] tracking-[0.2em] text-black/50 lg:block dark:text-white/50">COLLECTIONS</p>
-          <div
-            ref={edgeFade}
-            role="tablist"
-            aria-label="Collections"
-            className="edge-fade no-scrollbar flex gap-2 overflow-x-auto px-5 pt-5 sm:px-8 lg:flex-col lg:gap-1.5 lg:overflow-visible lg:px-0 lg:pt-0"
-          >
-            {tabs.map((t) => {
-              const on = t.key === current?.key
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={on}
-                  onClick={() => {
-                    setShownCollection(t.key)
-                    setHeadingMenu(null)
-                  }}
-                  className={`flex shrink-0 items-center justify-between gap-4 rounded-xl border px-4 py-2.5 text-left text-[14px] transition-colors lg:px-5 lg:py-3.5 lg:text-[15px] ${
-                    on
-                      ? "border-black/70 bg-black/[0.03] dark:border-white/80 dark:bg-white/[0.04]"
-                      : "border-black/10 text-black/75 hover:border-black/30 hover:bg-black/[0.04] hover:text-black lg:border-transparent dark:border-white/10 dark:text-white/75 dark:hover:border-white/30 dark:hover:bg-white/[0.06] dark:hover:text-white lg:dark:border-transparent"
-                  }`}
-                >
-                  {/* In capitals, as the tabs above them are. */}
-                  <span className="truncate uppercase tracking-[0.14em]">{t.name}</span>
-                  <span className="text-[12px] text-black/45 dark:text-white/45">{t.outfitIds.length}</span>
-                </button>
-              )
-            })}
-            {/* + OTHER: a collection of your own, named as you like. */}
-            <button
-              type="button"
-              onClick={() => setEditor({})}
-              className="flex shrink-0 items-center gap-2.5 rounded-xl border border-black/15 px-4 py-2.5 text-[14px] text-black/70 transition-colors hover:border-black/40 hover:text-black lg:mt-3 lg:px-5 lg:py-3.5 lg:text-[15px] dark:border-white/15 dark:text-white/70 dark:hover:border-white/40 dark:hover:text-white"
+      <>
+        <ListControls search={search} onSearch={setSearch} sort={{ options: sorts, at: sorted, onPick: setSort }} />
+        <FadesIn className="flex min-h-0 flex-1 flex-col lg:flex-row">
+          <aside className="shrink-0 lg:no-scrollbar lg:w-[272px] lg:overflow-y-auto lg:border-r lg:border-black/10 lg:px-6 lg:py-8 dark:lg:border-white/10">
+            <p className="mb-4 hidden px-1 text-[11px] tracking-[0.2em] text-black/50 lg:block dark:text-white/50">COLLECTIONS</p>
+            <div
+              ref={edgeFade}
+              role="tablist"
+              aria-label="Collections"
+              className="edge-fade no-scrollbar flex gap-2 overflow-x-auto px-5 pt-5 sm:px-8 lg:flex-col lg:gap-1.5 lg:overflow-visible lg:px-0 lg:pt-0"
             >
-              <AddIcon className="h-4 w-4" />
-              <span className="uppercase tracking-[0.14em]">Other</span>
-            </button>
-          </div>
-        </aside>
-
-        <section aria-label={current?.name} className={`no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pt-6 sm:px-8 lg:px-10 lg:pt-8 ${clearsPhoneNav}`}>
-          {current && (
-            <>
-              <div className="mb-6 flex items-center justify-between gap-4">
-                <div className="flex min-w-0 items-baseline gap-4">
-                  <h2 className="truncate text-[26px] font-light uppercase leading-tight tracking-[0.06em] lg:text-[32px]">{current.name}</h2>
-                  <span className="shrink-0 text-[11px] tracking-[0.2em] text-black/50 dark:text-white/50">
-                    {shown.length === 1 ? "1 OUTFIT" : `${shown.length} OUTFITS`}
-                  </span>
-                </div>
-                <div className="relative flex shrink-0 items-center gap-2">
+              {tabs.map((t) => {
+                const on = t.key === current?.key
+                return (
                   <button
+                    key={t.key}
                     type="button"
-                    onClick={() => setHeadingMenu((open) => (open === "sort" ? null : "sort"))}
-                    aria-label="Sort outfits"
-                    aria-expanded={headingMenu === "sort"}
-                    className={round}
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => {
+                      setShownCollection(t.key)
+                      setHeadingMenu(false)
+                    }}
+                    className={`flex shrink-0 items-center justify-between gap-4 rounded-xl border px-4 py-2.5 text-left text-[14px] transition-colors lg:px-5 lg:py-3.5 lg:text-[15px] ${
+                      on
+                        ? "border-black/70 bg-black/[0.03] dark:border-white/80 dark:bg-white/[0.04]"
+                        : "border-black/10 text-black/75 hover:border-black/30 hover:bg-black/[0.04] hover:text-black lg:border-transparent dark:border-white/10 dark:text-white/75 dark:hover:border-white/30 dark:hover:bg-white/[0.06] dark:hover:text-white lg:dark:border-transparent"
+                    }`}
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="h-4 w-4">
-                      <path d="M8 4v16M4.5 16.5 8 20l3.5-3.5M16 20V4M12.5 7.5 16 4l3.5 3.5" />
-                    </svg>
+                    {/* In capitals, as the tabs above them are. */}
+                    <span className="truncate uppercase tracking-[0.14em]">{t.name}</span>
+                    <span className="text-[12px] text-black/45 dark:text-white/45">{t.outfitIds.length}</span>
                   </button>
-                  {mine && (
-                    <button
-                      type="button"
-                      onClick={() => setHeadingMenu((open) => (open === "collection" ? null : "collection"))}
-                      aria-label={`Options for the collection ${mine.name}`}
-                      aria-expanded={headingMenu === "collection"}
-                      className={round}
-                    >
-                      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className="h-4 w-4">
-                        <circle cx="5" cy="12" r="1.6" />
-                        <circle cx="12" cy="12" r="1.6" />
-                        <circle cx="19" cy="12" r="1.6" />
-                      </svg>
-                    </button>
-                  )}
-                  {headingMenu && (
-                    <>
-                      <button type="button" aria-label="Close menu" onClick={() => setHeadingMenu(null)} className="fixed inset-0 z-30 cursor-default" />
-                      <div className="absolute right-0 top-12 z-40 w-52 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
-                        {headingMenu === "sort"
-                          ? sorts.map(({ key, label }) => (
-                              <button
-                                key={key}
-                                type="button"
-                                role="menuitemradio"
-                                aria-checked={sorted === key}
-                                onClick={() => {
-                                  setSort(key)
-                                  setHeadingMenu(null)
-                                }}
-                                className={menuItem}
-                              >
-                                {label}
-                                {sorted === key && <CheckIcon className="h-3.5 w-3.5" />}
-                              </button>
-                            ))
-                          : mine && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setHeadingMenu(null)
-                                    setEditor({ editing: mine })
-                                  }}
-                                  className={menuItem}
-                                >
-                                  EDIT COLLECTION
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setHeadingMenu(null)
-                                    setDeletingCollection(mine)
-                                  }}
-                                  className="block w-full px-3 py-2 text-left text-xs tracking-widest text-red-500 hover:bg-red-500/10"
-                                >
-                                  DELETE COLLECTION
-                                </button>
-                              </>
-                            )}
-                      </div>
-                    </>
-                  )}
+                )
+              })}
+              {/* + OTHER: a collection of your own, named as you like. */}
+              <button
+                type="button"
+                onClick={() => setEditor({})}
+                className="flex shrink-0 items-center gap-2.5 rounded-xl border border-black/15 px-4 py-2.5 text-[14px] text-black/70 transition-colors hover:border-black/40 hover:text-black lg:mt-3 lg:px-5 lg:py-3.5 lg:text-[15px] dark:border-white/15 dark:text-white/70 dark:hover:border-white/40 dark:hover:text-white"
+              >
+                <AddIcon className="h-4 w-4" />
+                <span className="uppercase tracking-[0.14em]">Other</span>
+              </button>
+            </div>
+          </aside>
+
+          <section aria-label={current?.name} className={`no-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pt-6 sm:px-8 lg:px-10 lg:pt-8 ${clearsPhoneNav}`}>
+            {current && (
+              <>
+                <div className="mb-6 flex items-center justify-between gap-4">
+                  <div className="flex min-w-0 items-baseline gap-4">
+                    <h2 className="truncate text-[26px] font-light uppercase leading-tight tracking-[0.06em] lg:text-[32px]">{current.name}</h2>
+                    <span className="shrink-0 text-[11px] tracking-[0.2em] text-black/50 dark:text-white/50">
+                      {shown.length === 1 ? "1 OUTFIT" : `${shown.length} OUTFITS`}
+                    </span>
+                  </div>
+                  <div className="relative flex shrink-0 items-center gap-2">
+                    {mine && (
+                      <button
+                        type="button"
+                        onClick={() => setHeadingMenu((open) => !open)}
+                        aria-label={`Options for the collection ${mine.name}`}
+                        aria-expanded={headingMenu}
+                        className={round}
+                      >
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className="h-4 w-4">
+                          <circle cx="5" cy="12" r="1.6" />
+                          <circle cx="12" cy="12" r="1.6" />
+                          <circle cx="19" cy="12" r="1.6" />
+                        </svg>
+                      </button>
+                    )}
+                    {headingMenu && mine && (
+                      <>
+                        <button type="button" aria-label="Close menu" onClick={() => setHeadingMenu(false)} className="fixed inset-0 z-30 cursor-default" />
+                        <div className="absolute right-0 top-12 z-40 w-52 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setHeadingMenu(false)
+                              setEditor({ editing: mine })
+                            }}
+                            className={menuItem}
+                          >
+                            EDIT COLLECTION
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setHeadingMenu(false)
+                              setDeletingCollection(mine)
+                            }}
+                            className="block w-full px-3 py-2 text-left text-xs tracking-widest text-red-500 hover:bg-red-500/10"
+                          >
+                            DELETE COLLECTION
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
-              {shown.length > 0 ? (
-                grid(shown, pieces, { cols: "md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5", inCollection: mine })
-              ) : (
-                <EmptyTab
-                  title="NOTHING IN IT YET"
-                  hint="Add outfits with EDIT COLLECTION in its ••• menu, or with ADD TO COLLECTION in an outfit's."
-                />
-              )}
-            </>
-          )}
-        </section>
-      </FadesIn>
+                {shown.length > 0 ? (
+                  grid(shown, pieces, { cols: "md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5", inCollection: mine })
+                ) : all.length > 0 ? (
+                  nothingFound
+                ) : (
+                  <EmptyTab
+                    title="NOTHING IN IT YET"
+                    hint="Add outfits with EDIT COLLECTION in its ••• menu, or with ADD TO COLLECTION in an outfit's."
+                  />
+                )}
+              </>
+            )}
+          </section>
+        </FadesIn>
+      </>
     )
   }
 
@@ -633,7 +616,11 @@ export default function OutfitsPage() {
               <Skeleton key={i} className={`h-2.5 rounded-full ${width}`} />
             ))}
           </div>
-          <div className="overflow-hidden px-5 pt-6 sm:px-8 sm:pt-8">
+          <div className="flex shrink-0 justify-between px-5 pt-[25px] pb-[18px] sm:px-8 sm:pt-[29px]">
+            <Skeleton className="h-2.5 w-20 rounded-full" />
+            <Skeleton className="h-2.5 w-20 rounded-full" />
+          </div>
+          <div className="overflow-hidden px-5 pt-3 sm:px-8 sm:pt-4">
             <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {Array.from({ length: 10 }, (_, i) => (
                 <SkeletonTile key={i} aspect="aspect-[4/5]" lines={2} />
@@ -693,7 +680,7 @@ export default function OutfitsPage() {
             at={tab}
             onSwipe={(key) => {
               setTab(key)
-              setHeadingMenu(null)
+              setHeadingMenu(false)
               showTab(row.current, key)
             }}
           >
@@ -701,9 +688,20 @@ export default function OutfitsPage() {
               key === "COLLECTIONS" ? (
                 collectionsView()
               ) : (
-                <div className={`no-scrollbar flex-1 overflow-y-auto px-5 pt-6 sm:px-8 sm:pt-8 ${clearsPhoneNav}`}>
-                  <FadesIn>{content(key)}</FadesIn>
-                </div>
+                <>
+                  {key !== "CALENDAR" && (
+                    <ListControls
+                      search={search}
+                      onSearch={setSearch}
+                      sort={key === "ALL" ? { options: SORTS, at: SORTS.some((one) => one.key === sort) ? sort : "newest", onPick: setSort } : undefined}
+                    />
+                  )}
+                  <div
+                    className={`no-scrollbar flex-1 overflow-y-auto px-5 sm:px-8 ${key === "CALENDAR" ? "pt-6 sm:pt-8" : "pt-3 sm:pt-4"} ${clearsPhoneNav}`}
+                  >
+                    <FadesIn>{content(key)}</FadesIn>
+                  </div>
+                </>
               )
             }
           </SwipeTabs>

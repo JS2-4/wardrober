@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { IPHONE_APP } from "@/app/address"
-import { isSideways } from "./sideways"
+import { EDGE as BACK_EDGE, isSideways, onlyWay } from "./sideways"
 
 // What's under a row of tabs, swiped left and right to go from one to the
 // next: the closet's categories, the outfits' tabs, and the feed's two. The
@@ -20,6 +20,10 @@ import { isSideways } from "./sideways"
 //
 // It isn't started on what's swiped sideways itself, nor on a popup, nor, in a
 // browser, from the edge of the screen, where the browser's own swipe is.
+//
+// PIECE DETAILS goes from piece to piece the same way (app/item/[id]), each a
+// page of its own rather than a tab. There the left edge of the screen is for
+// going back (`edgeGoesBack`, ./SwipeBack.tsx) in the app too.
 
 const SLOP = 9
 const EDGE = 26
@@ -54,6 +58,8 @@ export function showTab(row: HTMLElement | null, tab: string) {
 type Drag<Tab> = {
   x: number
   y: number
+  // The way that's for what's under the finger, not this.
+  not: string | null
   from: Tab
   to: Tab | null
   going: boolean
@@ -66,12 +72,14 @@ export function SwipeTabs<Tab extends string>({
   tabs,
   at,
   onSwipe,
+  edgeGoesBack = false,
   children,
 }: {
   tabs: readonly Tab[]
   // The one that's open, and being swiped to another.
   at: Tab
   onSwipe: (to: Tab) => void
+  edgeGoesBack?: boolean
   // What's on one of them. `leaving`: it's been swiped away from, and is on its way out.
   children: (tab: Tab, leaving: boolean) => ReactNode
 }) {
@@ -79,9 +87,9 @@ export function SwipeTabs<Tab extends string>({
   // The two there are while it's swiped.
   const [pair, setPair] = useState<{ from: Tab; to: Tab } | null>(null)
   if (pair && at !== pair.from && at !== pair.to) setPair(null)
-  const latest = useRef({ tabs, at, onSwipe })
+  const latest = useRef({ tabs, at, onSwipe, edgeGoesBack })
   useLayoutEffect(() => {
-    latest.current = { tabs, at, onSwipe }
+    latest.current = { tabs, at, onSwipe, edgeGoesBack }
   })
   // Puts the one that's just been put up where it is in the swipe.
   const place = useRef<() => void>(() => {})
@@ -158,15 +166,16 @@ export function SwipeTabs<Tab extends string>({
       // Another finger, part-way.
       if (before?.going) return settle(before, false, 0)
       finish?.()
-      const { tabs, at } = latest.current
-      if (finish || event.touches.length !== 1 || !(event.target instanceof Element) || !tabs.includes(at)) return
+      const { tabs, at, edgeGoesBack } = latest.current
+      if (finish || event.touches.length !== 1 || !(event.target instanceof Element) || !tabs.includes(at) || tabs.length < 2) return
       const { clientX: x, clientY: y } = event.touches[0]
       if (!IPHONE_APP && (x < EDGE || x > window.innerWidth - EDGE)) return
+      if (edgeGoesBack && x <= BACK_EDGE) return
       if (isSideways(event.target, whole)) return
       for (let element: Element | null = event.target; element && element !== whole; element = element.parentElement) {
         if (getComputedStyle(element).position === "fixed") return
       }
-      drag = { x, y, from: at, to: null, going: false, dx: 0, width: whole.clientWidth, past: [{ x, at: event.timeStamp }] }
+      drag = { x, y, not: onlyWay(event.target), from: at, to: null, going: false, dx: 0, width: whole.clientWidth, past: [{ x, at: event.timeStamp }] }
     }
 
     const onMove = (event: TouchEvent) => {
@@ -177,6 +186,7 @@ export function SwipeTabs<Tab extends string>({
         // The page is being scrolled, or it's a pinch.
         if (event.touches.length > 1 || dy > SLOP || (dx > SLOP && (dx < dy * 1.3 || !event.cancelable))) drag = null
         if (!drag || dx <= SLOP) return
+        if (drag.not === (x < drag.x ? "left" : "right")) return void (drag = null)
         drag.going = true
         // From here, so it doesn't jump by how far it took to be sure.
         drag.x = x

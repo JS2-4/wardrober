@@ -1,10 +1,12 @@
 "use client"
 
 import { useRef, useState } from "react"
+import type { Id } from "@/convex/_generated/dataModel"
 import { FlatLay } from "@/components/FlatLay"
 import { Sheet } from "@/components/Sheet"
 import { PieceRow, type PieceView } from "../outfits/OutfitParts"
 import { dayTitle } from "../outfits/WearCalendar"
+import { ShareWorn } from "../outfits/ShareWorn"
 import { TagPills } from "./Post"
 import { quietButton } from "./parts"
 
@@ -12,9 +14,18 @@ import { quietButton } from "./parts"
 // its tags, its pictures and its pieces. The pictures are the outfit and the
 // selfie taken in it, if there is one: on your own calendar, or one that shows
 // them (SHOW MY FIT PICTURES). Otherwise nobody else is told there is one
-// (convex/profiles.ts calendar).
+// (convex/profiles.ts calendar). On your own, each has a switch for whether
+// it's shared.
 
-export type OutfitWorn = { _id: string; name?: string | null; tags?: string[]; pieces: PieceView[]; pictureUrl?: string | null; selfieUrl?: string | null }
+export type OutfitWorn = {
+  _id: Id<"outfits">
+  name?: string | null
+  tags?: string[]
+  pieces: PieceView[]
+  pictureUrl?: string | null
+  selfieUrl?: string | null
+  shared?: boolean
+}
 
 export function DayLook({ day, outfits, onClose, onEdit }: { day: string; outfits: OutfitWorn[]; onClose: () => void; onEdit?: () => void }) {
   return (
@@ -30,6 +41,7 @@ export function DayLook({ day, outfits, onClose, onEdit }: { day: string; outfit
                 <TagPills tags={outfit.tags ?? []} />
               </div>
               <Pictures name={name} pieces={outfit.pieces} picture={outfit.pictureUrl} selfieUrl={outfit.selfieUrl ?? null} own={onEdit !== undefined} />
+              {onEdit && <ShareWorn outfitId={outfit._id} name={name} day={day} shared={outfit.shared} />}
               <ul className="w-full">
                 {outfit.pieces.map((piece) => (
                   <PieceRow key={piece._id} piece={piece} linked={false} />

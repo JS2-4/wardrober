@@ -74,27 +74,36 @@ export function Problem({ children }: { children: string | null }) {
   )
 }
 
+/** A switch, on or off. `label` for one with no words of its own in a <label> round it. */
+export function Switch({ label, checked, disabled, onChange }: { label?: string; checked: boolean; disabled?: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 after:absolute after:-inset-2.5 ${
+        checked ? "bg-black dark:bg-white" : "bg-black/15 dark:bg-white/15"
+      }`}
+    >
+      <span
+        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 dark:bg-neutral-900 ${
+          checked ? "translate-x-5" : "translate-x-0"
+        }`}
+      />
+    </button>
+  )
+}
+
 /** A setting with a switch, and what it does under it: a note that can be hidden, if it's `help`. */
 export function Setting({ label, checked, onChange, help, children }: { label: string; checked: boolean; onChange: (next: boolean) => void; help?: NoteId; children: React.ReactNode }) {
   return (
     <div data-setting={label} className="flex flex-col gap-2">
       <label className="flex items-center justify-between gap-4 text-xs tracking-widest">
         {label}
-        <button
-          type="button"
-          role="switch"
-          aria-checked={checked}
-          onClick={() => onChange(!checked)}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-200 ${
-            checked ? "bg-black dark:bg-white" : "bg-black/15 dark:bg-white/15"
-          }`}
-        >
-          <span
-            className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-200 dark:bg-neutral-900 ${
-              checked ? "translate-x-5" : "translate-x-0"
-            }`}
-          />
-        </button>
+        <Switch checked={checked} onChange={onChange} />
       </label>
       {help ? <HelpNote id={help}>{children}</HelpNote> : children && <p className={note}>{children}</p>}
     </div>

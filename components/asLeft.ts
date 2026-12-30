@@ -18,6 +18,18 @@ export function sayGoingBack(yes: boolean) {
 }
 export const isGoingBack = () => goingBack
 
+/** What a page was showing when it was last left, for another to go by. */
+export const wasLeft = <T>(what: string, start: T): T => (left.has(what) ? (left.get(what) as T) : start)
+
+// Whether the address is changing to another of the same thing, in the place of
+// the one that's open: a piece that's swiped to from another. The page it came
+// from is still the one before it.
+let passing = false
+export function sayPassing(yes: boolean) {
+  passing = yes
+}
+export const isPassing = () => passing
+
 // The browser's own back button, or forward. Listened for as soon as this is
 // here, not once a page is: Next.js listens too, and draws the page there and
 // then, so it has to be said before that.

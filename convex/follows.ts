@@ -141,7 +141,9 @@ export const requests = query({
 
 /**
  * Who follows a profile, or who it follows, newest first: for whoever can see
- * its posts. Without anyone who's blocked the one asking. null otherwise.
+ * its posts. Without anyone who's blocked the one asking. null otherwise. Only
+ * for pages opened before a profile stopped listing them; your own are in
+ * `circle`, below.
  */
 export const people = query({
   args: { device: v.string(), username: v.string(), list: v.union(v.literal("followers"), v.literal("following")) },

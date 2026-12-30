@@ -9,9 +9,9 @@ import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { Avatar, doneButton, filledButton, note, Problem, softButton, useAttempt } from "./parts"
 import { pageOf } from "../address"
 
-// The people a profile knows (convex/follows.ts): its followers, who it
-// follows, and who's asked to follow it, each in a sheet, and what PEOPLE on
-// the feed (app/feed) shares with them.
+// Someone in a list, wherever there's one: PEOPLE on the feed (app/feed), who's
+// asked to follow you, who likes a post (./Likes.tsx). And what can be done
+// about them (convex/follows.ts).
 
 type Person = { username: string; name: string | null; pictureUrl: string | null }
 
@@ -69,55 +69,6 @@ export const LoadingPeople = () => (
     ))}
   </SkeletonPage>
 )
-
-/** FOLLOWERS or FOLLOWING. On your own profile, each follower can be removed. */
-export function PeopleSheet({ username, list, own, onClose }: { username: string; list: "followers" | "following"; own: boolean; onClose: () => void }) {
-  const people = useDeviceQuery(api.follows.people, { username, list })
-  const removeFollower = useDeviceMutation(api.follows.removeFollower)
-  const unfollow = useDeviceMutation(api.follows.unfollow)
-  const { busy, problem, attempt } = useAttempt()
-  return (
-    <Sheet title={list.toUpperCase()} onClose={onClose}>
-      {(close) => (
-        <div className="flex min-h-[180px] flex-col">
-          {own && list === "following" && (
-            <Link href="/feed?tab=people" onClick={close} className={`${softButton} mb-2 h-11!`}>
-              FIND PEOPLE
-            </Link>
-          )}
-          {people === undefined ? (
-            <LoadingPeople />
-          ) : !people || people.length === 0 ? (
-            <p className={`${note} py-6 text-center`}>
-              {list === "followers" ? "No followers yet." : "Not following anyone yet."}
-            </p>
-          ) : (
-            <ul>
-              {people.map((person) => (
-                <PersonRow key={person.username} person={person} onGo={close}>
-                  {own && (
-                    <button
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={() =>
-                        attempt(person.username, () => (list === "followers" ? removeFollower : unfollow)({ username: person.username }))
-                      }
-                      aria-label={`${list === "followers" ? "Remove" : "Unfollow"} ${person.username}`}
-                      className={softButton}
-                    >
-                      {list === "followers" ? "REMOVE" : "UNFOLLOW"}
-                    </button>
-                  )}
-                </PersonRow>
-              ))}
-            </ul>
-          )}
-          <Problem>{problem}</Problem>
-        </div>
-      )}
-    </Sheet>
-  )
-}
 
 /** FOLLOW REQUESTS: yes or no to each. */
 export function RequestsSheet({ onClose }: { onClose: () => void }) {

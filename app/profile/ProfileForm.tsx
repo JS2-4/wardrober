@@ -166,14 +166,14 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
             setShowCalendar(next)
             if (!next) setShowFitPics(false)
           }}>
-          {showCalendar ? "Your followers see every outfit you wore and when, posted or not." : "Only you see your calendar."}
+          {showCalendar ? "Your followers see every outfit you wore and when, posted or not, but for any you switch off on its day." : "Only you see your calendar."}
         </Setting>
         {/* The calendar's selfies are on its days, so there's nowhere to show
             them without it: off with it, and off again once it's back. */}
         {showCalendar && (
           <Setting label="SHOW MY FIT PICTURES" checked={showFitPics} onChange={setShowFitPics} help="fitPictures">
             {showFitPics
-              ? "Your followers see the selfies on your calendar too, including the ones already there."
+              ? "Your followers see the selfies of the outfits you share too, including the ones already there."
               : "Only you see the selfies on your calendar."}
           </Setting>
         )}

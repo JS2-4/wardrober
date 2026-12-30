@@ -31,6 +31,49 @@ export function typeRank(category: string, subcategory: string | undefined): num
   return at === -1 ? 1000 : at
 }
 
+// The closet's pieces as one tab of it shows them: its category's, of one type
+// if it's filtered by one (`type`), with what's searched for in their names,
+// sorted. RECENTLY ADDED is oldest-first (the item you added longest ago comes
+// first, most recent comes last); COLOR goes by the photo, lightest first, and
+// the colour names AI gave only order pieces whose photos aren't measured yet;
+// FAVORITES puts the hearted pieces first. Ties go by when the piece was
+// added, as in RECENTLY ADDED.
+type InCloset = {
+  category: string
+  subcategory?: string
+  name?: string
+  code: string
+  createdAt: number
+  favorite?: boolean
+  tone?: number
+  colors?: ItemColor[]
+  primaryColor?: ItemColor
+  colorShade?: string
+}
+export function inTab<Piece extends InCloset>(pieces: Piece[], category: string, sort: SortMode, type: string | null = null, search = ""): Piece[] {
+  const wanted = search.trim().toLowerCase()
+  const added = (a: Piece, b: Piece) => a.createdAt - b.createdAt
+  const by: Record<SortMode, (a: Piece, b: Piece) => number> = {
+    RECENTLY_ADDED: added,
+    NAME: (a, b) => (a.name ?? a.code).toLowerCase().localeCompare((b.name ?? b.code).toLowerCase()),
+    COLOR: (a, b) => lighterFirst(a, b) || byRank(colorSortRank(a), colorSortRank(b)) || added(a, b),
+    FAVORITES: (a, b) => Number(!!b.favorite) - Number(!!a.favorite) || added(a, b),
+  }
+  return pieces
+    .filter(
+      (piece) =>
+        piece.category === category &&
+        (type === null || piece.subcategory === type) &&
+        (wanted === "" || (piece.name ?? "").toLowerCase().includes(wanted))
+    )
+    .sort(by[sort])
+}
+
+// And grouped by type: the types in the TYPE filter's order, each with its
+// pieces in the order they were in.
+export const byType = (category: string) => (a: { subcategory?: string }, b: { subcategory?: string }) =>
+  byRank(typeRank(category, a.subcategory), typeRank(category, b.subcategory)) || (a.subcategory ?? "").localeCompare(b.subcategory ?? "")
+
 // What a type's group is headed.
 export function typeHeading(subcategory: string | undefined): string {
   return subcategory ?? "NO TYPE"

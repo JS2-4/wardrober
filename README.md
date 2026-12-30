@@ -61,8 +61,11 @@ Built with Next.js, Convex and the Anthropic API.
   profile's over and under it, to scroll through (`app/profile/PostsView.tsx`).
   It starts private: people ask to follow it, and only those
   you accept see the posts. SHOW MY CALENDAR lets followers see the outfits
-  worn each day too, and SHOW MY FIT PICTURES the calendar's selfies. Anyone
-  can be blocked.
+  worn each day too, and SHOW MY FIT PICTURES the calendar's selfies. Each
+  outfit on a day has SHARE ON MY PROFILE, to keep that one out of it
+  (`app/outfits/ShareWorn.tsx`). A post of yours says how many like it and what
+  it's rated from the start, and the number of likes opens who they're from
+  (`app/profile/Likes.tsx`). Anyone can be blocked.
   Making one takes signing in, while that's on. SETTINGS is the gear at its
   top.
 - **Settings.** A menu of pages (PROFILE, ACCOUNT, APPEARANCE,
@@ -123,8 +126,11 @@ Built with Next.js, Convex and the Anthropic API.
   the top of WARDROBE. It's 15% smaller while you scroll down, and its own
   size again as you scroll up or press it (`components/useSmallBar.ts`).
   Within a section, swiping left or right goes to the next of its tabs: the
-  closet's categories, the outfits' five, POSTS and PEOPLE. It never leaves the
-  section (`components/SwipeTabs.tsx`).
+  closet's categories, the outfits' four, POSTS and PEOPLE. It never leaves the
+  section (`components/SwipeTabs.tsx`). A piece's page goes to the piece before
+  or after it the same way: the closet's, in the order it's sorted and filtered,
+  or an outfit's, opened from one (`app/item/[id]/beside.ts`). On a photo with a
+  back, that comes first.
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. Where the model
   cuts a hole in the piece (a sneaker's white stripes, read as backdrop
@@ -221,9 +227,11 @@ Built with Next.js, Convex and the Anthropic API.
   they've been made: a dry run says how many are missing. After changing how an
   outfit's laid out, add one to `PICTURE_VERSION` in `convex/outfits.ts`.
   Safari can't save WebP, so there `public/webp` does it.
-- **Outfits page** in four tabs: ALL OUTFITS; FAVORITES, the ones you've
-  hearted; COLLECTIONS; and RECENTLY WORN, the ones you've pressed WORE IT
-  TODAY on, which also counts a wear for each piece. Each card has a heart
+- **Outfits page** in four tabs: ALL OUTFITS; COLLECTIONS; RECENTLY WORN, the
+  ones you've pressed WORE IT TODAY on, which also counts a wear for each piece;
+  and CALENDAR. Under them, SEARCH finds an outfit by its name or a piece in it,
+  and SORT BY puts them by NAME, RECENTLY ADDED or FAVORITES, the ones you've
+  hearted first (`app/outfits/ListControls.tsx`). Each card has a heart
   and a ••• menu (EDIT, DUPLICATE, ADD TO COLLECTION, DELETE), like the closet's
   tiles.
 - **Collections** in a sidebar (a row along the top on a phone), one shown
@@ -568,6 +576,9 @@ After changing anything outside `convex/`, run `npm run iphone` again, then Run.
   from under the finger: on every page but the bar's four. It presses the page's
   own back button, so a new page's gets `data-back`. A browser has its own swipe
   for pages, so on the site it's only for what's inside one, like SETTINGS.
+  A page marked `data-swipe-edge` is only gone back from by the screen's left
+  edge: the builder, whose rows are swiped, and a piece's, which is swiped to
+  the pieces beside it.
   What a page is showing (a tab, a filter, a search) comes back with it if it's
   kept with `useAsLeft` (`components/asLeft.ts`), and what it asked for stays
   ready for five minutes (`contexts/device.ts`), so nothing loads again. How far

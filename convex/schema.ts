@@ -376,13 +376,16 @@ export default defineSchema({
   // day where it was worn, "YYYY-MM-DD", as the phone saw it; `at` when, for
   // RECENTLY WORN: then, for today, or midday, for a day logged afterwards.
   // `selfieId`: a photo of the fit that day, private to the closet unless
-  // SHOW MY FIT PICTURES is on (convex/profiles.ts).
+  // SHOW MY FIT PICTURES is on (convex/profiles.ts). `hidden`: SHARE switched
+  // off on that day, so it's left out of the calendar others see, whatever
+  // SHOW MY CALENDAR says. Unset is shared.
   wears: defineTable({
     owner: v.string(),
     outfitId: v.id("outfits"),
     day: v.string(),
     at: v.number(),
     selfieId: v.optional(v.id("_storage")),
+    hidden: v.optional(v.boolean()),
   })
     .index("by_owner", ["owner", "day"])
     .index("by_outfit", ["outfitId", "day"]),
@@ -656,7 +659,8 @@ export default defineSchema({
   // A closet's profile, if it's made one (convex/profiles.ts): what other
   // people see of it. `username` is unique, in lowercase. `isPrivate`: only
   // approved followers see its posts. `showCalendar`: its followers see what
-  // was worn on which days too, and with `showFitPics` the selfies on them.
+  // was worn on which days too, but for what's `hidden` (wears), and with
+  // `showFitPics` the selfies on them.
   // `followers` and
   // `following` count the rows of `follows` that say "following". Never sent
   // out with its owner, which is the closet's key. Not part of a backup.

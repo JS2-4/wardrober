@@ -23,3 +23,13 @@ export const FlyingPhoto = ({ id, children }: { id: string | null; children: Rea
  * It's the photo that's on the screen already, so there's nothing to wait for.
  */
 export const dontWait = () => {}
+
+/**
+ * Whether one may fly at all. Not after a swipe: the page has already gone, and
+ * the photo would come back from off the screen. Without this, React puts the
+ * next page up as a browser that can't do it would.
+ */
+export function letPhotosFly(yes: boolean) {
+  if (yes) delete (document as { startViewTransition?: unknown }).startViewTransition
+  else Object.defineProperty(document, "startViewTransition", { configurable: true, value: undefined })
+}

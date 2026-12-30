@@ -58,6 +58,12 @@ export function showDetails(tab: DetailsTab) {
   window.dispatchEvent(new Event(HASH_CHANGED))
 }
 
+/** To another piece's page, on this tab, in the place of the one that's open. */
+export function swapPiece(address: string, tab: DetailsTab) {
+  window.history.replaceState({}, "", tab === "details" ? address : `${address}#${tab}`)
+  window.dispatchEvent(new Event(HASH_CHANGED))
+}
+
 export function hideDetails() {
   // Opened from this page: step back to before it was. Opened by the address
   // (a reload, or a link), there's nothing on this page to step back to.

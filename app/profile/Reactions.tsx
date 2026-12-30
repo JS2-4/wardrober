@@ -12,17 +12,20 @@ import { Problem, useAttempt } from "./parts"
 // and five stars on the right, whichever its closet chose. What you tap shows
 // at once, and goes back if it doesn't go through; tapping the star you gave
 // takes it back. The closet itself sees what the post's been given instead,
-// once there's anything to see.
+// if that's nothing yet too, and its likes say who they're from (./Likes.tsx).
 export function Reactions({
   post,
   canReact,
   onNeedProfile,
+  onLikes,
   explain = false,
 }: {
   post: Post
   /** Whether whoever's looking has a profile to do it with. */
   canReact: boolean
   onNeedProfile: () => void
+  /** On a post of your own: to see who likes it. */
+  onLikes?: (post: Post) => void
   /** Says who sees a rating, where there's room to. */
   explain?: boolean
 }) {
@@ -34,31 +37,36 @@ export function Reactions({
   const [rating, setRating] = useState<{ stars: number | null } | null>(null)
   const { likes, stars } = post
 
+  if (!likes && !stars) return null
+
   if (post.source) {
-    const liked = likes && likes.count > 0
-    const rated = stars && stars.average !== null
-    if (!liked && !rated) return null
+    const rated = stars !== null && stars.average !== null
     return (
-      <div className="flex min-h-9 items-center justify-between gap-5 text-[11.5px] tracking-[0.08em] tabular-nums">
-        {liked ? (
-          <span className="flex items-center gap-2">
+      <div className="flex min-h-11 items-center justify-between gap-5 text-[11.5px] tracking-[0.08em] tabular-nums">
+        {likes ? (
+          <button
+            type="button"
+            onClick={() => onLikes?.(post)}
+            aria-haspopup="dialog"
+            aria-label={`${likes.count === 1 ? "1 like" : `${likes.count} likes`}. See who`}
+            className="-ml-2.5 flex h-11 items-center gap-2 px-2.5 transition-transform active:scale-95"
+          >
             <HeartIcon className="h-5 w-5" />
             {likes.count === 1 ? "1 like" : `${likes.count} likes`}
-          </span>
+          </button>
         ) : (
           <span />
         )}
-        {rated && (
+        {stars && (
           <span className="flex items-center gap-2">
-            <StarIcon filled className="h-5 w-5" />
-            {stars.average!.toFixed(1)} from {stars.raters === 1 ? "1 rating" : `${stars.raters} ratings`}
+            <StarIcon filled={rated} className="h-5 w-5" />
+            {rated ? `${stars.average!.toFixed(1)} from ${stars.raters === 1 ? "1 rating" : `${stars.raters} ratings`}` : "0 ratings"}
           </span>
         )}
       </div>
     )
   }
 
-  if (!likes && !stars) return null
   const liked = liking ?? likes?.yours ?? false
   const given = rating ? rating.stars : (stars?.yours ?? null)
   const count = likes ? likes.count + Number(liked) - Number(likes.yours) : 0

@@ -249,6 +249,104 @@ describe("what gets out", () => {
   })
 })
 
+describe("an outfit kept off the calendar others see", () => {
+  const share = (t: T, device: string, id: Id<"outfits">, day: string, shared: boolean) => t.mutation(api.wears.setWearShared, { device, id, day, shared })
+
+  test("is gone from it, selfie and all, that day alone, and back when it's shared again", async () => {
+    const { t, ann } = await town({ isPrivate: false, showCalendar: true, showFitPics: true })
+    await t.run(async (ctx) => void (await ctx.db.insert("wears", { owner: ANN, outfitId: ann.outfit, day: "2026-12-05", at: 1 })))
+    await follow(t, BEN, "ann")
+    expect((await month(t, BEN, "ann"))!.wears).toHaveLength(3)
+    await share(t, ANN, ann.outfit, TODAY, false)
+    const seen = (await month(t, BEN, "ann"))!
+    expect(seen.wears).toEqual([{ day: "2026-12-05", outfitId: ann.outfit }, { day: "2026-12-09", outfitId: ann.other }])
+    expect(JSON.stringify(seen)).not.toContain(ann.selfieUrl)
+    // One that's only on days that aren't shared isn't there at all.
+    await share(t, ANN, ann.other, "2026-12-09", false)
+    expect((await month(t, BEN, "ann"))!.outfits.map((outfit) => outfit.name)).toEqual(["Friday"])
+    // Her own calendar has them all, and says which are shared.
+    expect((await month(t, ANN, "ann"))!.wears).toHaveLength(3)
+    const mine = await t.query(api.wears.getWears, { device: ANN, from: "2026-12-01", to: "2026-12-31" })
+    expect(mine.map((wear) => [wear.day, wear.shared])).toEqual([["2026-12-05", true], ["2026-12-09", false], [TODAY, false]])
+    await share(t, ANN, ann.outfit, TODAY, true)
+    expect((await month(t, BEN, "ann"))!.wears.at(-1)).toEqual({ day: TODAY, outfitId: ann.outfit, selfieUrl: ann.selfieUrl })
+  })
+
+  test("is only its own closet's to say, on a day it was worn", async () => {
+    const { t, ann } = await town({ isPrivate: false, showCalendar: true })
+    await expect(share(t, BEN, ann.outfit, TODAY, false)).rejects.toThrow("Outfit not found")
+    await expect(share(t, ANN, ann.outfit, "2026-12-01", false)).rejects.toThrow("wasn't worn")
+    await follow(t, BEN, "ann")
+    expect((await month(t, BEN, "ann"))!.wears).toHaveLength(2)
+  })
+
+  test("shared, it still takes SHOW MY CALENDAR, which can be switched on from there", async () => {
+    const { t, ann } = await town({ isPrivate: false })
+    await follow(t, BEN, "ann")
+    await share(t, ANN, ann.other, "2026-12-09", false)
+    await share(t, ANN, ann.outfit, TODAY, true)
+    expect(await month(t, BEN, "ann")).toBeNull()
+    await t.mutation(api.profiles.setShowCalendar, { device: ANN, show: true })
+    expect((await month(t, BEN, "ann"))!.wears.map((wear) => wear.day)).toEqual([TODAY])
+    // Its selfies stay hers till she says otherwise, and go with it.
+    expect(await t.query(api.profiles.mine, { device: ANN })).toMatchObject({ showCalendar: true, showFitPics: false, name: "Ann", isPrivate: false })
+    await save(t, ANN, "ann", { isPrivate: false, showCalendar: true, showFitPics: true })
+    await t.mutation(api.profiles.setShowCalendar, { device: ANN, show: false })
+    expect(await t.query(api.profiles.mine, { device: ANN })).toMatchObject({ showCalendar: false, showFitPics: false })
+    expect(await month(t, BEN, "ann")).toBeNull()
+    await expect(t.mutation(api.profiles.setShowCalendar, { device: STRANGER, show: true })).rejects.toThrow("profile first")
+  })
+})
+
+describe("OUTFITS POSTED", () => {
+  test("counts the outfits, not the pieces, for whoever's looking", async () => {
+    const { t, ann } = await town()
+    for (const device of [ANN, BEN, STRANGER]) expect((await view(t, device, "ann"))!.outfitsPosted).toBe(1)
+    await post(t, ANN, { outfitId: ann.other })
+    expect((await view(t, STRANGER, "ann"))!.outfitsPosted).toBe(2)
+    await t.mutation(api.outfits.deleteOutfit, { device: ANN, id: ann.outfit })
+    expect((await view(t, ANN, "ann"))!.outfitsPosted).toBe(1)
+    expect((await view(t, ANN, "ben"))!.outfitsPosted).toBe(0)
+  })
+})
+
+describe("who likes a post", () => {
+  const likers = async (t: T, device: string, id: Id<"posts">) => (await t.query(api.posts.likers, { device, id }))?.map((person) => person.username) ?? null
+
+  test("is its own closet's to see, and nobody else's", async () => {
+    const { t } = await town({ isPrivate: false })
+    const [outfit] = (await list(t, ANN, "ann"))!.posts
+    expect(await likers(t, ANN, outfit._id)).toEqual([])
+    await t.mutation(api.posts.like, { device: BEN, id: outfit._id, liked: true })
+    await t.mutation(api.posts.like, { device: CAT, id: outfit._id, liked: true })
+    // The newest first, and no more of them than their card.
+    expect(await t.query(api.posts.likers, { device: ANN, id: outfit._id })).toEqual([
+      { username: "cat", name: null, pictureUrl: null },
+      { username: "ben", name: null, pictureUrl: null },
+    ])
+    // Not even for someone who likes it.
+    for (const device of [BEN, CAT, STRANGER]) expect(await likers(t, device, outfit._id)).toBeNull()
+    await t.mutation(api.posts.like, { device: BEN, id: outfit._id, liked: false })
+    expect(await likers(t, ANN, outfit._id)).toEqual(["cat"])
+  })
+
+  test("never says who gave it stars, nor anyone who's blocked or been blocked since", async () => {
+    const { t } = await town({ isPrivate: false })
+    const [outfit] = (await list(t, ANN, "ann"))!.posts
+    await t.mutation(api.posts.rate, { device: BEN, id: outfit._id, stars: 2 })
+    expect(await likers(t, ANN, outfit._id)).toEqual([])
+    await t.mutation(api.posts.like, { device: BEN, id: outfit._id, liked: true })
+    await t.mutation(api.posts.like, { device: CAT, id: outfit._id, liked: true })
+    await t.mutation(api.follows.block, { device: BEN, username: "ann" })
+    expect(await likers(t, ANN, outfit._id)).toEqual(["cat"])
+    await t.mutation(api.follows.block, { device: ANN, username: "cat" })
+    expect(await likers(t, ANN, outfit._id)).toEqual([])
+    // Nor with its likes off.
+    await t.mutation(api.posts.edit, { device: ANN, id: outfit._id, caption: "", canLike: false, canRate: true })
+    expect(await likers(t, ANN, outfit._id)).toBeNull()
+  })
+})
+
 describe("blocking", () => {
   test("ends it both ways, and they're told there's no such profile", async () => {
     const { t } = await town({ isPrivate: false })

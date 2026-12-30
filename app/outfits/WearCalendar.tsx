@@ -14,17 +14,19 @@ import { FlatLay, type FlatLayInput } from "@/components/FlatLay"
 import { SheetGrabber, sheetCardClass, useSheetDrag } from "@/components/BottomSheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { useAsLeft } from "@/components/asLeft"
-import { AddIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "@/components/icons"
+import { AddIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, LockIcon } from "@/components/icons"
 import { smallJpeg } from "../photoPipeline"
 import { buildFor, forgetDay, useDayAsked } from "./dayAsked"
 import type { PieceView } from "./OutfitParts"
+import { ShareWorn } from "./ShareWorn"
 
 // CALENDAR on the outfits page: a month of the days you wore an outfit, each
 // with the outfit laid flat, or, switched to SELFIES, the selfie you took of
 // it (a day without one still shows its outfit). A day tapped
 // opens it: what you wore, a fit selfie on each (taken or from your photos;
-// only this closet sees it), and the outfits to add, or a new one to make for
-// it, for today or a day before. The days are kept in convex/wears.ts.
+// only this closet sees it), whether it's shared on your profile
+// (./ShareWorn.tsx), and the outfits to add, or a new one to make for it, for
+// today or a day before. The days are kept in convex/wears.ts.
 //
 // A selfie is made a JPEG of at most SELFIE_SIDE on its longer side on the
 // phone first, which also leaves behind what the camera wrote into it
@@ -123,8 +125,8 @@ export function MonthBar({ month, daysWorn }: { month: Month; daysWorn: number |
   )
 }
 
-/** What a day of the month shows: how many outfits, their names, and the first laid flat, or a selfie. */
-export type DayShown = { worn: number; names: string; pieces?: FlatLayInput[]; picture?: string | null; selfie?: string | null }
+/** What a day of the month shows: how many outfits, their names, and the first laid flat, or a selfie. `kept`: none of them are shared. */
+export type DayShown = { worn: number; names: string; pieces?: FlatLayInput[]; picture?: string | null; selfie?: string | null; kept?: boolean }
 
 /** The month's days. `emptyOpens`: whether a day with nothing worn can be tapped, to add to it. */
 export function MonthGrid({
@@ -152,7 +154,7 @@ export function MonthGrid({
       ))}
       {Array.from({ length: daysIn }, (_, i) => {
         const day = `${month.from.slice(0, 8)}${String(i + 1).padStart(2, "0")}`
-        const { worn, names, pieces, picture, selfie } = shown(day)
+        const { worn, names, pieces, picture, selfie, kept } = shown(day)
         const future = day > today
         return (
           <button
@@ -160,7 +162,7 @@ export function MonthGrid({
             type="button"
             disabled={future || (worn === 0 && !emptyOpens)}
             onClick={() => onDay(day)}
-            aria-label={`${dayTitle(day)}${worn > 0 ? `: ${names}` : ""}`}
+            aria-label={`${dayTitle(day)}${worn > 0 ? `: ${names}` : ""}${kept ? ". Only you see it" : ""}`}
             className={`relative flex aspect-[4/5] flex-col overflow-hidden rounded-lg border text-left transition-colors duration-150 ${
               day === today
                 ? "border-black dark:border-white"
@@ -183,6 +185,7 @@ export function MonthGrid({
             >
               {i + 1}
             </span>
+            {kept && <LockIcon className="absolute bottom-1 left-1 h-3 w-3 text-black/55 sm:bottom-1.5 sm:left-1.5 sm:h-3.5 sm:w-3.5 dark:text-white/60" />}
             {worn > 1 && (
               <span className="absolute right-1 bottom-1 rounded-full bg-black px-1 text-[8px] leading-[13px] text-white sm:text-[9px] dark:bg-white dark:text-black">
                 {worn}
@@ -203,13 +206,22 @@ export const LoadingMonth = () => (
 )
 
 /** A day with something worn, for whoever shows it their own way (`look`). */
-export type DayWorn = { day: string; outfits: (CalendarOutfit & { selfieUrl: string | null })[]; onClose: () => void; onEdit: () => void }
+export type DayWorn = {
+  day: string
+  outfits: (CalendarOutfit & { selfieUrl: string | null; shared?: boolean })[]
+  onClose: () => void
+  onEdit: () => void
+}
 
 export function WearCalendar({
   outfits,
   look,
+  marksKept = false,
 }: {
   outfits: CalendarOutfit[]
+  // Whether the days with nothing shared on them have a lock: only where
+  // others can see the rest.
+  marksKept?: boolean
   // In place of the day's sheet, for a day with something on it; `onEdit`
   // opens the sheet, to change what was worn or its selfies. With it, the
   // days show their outfits, with no switch to selfies: the profile's
@@ -300,6 +312,7 @@ export function WearCalendar({
             pieces: first?.pieces,
             picture: first?.pictureUrl,
             selfie: shows === "SELFIES" ? worn.find((wear) => wear.selfieUrl)?.selfieUrl : null,
+            kept: marksKept && worn.length > 0 && worn.every((wear) => wear.shared === false),
           }
         }}
         onDay={(day) => (look && onThis(day).length > 0 ? setLookingAt(day) : edit(day))}
@@ -311,7 +324,7 @@ export function WearCalendar({
         lookingAt &&
         look({
           day: lookingAt,
-          outfits: onThis(lookingAt).map((wear) => ({ ...byId.get(wear.outfitId)!, selfieUrl: wear.selfieUrl })),
+          outfits: onThis(lookingAt).map((wear) => ({ ...byId.get(wear.outfitId)!, selfieUrl: wear.selfieUrl, shared: wear.shared })),
           onClose: () => setLookingAt(null),
           onEdit: () => {
             setLookingAt(null)
@@ -331,7 +344,8 @@ export function WearCalendar({
   )
 }
 
-type Wear = { _id: Id<"wears">; day: string; outfitId: Id<"outfits">; selfieUrl: string | null }
+// `shared` is missing from a server that's yet to have it.
+type Wear = { _id: Id<"wears">; day: string; outfitId: Id<"outfits">; selfieUrl: string | null; shared?: boolean }
 
 // A day: what you wore, each with its selfie, and the outfits to add. On a
 // phone a sheet from the bottom, as OUTFIT OPTIONS is; on a wider screen a
@@ -493,63 +507,66 @@ function DaySheet({
               if (!outfit) return null
               const name = outfit.name ?? "Untitled outfit"
               return (
-                <li key={wear._id} className={row}>
-                  <span className={thumb}>
-                    {outfit.pieces.some((piece) => piece.frontImageUrl) && (
-                      <span className="absolute inset-[8%]">
-                        <FlatLay pieces={outfit.pieces} picture={outfit.pictureUrl} label="" />
-                      </span>
-                    )}
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    <span className="line-clamp-2 text-[12px] tracking-[0.15em] uppercase">{name}</span>
-                    <span className="text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">
-                      {outfit.pieceCount === 1 ? "1 PIECE" : `${outfit.pieceCount} PIECES`}
+                <li key={wear._id}>
+                  <div className={row}>
+                    <span className={thumb}>
+                      {outfit.pieces.some((piece) => piece.frontImageUrl) && (
+                        <span className="absolute inset-[8%]">
+                          <FlatLay pieces={outfit.pieces} picture={outfit.pictureUrl} label="" />
+                        </span>
+                      )}
                     </span>
-                  </span>
-                  {/* The fit selfie, or the way to add one. */}
-                  {wear.selfieUrl ? (
-                    <button
-                      type="button"
-                      onClick={() => setLooking({ url: wear.selfieUrl!, outfitId: wear.outfitId })}
-                      aria-label={`See the selfie with ${name}`}
-                      className="h-[70px] w-[52px] shrink-0 overflow-hidden rounded-lg border border-black/10 dark:border-white/10"
-                    >
-                      <img src={wear.selfieUrl} alt="" className="h-full w-full object-cover" />
-                    </button>
-                  ) : (
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span className="line-clamp-2 text-[12px] tracking-[0.15em] uppercase">{name}</span>
+                      <span className="text-[10px] tracking-[0.2em] text-black/45 dark:text-white/45">
+                        {outfit.pieceCount === 1 ? "1 PIECE" : `${outfit.pieceCount} PIECES`}
+                      </span>
+                    </span>
+                    {/* The fit selfie, or the way to add one. */}
+                    {wear.selfieUrl ? (
+                      <button
+                        type="button"
+                        onClick={() => setLooking({ url: wear.selfieUrl!, outfitId: wear.outfitId })}
+                        aria-label={`See the selfie with ${name}`}
+                        className="h-[70px] w-[52px] shrink-0 overflow-hidden rounded-lg border border-black/10 dark:border-white/10"
+                      >
+                        <img src={wear.selfieUrl} alt="" className="h-full w-full object-cover" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() => {
+                          selfieFor.current = wear.outfitId
+                          photoInput.current?.click()
+                        }}
+                        aria-label={`Add a selfie with ${name}`}
+                        className="flex h-[70px] w-[52px] shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-black/25 text-black/60 transition-colors hover:border-black/45 hover:text-black disabled:opacity-40 dark:border-white/25 dark:text-white/60 dark:hover:border-white/45 dark:hover:text-white"
+                      >
+                        {busy === `selfie-${wear.outfitId}` ? (
+                          <span className="text-[8px] tracking-[0.15em]">ADDING…</span>
+                        ) : (
+                          <>
+                            <CameraIcon className="h-4 w-4" />
+                            <span className="text-[8px] tracking-[0.15em]">SELFIE</span>
+                          </>
+                        )}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={busy !== null}
-                      onClick={() => {
-                        selfieFor.current = wear.outfitId
-                        photoInput.current?.click()
-                      }}
-                      aria-label={`Add a selfie with ${name}`}
-                      className="flex h-[70px] w-[52px] shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-black/25 text-black/60 transition-colors hover:border-black/45 hover:text-black disabled:opacity-40 dark:border-white/25 dark:text-white/60 dark:hover:border-white/45 dark:hover:text-white"
+                      onClick={() =>
+                        day &&
+                        act(`remove-${wear.outfitId}`, () => unlogWear({ id: wear.outfitId, day, tzOffset: tzOffset() }), "Couldn't take it off. Try again.")
+                      }
+                      aria-label={`Take ${name} off this day`}
+                      className="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-black/45 transition-colors hover:bg-black/5 hover:text-black disabled:opacity-40 dark:text-white/45 dark:hover:bg-white/10 dark:hover:text-white"
                     >
-                      {busy === `selfie-${wear.outfitId}` ? (
-                        <span className="text-[8px] tracking-[0.15em]">ADDING…</span>
-                      ) : (
-                        <>
-                          <CameraIcon className="h-4 w-4" />
-                          <span className="text-[8px] tracking-[0.15em]">SELFIE</span>
-                        </>
-                      )}
+                      <CloseIcon className="h-4 w-4" />
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() =>
-                      day &&
-                      act(`remove-${wear.outfitId}`, () => unlogWear({ id: wear.outfitId, day, tzOffset: tzOffset() }), "Couldn't take it off. Try again.")
-                    }
-                    aria-label={`Take ${name} off this day`}
-                    className="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-black/45 transition-colors hover:bg-black/5 hover:text-black disabled:opacity-40 dark:text-white/45 dark:hover:bg-white/10 dark:hover:text-white"
-                  >
-                    <CloseIcon className="h-4 w-4" />
-                  </button>
+                  </div>
+                  {day && <ShareWorn outfitId={wear.outfitId} name={name} day={day} shared={wear.shared} className="-mt-1 pb-3" />}
                 </li>
               )
             })}

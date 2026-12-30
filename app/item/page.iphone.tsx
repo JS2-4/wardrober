@@ -1,7 +1,5 @@
 "use client"
 
-import Page from "./[id]/page.web"
-import { onePage } from "../onePage"
-
-// The iPhone app's (app/address.ts).
-export default onePage(Page)
+// The iPhone app's (app/address.ts). Not by ../onePage.tsx, as an outfit's and
+// a person's are: a piece's page goes from one to another itself.
+export { default } from "./[id]/page.web"

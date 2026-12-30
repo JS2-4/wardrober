@@ -3,8 +3,9 @@
 import { Component, Suspense } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { IPHONE_APP } from "@/app/address"
-import { isGoingBack, sayGoingBack } from "./asLeft"
-import { isSideways } from "./sideways"
+import { isGoingBack, isPassing, sayGoingBack, sayPassing } from "./asLeft"
+import { letPhotosFly } from "./FlyingPhoto"
+import { EDGE, isSideways } from "./sideways"
 
 // Swiping right to go back, as an iPhone's own apps do: the page follows the
 // finger, with the one it came from under it, and goes if it's let go of past
@@ -32,7 +33,8 @@ import { isSideways } from "./sideways"
 // while nothing's happening, so that a swipe only has to slide two things
 // that are ready. The page itself takes the picture's place once it's the
 // same: its pieces are still here (contexts/device.ts keeps them), its photos
-// are drawn, and nothing in it comes in as it does the first time.
+// are drawn, and nothing in it comes in as it does the first time. Going from
+// piece to piece (app/item/[id]) leaves it as it is.
 //
 // A page's back button, and the browser's, put it back as far down as it was
 // left too, on the site as well, on any screen. What sees to that by itself,
@@ -40,8 +42,6 @@ import { isSideways } from "./sideways"
 
 // The pages the bar along the bottom has (components/PhoneNav.tsx).
 const FIRST = ["/", "/outfits", "/feed", "/profile"]
-// How near the screen's edge counts as from it.
-const EDGE = 30
 // How far, before it's a swipe and not a tap or a scroll.
 const SLOP = 9
 // How far across, or how fast (pixels a millisecond), it has to be let go.
@@ -95,23 +95,12 @@ const nameOf = (url: URL) => {
   return url.pathname.replace(/(.)\/$/, "$1") + (id ? `?id=${id}` : "")
 }
 
-/** The page that's open, not the picture of one under it, which can come before it in <body>. */
-const pageNow = () => document.querySelector<HTMLElement>("main:not(.page-under *)")
+/** The page that's open, not the picture of one under it, which can come before it in <body>, or one being swiped to. */
+const pageNow = () => document.querySelector<HTMLElement>("main:not(.page-under *, [inert] *)")
 
 const isShown = (element: HTMLElement) => element.getClientRects().length > 0 && !element.closest("[inert]")
 
 const quiet = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
-
-/**
- * Whether a piece's photo may fly between its tile and its page
- * (<ViewTransition>). Not after a swipe: the page has already gone, and the
- * photo would come back from off the screen. Without this, React puts the
- * next page up as a browser that can't do it would.
- */
-function letPhotosFly(yes: boolean) {
-  if (yes) delete (document as { startViewTransition?: unknown }).startViewTransition
-  else Object.defineProperty(document, "startViewTransition", { configurable: true, value: undefined })
-}
 
 const onScreen = (element: Element) => {
   const { top, bottom, width } = element.getBoundingClientRect()
@@ -175,7 +164,7 @@ class Swipes extends Component<Props> {
   // Just before the next page takes this one's place: how it looks is kept, to
   // be shown under another that goes back to it.
   getSnapshotBeforeUpdate(before: Props): null {
-    if (before.address === this.props.address || this.finish) return null
+    if (before.address === this.props.address || this.finish || isPassing()) return null
     const main = pageNow()
     if (!main || !this.here) return null
     const scrolled: Left["scrolled"] = []
@@ -226,6 +215,7 @@ class Swipes extends Component<Props> {
   componentDidUpdate(before: Props) {
     if (before.address === this.props.address) return
     this.here = nameOf(new URL(window.location.href))
+    if (isPassing()) return sayPassing(false)
     const back = isGoingBack()
     sayGoingBack(false)
     if (this.finish) this.finish()

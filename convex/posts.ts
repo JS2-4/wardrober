@@ -7,8 +7,8 @@ import { checkRoom, LIMITS, ownerOf, owns } from "./device"
 import { settleReports } from "./reportsSettle"
 import { deleteFiles, smallCopyOf } from "./files"
 import { outfitShown, pictureUrlOf, pieceIdsOf, piecesOf, piecesShown } from "./outfits"
-import { CAPTION_LINES, LONGEST_PROFILE } from "./profileRules"
-import { NO_PROFILE, profileOf, seenBy, type Seen } from "./profiles"
+import { CAPTION_LINES, LONGEST_PROFILE, vCard } from "./profileRules"
+import { cardOf, hasBlocked, NO_PROFILE, profileOf, seenBy, type Seen } from "./profiles"
 import { forgetNotice, likedNotice, ratedNotice } from "./notices"
 import { claimSelfie, keepSelfie, logWear } from "./wears"
 import { forOthers, notAllowed, wordRefused } from "./wordFilter"
@@ -23,7 +23,8 @@ import { forOthers, notAllowed, wordRefused } from "./wordFilter"
 // Whoever can see a post can like it, or give it 1 to 5 stars, or both, as
 // its closet chose when posting it. That takes a profile, so each is one
 // person's, and can't be the closet's own. Everyone who sees the post sees
-// how many like it; the stars, only its closet, as on a shared link.
+// how many like it; who they are, only its closet (likers); and the stars,
+// only its closet too, as on a shared link, and never whose they are.
 
 /**
  * Puts a piece or an outfit on this closet's profile. `selfie`: one in the
@@ -269,6 +270,41 @@ export const rate = mutation({
     if (!post.canRate) throw new ConvexError("Star ratings are off for this post")
     await change(ctx, await reactionOf(ctx, post._id, me._id), post._id, me._id, { stars: args.stars })
     return null
+  },
+})
+
+// The most of who likes a post that's shown, and looked through for them.
+const MOST_LIKERS = 200
+const LOOKED_THROUGH = 2000
+
+/**
+ * Who likes a post, the newest first: only for the closet that posted it, and
+ * null for anyone else, or with its likes off. Without anyone who's blocked
+ * it, or it's blocked, since. Nothing of any stars.
+ */
+export const likers = query({
+  args: { device: v.string(), id: v.id("posts") },
+  returns: v.union(v.null(), v.array(vCard)),
+  handler: async (ctx, args) => {
+    const owner = ownerOf(args.device)
+    const post = await ctx.db.get("posts", args.id)
+    if (!owns(post, owner) || !post.canLike) return null
+    const liked = (
+      await ctx.db
+        .query("reactions")
+        .withIndex("by_post", (q) => q.eq("post", post._id))
+        .take(LOOKED_THROUGH)
+    )
+      .filter((row) => row.liked)
+      .sort((a, b) => b._creationTime - a._creationTime)
+    const people = []
+    for (const row of liked) {
+      if (people.length === MOST_LIKERS) break
+      const person = await ctx.db.get("profiles", row.by)
+      if (!person || (await hasBlocked(ctx, person.owner, owner)) || (await hasBlocked(ctx, owner, person.owner))) continue
+      people.push(await cardOf(ctx, person))
+    }
+    return people
   },
 })
 

@@ -23,7 +23,8 @@ import { EnhancesLeft } from "@/components/EnhancesLeft"
 import { useObjectUrl } from "./useObjectUrl"
 import { type Category, categories, categoryPrefix, categoryDisplayName, subcategoryOptions, pickerIcon, getImageScale } from "./closetCatalog"
 import { ClosetTile, editPieceHref, LoadingTile, TypeHeading } from "./closetTiles"
-import { sortOptions, useSortMode, typeRank, byRank, colorSortRank, lighterFirst } from "./closetSort"
+import { SortBy } from "@/components/SortBy"
+import { byType, inTab, sortOptions, useSortMode } from "./closetSort"
 import { priceText, typedPrice } from "./price"
 import { addSheetClass, detailField, Optional, PhotoTile, SheetGrabber, SwitchRow, useSheetDrag } from "./addItemParts"
 import { Tips, useTips } from "@/components/Tips"
@@ -210,13 +211,12 @@ function HomePageContent() {
   // its own full-width box on a line below them instead.
   const phoneSearchRef = useRef<HTMLDivElement>(null)
   const phoneSearchInputRef = useRef<HTMLInputElement>(null)
-  // SORT BY button + dropdown. Lives in the header next to the menu button
-  // (see the JSX below) rather than inside the collapsible subcategory row —
-  // that row uses overflow-hidden for its open/close animation, which was
-  // clipping the dropdown before it could fully show. RECENTLY ADDED until
+  // SORT BY (components/SortBy.tsx). Lives in the header next to the menu
+  // button (see the JSX below) rather than inside the collapsible subcategory
+  // row — that row uses overflow-hidden for its open/close animation, which
+  // was clipping the dropdown before it could fully show. RECENTLY ADDED until
   // it's sorted another way, which this browser remembers (useSortMode).
   const [sortMode, setSortMode] = useSortMode()
-  const [showSortMenu, setShowSortMenu] = useState(false)
   // SETTINGS → GROUP BY TYPE: the grid grouped by type, a heading over each,
   // however it's sorted.
   const [typeHeadings] = useTypeHeadings()
@@ -241,8 +241,8 @@ function HomePageContent() {
   }, [searchParams])
 
   // Lets ESC close whichever overlay is on top: the Add Item modal's type
-  // picker first, then the modal itself, then the SORT BY dropdown. (The
-  // SWITCHED TO alert handles ESC itself, as an OK.)
+  // picker first, then the modal itself. (The SWITCHED TO alert handles ESC
+  // itself, as an OK, and so does SORT BY.)
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key !== "Escape" || e.defaultPrevented) return
@@ -252,13 +252,11 @@ function HomePageContent() {
         setShowAddForm(false)
         setAddDetailsOpen(false)
         if (backToPost) router.push(backToPost())
-      } else if (showSortMenu) {
-        setShowSortMenu(false)
       }
     }
     document.addEventListener("keydown", handleKeyDown)
     return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [showAddForm, showSortMenu, addPickerOpen, backToPost, router])
+  }, [showAddForm, addPickerOpen, backToPost, router])
 
   // Focuses the search input the moment it expands, so pressing the search
   // icon lands you straight into typing.
@@ -345,22 +343,6 @@ function HomePageContent() {
       wide.removeEventListener("change", place)
     }
   }, [])
-
-  // Collapses the SORT BY dropdown when you click anywhere outside it.
-  useEffect(() => {
-    if (!showSortMenu) return
-    function handleClickOutside(e: MouseEvent) {
-      // Matched by attribute rather than against a ref, because the sort
-      // control is rendered twice — once for each header layout — and a ref
-      // can only ever point at whichever rendered last. Clicking inside the
-      // visible one would then look like a click outside the other.
-      if (!(e.target as Element).closest?.("[data-sort-menu]")) {
-        setShowSortMenu(false)
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside)
-    return () => document.removeEventListener("mousedown", handleClickOutside)
-  }, [showSortMenu])
 
   const items = useDeviceQuery(api.items.getAllItems)
   useSmallCopies(items)
@@ -477,47 +459,22 @@ function HomePageContent() {
 
   // Filtered by category/subcategory/search, then sorted according to
   // whichever SORT BY option is active: a tab's pieces, the one that's open or
-  // one it's being swiped to or from. RECENTLY ADDED is oldest-first
-  // (the item you added longest ago comes first, most recent comes last);
-  // COLOR uses the rainbow-ish family order defined above; FAVORITES puts
-  // the hearted pieces first. Ties go by when the piece was added, as in
-  // RECENTLY ADDED. (Grouped by type, below, they're in this order within
-  // each type.)
+  // one it's being swiped to or from (inTab, ./closetSort.ts). Grouped by
+  // type, below, they're in this order within each type. A piece's own page
+  // goes from one to the next in the same order (./item/[id]/beside.ts).
   const grouped = typeHeadings && items !== undefined
   function piecesOf(category: Category, type: string | null) {
-    const visibleItems = (items ?? [])
-      .filter(
-        (item) =>
-          item.category === category &&
-          (type === null || item.subcategory === type) &&
-          (trimmedSearchQuery === "" || (item.name ?? "").toLowerCase().includes(trimmedSearchQuery)) &&
-          // Keep a freshly-created item out of the real grid for as long as
-          // its matching pending upload is still tracking it (see itemId in
-          // PendingUploadsContext.tsx) — that upload only attaches its itemId
-          // once AI analysis (color/material/name) is actually in flight, and
-          // only gets removed once that analysis settles. Without this, the
-          // item would appear here — bare, mid-analysis — at the same time
-          // its own skeleton tile is still showing further down.
-          !pendingUploads.some((pending) => pending.itemId === item._id)
-      )
-      .sort((a, b) => {
-        switch (sortMode) {
-          case "NAME": {
-            const aName = (a.name ?? a.code).toLowerCase()
-            const bName = (b.name ?? b.code).toLowerCase()
-            return aName.localeCompare(bName)
-          }
-          case "COLOR":
-            // By the photo, lightest first; the colour names AI gave only
-            // order pieces whose photos aren't measured yet.
-            return lighterFirst(a, b) || byRank(colorSortRank(a), colorSortRank(b)) || a.createdAt - b.createdAt
-          case "FAVORITES":
-            return Number(!!b.favorite) - Number(!!a.favorite) || a.createdAt - b.createdAt
-          case "RECENTLY_ADDED":
-          default:
-            return a.createdAt - b.createdAt
-        }
-      })
+    const visibleItems = inTab(items ?? [], category, sortMode, type, searchQuery).filter(
+      (item) =>
+        // Keep a freshly-created item out of the real grid for as long as
+        // its matching pending upload is still tracking it (see itemId in
+        // PendingUploadsContext.tsx) — that upload only attaches its itemId
+        // once AI analysis (color/material/name) is actually in flight, and
+        // only gets removed once that analysis settles. Without this, the
+        // item would appear here — bare, mid-analysis — at the same time
+        // its own skeleton tile is still showing further down.
+        !pendingUploads.some((pending) => pending.itemId === item._id)
+    )
     // Pieces still being added, in this tab and, filtered by type, of that
     // type. A search doesn't hide them: most don't have their name yet.
     const visiblePendingUploads = pendingUploads.filter(
@@ -542,13 +499,7 @@ function HomePageContent() {
     ]
     // A stable sort: each type keeps its pieces in their order, loading tiles
     // last.
-    if (grouped) {
-      gridEntries.sort(
-        (a, b) =>
-          byRank(typeRank(category, a.subcategory), typeRank(category, b.subcategory)) ||
-          (a.subcategory ?? "").localeCompare(b.subcategory ?? "")
-      )
-    }
+    if (grouped) gridEntries.sort(byType(category))
     // Each piece's place in the grid's entrance stagger, in grid order.
     const staggerOf = new Map(
       gridEntries.flatMap((entry) => ("item" in entry ? [entry.item._id] : [])).map((id, place) => [id, place])
@@ -1030,70 +981,8 @@ function HomePageContent() {
     </button>
   )
 
-  // `align` is which edge the dropdown hangs from: the phone's sort control
-  // sits at the right of its row, so a left-anchored panel would run off the
-  // screen.
-  const sortControl = (align: "left" | "right") => (
-    <div data-sort-menu className="relative">
-      <button
-        type="button"
-        onClick={() => setShowSortMenu((prev) => !prev)}
-        aria-haspopup="listbox"
-        aria-expanded={showSortMenu}
-        /* pb-1 aligns this text with the category tabs, which carry pb-1 of
-           their own to leave room for the active-tab underline. Without it
-           SORT BY sits 2px below them. */
-        className={`inline-flex shrink-0 items-center gap-2 pb-1 text-xs tracking-widest transition-colors duration-200 ${
-          showSortMenu
-            ? "text-black dark:text-white"
-            : "text-black/60 hover:text-black dark:text-white/60 dark:hover:text-white"
-        }`}
-      >
-        SORT BY
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          className={`h-3.5 w-3.5 transition-transform duration-200 sm:hidden ${
-            showSortMenu ? "rotate-180" : ""
-          }`}
-        >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 9l6 6 6-6" />
-        </svg>
-      </button>
-
-      <div
-        role="listbox"
-        aria-label="Sort by"
-        inert={!showSortMenu}
-        className={`absolute top-full z-20 mt-2 w-44 border border-black/10 bg-white py-1 shadow-lg transition-all duration-150 ease-out dark:border-white/10 dark:bg-neutral-900 ${
-          align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left"
-        } ${showSortMenu ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"}`}
-      >
-        {sortOptions.map((option) => (
-          <button
-            key={option.key}
-            type="button"
-            role="option"
-            aria-selected={option.key === sortMode}
-            onClick={() => {
-              setSortMode(option.key)
-              setShowSortMenu(false)
-            }}
-            className={`block w-full px-3 py-2 text-left text-xs tracking-widest transition-colors duration-200 ${
-              option.key === sortMode
-                ? "text-black font-medium dark:text-white"
-                : "text-black/50 hover:text-black dark:text-white/50 dark:hover:text-white"
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
+  // The phone's sits at the right of its row, so it hangs from there.
+  const sortControl = (align: "left" | "right") => <SortBy options={sortOptions} at={sortMode} onPick={setSortMode} align={align} />
 
   const addItemButton = (
     <HeaderActionButton label="ADD ITEM" onClick={() => openAddForm()}>

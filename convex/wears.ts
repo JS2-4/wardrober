@@ -27,6 +27,9 @@ import { pieceIdsOf } from "./outfits"
 // kept to the same rules (claimSelfie) but is the post's (convex/posts.ts):
 // neither ever becomes the other. The day it's marked worn gets a copy of its
 // own (keepSelfie).
+//
+// Each outfit on a day can be kept off the calendar its followers see (SHARE,
+// setWearShared), which is only there at all with SHOW MY CALENDAR on.
 
 export const DAY = /^\d{4}-\d{2}-\d{2}$/
 // Outfits one day can have, and the oldest day a calendar goes back to.
@@ -209,7 +212,26 @@ export const seedWears = mutation({
   },
 })
 
-/** The days from `from` to `to` (both "YYYY-MM-DD"), each outfit worn, and its selfie. */
+/**
+ * SHARE, on an outfit's day: whether the calendar others see has it
+ * (convex/profiles.ts calendar). Its selfie goes with it.
+ */
+export const setWearShared = mutation({
+  args: { device: v.string(), id: v.id("outfits"), day: v.string(), shared: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const { outfit } = await outfitFor(ctx, args.device, args.id)
+    const wear = await ctx.db
+      .query("wears")
+      .withIndex("by_outfit", (q) => q.eq("outfitId", outfit._id).eq("day", args.day))
+      .first()
+    if (!wear) throw new ConvexError("That outfit wasn't worn that day")
+    await ctx.db.patch("wears", wear._id, { hidden: args.shared ? undefined : true })
+    return null
+  },
+})
+
+/** The days from `from` to `to` (both "YYYY-MM-DD"), each outfit worn, its selfie, and whether it's shared. */
 export const getWears = query({
   args: { device: v.string(), from: v.string(), to: v.string() },
   returns: v.array(
@@ -218,6 +240,7 @@ export const getWears = query({
       day: v.string(),
       outfitId: v.id("outfits"),
       selfieUrl: v.union(v.string(), v.null()),
+      shared: v.boolean(),
     })
   ),
   handler: async (ctx, args) => {
@@ -233,6 +256,7 @@ export const getWears = query({
         day: wear.day,
         outfitId: wear.outfitId,
         selfieUrl: wear.selfieId ? await ctx.storage.getUrl(wear.selfieId) : null,
+        shared: wear.hidden !== true,
       }))
     )
   },

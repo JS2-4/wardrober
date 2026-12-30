@@ -18,7 +18,7 @@ import { NewPostSheet } from "./NewPost"
 import type { Kind, Posting } from "./postAsked"
 import { openPost, useOpenPost } from "./openPost"
 import { NeedProfileSheet } from "./NeedProfile"
-import { PeopleSheet, RequestsSheet, UnfollowSheet } from "./People"
+import { RequestsSheet, UnfollowSheet } from "./People"
 import { PostTile, useShownPost } from "./Post"
 import { PostsView } from "./PostsView"
 import { ProfileForm } from "./ProfileForm"
@@ -33,7 +33,7 @@ import { ReportSheet } from "./Report"
 // it's given.
 
 type Profile = NonNullable<FunctionReturnType<typeof api.profiles.view>>
-type SheetName = "edit" | "share" | "requests" | "followers" | "following" | "more" | "unfollow" | "make" | "makeToReact"
+type SheetName = "edit" | "share" | "requests" | "more" | "unfollow" | "make" | "makeToReact"
 type Tab = "posts" | "calendar"
 
 // Posts shown at first, and how many more each SHOW MORE brings.
@@ -102,10 +102,10 @@ export function ProfileView({
         {profile.bio && (
           <p className="as-typed pt-3.5 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] sm:pt-4 sm:text-[15.5px]">{profile.bio}</p>
         )}
-        <p className="flex flex-wrap items-center gap-x-1.5 pt-3 text-[12px] tracking-[0.08em] text-black/55 dark:text-white/60">
-          <Count n={profile.followers} one="FOLLOWER" many="FOLLOWERS" onClick={profile.canSee ? () => setSheet("followers") : undefined} />
-          <span aria-hidden>·</span>
-          <Count n={profile.following} one="FOLLOWING" many="FOLLOWING" onClick={profile.canSee ? () => setSheet("following") : undefined} />
+        {/* Who follows whom is in PEOPLE, on the feed. The count's missing from
+            a server that's yet to have it. */}
+        <p className="flex flex-wrap items-center gap-x-1.5 pt-3 text-[12px] tracking-[0.08em] text-black/55 tabular-nums dark:text-white/60">
+          <span>OUTFITS POSTED: {profile.outfitsPosted?.toLocaleString() ?? ""}</span>
           {profile.followsYou && (
             <>
               <span aria-hidden>·</span>
@@ -167,9 +167,6 @@ export function ProfileView({
         <ShareProfileSheet username={profile.username} isPrivate={profile.isPrivate} own={own} onClose={closeSheet} />
       )}
       {sheet === "requests" && <RequestsSheet onClose={closeSheet} />}
-      {(sheet === "followers" || sheet === "following") && (
-        <PeopleSheet username={profile.username} list={sheet} own={own} onClose={closeSheet} />
-      )}
       {sheet === "more" && <MoreSheet profile={profile} onReport={() => setReporting(true)} onClose={closeSheet} />}
       {reporting && <ReportSheet of={{ username: profile.username }} onClose={() => setReporting(false)} />}
       {sheet === "unfollow" && <UnfollowSheet username={profile.username} isPrivate={profile.isPrivate} onClose={closeSheet} />}
@@ -177,17 +174,6 @@ export function ProfileView({
         <NeedProfileSheet reason={sheet === "make" ? "follow" : "react"} onClose={closeSheet} />
       )}
     </div>
-  )
-}
-
-function Count({ n, one, many, onClick }: { n: number; one: string; many: string; onClick?: () => void }) {
-  const said = `${n.toLocaleString()} ${n === 1 ? one : many}`
-  return onClick ? (
-    <button type="button" onClick={onClick} className={`${tapRoom} tracking-[0.08em] transition-colors hover:text-black dark:hover:text-white`}>
-      {said}
-    </button>
-  ) : (
-    <span>{said}</span>
   )
 }
 
@@ -427,13 +413,13 @@ function OwnCalendar({ onEdit }: { onEdit: () => void }) {
   }
   return (
     <div className="flex flex-col gap-6">
-      <WearCalendar outfits={outfits} look={(worn) => <DayLook {...worn} />} />
+      <WearCalendar outfits={outfits} marksKept={mine.showCalendar} look={(worn) => <DayLook {...worn} />} />
       <HelpNote id="ownCalendar" centered>
         {!mine.showCalendar
           ? "Only you see this."
           : mine.showFitPics
-            ? "Your followers see the outfits and the selfies."
-            : "Your followers see the outfits, not the selfies."}{" "}
+            ? "Your followers see the outfits you share, and their selfies."
+            : "Your followers see the outfits you share, not the selfies."}{" "}
         <button type="button" onClick={onEdit} className={`${tapRoom} underline underline-offset-4`}>
           Change
         </button>

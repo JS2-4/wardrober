@@ -21,12 +21,14 @@ import { internal } from "./_generated/api"
 // it (convex/posts.ts), and who can see it is decided in one place, seenBy
 // below, which every query about someone's profile goes through:
 //
-//   anyone               its username, name, bio, picture and counts (with a
-//                        profile of their own, by searching for it too)
+//   anyone               its username, name, bio, picture and counts, of its
+//                        outfits posted and its people (with a profile of
+//                        their own, by searching for it too)
 //   anyone, if public    its posts, and who it follows and is followed by
 //   approved followers   the same when it's private, as every new one is
 //   approved followers   the days on its calendar, if SHOW MY CALENDAR is on,
-//                        and the selfies on them, if SHOW MY FIT PICTURES is too
+//                        but for the outfits it's switched SHARE off on, and
+//                        the selfies on them, if SHOW MY FIT PICTURES is too
 //   nobody else, ever    prices, measurements, and everything in the closet
 //                        that isn't posted or on those days
 //
@@ -186,6 +188,8 @@ export const view = query({
     v.null(),
     v.object({
       ...header,
+      // OUTFITS POSTED: how many, whoever's asking.
+      outfitsPosted: v.number(),
       you: v.boolean(),
       // Whether they've a profile to follow it with.
       canFollow: v.boolean(),
@@ -201,8 +205,13 @@ export const view = query({
     if (!seen) return null
     const { profile, viewer, you, relation, youBlocked, canSee, canSeeCalendar } = seen
     const back = viewer && !you ? await followOf(ctx, profile._id, viewer._id) : null
+    const posts = await ctx.db
+      .query("posts")
+      .withIndex("by_owner", (q) => q.eq("owner", profile.owner))
+      .collect()
     return {
       ...(await headerOf(ctx, profile)),
+      outfitsPosted: posts.filter((post) => post.outfitId !== undefined).length,
       you,
       canFollow: viewer !== null,
       relation,
@@ -287,6 +296,21 @@ export const save = mutation({
         .take(Math.min(500, Math.max(0, MOST_FOLLOWERS - profile.followers)))
       for (const row of asked) await setFollow(ctx, row.follower, row.followed, "following")
     }
+    return null
+  },
+})
+
+/**
+ * SHOW MY CALENDAR by itself, from the calendar (app/outfits/ShareWorn.tsx).
+ * Off, its selfies are too, as in `save`.
+ */
+export const setShowCalendar = mutation({
+  args: { device: v.string(), show: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const profile = await profileOf(ctx, ownerOf(args.device))
+    if (!profile) throw new ConvexError(NO_PROFILE)
+    await ctx.db.patch("profiles", profile._id, { showCalendar: args.show, ...(!args.show && { showFitPics: false }) })
     return null
   },
 })
@@ -402,8 +426,9 @@ const LONGEST_RANGE = 31
 /**
  * The days from `from` to `to` ("YYYY-MM-DD", a month at most) on someone's
  * calendar, and the outfits worn: for the closet itself and, with SHOW MY
- * CALENDAR on, its followers. null for anyone else. The selfies on them only
- * with SHOW MY FIT PICTURES on; without it, not even that there is one.
+ * CALENDAR on, its followers. null for anyone else. Not what SHARE is switched
+ * off on, nor that there's any. The selfies on them only with SHOW MY FIT
+ * PICTURES on; without it, not even that there is one.
  */
 export const calendar = query({
   args: { device: v.string(), username: v.string(), from: v.string(), to: v.string() },
@@ -415,10 +440,12 @@ export const calendar = query({
       throw new ConvexError("That's more than a month")
     }
     const owner = seen.profile.owner
-    const wears = await ctx.db
-      .query("wears")
-      .withIndex("by_owner", (q) => q.eq("owner", owner).gte("day", args.from).lte("day", args.to))
-      .take(LONGEST_RANGE * MOST_A_DAY * 2)
+    const wears = (
+      await ctx.db
+        .query("wears")
+        .withIndex("by_owner", (q) => q.eq("owner", owner).gte("day", args.from).lte("day", args.to))
+        .take(LONGEST_RANGE * MOST_A_DAY * 2)
+    ).filter((wear) => seen.you || !wear.hidden)
     const outfits = []
     for (const id of new Set(wears.map((wear) => wear.outfitId))) {
       const outfit = await ctx.db.get("outfits", id)
