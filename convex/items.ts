@@ -10,6 +10,8 @@ import { removeExamples } from "./examples"
 import { forgetPieceRatings } from "./pieceShare"
 import { forgetPosts } from "./posts"
 import { forgetPicturesWith, rateAgainWithout } from "./outfits"
+import { scentTags } from "./outfitTags"
+import { knownPicks } from "./scentWhen"
 
 // Which version of a cleaned-up photo is on show, or null when the side has
 // never been cleaned up (so there's nothing to switch between).
@@ -405,6 +407,33 @@ export const updateItem = mutation({
         ? { fragranceNotes: args.fragranceNotes ? clipNotes(args.fragranceNotes) : undefined }
         : {}),
     })
+  },
+})
+
+// WRITE: EDIT STYLING on a fragrance's page: when it's worn, and with what,
+// as picked by hand. As with its notes, analyzing it again replaces them.
+export const setStyling = mutation({
+  args: {
+    device: v.string(),
+    id: v.id("items"),
+    whenToApply: v.object({
+      timeOfDay: v.array(v.string()),
+      season: v.array(v.string()),
+      temperature: v.array(v.string()),
+      setting: v.array(v.string()),
+      outfit: v.array(v.string()),
+    }),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const item = await ctx.db.get("items", args.id)
+    if (!owns(item, ownerOf(args.device))) return null
+    if (item.category !== "ACCESSORIES" || item.subcategory !== "FRAGRANCES") throw new ConvexError("Only a fragrance has these")
+    const whenToApply = knownPicks(args.whenToApply)
+    // Its style tags come from the outfits it suits, as analysis has them.
+    const tags = scentTags(whenToApply.outfit)
+    await ctx.db.patch("items", args.id, { whenToApply, ...(tags.length > 0 ? { tags } : {}) })
+    return null
   },
 })
 

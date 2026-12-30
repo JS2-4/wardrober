@@ -1,8 +1,9 @@
 // ---- PIECE DETAILS ---------------------------------------------------------
-// The piece's details, styling and analytics, in tabs: over the page on a
-// phone, in place of the details column on a wide screen. The open tab is in
-// the address (#details, #styling, #analytics), so the back button closes
-// it as you'd expect on a phone, and switching tabs doesn't add to history.
+// The piece's details, styling and analytics, in tabs. A phone always has
+// them, under the piece's name; on a wide screen they take the place of the
+// details column once they're opened. The tab is in the address (#details,
+// #styling, #analytics), so the back button closes them on a wide screen, and
+// switching tabs doesn't add to history.
 export type DetailsTab = "details" | "styling" | "analytics"
 
 export const DETAILS_TABS: { key: DetailsTab; label: string }[] = [
@@ -32,13 +33,16 @@ export const pageAddress = () => `${window.location.pathname}${window.location.s
 // Next.js keeps its own copy of the address, and syncs it from a pushState or
 // replaceState whose state isn't one of its own, so neither is passed
 // window.history.state.
+/** Goes to a tab, from another or on a phone. */
+export function pickTab(tab: DetailsTab) {
+  window.history.replaceState({ pieceDetails: window.history.state?.pieceDetails === true }, "", `${pageAddress()}#${tab}`)
+  window.dispatchEvent(new Event(HASH_CHANGED))
+}
+
+/** Opens the tabs on a wide screen, on this one. */
 export function showDetails(tab: DetailsTab) {
-  const address = `${pageAddress()}#${tab}`
-  if (DETAILS_TABS.some((entry) => `#${entry.key}` === window.location.hash)) {
-    window.history.replaceState({ pieceDetails: window.history.state?.pieceDetails === true }, "", address)
-  } else {
-    window.history.pushState({ pieceDetails: true }, "", address)
-  }
+  if (DETAILS_TABS.some((entry) => `#${entry.key}` === window.location.hash)) return pickTab(tab)
+  window.history.pushState({ pieceDetails: true }, "", `${pageAddress()}#${tab}`)
   window.dispatchEvent(new Event(HASH_CHANGED))
 }
 

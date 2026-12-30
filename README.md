@@ -130,12 +130,12 @@ Built with Next.js, Convex and the Anthropic API.
   loading tile in its type's place. Filter by type, or search by name.
 - **Analyse.** Claude tags colour, material, silhouette and brand, writes a
   line about the piece, and suggests complementary colours for the rest of an
-  outfit. A piece's page shows them with the pieces in your closet that come
-  in those colours, and starts an outfit with it; its PIECE DETAILS has the
-  full details, styling and analytics in tabs. Brand and size can be typed in
-  from the edit menu.
+  outfit. A piece's page has its details, styling (those colours, and the
+  pieces in your closet that come in them) and analytics in three tabs, and
+  starts an outfit with it. Brand and size can be typed in from the edit menu.
 - **Fragrances** get their own treatment: note pyramid, longevity, projection,
-  and when to wear them, grounded with live web search.
+  and when to wear them, grounded with live web search. EDIT STYLING changes
+  when that is, and what with.
 - **Build outfits** from the catalogue. Each part of an outfit has its own
   slider (two outerwear layers, long sleeve, T-shirt or button up, pants,
   footwear, hat, accessories),

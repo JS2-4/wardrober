@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react"
+import { FRAGRANCE_WHEN_CATEGORIES, type WhenKey } from "@/convex/scentWhen"
 
 // A fragrance's panel on the piece page, in place of the garment details:
 // its notes, how it performs and WHEN TO APPLY it.
@@ -11,63 +12,16 @@ export function isFragrance(category?: string | null, subcategory?: string | nul
   return category === "ACCESSORIES" && subcategory === "FRAGRANCES"
 }
 
-// The full option list behind each WHEN TO APPLY row. The AI stores only its
-// SELECTED options (see whenToApply in convex/schema.ts); these are what the
-// row reveals underneath them when expanded, so you can see what wasn't
-// picked as well as what was.
-//
-// MUST stay in sync with FRAGRANCE_WHEN_CATEGORIES in convex/analyze.ts —
-// same keys, same option strings. Selections are matched against this list by
-// exact string equality (the analyzer stores the canonical spelling for that
-// reason), so a drift between the two files shows up as an option that never
-// renders as selected.
-export const WHEN_TO_APPLY_CATEGORIES: {
-  key: "timeOfDay" | "season" | "temperature" | "setting" | "outfit"
-  label: string
-  options: string[]
-}[] = [
-  {
-    key: "timeOfDay",
-    label: "TIME OF DAY",
-    options: ["Morning", "Afternoon", "Late Afternoon", "Evening", "Night", "All Day"],
-  },
-  { key: "season", label: "SEASON", options: ["Spring", "Summer", "Fall", "Winter"] },
-  { key: "temperature", label: "TEMPERATURE", options: ["Hot", "Warm", "Mild", "Cool", "Cold"] },
-  {
-    key: "setting",
-    label: "SETTING",
-    options: [
-      "Everyday",
-      "School / Work",
-      "Casual",
-      "Date",
-      "Formal",
-      "Going Out",
-      "Party / Nightlife",
-      "Outdoor",
-    ],
-  },
-  {
-    key: "outfit",
-    label: "OUTFIT",
-    options: [
-      "Minimal",
-      "Streetwear",
-      "Smart Casual",
-      "Formal",
-      "Elevated Casual",
-      "Workwear",
-      "Rugged",
-      "Sporty",
-      "Preppy",
-      "Relaxed",
-      "Luxury",
-      "Dark / Edgy",
-      "Avant-Garde",
-      "Clean / Refined",
-    ],
-  },
-]
+// When to wear one, and with what: the lists analysis picks from
+// (convex/scentWhen.ts), by the names the page has for them.
+const WHEN_LABELS: Record<WhenKey, string> = {
+  timeOfDay: "TIME OF DAY",
+  season: "SEASON",
+  temperature: "TEMPERATURE",
+  setting: "OCCASION",
+  outfit: "OUTFIT STYLE",
+}
+export const WHEN_TO_APPLY_CATEGORIES = FRAGRANCE_WHEN_CATEGORIES.map(({ key, options }) => ({ key, label: WHEN_LABELS[key], options }))
 
 // Line-art glyph per WHEN TO APPLY category. Same drawing language as the
 // chevrons and header icons already in the app (24-unit viewBox, no fill,

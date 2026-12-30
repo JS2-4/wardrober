@@ -8,6 +8,7 @@ import { spendAi } from "./aiBudget"
 import { claudeFailure } from "./claudeFailure"
 import { resolveStyleTags, styleTagGuidance } from "./pieceTags"
 import { scentTags } from "./outfitTags"
+import { FRAGRANCE_WHEN_CATEGORIES } from "./scentWhen"
 
 const MODEL = "claude-haiku-4-5-20251001"
 
@@ -402,86 +403,6 @@ function resolveItemColor(
 // Only asked for ACCESSORIES/FRAGRANCES. A perfume has no useful silhouette
 // or material, so the item detail page replaces those rows with the notes /
 // performance / when-to-apply data produced here.
-
-// The fixed option lists for WHEN TO APPLY. Each category's `options` is the
-// complete menu; the AI returns a SELECTION from it, and the UI shows the
-// selection collapsed with the unselected remainder revealed on click —
-// which is why these have to be a closed list rather than free text, and why
-// the exact strings matter.
-//
-// MUST stay in sync with WHEN_TO_APPLY_CATEGORIES in
-// app/item/[id]/page.web.tsx, which renders the same options. The resolver below
-// throws out anything not on these lists, so a drift between the two files
-// shows up as missing options in the expanded view rather than as a crash.
-// `maxPicks` is a CEILING, not a target — see the selectivity rule in
-// FRAGRANCE_GUIDANCE. The numbers were raised (season 2->3, setting 3->5,
-// outfit 3->4) because the old ones were tighter than real answers: a genuinely
-// three-season fragrance couldn't say so, and a versatile daily wearer that
-// suits everyday, work, casual, a date and going out had to drop two of the
-// five. A cap that forces a true recommendation to be trimmed isn't
-// selectivity, it's distortion — selectivity is the model declining to pad,
-// which the prompt asks for directly.
-const FRAGRANCE_WHEN_CATEGORIES: {
-  key: "timeOfDay" | "season" | "temperature" | "setting" | "outfit"
-  label: string
-  options: string[]
-  maxPicks: number
-}[] = [
-  {
-    key: "timeOfDay",
-    label: "TIME OF DAY",
-    options: ["Morning", "Afternoon", "Late Afternoon", "Evening", "Night", "All Day"],
-    maxPicks: 3,
-  },
-  {
-    key: "season",
-    label: "SEASON",
-    options: ["Spring", "Summer", "Fall", "Winter"],
-    maxPicks: 3,
-  },
-  {
-    key: "temperature",
-    label: "TEMPERATURE",
-    options: ["Hot", "Warm", "Mild", "Cool", "Cold"],
-    maxPicks: 3,
-  },
-  {
-    key: "setting",
-    label: "SETTING",
-    options: [
-      "Everyday",
-      "School / Work",
-      "Casual",
-      "Date",
-      "Formal",
-      "Going Out",
-      "Party / Nightlife",
-      "Outdoor",
-    ],
-    maxPicks: 5,
-  },
-  {
-    key: "outfit",
-    label: "OUTFIT",
-    options: [
-      "Minimal",
-      "Streetwear",
-      "Smart Casual",
-      "Formal",
-      "Elevated Casual",
-      "Workwear",
-      "Rugged",
-      "Sporty",
-      "Preppy",
-      "Relaxed",
-      "Luxury",
-      "Dark / Edgy",
-      "Avant-Garde",
-      "Clean / Refined",
-    ],
-    maxPicks: 4,
-  },
-]
 
 const PROJECTION_LEVELS = ["STRONG", "MEDIUM", "LOW"]
 

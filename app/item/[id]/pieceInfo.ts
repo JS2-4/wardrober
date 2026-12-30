@@ -100,8 +100,3 @@ export function colorWords(name: string, shade?: string | null): string {
 export function titleCase(text: string): string {
   return text.toLowerCase().replace(/(^|[\s,/(-])([a-z])/g, (_, lead: string, letter: string) => lead + letter.toUpperCase())
 }
-
-// How strong a colour pairing is, in words, for the COLOR row.
-export function pairWords(tier?: string): string {
-  return tier ? `${tier.toLowerCase()} pair` : "pairs with it"
-}

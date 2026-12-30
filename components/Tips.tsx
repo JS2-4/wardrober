@@ -35,7 +35,7 @@ const TIPS: Record<TipsPage, string[]> = {
   ],
   piece: [
     "What AI read from the photo: its colors, material, and the colors and pieces to pair it with.",
-    "The pencil fixes anything it got wrong. BUILD OUTFIT starts an outfit around it.",
+    "EDIT fixes anything it got wrong. BUILD OUTFIT starts an outfit around it.",
   ],
   sizing: ["Add a size chart to compare it with your measurements."],
   feed: ["Follow friends to see the looks they share."],
@@ -53,7 +53,8 @@ const WITHOUT_AI: Partial<Record<TipsPage, string[]>> = {
 }
 
 // The pages with the phone's bar along the bottom (components/PhoneNav.tsx).
-const ABOVE_PHONE_NAV: TipsPage[] = ["closet", "outfits", "analytics", "sizing", "feed"]
+// And a piece's, with BUILD OUTFIT there.
+const ABOVE_PHONE_NAV: TipsPage[] = ["closet", "outfits", "analytics", "sizing", "feed", "piece"]
 
 const link =
   "text-[10px] tracking-widest text-black/50 transition-colors duration-150 hover:text-black dark:text-white/50 dark:hover:text-white"

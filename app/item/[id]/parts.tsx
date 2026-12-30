@@ -1,4 +1,3 @@
-import { type ReactNode } from "react"
 import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
@@ -6,8 +5,7 @@ import { smallBack, smallFront } from "../../smallPhotos"
 import { pieceHref } from "../../pieceHref"
 
 // Smaller parts of the piece page: the photo version controls, the edit
-// menu's switch and field styles, closet piece tiles, PIECE DETAILS rows,
-// and two icons.
+// menu's switch and field styles, closet piece tiles, and two icons.
 
 export type PhotoSide = "front" | "back"
 
@@ -136,20 +134,20 @@ export function EditSwitch({
 export type ClosetPiece = FunctionReturnType<typeof api.items.getAllItems>[number]
 
 // A piece from the closet, as a tile that opens its page. `named` adds its
-// name under it; "wide" only on a wide screen, centred.
-export function PieceTile({ piece, named = false }: { piece: ClosetPiece; named?: boolean | "wide" }) {
+// name under it.
+export function PieceTile({ piece, named = false }: { piece: ClosetPiece; named?: boolean }) {
   const label = piece.name ?? piece.code
   // The photo its closet tile shows: the back, if it's been put first.
   const backFirst = piece.backFirst === true && !!piece.backImageUrl
   const photoUrl = backFirst ? smallBack(piece) : smallFront(piece)
   return (
-    <Link href={pieceHref(piece._id)} title={label} className="group flex min-w-0 flex-col gap-1.5 lg:gap-[8px]">
-      <span className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-black/10 bg-neutral-50 p-2 transition-colors group-hover:border-black/30 lg:aspect-[5/4] lg:rounded-[8px] lg:p-[10px] dark:border-white/10 dark:bg-neutral-900 dark:group-hover:border-white/30">
+    <Link href={pieceHref(piece._id)} title={label} className="group flex min-w-0 flex-col gap-2">
+      <span className="flex aspect-square items-center justify-center overflow-hidden rounded-[14px] border border-black/10 bg-neutral-50 p-1.5 transition-colors group-hover:border-black/30 lg:aspect-[5/4] lg:rounded-[8px] lg:p-[10px] dark:border-white/15 dark:bg-[#141414] dark:group-hover:border-white/30">
         {photoUrl ? (
           <img
             src={photoUrl}
             alt={label}
-            className="h-full w-full object-contain"
+            className="h-full w-full object-contain max-lg:scale-110"
             style={piece.needsFlip && !backFirst ? { transform: "scaleX(-1)" } : undefined}
           />
         ) : (
@@ -157,31 +155,13 @@ export function PieceTile({ piece, named = false }: { piece: ClosetPiece; named?
         )}
       </span>
       {named && (
-        <span
-          className={`truncate text-[11px] text-black/55 lg:text-[12px] dark:text-white/55 ${
-            named === "wide" ? "hidden text-center lg:block lg:text-[13px] lg:text-black/75 dark:lg:text-white/75" : ""
-          }`}
-        >
+        <span className="truncate text-center text-[10.5px] tracking-[0.08em] text-black/80 lg:text-[13px] lg:tracking-[0.04em] lg:text-black/75 dark:text-white/85 dark:lg:text-white/75">
           {label}
         </span>
       )}
     </Link>
   )
 }
-
-// One line of a PIECE DETAILS list: what it is on the left, the value on
-// the right. All in capitals, like the lists' headings, a size smaller so
-// they don't shout.
-export function DetailRow({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between gap-6 border-b border-black/10 py-3.5 text-[13px] uppercase tracking-[0.08em] lg:py-[15px] lg:text-[14px] dark:border-white/10">
-      <dt className="shrink-0 text-black/50 dark:text-white/50">{label}</dt>
-      <dd className="min-w-0 text-right">{value}</dd>
-    </div>
-  )
-}
-
-export const detailsHeading = "text-[12px] font-medium tracking-[0.25em] lg:text-[13px]"
 
 export const detailsNote = "sentence text-black/55 dark:text-white/55"
 

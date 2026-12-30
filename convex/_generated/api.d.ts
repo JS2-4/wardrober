@@ -50,6 +50,7 @@ import type * as rateWardrobe from "../rateWardrobe.js";
 import type * as reports from "../reports.js";
 import type * as reportsSettle from "../reportsSettle.js";
 import type * as sample from "../sample.js";
+import type * as scentWhen from "../scentWhen.js";
 import type * as signInServices from "../signInServices.js";
 import type * as sizing from "../sizing.js";
 import type * as sizingRead from "../sizingRead.js";
@@ -109,6 +110,7 @@ declare const fullApi: ApiFromModules<{
   reports: typeof reports;
   reportsSettle: typeof reportsSettle;
   sample: typeof sample;
+  scentWhen: typeof scentWhen;
   signInServices: typeof signInServices;
   sizing: typeof sizing;
   sizingRead: typeof sizingRead;

@@ -11,12 +11,15 @@ import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
 import { ENHANCE_ENABLED, enhanceSavedPhoto, processPhoto, reasonOf } from "../../photoPipeline"
 import { useObjectUrl } from "../../useObjectUrl"
-import { categoryDisplayName, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, formatDate, colorWords, titleCase, pairWords } from "./pieceInfo"
-import { isFragrance, WHEN_TO_APPLY_CATEGORIES, FragrancePanel } from "./fragrance"
-import { type PhotoSide, PhotoVersionControls, editField, editPillOn, editPillOff, EditSwitch, PieceTile, DetailRow, detailsHeading, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
-import { DETAILS_TABS, subscribeToHash, currentHash, showDetails, hideDetails } from "./detailsNav"
+import { categoryDisplayName, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, colorWords, titleCase } from "./pieceInfo"
+import { isFragrance, FragrancePanel } from "./fragrance"
+import { type PhotoSide, PhotoVersionControls, editField, editPillOn, editPillOff, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
+import { DETAILS_TABS, subscribeToHash, currentHash, showDetails, pickTab, hideDetails } from "./detailsNav"
+import { AnalyticsTab, DetailsTab, FROM_WARDROBE, StylingTab, WideButton } from "./tabs"
+import { EditStyling } from "./EditStyling"
+import { PieceOptions } from "./PieceOptions"
 import { Tips } from "@/components/Tips"
-import { AddIcon, ShareIcon } from "@/components/icons"
+import { AddIcon, MoreIcon, ShareIcon } from "@/components/icons"
 import { PieceShareDialog } from "./PieceShareDialog"
 import { backPath } from "../../pieceHref"
 import { Skeleton } from "@/components/Skeleton"
@@ -27,12 +30,14 @@ import { useWhich } from "../../address"
 // and the optional AI clean-up — lives in app/photoPipeline.ts, shared with
 // the closet's Add Item form.
 
-// Where an ANALYZE WITH AI button is: under a fragrance's notes, where a
-// piece's chips will go, and in DETAILS.
-type AnalyzeSpot = "fragrance" | "chips" | "details"
+// Where an ANALYZE WITH AI button is: on a wide screen under a fragrance's
+// notes, or where a piece's chips will go; and in the tabs, in DETAILS until
+// it's been analyzed, and in ANALYTICS.
+type AnalyzeSpot = "fragrance" | "chips" | "details" | "analytics"
 
 // ---- the window, for the wide layout --------------------------------------
-// From 1024px wide the page is laid out as the PIECE DETAILS mockup is: the
+// A phone has the piece, its three tabs (./tabs.tsx) and BUILD OUTFIT, one
+// under the other. From 1024px wide it's laid out as that mockup is: the
 // photo card on the left, the details beside it. It's drawn for a 1440x829
 // window, the mockup's shape. A smaller window gets it shrunk as a whole to
 // fit (CSS zoom), so it keeps the mockup's spacing; a bigger one gets it at
@@ -45,6 +50,7 @@ const DESIGN_HEIGHT = 829
 const HEADER_HEIGHT = 72
 const MIN_SCALE = 0.8
 const MAX_SCALE = 1
+const WIDE = 1024
 // The canvas's padding and the gap between its columns, as its classes have
 // them (lg:px-[55px] lg:pt-6 lg:pb-16, lg:gap-x-[60px]).
 const PAD_X = 55
@@ -88,8 +94,12 @@ function ItemDetailPageContent() {
   // Which photo the card shows (front, then back), and a swipe across it.
   const [photoIndex, setPhotoIndex] = useState(0)
   const photoSwipe = useRef<{ x: number; pointer: number } | null>(null)
-  // The dot named beside COLOR on a phone.
-  const [activeDot, setActiveDot] = useState(0)
+  // SHARE, EDIT and DELETE on a phone, behind the header's •••.
+  const [showOptions, setShowOptions] = useState(false)
+  // EDIT STYLING, for a fragrance.
+  const [editingStyling, setEditingStyling] = useState(false)
+  // Whether STYLING shows every piece it goes with.
+  const [allPairs, setAllPairs] = useState(false)
   const allItems = useDeviceQuery(api.items.getAllItems)
 
   // The wide layout's scale and size (see DESIGN_WIDTH).
@@ -111,10 +121,13 @@ function ItemDetailPageContent() {
   )
   const cardWidth = Math.round(Math.min(cardHeight, columns * CARD_SHARE))
 
-  // PIECE DETAILS, when open, and on which tab.
+  // PIECE DETAILS, when open on a wide screen, and on which tab. A phone
+  // always has it, and starts on DETAILS.
   const hash = useSyncExternalStore(subscribeToHash, currentHash, () => "")
   const openTab = DETAILS_TABS.find((tab) => tab.key === hash)?.key ?? null
   const detailsOpen = openTab !== null
+  const tabShown = openTab ?? "details"
+  const wide = width >= WIDE
 
   // EDIT menu state — mirrors the Add Item form's fields (CATEGORY, TYPE,
   // NAME, PHOTOS, MATERIAL/SILHOUETTE/PRICE), plus COLOR(S) and
@@ -231,14 +244,10 @@ function ItemDetailPageContent() {
     setPhotoIndex((shownPhoto + (dx < 0 ? 1 : -1) + photos.length) % photos.length)
   }
 
-  // The chips under the name: the silhouette, a phrase at a time, then the
-  // material.
-  // The silhouette, a phrase at a time, and the material: chips on a phone.
-  // A wide screen has the material after the colour instead (see the
-  // mockup), so its chip is the last, and phone-only.
-  const silhouetteChips = item ? (item.silhouette ?? "").split(",").map((part) => part.trim()).filter(Boolean) : []
+  // On a wide screen, the chips under the name: the silhouette, a phrase at a
+  // time. The material comes after the colour.
+  const chips = item ? (item.silhouette ?? "").split(",").map((part) => part.trim()).filter(Boolean) : []
   const material = item?.material?.trim() || null
-  const chips = material ? [...silhouetteChips, material] : silhouetteChips
 
   // STYLE WITH → From your wardrobe: the closet's other kinds of piece in any
   // of this one's complementary colours. The strongest pairings come first,
@@ -276,20 +285,6 @@ function ItemDetailPageContent() {
   const pairColors = item?.complementaryColors ?? []
   const fragrance = item ? isFragrance(item.category, item.subcategory) : false
 
-  // COLOR on a phone: the piece's own colours, ringed when picked, then the
-  // colours that go with it, five dots in all. The picked one is named
-  // beside COLOR; it starts on the piece's main colour.
-  const colorDots = [
-    ...displayColors.slice(0, 3).map((color, index) => ({
-      hex: index === 0 ? shadeHex(color.hex, item?.colorShade) : color.hex,
-      words: colorWords(color.name, index === 0 ? item?.colorShade : undefined),
-    })),
-    ...pairColors
-      .slice(0, Math.max(0, 5 - Math.min(3, displayColors.length)))
-      .map((color) => ({ hex: color.hex, words: `${titleCase(color.name)} · ${pairWords(color.tier)}` })),
-  ]
-  const shownDot = Math.min(activeDot, colorDots.length - 1)
-
   // BUILD OUTFIT WITH THIS PIECE is for the pieces the outfit builder has a
   // row for.
   const inBuilder = item
@@ -316,20 +311,21 @@ function ItemDetailPageContent() {
   ]
 
   // ESC closes whichever layer is "on top": the delete confirmation first,
-  // then the edit menu, then PIECE DETAILS, and only falls through to
+  // then the edit menu, then PIECE DETAILS on a wide screen (a sheet closes
+  // itself), and only falls through to
   // leaving the page entirely if none of those are open. Computed above the
   // `item === null` early return below since hooks can't be called
   // conditionally.
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key !== "Escape") return
+      if (e.key !== "Escape" || showOptions || editingStyling) return
       if (sharing) {
         setSharing(false)
       } else if (showDeleteConfirm) {
         setShowDeleteConfirm(false)
       } else if (showEditForm) {
         setShowEditForm(false)
-      } else if (detailsOpen) {
+      } else if (wide && detailsOpen) {
         hideDetails()
       } else {
         router.push(closeHref)
@@ -337,7 +333,7 @@ function ItemDetailPageContent() {
     }
     document.addEventListener("keydown", handleKeyDown)
     return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [sharing, showDeleteConfirm, showEditForm, detailsOpen, closeHref, router])
+  }, [showOptions, editingStyling, sharing, showDeleteConfirm, showEditForm, wide, detailsOpen, closeHref, router])
 
   function openEditForm() {
     if (!item) return
@@ -400,7 +396,7 @@ function ItemDetailPageContent() {
 
   // The actions on a wide screen: BUILD OUTFIT and ANALYTICS side by side,
   // under the name and colours, as the PIECE DETAILS mockup has them. A phone
-  // has them at the foot of the page.
+  // has BUILD OUTFIT along the foot of the page.
   const wideActions = item && (
     <div className="hidden lg:mt-[24px] lg:grid lg:grid-cols-2 lg:gap-[15px]">
       {inBuilder && (
@@ -430,6 +426,41 @@ function ItemDetailPageContent() {
         {analyzeError.message}
       </p>
     )
+
+  // STYLE WITH's VIEW ALL: STYLING, with every piece on show. On a phone the
+  // colours are first, so down to the pieces.
+  function viewAllPairs() {
+    setAllPairs(true)
+    if (wide) return showDetails("styling")
+    pickTab("styling")
+    requestAnimationFrame(() => document.getElementById(FROM_WARDROBE)?.scrollIntoView({ block: "start", behavior: "smooth" }))
+  }
+
+  // What it is, what it's called and who made it: over the tabs, and over the
+  // details column on a wide screen.
+  const heading = (
+    <>
+      <p className="text-[10.5px] leading-4 uppercase tracking-[0.15em] text-black/50 lg:text-[13px] lg:leading-normal lg:tracking-[0.26em] lg:text-black/45 dark:text-white/50 dark:lg:text-white/45">
+        {item ? (
+          <>
+            {categoryDisplayName(item.category)}
+            {item.subcategory ? ` / ${item.subcategory}` : ""}
+          </>
+        ) : (
+          <Skeleton fade className="my-[3px] h-2.5 w-32 rounded-full" />
+        )}
+      </p>
+      <h1 className="mt-1 text-[19.5px] leading-[1.25] tracking-[0.05em] lg:mt-[10px] lg:text-[28px] lg:font-medium">
+        {item ? item.name ?? item.code : <Skeleton fade className="my-1 h-6 w-3/5 rounded-md lg:h-9" />}
+      </h1>
+      {/* The brand, when analysis found one or it was set by hand. */}
+      {item?.brand && (
+        <p className="mt-1 text-[10.5px] uppercase tracking-[0.12em] text-black/55 lg:mt-[12px] lg:text-[14px] lg:tracking-[0.07em] dark:text-white/55">
+          {item.brand}
+        </p>
+      )}
+    </>
+  )
 
   async function handleDelete() {
     if (!item) return
@@ -588,40 +619,16 @@ function ItemDetailPageContent() {
         } as CSSProperties
       }
     >
-      {/* Height is pinned explicitly rather than left to size itself from
-          content, because this header's children (icon buttons) are shorter
-          than the grid page's, so content-sizing makes the two pages' headers
-          different heights — and they have to match, or the header visibly
-          jumps during the shared-element transition between the pages.
-
-          The grid header (app/page.tsx) is pinned to this SAME literal, so
-          the only way they can drift apart is if someone edits one and not
-          the other.
-
-          On a wide screen the × and the edit and delete buttons line up with
-          the edges of the layout below. On a phone it's the bar over the
-          photo: ‹ back to the closet, and no title until PIECE DETAILS is
-          open, when ‹ goes back to the piece. */}
-      <header className="h-[72px] shrink-0">
-        <div className="relative mx-auto flex h-full w-full items-center justify-between px-3 lg:max-w-[var(--layout-width)] lg:px-[var(--layout-gutter)]">
-          {detailsOpen && (
-            <button
-              type="button"
-              onClick={hideDetails}
-              data-back
-              aria-label="Back to the piece"
-              className="z-10 flex h-11 w-11 items-center justify-center text-black/70 hover:text-black lg:hidden dark:text-white/70 dark:hover:text-white"
-            >
-              <ChevronIcon direction="left" className="h-6 w-6" />
-            </button>
-          )}
+      {/* Shorter on a phone than the other pages' (60px), for the tabs' sake.
+          On a wide screen it's their 72px, and the × and the buttons line up
+          with the edges of the layout below. */}
+      <header className="h-12 shrink-0 lg:h-[72px]">
+        <div className="relative mx-auto flex h-full w-full items-center justify-between px-2.5 lg:max-w-[var(--layout-width)] lg:px-[var(--layout-gutter)]">
           <Link
             href={closeHref}
             data-back
             aria-label="Close"
-            className={`z-10 h-11 w-11 items-center justify-center text-black/70 hover:text-black lg:-ml-3 dark:text-white/70 dark:hover:text-white ${
-              detailsOpen ? "hidden lg:flex" : "flex"
-            }`}
+            className="z-10 flex h-11 w-11 items-center justify-center lg:-ml-3 lg:text-black/70 lg:hover:text-black dark:lg:text-white/70 dark:lg:hover:text-white"
           >
             <ChevronIcon direction="left" className="h-6 w-6 lg:hidden" />
             <span aria-hidden className="hidden text-[22px] leading-none lg:inline">
@@ -629,15 +636,23 @@ function ItemDetailPageContent() {
             </span>
           </Link>
 
-          <span
-            className={`pointer-events-none absolute inset-x-0 text-center text-[12px] tracking-[0.2em] text-black/70 lg:text-[11px] lg:tracking-[0.3em] lg:text-black/50 dark:text-white/70 dark:lg:text-white/50 ${
-              detailsOpen ? "" : "hidden lg:block"
-            }`}
-          >
+          <span className="pointer-events-none absolute inset-x-0 text-center text-[12px] tracking-[0.2em] lg:text-[11px] lg:tracking-[0.3em] lg:text-black/50 dark:lg:text-white/50">
             PIECE DETAILS
           </span>
 
-          <div className="z-10 flex items-center lg:-mr-3 lg:gap-2">
+          {/* A phone has these three behind •••; the dot says it's shared. */}
+          <button
+            type="button"
+            onClick={() => setShowOptions(true)}
+            disabled={!item}
+            aria-label={item?.shareToken ? "Piece options. It's shared." : "Piece options"}
+            aria-haspopup="dialog"
+            className="relative z-10 flex h-11 w-11 items-center justify-center disabled:opacity-30 lg:hidden"
+          >
+            <MoreIcon className="h-[22px] w-[22px] [&_path]:[stroke-width:3.2]" />
+            {item?.shareToken && <span aria-hidden className="absolute top-2.5 right-1.5 h-1.5 w-1.5 rounded-full bg-black dark:bg-white" />}
+          </button>
+          <div className="z-10 hidden items-center gap-2 lg:-mr-3 lg:flex">
             {/* SHARE, as on an outfit's page; the dot says it's shared. */}
             <button
               type="button"
@@ -697,12 +712,12 @@ function ItemDetailPageContent() {
         </div>
       </header>
 
-      {/* A phone: the photo, then everything about the piece under it, in
-          one scrolling page. A wide screen: the photo card on the left and
+      {/* A phone: the photo, what it is, and the three tabs under it, in one
+          scrolling page. A wide screen: the photo card on the left and
           the details on the right, laid out as on a 1440x829 window, and
           shrunk to fit a smaller one (see DESIGN_WIDTH). The lg: sizes inside
           are that window's pixels. */}
-      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto lg:flex lg:justify-center">
+      <div ref={fadeWhenMoreBelow} className={`no-scrollbar min-h-0 flex-1 overflow-y-auto lg:flex lg:justify-center ${wide ? "" : "fade-more"}`}>
         <div className="mx-auto w-full max-w-[560px] lg:mx-0 lg:flex lg:h-[var(--canvas-height)] lg:w-[var(--canvas-width)] lg:max-w-none lg:shrink-0 lg:flex-col lg:px-[55px] lg:pb-16 lg:pt-6 lg:[zoom:var(--scale)]">
           {/* A window taller than the layout puts a third of the spare
               height above it and two thirds below, which reads as centred
@@ -722,7 +737,10 @@ function ItemDetailPageContent() {
               onPointerCancel={() => {
                 photoSwipe.current = null
               }}
-              className="relative aspect-[4/3] max-h-[440px] w-full touch-pan-y select-none overflow-hidden lg:aspect-auto lg:h-[var(--card-height)] lg:max-h-none lg:rounded-[12px] lg:border lg:border-black/10 lg:bg-neutral-50 dark:lg:border-white/10 dark:lg:bg-[#141414]"
+              className={`relative w-full touch-pan-y select-none overflow-hidden ${
+                // On a phone, with room under it for the bars when there are two.
+                photos.length > 1 ? "h-[calc(clamp(140px,23dvh,200px)+22px)]" : "h-[clamp(140px,23dvh,200px)]"
+              } lg:h-[var(--card-height)] lg:rounded-[12px] lg:border lg:border-black/10 lg:bg-neutral-50 dark:lg:border-white/10 dark:lg:bg-[#141414]`}
             >
               {photos.length > 1 && (
                 <span className="absolute left-[27px] top-[24px] z-10 hidden text-[12px] tracking-[0.2em] text-black/45 lg:block dark:text-white/45">
@@ -742,14 +760,14 @@ function ItemDetailPageContent() {
                 photos.map((photo, index) => {
                   const image = (
                     <div
-                      className={`absolute inset-0 flex items-center justify-center px-[12%] pb-[12%] pt-[2%] transition-opacity duration-300 lg:p-[11%] ${
+                      className={`absolute inset-x-0 top-0 flex items-center justify-center transition-opacity duration-300 lg:bottom-0 lg:p-[11%] ${photos.length > 1 ? "bottom-[22px]" : "bottom-0"} ${
                         index === shownPhoto ? "opacity-100" : "pointer-events-none opacity-0"
                       }`}
                     >
                       {/* Footwear gets a horizontal flip when needsFlip was set
                           by the AI analysis, so every shoe reads as pointing
                           right — the same flip as its closet tile. */}
-                      {/* 10% over the space it's given on a phone, so only
+                      {/* 20% over the space it's given on a phone, so only
                           its own transparent margin (12% all round, from
                           cropToContent) goes past it. On a wide screen 24%
                           over (1 / 0.806), so the piece itself fills the
@@ -759,7 +777,7 @@ function ItemDetailPageContent() {
                         src={photo.url}
                         alt={`${item?.name ?? item?.code ?? "Item"}${photo.side === "back" ? " (back)" : ""}`}
                         draggable={false}
-                        className="h-full w-full scale-110 object-contain lg:scale-[1.24]"
+                        className="h-full w-full scale-[1.2] object-contain lg:scale-[1.24]"
                         style={photo.side === "front" && item?.needsFlip ? { transform: "scaleX(-1)" } : undefined}
                       />
                     </div>
@@ -779,7 +797,7 @@ function ItemDetailPageContent() {
               )}
 
               {photos.length > 1 && (
-                <div className="absolute inset-x-0 bottom-1 z-10 flex justify-center gap-1 lg:bottom-[30px] lg:gap-[3px]">
+                <div className="absolute inset-x-0 bottom-0 z-10 flex justify-center gap-1 lg:bottom-[30px] lg:gap-[3px]">
                   {photos.map((photo, index) => (
                     <button
                       key={photo.side}
@@ -801,42 +819,20 @@ function ItemDetailPageContent() {
             </div>
 
             <div className="min-w-0 lg:relative lg:h-[var(--card-height)]">
-              {/* Everything about the piece. On a wide screen it scrolls on
-                  its own when it's longer than the photo card (a fragrance's
-                  notes, say), and the actions sit at its foot. On a phone it
-                  stays under PIECE DETAILS, which covers it. */}
+              {/* On a wide screen, everything about the piece at a glance, until
+                  PIECE DETAILS takes its place. It scrolls on its own when it's
+                  longer than the photo card (a fragrance's notes, say). */}
               <div
                 ref={fadeWhenMoreBelow}
-                inert={detailsOpen}
-                className={`no-scrollbar fade-more lg:h-full lg:overflow-y-auto ${detailsOpen ? "lg:hidden" : ""}`}
+                className={`no-scrollbar fade-more hidden h-full overflow-y-auto ${detailsOpen ? "" : "lg:block"}`}
               >
-                <div className="flex min-h-full flex-col px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-2 lg:px-0 lg:pb-[2px] lg:pt-[16px]">
-                  <p className="text-[11px] uppercase tracking-[0.22em] text-black/45 lg:text-[13px] lg:tracking-[0.26em] dark:text-white/45">
-                    {item ? (
-                      <>
-                        {categoryDisplayName(item.category)}
-                        {item.subcategory ? ` / ${item.subcategory}` : ""}
-                      </>
-                    ) : (
-                      <Skeleton fade className="my-[3px] h-2.5 w-32 rounded-full" />
-                    )}
-                  </p>
-                  <h1 className="mt-2 text-[21px] font-medium leading-[1.25] tracking-[0.06em] lg:mt-[10px] lg:text-[28px]">
-                    {item ? item.name ?? item.code : <Skeleton fade className="my-1 h-7 w-3/5 rounded-md lg:h-9" />}
-                  </h1>
-
-                  {/* The brand, when analysis found one or it was set by hand. */}
-                  {item?.brand && (
-                    <p className="mt-2 text-[11px] uppercase tracking-[0.16em] text-black/50 lg:mt-[12px] lg:text-[14px] lg:tracking-[0.07em] lg:text-black/55 dark:text-white/50 dark:lg:text-white/55">
-                      {item.brand}
-                    </p>
-                  )}
-
+                <div className="flex min-h-full flex-col pb-[2px] pt-[16px]">
+                  {heading}
                   {item && fragrance ? (
                     // A fragrance's notes, performance and when to wear it, in
                     // place of the garment's chips and colours, none of which
                     // describe a scent.
-                    <div className="mt-7 lg:mt-0">
+                    <div>
                       {wideActions}
                       <div className="lg:mt-[30px]" />
                       <FragrancePanel
@@ -860,23 +856,15 @@ function ItemDetailPageContent() {
                   ) : (
                     item && (
                       <>
-                        {/* Silhouette, a phrase at a time, then material: "wide,
-                            full length" and "denim" read WIDE · FULL LENGTH ·
-                            DENIM. Pills on a phone, as its mockup has them; a
-                            wide screen has the material after the colour.
-                            Until it's analyzed, the button to do that. */}
+                        {/* The silhouette, a phrase at a time: "wide, full
+                            length" reads WIDE · FULL LENGTH. Until it's
+                            analyzed, the button to do that. */}
                         {chips.length > 0 ? (
-                          <div
-                            className={`mt-5 flex flex-wrap gap-2 lg:mt-[22px] lg:gap-[12px] ${
-                              silhouetteChips.length === 0 ? "lg:hidden" : ""
-                            }`}
-                          >
-                            {chips.map((chip, index) => (
+                          <div className="mt-[22px] flex flex-wrap gap-[12px]">
+                            {chips.map((chip) => (
                               <span
-                                key={index}
-                                className={`rounded-full border border-black/20 px-3.5 py-[7px] text-[10.5px] uppercase tracking-[0.1em] text-black/80 lg:rounded-[8px] lg:border-black/15 lg:bg-black/[0.03] lg:px-[22px] lg:py-[10px] lg:text-[12px] lg:tracking-[0.12em] dark:border-white/25 dark:text-white/85 dark:lg:border-white/15 dark:lg:bg-white/[0.05] ${
-                                  index >= silhouetteChips.length ? "lg:hidden" : ""
-                                }`}
+                                key={chip}
+                                className="rounded-[8px] border border-black/15 bg-black/[0.03] px-[22px] py-[10px] text-[12px] uppercase tracking-[0.12em] text-black/80 dark:border-white/15 dark:bg-white/[0.05] dark:text-white/85"
                               >
                                 {chip}
                               </span>
@@ -897,34 +885,7 @@ function ItemDetailPageContent() {
                           )
                         )}
 
-                        {/* A phone's COLOR row (see colorDots). */}
-                        {colorDots.length > 0 && (
-                          <div className="mt-7 lg:hidden">
-                            <p className="flex items-baseline gap-3">
-                              <span className="text-[11px] tracking-[0.22em] text-black/70 dark:text-white/70">COLOR</span>
-                              <span className="as-typed text-[13px] text-black/55 dark:text-white/55">{colorDots[shownDot].words}</span>
-                            </p>
-                            <div className="mt-3 flex flex-wrap gap-3.5">
-                              {colorDots.map((dot, index) => (
-                                <button
-                                  key={index}
-                                  type="button"
-                                  onClick={() => setActiveDot(index)}
-                                  aria-pressed={index === shownDot}
-                                  aria-label={dot.words}
-                                  className={`h-7 w-7 rounded-full border border-black/15 dark:border-white/20 ${
-                                    index === shownDot
-                                      ? "ring-[1.5px] ring-black ring-offset-[3px] ring-offset-white dark:ring-white dark:ring-offset-neutral-950"
-                                      : ""
-                                  }`}
-                                  style={{ backgroundColor: dot.hex }}
-                                />
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* A wide screen's: the piece's colours in words, then
+                        {/* The piece's colours in words, then
                             its material: Black · Leather. */}
                         {(displayColors.length > 0 || material) && (
                           <div className="as-typed hidden text-black/65 lg:mt-[16px] lg:flex lg:flex-wrap lg:items-center lg:gap-x-[18px] lg:gap-y-[8px] lg:text-[14px] dark:text-white/65">
@@ -949,28 +910,14 @@ function ItemDetailPageContent() {
 
                         <hr className="mt-7 border-black/10 lg:mt-[30px] dark:border-white/10" />
 
-                        {/* What to wear it with: on a wide screen the colours
-                            that suit it and then the pieces in the closet in
-                            those colours, strongest pairing first and one of each
-                            kind before any seconds; on a phone just the pieces
-                            (its colours are in the COLOR row). VIEW ALL opens
-                            STYLING. */}
+                        {/* What to wear it with: the colours that suit it, then
+                            the pieces in the closet in those colours, strongest
+                            pairing first and one of each kind before any
+                            seconds. VIEW ALL opens STYLING. */}
                         <section aria-labelledby="style-with" className="mt-6 lg:mt-[24px]">
-                          <div className="flex items-center justify-between">
-                            <h2 id="style-with" className="text-[12px] font-medium tracking-[0.25em] lg:text-[14px] lg:tracking-[0.26em]">
-                              STYLE WITH
-                            </h2>
-                            {pairColors.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => showDetails("styling")}
-                                className="flex items-center gap-1 text-[11px] tracking-[0.16em] text-black/55 transition-colors hover:text-black lg:hidden dark:text-white/55 dark:hover:text-white"
-                              >
-                                VIEW ALL
-                                <ChevronIcon direction="right" className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </div>
+                          <h2 id="style-with" className="text-[14px] font-medium tracking-[0.26em]">
+                            STYLE WITH
+                          </h2>
                           {pairColors.length > 0 ? (
                             <>
                               <p className="hidden text-black/50 lg:mt-[14px] lg:block lg:text-[12px] lg:tracking-[0.06em] dark:text-white/50">
@@ -992,7 +939,7 @@ function ItemDetailPageContent() {
                                     <p className="text-black/50 text-[12px] tracking-[0.06em] dark:text-white/50">FROM YOUR WARDROBE</p>
                                     <button
                                       type="button"
-                                      onClick={() => showDetails("styling")}
+                                      onClick={viewAllPairs}
                                       className="text-[12px] tracking-[0.2em] text-black/50 transition-colors hover:text-black dark:text-white/50 dark:hover:text-white"
                                     >
                                       VIEW ALL ›
@@ -1001,7 +948,7 @@ function ItemDetailPageContent() {
                                   {wardrobePairs.length > 0 ? (
                                     <div className="mt-4 grid grid-cols-4 gap-2.5 lg:mt-[12px] lg:gap-[15px]">
                                       {wardrobePairs.slice(0, 4).map((piece) => (
-                                        <PieceTile key={piece._id} piece={piece} named="wide" />
+                                        <PieceTile key={piece._id} piece={piece} named />
                                       ))}
                                     </div>
                                   ) : (
@@ -1022,280 +969,134 @@ function ItemDetailPageContent() {
                     )
                   )}
 
-                  {/* The actions, on a phone: under the rest. A wide screen has
-                      them under the name and colours (wideActions). */}
-                  <div className="mt-8 flex flex-col lg:hidden">
-                    {item && inBuilder && (
-                      <Link
-                        href={`/outfits/new?with=${id}`}
-                        aria-label="BUILD OUTFIT WITH THIS PIECE"
-                        className="relative flex h-12 w-full items-center justify-center rounded-full bg-black text-[12px] tracking-[0.25em] text-white transition-opacity hover:opacity-90 dark:bg-[#e9e8e3] dark:text-black"
-                      >
-                        BUILD OUTFIT
-                        <ChevronIcon direction="right" className="absolute right-5 h-4 w-4" />
-                      </Link>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => showDetails("analytics")}
-                      disabled={!item}
-                      className="mt-5 flex items-center justify-center gap-2 self-center text-[11px] tracking-[0.2em] text-black/50 transition-colors hover:text-black disabled:opacity-30 dark:text-white/50 dark:hover:text-white"
-                    >
-                      <BarsIcon className="h-4 w-4" />
-                      PIECE ANALYTICS
-                      <ChevronIcon direction="right" className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
                 </div>
               </div>
 
-              {/* PIECE DETAILS: over the page on a phone, under the header;
-                  in place of the column above on a wide screen. */}
-              {detailsOpen && item && (
-                <section
-                  data-swipe
-                  aria-label="Piece details"
-                  className="piece-details-in fixed inset-x-0 bottom-0 top-[calc(72px+env(safe-area-inset-top,0px))] z-30 flex flex-col bg-white lg:absolute lg:inset-0 lg:z-auto lg:bg-transparent dark:bg-neutral-950 dark:lg:bg-transparent"
-                >
-                  <div className="mx-auto flex w-full max-w-[560px] items-center gap-3 px-5 pt-2 lg:max-w-none lg:gap-[12px] lg:px-0 lg:pt-[8px]">
-                    <button
-                      type="button"
-                      onClick={hideDetails}
-                      data-back
-                      aria-label="Back to the piece"
-                      className="hidden h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border border-black/15 text-black/70 transition-colors hover:text-black lg:flex dark:border-white/15 dark:text-white/70 dark:hover:text-white"
-                    >
-                      <ChevronIcon direction="left" className="h-5 w-5" />
-                    </button>
-                    <div
-                      role="tablist"
-                      aria-label="Piece details"
-                      className="flex flex-1 rounded-full border border-black/15 p-1 dark:border-white/15"
-                    >
-                      {DETAILS_TABS.map((tab) => (
-                        <button
-                          key={tab.key}
-                          type="button"
-                          role="tab"
-                          id={`piece-tab-${tab.key}`}
-                          aria-selected={openTab === tab.key}
-                          aria-controls="piece-tabpanel"
-                          onClick={() => showDetails(tab.key)}
-                          className={`h-10 flex-1 rounded-full border text-[11px] tracking-[0.16em] transition-colors duration-200 lg:h-[44px] lg:text-[12px] ${
-                            openTab === tab.key
-                              ? "border-black/20 bg-black/[0.06] text-black dark:border-white/25 dark:bg-white/[0.1] dark:text-white"
-                              : "border-transparent text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white"
-                          }`}
-                        >
-                          {tab.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div
-                    key={openTab}
-                    ref={fadeWhenMoreBelow}
-                    id="piece-tabpanel"
-                    role="tabpanel"
-                    aria-labelledby={`piece-tab-${openTab}`}
-                    className="no-scrollbar fade-more mx-auto min-h-0 w-full max-w-[560px] flex-1 overflow-y-auto px-6 lg:max-w-none lg:px-0"
+              {/* PIECE DETAILS: a phone's page; in place of the column above on
+                  a wide screen, where ‹ goes back to it. */}
+              <section
+                data-swipe={wide && detailsOpen ? "" : undefined}
+                aria-label="Piece details"
+                className={`piece-details-in flex flex-col lg:absolute lg:inset-0 ${detailsOpen ? "" : "lg:hidden"}`}
+              >
+                <div className="shrink-0 px-6 pt-1.5 lg:px-0 lg:pt-[16px]">{heading}</div>
+                <div className="mt-4 flex shrink-0 items-center gap-[12px] px-5 lg:mt-[22px] lg:px-0">
+                  <button
+                    type="button"
+                    onClick={hideDetails}
+                    data-back
+                    aria-label="Back to the piece"
+                    className="hidden h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border border-black/15 text-black/70 transition-colors hover:text-black lg:flex dark:border-white/15 dark:text-white/70 dark:hover:text-white"
                   >
-                    <div className="pb-[calc(2.5rem+env(safe-area-inset-bottom))] lg:pb-[24px]">
-                      {openTab === "details" && (
-                        <>
-                          <h3 className={`mt-8 lg:mt-[30px] ${detailsHeading}`}>DETAILS</h3>
-                          <dl className="mt-2 lg:mt-[6px]">
-                            <DetailRow
-                              label="Category"
-                              value={`${titleCase(categoryDisplayName(item.category))}${
-                                item.subcategory ? ` · ${titleCase(item.subcategory)}` : ""
-                              }`}
-                            />
-                            {item.brand && <DetailRow label="Brand" value={item.brand} />}
-                            {item.size && <DetailRow label="Size" value={item.size} />}
-                            {fragrance ? (
-                              <>
-                                {item.projection && <DetailRow label="Projection" value={titleCase(item.projection)} />}
-                                {item.longevity && <DetailRow label="Longevity" value={item.longevity.toLowerCase()} />}
-                                {(["top", "middle", "base"] as const).map((tier) =>
-                                  item.fragranceNotes?.[tier]?.length ? (
-                                    <DetailRow
-                                      key={tier}
-                                      label={`${titleCase(tier)} notes`}
-                                      value={titleCase(item.fragranceNotes[tier].join(", "))}
-                                    />
-                                  ) : null
-                                )}
-                              </>
-                            ) : (
-                              <>
-                                {item.silhouette && <DetailRow label="Fit" value={titleCase(item.silhouette)} />}
-                                {item.material && <DetailRow label="Material" value={titleCase(item.material)} />}
-                                {displayColors.length > 0 && (
-                                  <DetailRow
-                                    label="Color"
-                                    value={displayColors
-                                      .map((color, index) => colorWords(color.name, index === 0 ? item.colorShade : undefined))
-                                      .join(", ")}
-                                  />
-                                )}
-                              </>
-                            )}
-                          </dl>
-
-                          {!fragrance && (
-                            <>
-                              <h3 className={`mt-10 lg:mt-[36px] ${detailsHeading}`}>COLOR PAIRS</h3>
-                              {pairColors.length > 0 ? (
-                                <div className="mt-4 flex flex-wrap gap-3.5 lg:mt-[14px] lg:gap-[14px]">
-                                  {pairColors.map((color, index) => (
-                                    <span
-                                      key={index}
-                                      title={color.tier ? `${color.name} · ${color.tier}` : color.name}
-                                      className="block h-8 w-8 rounded-full border border-black/15 lg:h-[34px] lg:w-[34px] dark:border-white/15"
-                                      style={{ backgroundColor: color.hex }}
-                                    />
-                                  ))}
-                                </div>
-                              ) : (
-                                <p className={`mt-3 ${detailsNote}`}>Not analyzed yet.</p>
-                              )}
-
-                              {pairColors.length > 0 && allItems !== undefined && (
-                                <>
-                                  <hr className="mt-8 border-black/10 lg:mt-[30px] dark:border-white/10" />
-                                  <h3 className={`mt-7 lg:mt-[28px] ${detailsHeading}`}>PIECES TO PAIR</h3>
-                                  {wardrobePairs.length > 0 ? (
-                                    <div className="mt-4 grid grid-cols-4 gap-2.5 lg:mt-[14px] lg:gap-[15px]">
-                                      {wardrobePairs.slice(0, 4).map((piece) => (
-                                        <PieceTile key={piece._id} piece={piece} />
-                                      ))}
-                                    </div>
-                                  ) : (
-                                    <p className={`mt-3 ${detailsNote}`}>Nothing in your closet in these colors yet.</p>
-                                  )}
-                                </>
-                              )}
-                            </>
-                          )}
-
-                          {item.description && (
-                            <>
-                              <hr className="mt-8 border-black/10 lg:mt-[30px] dark:border-white/10" />
-                              <h3 className={`mt-7 lg:mt-[28px] ${detailsHeading}`}>ABOUT</h3>
-                              <p className="sentence mt-3 text-[14px] text-black/75 lg:mt-[12px] lg:text-[15px] dark:text-white/80">
-                                {item.description}
-                              </p>
-                            </>
-                          )}
-                        </>
-                      )}
-
-                      {openTab === "styling" &&
-                        (fragrance ? (
-                          <>
-                            <h3 className={`mt-8 lg:mt-[30px] ${detailsHeading}`}>WHEN TO APPLY</h3>
-                            {item.whenToApply ? (
-                              <dl className="mt-2 lg:mt-[6px]">
-                                {WHEN_TO_APPLY_CATEGORIES.map((category) => (
-                                  <DetailRow
-                                    key={category.key}
-                                    label={titleCase(category.label)}
-                                    value={(item.whenToApply?.[category.key] ?? []).join(" · ") || "—"}
-                                  />
-                                ))}
-                              </dl>
-                            ) : (
-                              <p className={`mt-3 ${detailsNote}`}>Not analyzed yet.</p>
-                            )}
-                          </>
-                        ) : (
-                          <>
-                            <h3 className={`mt-8 lg:mt-[30px] ${detailsHeading}`}>COLOR PAIRS</h3>
-                            {pairColors.length > 0 ? (
-                              <ul className="mt-2 lg:mt-[6px]">
-                                {pairColors.map((color, index) => (
-                                  <li
-                                    key={index}
-                                    className="flex items-center gap-3 border-b border-black/10 py-3 lg:gap-[14px] lg:py-[13px] dark:border-white/10"
-                                  >
-                                    <span
-                                      aria-hidden
-                                      className="h-6 w-6 shrink-0 rounded-full border border-black/15 lg:h-[26px] lg:w-[26px] dark:border-white/15"
-                                      style={{ backgroundColor: color.hex }}
-                                    />
-                                    <span className="flex-1 text-[12px] tracking-[0.08em] lg:text-[13px]">{titleCase(color.name)}</span>
-                                    {color.tier && (
-                                      <span className="text-[10px] tracking-[0.2em] text-black/50 lg:text-[11px] dark:text-white/50">
-                                        {color.tier}
-                                      </span>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              <p className={`mt-3 ${detailsNote}`}>Not analyzed yet.</p>
-                            )}
-
-                            {pairColors.length > 0 && allItems !== undefined && (
-                              <>
-                                <h3 className={`mt-9 lg:mt-[34px] ${detailsHeading}`}>
-                                  FROM YOUR WARDROBE
-                                  {wardrobePairs.length > 0 && (
-                                    <span className="ml-2 font-normal text-black/40 dark:text-white/40">{wardrobePairs.length}</span>
-                                  )}
-                                </h3>
-                                {wardrobePairs.length > 0 ? (
-                                  <div className="mt-4 grid grid-cols-3 gap-x-2.5 gap-y-4 sm:grid-cols-4 lg:mt-[14px] lg:gap-x-[15px] lg:gap-y-[18px]">
-                                    {wardrobePairs.map((piece) => (
-                                      <PieceTile key={piece._id} piece={piece} named />
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <p className={`mt-3 ${detailsNote}`}>Nothing in your closet in these colors yet.</p>
-                                )}
-                              </>
-                            )}
-                          </>
-                        ))}
-
-                      {openTab === "analytics" && (
-                        <>
-                          <h3 className={`mt-8 lg:mt-[30px] ${detailsHeading}`}>ANALYTICS</h3>
-                          <dl className="mt-2 lg:mt-[6px]">
-                            <DetailRow label="Date added" value={formatDate(item.createdAt)} />
-                            <DetailRow label="Times worn" value={item.timesWorn ?? 0} />
-                            <DetailRow label="Price" value={item.itemValue ?? "Not set"} />
-                            <DetailRow label="Last analyzed" value={item.analyzedAt ? formatDate(item.analyzedAt) : "Not yet"} />
-                          </dl>
-                          {/* Runs analysis (again), e.g. after the prompt changes. */}
-                          <button
-                            type="button"
-                            onClick={() => handleAnalyze("details")}
-                            disabled={isAnalyzing}
-                            className="mt-6 h-11 w-full rounded-full border border-black/20 text-[11px] tracking-[0.2em] transition-colors hover:border-black/40 disabled:opacity-50 lg:mt-[24px] lg:h-[46px] lg:text-[12px] dark:border-white/20 dark:hover:border-white/40"
-                          >
-                            {item.analyzedAt
-                              ? isAnalyzing
-                                ? "RE-ANALYZING..."
-                                : "RE-ANALYZE"
-                              : isAnalyzing
-                                ? "ANALYZING..."
-                                : "ANALYZE WITH AI"}
-                          </button>
-                          {analyzeErrorAt("details")}
-                        </>
-                      )}
-                    </div>
+                    <ChevronIcon direction="left" className="h-5 w-5" />
+                  </button>
+                  <div role="tablist" aria-label="Piece details" className="flex flex-1 rounded-full border border-black/15 p-[3px] lg:p-1 dark:border-white/20">
+                    {DETAILS_TABS.map((tab) => (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        role="tab"
+                        id={`piece-tab-${tab.key}`}
+                        aria-selected={tabShown === tab.key}
+                        aria-controls="piece-tabpanel"
+                        onClick={() => pickTab(tab.key)}
+                        className={`h-[36px] flex-1 rounded-full border text-[10.5px] tracking-[0.15em] transition-colors duration-200 lg:h-[44px] lg:text-[12px] ${
+                          tabShown === tab.key
+                            ? "border-black/25 bg-black/[0.06] text-black dark:border-white/30 dark:bg-white/[0.12] dark:text-white"
+                            : "border-transparent text-black/55 hover:text-black dark:text-white/60 dark:hover:text-white"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
                   </div>
-                </section>
-              )}
+                </div>
+
+                <div
+                  key={tabShown}
+                  ref={fadeWhenMoreBelow}
+                  id="piece-tabpanel"
+                  role="tabpanel"
+                  aria-labelledby={`piece-tab-${tabShown}`}
+                  className="no-scrollbar fade-more px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-0"
+                >
+                  <div className={`pt-[22px] lg:pt-[28px] lg:pb-[24px] ${inBuilder ? "pb-3" : "pb-[calc(2rem+env(safe-area-inset-bottom,0px))]"}`}>
+                    {!item ? null : tabShown === "details" ? (
+                      <DetailsTab
+                        item={item}
+                        fragrance={fragrance}
+                        colors={displayColors}
+                        pairs={allItems && wardrobePairs}
+                        onViewAll={viewAllPairs}
+                        analyze={
+                          item.analyzedAt === undefined && (
+                            <div className="pt-5 [dl:empty+&]:pt-0">
+                              <p className={detailsNote}>Not analyzed yet.</p>
+                              <button
+                                type="button"
+                                onClick={() => handleAnalyze("details")}
+                                disabled={isAnalyzing}
+                                className="mt-4 rounded-full bg-black px-5 py-3 text-[11px] tracking-[0.2em] text-white disabled:opacity-50 dark:bg-white dark:text-black"
+                              >
+                                {isAnalyzing ? "ANALYZING..." : "ANALYZE WITH AI"}
+                              </button>
+                              {analyzeErrorAt("details")}
+                            </div>
+                          )
+                        }
+                      />
+                    ) : tabShown === "styling" ? (
+                      <StylingTab
+                        item={item}
+                        fragrance={fragrance}
+                        pairs={allItems && wardrobePairs}
+                        all={allPairs}
+                        onAll={setAllPairs}
+                        onEdit={() => setEditingStyling(true)}
+                      />
+                    ) : (
+                      <AnalyticsTab
+                        item={item}
+                        fragrance={fragrance}
+                        analyze={
+                          // Runs analysis (again), e.g. after the prompt changes.
+                          <>
+                            <WideButton round={!fragrance} onClick={() => handleAnalyze("analytics")} disabled={isAnalyzing}>
+                              {item.analyzedAt
+                                ? isAnalyzing
+                                  ? "RE-ANALYZING..."
+                                  : "RE-ANALYZE"
+                                : isAnalyzing
+                                  ? "ANALYZING..."
+                                  : "ANALYZE WITH AI"}
+                            </WideButton>
+                            {analyzeErrorAt("analytics")}
+                          </>
+                        }
+                      />
+                    )}
+                  </div>
+                </div>
+              </section>
             </div>
           </div>
           <div aria-hidden className="hidden lg:block lg:flex-[2]" />
         </div>
       </div>
+
+      {/* Along the foot of a phone's page, whichever tab's open. */}
+      {inBuilder && (
+        <div className="shrink-0 px-5 pt-2.5 pb-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.375rem))] lg:hidden">
+          <Link
+            href={`/outfits/new?with=${id}`}
+            aria-label="BUILD OUTFIT WITH THIS PIECE"
+            className="relative mx-auto flex h-[45px] w-full max-w-[520px] items-center justify-center rounded-full bg-black text-[12px] tracking-[0.2em] text-white transition-opacity hover:opacity-90 dark:bg-[#e9e8e3] dark:text-black"
+          >
+            BUILD OUTFIT
+            <ChevronIcon direction="right" className="absolute right-5 h-[18px] w-[18px]" />
+          </Link>
+        </div>
+      )}
 
       {/* Edit item overlay — a centered popup/modal (dimmed backdrop,
           click-outside-to-close, fade+scale entrance), and the same look as
@@ -1794,16 +1595,32 @@ function ItemDetailPageContent() {
           onClose={() => setSharing(false)}
         />
       )}
+      {showOptions && item && (
+        <PieceOptions
+          shared={item.shareToken !== undefined}
+          onShare={() => setSharing(true)}
+          onEdit={openEditForm}
+          onDelete={() => setShowDeleteConfirm(true)}
+          onClose={() => setShowOptions(false)}
+        />
+      )}
+      {editingStyling && item && <EditStyling id={item._id} now={item.whenToApply} onClose={() => setEditingStyling(false)} />}
       {/* This page's small tutorial (components/Tips.tsx). */}
       <Tips page="piece" />
     </main>
   )
 }
 
+// Afresh for each piece: one opened from another (STYLE WITH) starts as any
+// other does.
+function EachItem() {
+  return <ItemDetailPageContent key={useWhich("id")} />
+}
+
 export default function ItemDetailPage() {
   return (
     <Suspense fallback={null}>
-      <ItemDetailPageContent />
+      <EachItem />
     </Suspense>
   )
 }
