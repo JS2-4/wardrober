@@ -10,17 +10,17 @@ import { colorWords, formatDate, shadeHex } from "./pieceInfo"
 // ANALYTICS. A fragrance has notes, how it performs and when to wear it where
 // clothes have their fit, material, colours and what goes with them.
 //
-// A label over what it says, with a line between each. Clothes have two side
-// by side with a line between them, and round buttons, like the BUILD OUTFIT
-// under them; a fragrance has neither.
+// A label over what it says, both in full black or white, with a line between
+// each. Two side by side have a line between them too. Clothes have round
+// buttons, like the BUILD OUTFIT under them; a fragrance's are squarer.
 
 type Item = NonNullable<FunctionReturnType<typeof api.items.getItem>>
 
-const line = "border-black/15 dark:border-white/20"
-const label = "text-[10.5px] leading-[14px] tracking-[0.13em] text-black/50 lg:text-[12px] lg:leading-4 dark:text-white/50"
-const says = "text-[12.5px] leading-[17px] tracking-[0.045em] lg:text-[14px] lg:leading-5"
-const heading = "text-[12px] leading-4 tracking-[0.19em] lg:text-[13.5px]"
-const quiet = "text-black/50 transition-colors hover:text-black dark:text-white/50 dark:hover:text-white"
+const line = "border-black/40 dark:border-white/50"
+const label = "text-[10.5px] leading-[14px] tracking-[0.1em] lg:text-[12px] lg:leading-4"
+const says = "text-[12.5px] leading-[17px] tracking-[0.025em] lg:text-[14px] lg:leading-5"
+const heading = "text-[12px] leading-4 tracking-[0.13em] lg:text-[13.5px]"
+const press = "transition-opacity hover:opacity-70 active:opacity-60"
 
 /** An outlined button across the foot of a tab. */
 export function WideButton({
@@ -34,7 +34,7 @@ export function WideButton({
       {...button}
       className={`-mx-1 mt-5 flex h-[42px] w-[calc(100%+0.5rem)] items-center justify-center border text-[11.5px] tracking-[0.2em] transition-colors disabled:opacity-50 lg:mx-0 lg:h-[46px] lg:w-full ${
         round
-          ? "rounded-full border-black/25 hover:border-black/50 dark:border-white/30 dark:hover:border-white/60"
+          ? "rounded-full border-black/45 hover:border-black dark:border-white/55 dark:hover:border-white"
           : "rounded-[13px] border-black/70 hover:border-black dark:border-white/80 dark:hover:border-white"
       }`}
     >
@@ -45,7 +45,7 @@ export function WideButton({
 
 function Fact({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-0.5 lg:gap-1">
       <dt className={label}>{name}</dt>
       <dd className={`${says} [overflow-wrap:anywhere]`}>{children}</dd>
     </div>
@@ -54,19 +54,19 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
 
 /** One of them on a line of its own. */
 const Row = ({ name, children }: { name: string; children: ReactNode }) => (
-  <div className={`border-b py-[11px] ${line}`}>
+  <div className={`border-b pt-[9px] pb-[11px] lg:py-[11px] ${line}`}>
     <Fact name={name}>{children}</Fact>
   </div>
 )
 
-/** Two side by side, or the one there is. */
-function Pair({ children, split }: { children: ReactNode[]; split: boolean }) {
+/** Two side by side, a line between them, or the one there is. */
+function Pair({ children }: { children: ReactNode[] }) {
   const [first, second] = children.filter(Boolean)
   if (!first) return null
   return (
-    <div className={`grid border-b ${split ? "pb-[18px]" : "pb-4"} ${line} ${second ? "grid-cols-2" : ""}`}>
+    <div className={`grid border-b pb-3 lg:pb-[18px] ${line} ${second ? "grid-cols-2" : ""}`}>
       <div className={second ? "pr-3" : ""}>{first}</div>
-      {second && <div className={split ? `border-l pl-[18px] ${line}` : "pl-3"}>{second}</div>}
+      {second && <div className={`border-l pl-[18px] ${line}`}>{second}</div>}
     </div>
   )
 }
@@ -74,7 +74,7 @@ function Pair({ children, split }: { children: ReactNode[]; split: boolean }) {
 /** Some of the pieces it goes with, named or not. */
 function Tiles({ pieces, named, flies, from }: { pieces: ClosetPiece[]; named: boolean; flies: boolean; from: string }) {
   return (
-    <div className="mt-3.5 grid grid-cols-3 gap-x-2.5 gap-y-4 lg:gap-x-[15px] lg:gap-y-[18px]">
+    <div className="-mx-0.5 mt-3 grid grid-cols-3 gap-x-[9px] gap-y-4 lg:mx-0 lg:mt-3.5 lg:gap-x-[15px] lg:gap-y-[18px]">
       {pieces.map((piece) => (
         <PieceTile key={piece._id} piece={piece} named={named} flies={flies} from={from} />
       ))}
@@ -115,7 +115,7 @@ export function DetailsTab({
     return (
       <>
         <dl>
-          <Pair split={false}>
+          <Pair>
             {[
               item.projection && <Fact name="PROJECTION">{item.projection}</Fact>,
               item.longevity && <Fact name="LONGEVITY">{item.longevity}</Fact>,
@@ -143,18 +143,18 @@ export function DetailsTab({
   return (
     <>
       <dl>
-        <Pair split>
+        <Pair>
           {[
             fit.length > 0 && <Fact name="FIT">{fit.join(" · ")}</Fact>,
             material && <Fact name="MATERIAL">{material}</Fact>,
           ]}
         </Pair>
         {(colors.length > 0 || item.size) && (
-          <div className={`border-b pt-[15px] pb-[17px] ${line} ${fit.length === 0 && !material ? "pt-0" : ""} ${colors.length > 0 && item.size ? "grid grid-cols-2" : ""}`}>
+          <div className={`border-b pb-[11px] lg:pb-[17px] ${line} ${fit.length === 0 && !material ? "" : "pt-[9px] lg:pt-[15px]"} ${colors.length > 0 && item.size ? "grid grid-cols-2" : ""}`}>
             {colors.length > 0 && (
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-[5px] lg:gap-2">
                 <dt className={label}>{colors.length > 1 ? "COLORS" : "COLOR"}</dt>
-                <dd className="flex flex-col gap-2.5">
+                <dd className="flex flex-col gap-2 lg:gap-2.5">
                   {colors.map((color, i) => (
                     <span key={color.name} className={`flex items-center gap-3 ${says}`}>
                       <Dot hex={i === 0 ? shadeHex(color.hex, item.colorShade) : color.hex} />
@@ -174,13 +174,13 @@ export function DetailsTab({
       </dl>
       {analyze}
       {analyzed && (
-        <section aria-labelledby="style-with-tab" className="mt-5">
+        <section aria-labelledby="style-with-tab" className="mt-3 lg:mt-5">
           <div className="flex items-center justify-between gap-4">
             <h3 id="style-with-tab" className={heading}>
               STYLE WITH
             </h3>
             {pairs !== undefined && pairs.length > 0 && (
-              <button type="button" onClick={onViewAll} className={`-my-3 -mr-1 flex items-center gap-1.5 py-3 text-[11px] tracking-[0.16em] ${quiet}`}>
+              <button type="button" onClick={onViewAll} className={`-my-3 -mr-1 flex items-center gap-1.5 py-3 text-[11px] tracking-[0.12em] ${press}`}>
                 VIEW ALL
                 <ChevronRightIcon className="h-4 w-4" />
               </button>
@@ -204,7 +204,7 @@ function Dot({ hex }: { hex: string }) {
   return (
     <span
       aria-hidden
-      className="h-[22px] w-[22px] shrink-0 rounded-full border border-black/15 dark:border-white/20"
+      className="h-5 w-5 shrink-0 rounded-full border border-black/30 lg:h-[22px] lg:w-[22px] dark:border-white/50"
       style={{ backgroundColor: hex }}
     />
   )
@@ -222,11 +222,11 @@ function About({ text }: { text: string }) {
     return () => resized.disconnect()
   })
   return (
-    <section aria-labelledby="about-piece" className="mt-6">
+    <section aria-labelledby="about-piece" className="mt-[9px] lg:mt-6 [section+&]:mt-5 lg:[section+&]:mt-6">
       <h3 id="about-piece" className={label}>
         ABOUT
       </h3>
-      <p ref={measure} className={`sentence mt-2 text-[13.5px] leading-[1.45] lg:text-[15px] ${open ? "" : "line-clamp-2"}`}>
+      <p ref={measure} className={`sentence mt-1 text-[13px] leading-[1.35] lg:mt-2 lg:text-[15px] lg:leading-[1.45] ${open ? "" : "line-clamp-2"}`}>
         {text}
       </p>
       {(cut || open) && (
@@ -234,10 +234,9 @@ function About({ text }: { text: string }) {
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className={`-mb-3 flex items-center gap-2 py-3 text-[11px] tracking-[0.16em] ${quiet}`}
+          className={`-mb-3 py-3 text-[10.5px] tracking-[0.1em] underline decoration-1 underline-offset-[3px] ${press}`}
         >
           {open ? "READ LESS" : "READ MORE"}
-          <ChevronIcon direction="right" className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? "-rotate-90" : ""}`} />
         </button>
       )}
     </section>
@@ -294,7 +293,7 @@ export function StylingTab({
             <li key={color.name} className={`flex items-center gap-3.5 border-b py-[7px] text-[11.5px] leading-4 tracking-[0.1em] lg:py-[10px] lg:text-[13px] ${line}`}>
               <Dot hex={color.hex} />
               <span className="flex-1">{color.name}</span>
-              {color.tier && <span className="text-[10.5px] tracking-[0.15em] text-black/50 lg:text-[12px] dark:text-white/50">{color.tier}</span>}
+              {color.tier && <span className="text-[10.5px] tracking-[0.12em] lg:text-[12px]">{color.tier}</span>}
             </li>
           ))}
         </ul>
@@ -304,7 +303,7 @@ export function StylingTab({
         <section aria-labelledby={FROM_WARDROBE} className="mt-6">
           <h3 id={FROM_WARDROBE} className={`flex scroll-mt-4 items-baseline justify-between ${heading}`}>
             FROM YOUR WARDROBE
-            {pairs.length > 0 && <span className="text-[12px] tracking-[0.1em] text-black/50 dark:text-white/50">{pairs.length}</span>}
+            {pairs.length > 0 && <span className="text-[12px] tracking-[0.1em]">{pairs.length}</span>}
           </h3>
           {pairs.length > 0 ? (
             <Tiles pieces={all ? pairs : pairs.slice(0, TILES)} named flies={flies} from={from} />
@@ -316,7 +315,7 @@ export function StylingTab({
               type="button"
               onClick={() => onAll(!all)}
               aria-expanded={all}
-              className={`mx-auto mt-3 flex items-center gap-2 py-3 text-[11px] tracking-[0.16em] ${quiet}`}
+              className={`mx-auto mt-3 flex items-center gap-2 py-3 text-[11px] tracking-[0.12em] ${press}`}
             >
               {all ? "SHOW LESS" : `VIEW ALL ${pairs.length} PIECES`}
               <ChevronIcon direction="right" className={`h-3.5 w-3.5 transition-transform duration-200 ${all ? "-rotate-90" : ""}`} />
@@ -336,7 +335,7 @@ export function AnalyticsTab({ item, fragrance, analyze }: { item: Item; fragran
   return (
     <>
       <dl>
-        <Pair split={!fragrance}>
+        <Pair>
           {[
             <div key="worn">
               <dt className={label}>TIMES WORN</dt>

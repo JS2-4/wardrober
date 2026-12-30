@@ -186,6 +186,29 @@ describe("laying an outfit out flat", () => {
     expect(new Set(plain.map((p) => middle(p).toFixed(3))).size).toBe(1)
   })
 
+  test("a scarf's up by the neck, over everything else beside, and near a shirt's length", () => {
+    const scarf = shaped(piece("scarf", "ACCESSORY", "SCARVES"), 0.35)
+    const [tee, legs, feet] = [worn[0], worn[3], worn[4]]
+    // On its own beside, or with a few things, level with the shirt's neck.
+    for (const rest of [[], [things[5]], things.slice(0, 3)]) {
+      const at = garments([tee, legs, feet, scarf, ...rest])
+      expect(Math.abs(at.scarf.top - at.shirt.top)).toBeLessThan(6)
+      expect(at.scarf.left).toBeGreaterThan(at.shirt.right)
+      expect(tall(at.scarf) / tall(at.shirt)).toBeGreaterThan(0.8)
+      expect(tall(at.scarf) / tall(at.shirt)).toBeLessThan(1.3)
+      for (const thing of rest) expect(at[thing.id].top).toBeGreaterThan(at.scarf.bottom)
+    }
+    // Over a jacket and a shirt, neither made smaller for it.
+    const without = garments(worn)
+    for (const rest of [[], things.slice(0, 2), things]) {
+      const at = garments([...worn, scarf, ...rest])
+      expect(at.scarf.bottom).toBeLessThan(at.jacket.top)
+      expect(at.scarf.top).toBeGreaterThanOrEqual(0)
+      if (rest.length < 3) expect(tall(at.jacket)).toBeCloseTo(tall(without.jacket), 5)
+      for (const thing of rest) expect(at[thing.id].top).toBeGreaterThan(at.shirt.bottom)
+    }
+  })
+
   test("a jacket's very slightly bigger than the hoodie under it, whatever shape its photo is", () => {
     const over = (a: ReturnType<typeof garment>, b: ReturnType<typeof garment>) => Math.sqrt((wide(a) * tall(a)) / (wide(b) * tall(b)))
     // Sleeves down or spread wide, the hoodie's and the jacket's.

@@ -48,6 +48,11 @@ describe("a post", () => {
     await expect(post(t, { itemId }, "new b1tch")).rejects.toThrow('Your caption has "b1tch" in it')
     expect(await t.run((ctx) => ctx.db.query("posts").collect())).toEqual([])
     await post(t, { itemId }, "badass")
+    // Nor have one put in afterwards.
+    const [{ _id: id }] = await t.run((ctx) => ctx.db.query("posts").collect())
+    const edit = (caption: string) => t.mutation(api.posts.edit, { device: ANN, id, caption, canLike: true, canRate: true })
+    await expect(edit("new b1tch")).rejects.toThrow('Your caption has "b1tch" in it')
+    expect((await t.run((ctx) => ctx.db.get("posts", id)))?.caption).toBe("badass")
   })
 
   test("doesn't show anyone else a slur in a name, a brand or a tag, even one put there after", async () => {

@@ -17,7 +17,7 @@ import { smallJpeg, uploadImage } from "../photoPipeline"
 import { useObjectUrl } from "../useObjectUrl"
 import { smallBack, smallFront } from "../smallPhotos"
 import { TilePicture, tileClass } from "./Post"
-import { doneButton, field, fieldName, note, Problem, Setting, useAttempt } from "./parts"
+import { doneButton, field, fieldName, note, Problem, Reacting, Setting, useAttempt } from "./parts"
 import { makeToPost, type Kind, type Posting } from "./postAsked"
 
 // NEW POST: a piece or an outfit out of the closet, or a new one, then a
@@ -188,12 +188,7 @@ export function NewPostSheet({ first, pick, onClose }: Posting & { onClose: () =
                   selfie={selfie !== null}
                 />
               )}
-              <Setting label="LIKES" checked={canLike} onChange={setCanLike}>
-                {canLike ? "People can like it, and see how many do." : "Nobody can like it."}
-              </Setting>
-              <Setting label="STAR RATINGS" checked={canRate} onChange={setCanRate}>
-                {canRate ? "People can give it 1 to 5 stars. Only you see them." : "Nobody can rate it."}
-              </Setting>
+              <Reacting canLike={canLike} onLike={setCanLike} canRate={canRate} onRate={setCanRate} />
             </div>
             <p className={note}>
               Shows its photos, name and brand{"outfitId" in choice.of ? ", its pieces and tags" : ""}. Never what it cost or how

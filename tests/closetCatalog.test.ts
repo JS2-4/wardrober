@@ -7,12 +7,15 @@ import {
   PHOTO_FILL,
   categories,
   getImageScale,
+  loadingSize,
+  pickerIcon,
   silhouetteBounds,
   silhouetteKey,
   silhouetteSize,
   skeletonShape,
   subcategoryOptions,
 } from "../app/closetCatalog"
+import { subcategoryOptions as pieceTypes } from "../app/item/[id]/pieceInfo"
 
 // Every shape a loading tile can take: each category with no type, and
 // with each of its types.
@@ -66,7 +69,7 @@ describe("loading silhouettes", () => {
   test("sit centred in the tile, whatever margin their image has", () => {
     for (const { category, subcategory } of shapes) {
       const bounds = silhouetteBounds[silhouetteKey(category, subcategory)]
-      const { width, height } = silhouetteSize(bounds, getImageScale(category, subcategory))
+      const { width, height } = loadingSize(category, subcategory)
       const style = skeletonShape(category, subcategory)
       const box = {
         left: parseFloat(String(style.left)) / 100,
@@ -85,5 +88,27 @@ describe("loading silhouettes", () => {
       expect((shapeLeft + shapeRight) / 2, name).toBeCloseTo(0.5, 3)
       expect((shapeTop + shapeBottom) / 2, name).toBeCloseTo(0.5, 3)
     }
+  })
+  test("a T-shirt's is a touch bigger than its photo's piece, and only a T-shirt's", () => {
+    for (const { category, subcategory } of shapes) {
+      const photo = silhouetteSize(silhouetteBounds[silhouetteKey(category, subcategory)], getImageScale(category, subcategory))
+      const bigger = category === "SHIRTS" && silhouetteKey(category, subcategory) === "/category-icons/shirts.png"
+      expect(loadingSize(category, subcategory).width / photo.width, `${category} ${subcategory ?? ""}`).toBeCloseTo(bigger ? 1.1 : 1, 6)
+      expect(loadingSize(category, subcategory).width).toBeLessThan(0.9)
+    }
+  })
+})
+
+describe("the Add Item form's picker", () => {
+  test("every type has a picture, there in public/, and no two in a category the same", () => {
+    for (const category of categories) {
+      const icons = subcategoryOptions[category].map((subcategory) => pickerIcon(category, subcategory))
+      for (const icon of icons) expect(readFileSync(`public${icon}`).length).toBeGreaterThan(500)
+      expect(new Set(icons).size, category).toBe(icons.length)
+    }
+  })
+
+  test("the piece page's list of types is the same", () => {
+    expect(pieceTypes).toEqual(subcategoryOptions)
   })
 })

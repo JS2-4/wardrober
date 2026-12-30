@@ -994,6 +994,7 @@ const SORT_OPTIONS: Record<string, { label: string; types: [type: string, note?:
       ["BELTS"],
       ["SUNGLASSES"],
       ["HATS"],
+      ["SCARVES", "scarves, shawls and bandanas"],
       ["JEWELRY"],
       ["BAGS", "backpacks, totes, sling and shoulder bags"],
       ["FRAGRANCES", "perfume and cologne"],

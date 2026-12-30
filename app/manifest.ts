@@ -15,6 +15,9 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Your digital closet",
     start_url: "/",
     display: "standalone",
+    // Upright, however the phone's held, where it's installed on Android. (The
+    // iPhone app's own is in ios/App/App/Info.plist.)
+    orientation: "portrait",
     // White, the app's default theme, for the launch screen and title bar.
     background_color: "#ffffff",
     theme_color: "#ffffff",

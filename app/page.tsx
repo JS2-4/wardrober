@@ -14,15 +14,16 @@ import { MenuPanel } from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { NotificationBell } from "@/components/NotificationBell"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
-import { CameraIcon, ChartIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, PencilIcon, TagIcon } from "@/components/icons"
+import { CameraIcon, ChartIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, PencilIcon } from "@/components/icons"
 import { usePendingUploads } from "./PendingUploadsContext"
 import { ENHANCE_ENABLED, processPhoto, smallJpeg } from "./photoPipeline"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
 import { useObjectUrl } from "./useObjectUrl"
-import { type Category, categories, categoryPrefix, categoryDisplayName, subcategoryOptions, getSubcategoryTemplateImage, getImageScale } from "./closetCatalog"
+import { type Category, categories, categoryPrefix, categoryDisplayName, subcategoryOptions, pickerIcon, getImageScale } from "./closetCatalog"
 import { ClosetTile, LoadingTile } from "./closetTiles"
 import { sortOptions, useSortMode, typeRank, typeHeading, byRank, colorSortRank, lighterFirst } from "./closetSort"
-import { addSheetClass, detailField, PhotoTile, SheetGrabber, SwitchRow, useSheetDrag } from "./addItemParts"
+import { priceText, typedPrice } from "./price"
+import { addSheetClass, detailField, Optional, PhotoTile, SheetGrabber, SwitchRow, useSheetDrag } from "./addItemParts"
 import { Tips, useTutorials } from "@/components/Tips"
 import { FirstPhotoTutorial } from "./FirstPhotoTutorial"
 import { hasOwnPiece } from "./firstPiece"
@@ -48,6 +49,15 @@ const useExamplesGiven = storedSetting<boolean>("examplesGiven", false, (stored)
 // "1 piece", "12 pieces".
 function countOf(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`
+}
+
+// Straight to the top of something that scrolls. Held still for a moment, or
+// one that's still coasting would carry on from there.
+function toTop(box: HTMLElement | null) {
+  if (!box) return
+  box.style.overflowY = "hidden"
+  box.scrollTop = 0
+  requestAnimationFrame(() => (box.style.overflowY = ""))
 }
 
 type ReturnHint = {
@@ -293,6 +303,8 @@ function HomePageContent() {
   // in the row's flow, starting at the left and scrolling sideways, as on a
   // phone, where they start at the left like the tabs above them.
   const tabsRef = useRef<HTMLElement>(null)
+  // The part of the page that scrolls: the pieces.
+  const closetRef = useRef<HTMLDivElement>(null)
   const typeRowRef = useRef<HTMLElement>(null)
   // On a phone both rows scroll sideways, and fade at an edge with more
   // beyond it (components/EdgeFade.ts).
@@ -801,7 +813,7 @@ function HomePageContent() {
     const backFile = backImageFile
     const materialForUpload = materialHint || undefined
     const silhouetteForUpload = silhouetteHint || undefined
-    const itemValueForUpload = itemValue || undefined
+    const itemValueForUpload = priceText(itemValue) || undefined
     const enhanceForUpload = ENHANCE_ENABLED && enhancePhotos && !aiOff
 
     // Remembers this TYPE as the one to default to next time the Add Item
@@ -955,6 +967,7 @@ function HomePageContent() {
     <button
       key={category}
       onClick={() => {
+        if (category !== activeCategory) toTop(closetRef.current)
         setActiveCategory(category)
         setTabTapped(true)
         // Subcategory options are category-specific — clear any active filter
@@ -1346,7 +1359,7 @@ function HomePageContent() {
           whatever height they don't take up, overflow-y-auto lets this
           area scroll when the grid is taller than that, and no-scrollbar
           keeps that scrolling invisible instead of drawing a track. */}
-      <div className="no-scrollbar flex-1 overflow-y-auto">
+      <div ref={closetRef} className="no-scrollbar flex-1 overflow-y-auto">
         {closetEmpty && !examplesPending && (
           <div className={`animate-fade-in-up mx-auto flex max-w-md flex-col items-center gap-5 px-6 pt-20 text-center sm:pt-28 ${clearsPhoneNav}`}>
             <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">BUILD YOUR FIRST LOOK</p>
@@ -1611,12 +1624,12 @@ function HomePageContent() {
                   )
                 })}
               </div>
-              {/* Each type with its template photo, where there is one (see
-                  subcategoryTemplateImages), as a reference for what goes
-                  where. Picking one closes the picker. */}
+              {/* Each type with its silhouette (pickerIcon in
+                  ./closetCatalog.ts), as a reference for what goes where.
+                  Picking one closes the picker. */}
               <ul className="max-h-60 overflow-y-auto py-1">
                 {subcategoryOptions[newItemCategory].map((subcategory) => {
-                  const template = getSubcategoryTemplateImage(newItemCategory, subcategory)
+                  const icon = pickerIcon(newItemCategory, subcategory)
                   const active = subcategory === newItemSubcategory
                   return (
                     <li key={subcategory}>
@@ -1631,13 +1644,9 @@ function HomePageContent() {
                         className="flex w-full items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-black/[0.03] dark:hover:bg-white/5"
                       >
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-black/10 bg-neutral-50 p-1 dark:border-white/10 dark:bg-neutral-800">
-                          {template ? (
-                            // The templates are black silhouettes, so dark
-                            // mode turns them white to keep them legible.
-                            <img src={template} alt="" className="h-full w-full object-contain dark:invert" />
-                          ) : (
-                            <TagIcon className="h-4 w-4 text-black/20 dark:text-white/20" />
-                          )}
+                          {/* Black silhouettes, so dark mode turns them
+                              white to keep them legible. */}
+                          {icon && <img src={icon} alt="" className="h-full w-full object-contain dark:invert" />}
                         </span>
                         <span
                           className={`flex-1 text-xs tracking-widest ${
@@ -1729,11 +1738,11 @@ function HomePageContent() {
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] tracking-[0.16em]">ADDITIONAL DETAILS</span>
                 {/* What's been filled in so far, so it shows even folded. */}
-                <span className="sentence mt-1 line-clamp-2 break-words text-black/50 dark:text-white/50">
+                <span className="mt-1.5 line-clamp-2 text-[10px] leading-relaxed tracking-[0.12em] break-words text-black/50 dark:text-white/50">
                   {[newItemName, materialHint, silhouetteHint, itemValue]
                     .map((value) => value.trim())
                     .filter(Boolean)
-                    .join(" · ") || "Optional: name, material, fit and price"}
+                    .join(" · ") || "OPTIONAL: NAME, MATERIAL, FIT AND PRICE"}
                 </span>
               </span>
               <ChevronRightIcon
@@ -1756,7 +1765,9 @@ function HomePageContent() {
               <div className="overflow-hidden">
                   <div className="flex flex-col gap-4 pb-5 text-[10px] tracking-widest text-black/60 dark:text-white/60">
                     <label className="flex flex-col gap-1.5">
-                      NAME
+                      <span>
+                        NAME <Optional />
+                      </span>
                       <input
                         value={newItemName}
                         onChange={(e) => setNewItemName(e.target.value)}
@@ -1769,7 +1780,9 @@ function HomePageContent() {
                         as-is (see materialHint in convex/schema.ts). */}
                     <div className="grid grid-cols-2 gap-3">
                       <label className="flex min-w-0 flex-col gap-1.5">
-                        MATERIAL
+                        <span className="whitespace-nowrap">
+                          MATERIAL <Optional />
+                        </span>
                         <input
                           value={materialHint}
                           onChange={(e) => setMaterialHint(e.target.value)}
@@ -1778,7 +1791,9 @@ function HomePageContent() {
                         />
                       </label>
                       <label className="flex min-w-0 flex-col gap-1.5">
-                        SILHOUETTE
+                        <span className="whitespace-nowrap">
+                          SILHOUETTE <Optional />
+                        </span>
                         <input
                           value={silhouetteHint}
                           onChange={(e) => setSilhouetteHint(e.target.value)}
@@ -1789,10 +1804,13 @@ function HomePageContent() {
                     </div>
 
                     <label className="flex flex-col gap-1.5">
-                      PRICE
+                      <span>
+                        PRICE <Optional />
+                      </span>
                       <input
                         value={itemValue}
-                        onChange={(e) => setItemValue(e.target.value)}
+                        onChange={(e) => setItemValue(typedPrice(e.target.value))}
+                        onBlur={() => setItemValue(priceText(itemValue))}
                         placeholder="$67"
                         className={detailField}
                       />

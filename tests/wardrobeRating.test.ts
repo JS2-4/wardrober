@@ -17,7 +17,6 @@ import {
   overallOf,
   parseValue,
   priceByCategory,
-  priceText,
   purchaseCost,
   qualityOf,
   rateWardrobe,
@@ -27,6 +26,7 @@ import {
   type RatingPiece,
   type Review,
 } from "../app/analytics/wardrobeRating"
+import { priceText, typedPrice } from "../app/price"
 
 let n = 0
 const piece = (category: string, subcategory: string, extra: Partial<RatingPiece> = {}): RatingPiece => ({
@@ -367,6 +367,31 @@ describe("ADD PRICES", () => {
     expect(priceText("gift", "$")).toBe("gift")
     expect(priceText("  ", "$")).toBe("")
     expect(parseValue(priceText("1200", "$"))).toEqual({ amount: 1200, symbol: "$" })
+    // With the sign that went in as it was typed.
+    expect(priceText("$1200", "$")).toBe("$1,200")
+    expect(priceText("$49.5", "$")).toBe("$49.50")
+    expect(priceText("$49.", "$")).toBe("$49")
+    expect(priceText("€1200", "$")).toBe("€1,200")
+    expect(priceText("$1.2k", "$")).toBe("$1.2k")
+  })
+
+  test("the sign goes in with the first digit, and out with the last", () => {
+    // Typed a key at a time, each onto what the box shows.
+    const typing = (keys: string, symbol?: string) => [...keys].reduce((shown, key) => typedPrice(shown + key, symbol), "")
+    expect(typing("6")).toBe("$6")
+    expect(typing("67")).toBe("$67")
+    expect(typing("49.50")).toBe("$49.50")
+    expect(typing(".99")).toBe("$.99")
+    expect(typing("120", "€")).toBe("€120")
+    expect(typedPrice("$")).toBe("")
+    expect(typedPrice("")).toBe("")
+    // Your own sign, before or after; and words, are yours.
+    expect(typing("$67")).toBe("$67")
+    expect(typing("£80")).toBe("£80")
+    expect(typing("80€")).toBe("80€")
+    expect(typing("gift")).toBe("gift")
+    // Pasted whole.
+    expect(typedPrice(" 1,200")).toBe("$1,200")
   })
 })
 

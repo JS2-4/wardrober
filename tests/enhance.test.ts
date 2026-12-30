@@ -57,6 +57,7 @@ describe("the prompt", () => {
     expect(buildPrompt("ACCESSORIES", "HATS", "WHITE", "BACK")).toContain("upright, seen straight from the back")
     expect(buildPrompt("ACCESSORIES", "FRAGRANCES", "WHITE")).toContain("the label facing the camera")
     expect(buildPrompt("ACCESSORIES", "FRAGRANCES", "WHITE", "BACK")).not.toContain("label facing")
+    expect(buildPrompt("ACCESSORIES", "SCARVES", "WHITE")).toContain("folded once across its middle and smoothed out, both ends side by side at the bottom")
     expect(buildPrompt("ACCESSORIES", "SUNGLASSES", "WHITE")).toContain("Show them upright, seen straight from the front, with the arms open")
     // Something the closet has no wording for still gets a plain product shot.
     expect(buildPrompt("ACCESSORIES", undefined, "WHITE")).toContain("Show it seen straight from the front, arranged neatly, centred.")

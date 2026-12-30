@@ -133,6 +133,8 @@ function wornAs(piece: Piece, pieces: Piece[]): string {
   switch (piece.subcategory) {
     case "HATS":
       return "on its head"
+    case "SCARVES":
+      return "around its neck"
     case "JEWELRY":
       return "around its neck"
     case "BAGS":

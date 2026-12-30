@@ -607,6 +607,23 @@ html {
   }
 }
 
+/* The circle of lines over a page that's reloading (components/PullToReload.tsx):
+   the light goes round it clockwise, each line at its brightest as it's its
+   turn (its own delay) and fading till the next. All lit to begin with, as
+   they are when it starts. */
+@keyframes lineFade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.16;
+  }
+}
+
+.lines[data-reloading] [data-line] {
+  animation: lineFade 1s linear infinite backwards;
+}
+
 /* A row that scrolls sideways (useEdgeFade in components/EdgeFade.ts): its
    edge fades where there's more beyond it, so a label cut off there reads
    as one that goes on. */

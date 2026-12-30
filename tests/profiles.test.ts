@@ -603,6 +603,36 @@ describe("likes and stars", () => {
     for (const bad of [0, 6, 2.5, NaN]) await expect(rate(t, BEN, pants._id, bad)).rejects.toThrow()
   })
 
+  test("can be turned off and on again, by the post's own closet, and what it's been given is kept", async () => {
+    const { t } = await town({ isPrivate: false })
+    const { _id: id } = await first(t, ANN)
+    const edit = (device: string, to: { caption?: string; canLike?: boolean; canRate?: boolean }) =>
+      t.mutation(api.posts.edit, { device, id, caption: "", canLike: true, canRate: true, ...to })
+    await like(t, BEN, id)
+    await rate(t, BEN, id, 4)
+    for (const device of [BEN, STRANGER]) await expect(edit(device, { canLike: false })).rejects.toThrow("isn't here")
+    await edit(ANN, { caption: "  Worn to dinner \n", canLike: false, canRate: false })
+    for (const device of [ANN, BEN]) expect(await first(t, device)).toMatchObject({ _id: id, caption: "Worn to dinner", likes: null, stars: null })
+    await expect(like(t, CAT, id)).rejects.toThrow("off for this post")
+    await expect(rate(t, BEN, id, null)).rejects.toThrow("off for this post")
+    // Back on: as it was, and Ben's still his to change.
+    await edit(ANN, {})
+    expect(await first(t, ANN)).toMatchObject({ caption: null, likes: { count: 1 }, stars: { raters: 1, average: 4 } })
+    expect(await first(t, BEN)).toMatchObject({ likes: { yours: true }, stars: { yours: 4 } })
+    await like(t, BEN, id, false)
+    expect((await first(t, ANN)).likes!.count).toBe(0)
+  })
+
+  test("an edited caption's held to what a new one is", async () => {
+    const { t } = await town({ isPrivate: false })
+    const { _id: id } = await first(t, ANN)
+    const edit = (caption: string) => t.mutation(api.posts.edit, { device: ANN, id, caption, canLike: true, canRate: true })
+    await edit("x".repeat(400))
+    expect((await first(t, ANN)).caption).toHaveLength(300)
+    await t.mutation(api.posts.remove, { device: ANN, id })
+    await expect(edit("back")).rejects.toThrow("isn't here")
+  })
+
   test("take a profile, being able to see it, and it not being your own", async () => {
     const { t } = await town()
     const { _id } = await first(t, ANN)

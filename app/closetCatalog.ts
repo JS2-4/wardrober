@@ -43,7 +43,7 @@ export const subcategoryOptions: Record<Category, string[]> = {
   PANTS: ["LONG PANTS", "SHORTS", "OTHER"],
   SHOES: ["SNEAKERS", "BOOTS", "SANDALS", "SLIDES", "OTHER"],
   OUTERWEAR: ["HOODIES", "JACKETS", "VESTS", "COATS"],
-  ACCESSORIES: ["BELTS", "SUNGLASSES", "HATS", "JEWELRY", "BAGS", "FRAGRANCES", "OTHER"],
+  ACCESSORIES: ["BELTS", "SUNGLASSES", "HATS", "SCARVES", "JEWELRY", "BAGS", "FRAGRANCES", "OTHER"],
 }
 
 // Template photo per (category, subcategory) — same map as in
@@ -75,6 +75,7 @@ export const subcategoryTemplateImages: Partial<Record<Category, Partial<Record<
     BELTS: "/subcategory-templates/accessories-belts.png",
     SUNGLASSES: "/subcategory-templates/accessories-sunglasses.png",
     HATS: "/subcategory-templates/accessories-hats.png",
+    SCARVES: "/subcategory-templates/accessories-scarves.png",
     JEWELRY: "/subcategory-templates/accessories-jewelry.png",
     BAGS: "/subcategory-templates/accessories-bags.png",
     FRAGRANCES: "/subcategory-templates/accessories-fragrances.png",
@@ -83,6 +84,23 @@ export const subcategoryTemplateImages: Partial<Record<Category, Partial<Record<
 
 export function getSubcategoryTemplateImage(category: Category, subcategory: string): string | null {
   return subcategoryTemplateImages[category]?.[subcategory] ?? null
+}
+
+// An OTHER's picture in the Add Item form's picker: something that goes there
+// (a tank top, a skirt, a heel, a tie). Only a picture of the type: a piece
+// put there can be anything, so its loading tile keeps its category's shape.
+const otherIcons: Partial<Record<Category, string>> = {
+  SHIRTS: "/subcategory-templates/shirts-other.png",
+  PANTS: "/subcategory-templates/pants-other.png",
+  SHOES: "/subcategory-templates/shoes-other.png",
+  ACCESSORIES: "/subcategory-templates/accessories-other.png",
+}
+
+/** The silhouette beside a type in the Add Item form's picker: its own, or
+ *  its category's, which is what T-SHIRTS, LONG PANTS and JACKETS look like. */
+export function pickerIcon(category: Category, subcategory: string): string | null {
+  const own = subcategory === "OTHER" ? otherIcons[category] : getSubcategoryTemplateImage(category, subcategory)
+  return own ?? categoryIconSrc[category] ?? null
 }
 
 // ---- pieces of the Add Item modal -----------------------------------------
@@ -220,6 +238,7 @@ export const silhouetteBounds: Record<string, SilhouetteBounds> = {
   "/subcategory-templates/accessories-fragrances.png": { left: 0.089, top: 0.014, right: 0.911, bottom: 0.989, aspect: 0.511 },
   "/subcategory-templates/accessories-hats.png": { left: 0.095, top: 0.095, right: 0.905, bottom: 0.905, aspect: 1.062 },
   "/subcategory-templates/accessories-jewelry.png": { left: 0.136, top: 0, right: 0.881, bottom: 0.86, aspect: 0.835 },
+  "/subcategory-templates/accessories-scarves.png": { left: 0.127, top: 0.033, right: 0.873, bottom: 0.936, aspect: 0.714 },
   "/subcategory-templates/accessories-sunglasses.png": { left: 0.092, top: 0.092, right: 0.908, bottom: 0.908, aspect: 3.18 },
   "/subcategory-templates/outerwear-coats.png": { left: 0.044, top: 0.007, right: 0.956, bottom: 0.959, aspect: 0.709 },
   "/subcategory-templates/outerwear-hoodies.png": { left: 0.094, top: 0.083, right: 0.906, bottom: 0.914, aspect: 0.883 },
@@ -259,6 +278,18 @@ export function silhouetteSize(bounds: SilhouetteBounds, scale: number): { width
   return ratio >= 1 ? { width: longest, height: longest / ratio } : { width: longest * ratio, height: longest }
 }
 
+// A T-shirt's silhouette is wide and short, sleeves out, so drawn as long as
+// its photo's piece it looked small beside the rest: a touch bigger.
+const loadingScale: Record<string, number> = { "/category-icons/shirts.png": 1.1 }
+
+/** How big a loading tile's silhouette is, as fractions of the tile. */
+export function loadingSize(category: Category, subcategory?: string): { width: number; height: number } {
+  const key = silhouetteKey(category, subcategory)
+  const bounds = silhouetteBounds[key] ?? WHOLE
+  return silhouetteSize(bounds, getImageScale(category, subcategory) * (loadingScale[key] ?? 1))
+}
+const WHOLE: SilhouetteBounds = { left: 0, top: 0, right: 1, bottom: 1, aspect: 1 }
+
 // The loading tile's silhouette, for both its solid shape and the shimmer
 // over it, kept as one helper so the two layers can never drift apart: an
 // absolutely placed box the size of the whole image, set so the drawn
@@ -266,8 +297,8 @@ export function silhouetteSize(bounds: SilhouetteBounds, scale: number): { width
 // image's empty margin falls outside the shape's box, where the tile
 // crops it.
 export function skeletonShape(category: Category, subcategory?: string): CSSProperties {
-  const bounds = silhouetteBounds[silhouetteKey(category, subcategory)] ?? { left: 0, top: 0, right: 1, bottom: 1, aspect: 1 }
-  const shape = silhouetteSize(bounds, getImageScale(category, subcategory))
+  const bounds = silhouetteBounds[silhouetteKey(category, subcategory)] ?? WHOLE
+  const shape = loadingSize(category, subcategory)
   const width = shape.width / (bounds.right - bounds.left)
   const height = shape.height / (bounds.bottom - bounds.top)
   const percent = (fraction: number) => `${(fraction * 100).toFixed(2)}%`

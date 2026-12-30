@@ -32,7 +32,7 @@ export type GapRule = "solid" | "open"
 // Pieces that can have real see-through gaps: straps, loops, frames, chains.
 const OPEN: Record<string, string[]> = {
   SHOES: ["SANDALS", "SLIDES"],
-  ACCESSORIES: ["BELTS", "SUNGLASSES", "JEWELRY", "BAGS", "OTHER"],
+  ACCESSORIES: ["BELTS", "SUNGLASSES", "SCARVES", "JEWELRY", "BAGS", "OTHER"],
 }
 
 export function gapRuleFor(category?: string, subcategory?: string): GapRule {

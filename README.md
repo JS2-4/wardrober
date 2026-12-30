@@ -51,7 +51,9 @@ Built with Next.js, Convex and the Anthropic API.
   whoever sees the post, and marks it worn on the calendar on the day picked,
   with a copy of the selfie, unless that's switched off. Each post can take likes, 1 to 5 stars,
   both or neither, chosen as it's posted: everyone sees the likes, and only
-  you the stars. It starts private: people ask to follow it, and only those
+  you the stars. EDIT POST, in its •••, changes its caption and which of the
+  two it takes; what it's been given already is kept, out of sight, while
+  they're off. It starts private: people ask to follow it, and only those
   you accept see the posts. SHOW MY CALENDAR lets followers see the outfits
   worn each day too, and SHOW MY FIT PICTURES the calendar's selfies. Anyone
   can be blocked.
@@ -102,6 +104,9 @@ Built with Next.js, Convex and the Anthropic API.
   SUGGESTED: your followers, who your friends follow, and public profiles. A
   private profile's only suggested to someone who could see it in a list
   already, and none with SUGGEST MY PROFILE off (EDIT PROFILE).
+  Pulled down from the top, FEED and PROFILE reload: a circle of lines lights
+  up the further they're pulled, and goes round until the server's answered
+  (`components/PullToReload.tsx`).
 - **Notifications.** The bell at the top of each section has a dot when
   there's something new: a request to follow you (answered there), a yes to
   yours, a new follower, a like, a rating. A rating's never says whose it is.
@@ -133,6 +138,9 @@ Built with Next.js, Convex and the Anthropic API.
   outfit. A piece's page has its details, styling (those colours, and the
   pieces in your closet that come in them) and analytics in three tabs, and
   starts an outfit with it. Brand and size can be typed in from the edit menu.
+  Its photo, tapped, opens by itself to be looked at closer
+  (`components/PhotoViewer.tsx`): pinched, double-tapped or with + and −, then
+  moved around with a finger.
 - **Fragrances** get their own treatment: note pyramid, longevity, projection,
   and when to wear them, grounded with live web search. EDIT STYLING changes
   when that is, and what with.
@@ -143,7 +151,7 @@ Built with Next.js, Convex and the Anthropic API.
   a part of the drawing to go to its slider. Parts you've picked something
   for show a shade lighter than the rest. Every slider takes one piece but
   ACCESSORIES, which takes several of everything but hats, though only one
-  belt, bag, pair of sunglasses and fragrance (a second swaps for the
+  belt, bag, pair of sunglasses, scarf and fragrance (a second swaps for the
   first); jewelry and OTHER take as many as you like. An outfit needs at least a
   shirt, pants and footwear. A long sleeve can be the shirt, or go under a
   T-shirt or a button up. Everywhere, categories go outerwear, shirts,
@@ -538,6 +546,9 @@ After changing anything outside `convex/`, run `npm run iphone` again, then Run.
   it, unseen: a tap on the glass is passed on to it, and it's seen again when a
   sheet or a popup is over the page (`components/glassBar.ts`). The site, and
   an older iPhone, have only the page's.
+- **It stays upright**, however the phone's held (`UISupportedInterfaceOrientations`
+  in `ios/App/App/Info.plist`; for the site installed on Android, `orientation`
+  in `app/manifest.ts`). A browser's tab can't be held to it.
 - **Swiping right goes back** (`components/SwipeBack.tsx`), with the page it came
   from under the finger: on every page but the bar's four. It presses the page's
   own back button, so a new page's gets `data-back`. A browser has its own swipe

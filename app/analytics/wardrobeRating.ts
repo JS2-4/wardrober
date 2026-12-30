@@ -29,6 +29,7 @@
 
 import { OUTFIT_TAGS } from "../../convex/outfitTags"
 import { goesWith, pairing, tagsOf, type ShuffleItem } from "../outfits/new/shuffle"
+import { SYMBOLS } from "../price"
 
 export type RatingPiece = ShuffleItem & {
   timesWorn?: number
@@ -393,8 +394,6 @@ export function rateWardrobe(
 
 // ——— Purchase cost ———
 
-const SYMBOLS = "$€£¥₹₩"
-
 /** What a piece's ITEM VALUE says it cost: "$437", "1,200", "€80", "$1.2k". */
 export function parseValue(text: string | undefined): { amount: number; symbol: string | null } | null {
   if (!text) return null
@@ -453,17 +452,6 @@ export function priceByCategory(
 /** An amount as the page shows it: "$2,480". */
 export function moneyText(amount: number, symbol: string): string {
   return `${symbol}${Math.round(amount).toLocaleString("en-US")}`
-}
-
-/** A price as typed into ADD PRICES, as it's kept: a bare number gets the
- *  closet's symbol ("1200" is "$1,200"); anything else stays as written. */
-export function priceText(typed: string, symbol: string): string {
-  const text = typed.replace(/\s+/g, " ").trim()
-  if (!/^\d[\d,]*(\.\d+)?$/.test(text)) return text
-  const amount = parseFloat(text.replace(/,/g, ""))
-  if (!Number.isFinite(amount)) return text
-  const cents = amount % 1 !== 0
-  return `${symbol}${amount.toLocaleString("en-US", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 })}`
 }
 
 // ——— Wear ———

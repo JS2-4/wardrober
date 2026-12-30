@@ -8,6 +8,7 @@ import { useDevice, useDeviceQuery, useDeviceResult } from "@/contexts/device"
 import { ChevronRightIcon, CloseIcon, SearchIcon } from "@/components/icons"
 import { NeedProfile } from "../profile/NeedProfile"
 import { FollowButton, LoadingPeople, PersonRow, RequestsSheet } from "../profile/People"
+import { PullToReload } from "@/components/PullToReload"
 import { note, Problem } from "../profile/parts"
 import { left, useLastShown } from "./left"
 import { column, DidntLoad, useSlow } from "./parts"
@@ -35,6 +36,15 @@ export function PeopleTab({ scroller, enter }: { scroller: RefObject<HTMLDivElem
   }, [typed])
   const searching = typed.trim().replace(/^@/, "").length >= FEWEST
 
+  // Pulled down: who's suggested is asked for again, and once that's here, so
+  // is whatever's new in the lists over it.
+  const convex = useConvex()
+  const device = useDevice()
+  const [suggested, setSuggested] = useState<Suggestions | undefined>(undefined)
+  async function reload() {
+    if (device) setSuggested(await convex.query(api.follows.suggested, { device }))
+  }
+
   // Back to where it was left, once the list it was in is there, and what's
   // under that.
   const [here, setHere] = useState(false)
@@ -47,8 +57,9 @@ export function PeopleTab({ scroller, enter }: { scroller: RefObject<HTMLDivElem
   }, [here, scroller])
 
   return (
-    <div
-      ref={scroller}
+    <PullToReload
+      scroller={scroller}
+      onReload={reload}
       // It goes back to where it was by itself (./left.ts).
       data-own-place
       onScroll={(event) => {
@@ -125,14 +136,14 @@ export function PeopleTab({ scroller, enter }: { scroller: RefObject<HTMLDivElem
                   ))}
                 </div>
                 <Circle key={list} list={list} onReady={ready} />
-                {here && <Suggested />}
+                {here && <Suggested again={suggested} />}
               </>
             )}
           </>
         )}
       </div>
       {answering && <RequestsSheet onClose={() => setAnswering(false)} />}
-    </div>
+    </PullToReload>
   )
 }
 
@@ -217,7 +228,7 @@ type Suggestions = FunctionReturnType<typeof api.follows.suggested>
  * followed stays where they were, saying so, instead of going from under your
  * thumb. If it doesn't come there's just none.
  */
-function Suggested() {
+function Suggested({ again }: { again: Suggestions | undefined }) {
   const convex = useConvex()
   const device = useDevice()
   const [fresh, setFresh] = useState<Suggestions | undefined>(undefined)
@@ -237,6 +248,12 @@ function Suggested() {
       gone = true
     }
   }, [convex, device])
+  // Pulled down since.
+  const [reloaded, setReloaded] = useState(again)
+  if (again !== reloaded) {
+    setReloaded(again)
+    setFresh(again)
+  }
   const people = useLastShown("suggested", fresh)
   const following = useDeviceQuery(api.follows.circle, { list: "following" })
   const [problem, setProblem] = useState<string | null>(null)

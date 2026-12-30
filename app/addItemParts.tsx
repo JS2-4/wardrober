@@ -8,6 +8,9 @@ import { CameraIcon, CloseIcon } from "@/components/icons"
 
 export { SheetGrabber, useSheetDrag } from "@/components/BottomSheet"
 
+/** Beside a field's name that can be left empty. */
+export const Optional = () => <span className="text-[9px] tracking-[0.06em] text-black/45 dark:text-white/45">(OPTIONAL)</span>
+
 export const detailField =
   "w-full min-w-0 rounded-lg border border-black/10 bg-white px-3 py-2 text-sm tracking-normal text-black dark:border-white/10 dark:bg-neutral-900 dark:text-white"
 

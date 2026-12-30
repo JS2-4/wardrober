@@ -95,6 +95,28 @@ export const add = mutation({
   },
 })
 
+/**
+ * Changes a post that's up: its caption, and whether people can like it or
+ * give it stars. Turned off, what it's been given is kept, and nobody's shown
+ * it (shownTo); turned on again, it's back.
+ */
+export const edit = mutation({
+  args: { device: v.string(), id: v.id("posts"), caption: v.string(), canLike: v.boolean(), canRate: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const post = await ctx.db.get("posts", args.id)
+    if (!owns(post, ownerOf(args.device))) throw new ConvexError("That post isn't here any more")
+    const refused = wordRefused(args.caption)
+    if (refused) throw new ConvexError(notAllowed("caption", refused))
+    await ctx.db.patch("posts", post._id, {
+      caption: tidy(args.caption, LONGEST_PROFILE.caption, CAPTION_LINES),
+      canLike: args.canLike,
+      canRate: args.canRate,
+    })
+    return null
+  },
+})
+
 /** Takes a post off. The piece or outfit stays in the closet. */
 export const remove = mutation({
   args: { device: v.string(), id: v.id("posts") },

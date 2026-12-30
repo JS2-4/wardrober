@@ -20,10 +20,12 @@ import { EditStyling } from "./EditStyling"
 import { PieceOptions } from "./PieceOptions"
 import { sayGoingBack, useAsLeft } from "@/components/asLeft"
 import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
+import { PhotoViewer } from "@/components/PhotoViewer"
 import { Tips } from "@/components/Tips"
 import { AddIcon, MoreIcon, ShareIcon } from "@/components/icons"
 import { PieceShareDialog } from "./PieceShareDialog"
 import { backPath } from "../../pieceHref"
+import { priceText, typedPrice } from "../../price"
 import { Skeleton } from "@/components/Skeleton"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
 import { pageOf, useWhich } from "../../address"
@@ -125,6 +127,11 @@ function ItemDetailPageContent() {
   // Which photo the card shows (front, then back), and a swipe across it.
   const [photoIndex, setPhotoIndex] = useState(0)
   const photoSwipe = useRef<{ x: number; pointer: number } | null>(null)
+  // Whether the last press on it was a swipe, and so not a tap.
+  const photoSwiped = useRef(false)
+  // The photo by itself, from a tap on it.
+  const [viewingPhoto, setViewingPhoto] = useState(false)
+  const shownImage = useRef<HTMLImageElement>(null)
   // SHARE, EDIT and DELETE on a phone, behind the header's •••.
   const [showOptions, setShowOptions] = useState(false)
   // EDIT STYLING, for a fragrance.
@@ -278,17 +285,20 @@ function ItemDetailPageContent() {
   const secondImageUrl = backFirst ? item?.frontImageUrl : item?.backImageUrl
   if (secondImageUrl) photos.push({ side: backFirst ? "front" : "back", url: secondImageUrl })
   const shownPhoto = Math.min(photoIndex, Math.max(0, photos.length - 1))
+  const photoWords = (side: PhotoSide) => `${item?.name ?? item?.code ?? "Item"}${side === "back" ? " (back)" : ""}`
 
   function handlePhotoPointerDown(e: React.PointerEvent<HTMLDivElement>) {
     photoSwipe.current = { x: e.clientX, pointer: e.pointerId }
+    photoSwiped.current = false
   }
 
   function handlePhotoPointerUp(e: React.PointerEvent<HTMLDivElement>) {
     const start = photoSwipe.current
     photoSwipe.current = null
-    if (!start || start.pointer !== e.pointerId || photos.length < 2) return
+    if (!start || start.pointer !== e.pointerId) return
     const dx = e.clientX - start.x
-    if (Math.abs(dx) < 40) return
+    photoSwiped.current = Math.abs(dx) > 10
+    if (photos.length < 2 || Math.abs(dx) < 40) return
     // Round and round: swiping on from the last photo comes back to the
     // first, and back from the first goes to the last.
     setPhotoIndex((shownPhoto + (dx < 0 ? 1 : -1) + photos.length) % photos.length)
@@ -339,7 +349,7 @@ function ItemDetailPageContent() {
   // row for.
   const inBuilder = item
     ? ["SHIRTS", "PANTS", "SHOES", "OUTERWEAR"].includes(item.category) ||
-      (item.category === "ACCESSORIES" && ["HATS", "JEWELRY", "BAGS"].includes(item.subcategory ?? ""))
+      (item.category === "ACCESSORIES" && ["HATS", "SCARVES", "JEWELRY", "BAGS"].includes(item.subcategory ?? ""))
     : false
 
   // Options offered in the EDIT menu's COLOR(S) picker: the shared palette
@@ -491,7 +501,7 @@ function ItemDetailPageContent() {
   // details column on a wide screen.
   const heading = (
     <>
-      <p className="text-[10.5px] leading-4 uppercase tracking-[0.15em] text-black/50 lg:text-[13px] lg:leading-normal lg:tracking-[0.26em] lg:text-black/45 dark:text-white/50 dark:lg:text-white/45">
+      <p className="text-[10.5px] leading-4 uppercase tracking-[0.09em] lg:text-[13px] lg:leading-normal lg:tracking-[0.26em] lg:text-black/45 dark:lg:text-white/45">
         {item ? (
           <>
             {categoryDisplayName(item.category)}
@@ -501,12 +511,12 @@ function ItemDetailPageContent() {
           <Skeleton fade className="my-[3px] h-2.5 w-32 rounded-full" />
         )}
       </p>
-      <h1 className="mt-1 text-[19.5px] leading-[1.25] tracking-[0.05em] lg:mt-[10px] lg:text-[28px] lg:font-medium">
+      <h1 className="mt-0.5 text-[18px] leading-[1.25] tracking-[0.04em] lg:mt-[10px] lg:text-[28px] lg:font-medium">
         {item ? item.name ?? item.code : <Skeleton fade className="my-1 h-6 w-3/5 rounded-md lg:h-9" />}
       </h1>
       {/* The brand, when analysis found one or it was set by hand. */}
       {item?.brand && (
-        <p className="mt-1 text-[10.5px] uppercase tracking-[0.12em] text-black/55 lg:mt-[12px] lg:text-[14px] lg:tracking-[0.07em] dark:text-white/55">
+        <p className="mt-0.5 text-[10.5px] leading-4 uppercase tracking-[0.1em] lg:mt-[12px] lg:text-[14px] lg:leading-normal lg:tracking-[0.07em] lg:text-black/55 dark:lg:text-white/55">
           {item.brand}
         </p>
       )}
@@ -622,7 +632,7 @@ function ItemDetailPageContent() {
         backEnhancedImageId: back?.enhancedImageId,
         materialHint: editMaterialHint || undefined,
         silhouetteHint: editSilhouetteHint || undefined,
-        itemValue: editItemValue || undefined,
+        itemValue: priceText(editItemValue) || undefined,
         // Always sent, so emptying the field clears it.
         brand: editBrand,
         size: editSize,
@@ -687,7 +697,7 @@ function ItemDetailPageContent() {
             </span>
           </Link>
 
-          <span className="pointer-events-none absolute inset-x-0 text-center text-[12px] tracking-[0.2em] lg:text-[11px] lg:tracking-[0.3em] lg:text-black/50 dark:lg:text-white/50">
+          <span className="pointer-events-none absolute inset-x-0 text-center text-[12px] tracking-[0.12em] lg:text-[11px] lg:tracking-[0.3em] lg:text-black/50 dark:lg:text-white/50">
             PIECE DETAILS
           </span>
 
@@ -788,10 +798,10 @@ function ItemDetailPageContent() {
               onPointerCancel={() => {
                 photoSwipe.current = null
               }}
-              className={`relative w-full touch-pan-y select-none overflow-hidden ${
-                // On a phone, with room under it for the bars when there are two.
-                photos.length > 1 ? "h-[calc(clamp(140px,23dvh,200px)+22px)]" : "h-[clamp(140px,23dvh,200px)]"
-              } lg:h-[var(--card-height)] lg:rounded-[12px] lg:border lg:border-black/10 lg:bg-neutral-50 dark:lg:border-white/10 dark:lg:bg-[#141414]`}
+              // As tall on a phone as leaves room for what's under it, to the
+              // foot of the pieces it goes with, and with room for the bars
+              // when there are two.
+              className={`relative w-full touch-pan-y select-none overflow-hidden [--photo:clamp(170px,calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-520px),340px)] h-[var(--photo)] lg:h-[var(--card-height)] lg:rounded-[12px] lg:border lg:border-black/10 lg:bg-neutral-50 dark:lg:border-white/10 dark:lg:bg-[#141414]`}
             >
               {photos.length > 1 && (
                 <span className="absolute left-[27px] top-[24px] z-10 hidden text-[12px] tracking-[0.2em] text-black/45 lg:block dark:text-white/45">
@@ -827,20 +837,33 @@ function ItemDetailPageContent() {
                           over (1 / 0.806), so the piece itself fills the
                           space inside the 11% padding: 78% of the card
                           along its longer side, clear of the bars. */}
-                      <div className="aspect-square h-[120%] shrink-0 lg:aspect-auto lg:h-[124%] lg:w-[124%]">
+                      {/* Tapped, it opens by itself, to look at closer. */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!photoSwiped.current) setViewingPhoto(true)
+                        }}
+                        tabIndex={index === shownPhoto ? undefined : -1}
+                        aria-hidden={index !== shownPhoto}
+                        aria-label={`See the ${photos.length > 1 ? `${photo.side} ` : ""}photo closer`}
+                        aria-haspopup="dialog"
+                        className="block aspect-square h-[120%] shrink-0 cursor-zoom-in lg:aspect-auto lg:h-[124%] lg:w-[124%]"
+                      >
                         {/* Footwear gets a horizontal flip when needsFlip was set
                             by the AI analysis, so every shoe reads as pointing
                             right — the same flip as its closet tile. */}
                         <img
+                          ref={index === shownPhoto ? shownImage : undefined}
                           src={photo.url}
-                          alt={`${item?.name ?? item?.code ?? "Item"}${photo.side === "back" ? " (back)" : ""}`}
+                          alt={photoWords(photo.side)}
                           draggable={false}
                           decoding="sync"
                           onLoad={dontWait}
-                          className="h-full w-full object-contain"
+                          // It's what's on show, while it is.
+                          className={`h-full w-full object-contain ${viewingPhoto ? "opacity-0" : ""}`}
                           style={photo.side === "front" && item?.needsFlip ? { transform: "scaleX(-1)" } : undefined}
                         />
-                      </div>
+                      </button>
                     </FlyingPhoto>
                   </div>
                 ))
@@ -1029,8 +1052,8 @@ function ItemDetailPageContent() {
                 aria-label="Piece details"
                 className={`piece-details-in flex flex-col lg:absolute lg:inset-0 ${detailsOpen ? "" : "lg:hidden"}`}
               >
-                <div className="shrink-0 px-6 pt-1.5 lg:px-0 lg:pt-[16px]">{heading}</div>
-                <div className="mt-4 flex shrink-0 items-center gap-[12px] px-5 lg:mt-[22px] lg:px-0">
+                <div className="shrink-0 px-6 pt-2.5 lg:px-0 lg:pt-[16px]">{heading}</div>
+                <div className="mt-3.5 flex shrink-0 items-center gap-[12px] px-5 lg:mt-[22px] lg:px-0">
                   <button
                     type="button"
                     onClick={hideDetails}
@@ -1040,12 +1063,12 @@ function ItemDetailPageContent() {
                   >
                     <ChevronIcon direction="left" className="h-5 w-5" />
                   </button>
-                  <div role="tablist" aria-label="Piece details" className="relative flex flex-1 rounded-full border border-black/15 p-[3px] lg:p-1 dark:border-white/20">
+                  <div role="tablist" aria-label="Piece details" className="relative flex flex-1 rounded-full border border-black/40 p-[2px] lg:p-1 dark:border-white/50">
                     {/* The pill behind the one that's open, which slides to the
                         next as the one in the bar along the bottom does. */}
-                    <span aria-hidden className="pointer-events-none absolute inset-[3px] lg:inset-1">
+                    <span aria-hidden className="pointer-events-none absolute inset-[2px] lg:inset-1">
                       <span
-                        className="nav-slide block h-full w-1/3 rounded-full border border-black/25 bg-black/[0.06] dark:border-white/30 dark:bg-white/[0.12]"
+                        className="nav-slide block h-full w-1/3 rounded-full border border-black/40 bg-black/[0.08] dark:border-white/50 dark:bg-white/[0.17]"
                         style={{ transform: `translateX(${tabAt * 100}%)` }}
                       />
                     </span>
@@ -1058,11 +1081,7 @@ function ItemDetailPageContent() {
                         aria-selected={tabShown === tab.key}
                         aria-controls="piece-tabpanel"
                         onClick={() => pickTab(tab.key)}
-                        className={`relative h-[38px] flex-1 rounded-full text-[10.5px] tracking-[0.15em] transition-colors duration-200 lg:h-[46px] lg:text-[12px] ${
-                          tabShown === tab.key
-                            ? "text-black dark:text-white"
-                            : "text-black/55 hover:text-black dark:text-white/60 dark:hover:text-white"
-                        }`}
+                        className="relative h-9 flex-1 rounded-full text-[10.5px] tracking-[0.11em] lg:h-[46px] lg:text-[12px]"
                       >
                         {tab.label}
                       </button>
@@ -1078,7 +1097,7 @@ function ItemDetailPageContent() {
                   aria-labelledby={`piece-tab-${tabShown}`}
                   className="no-scrollbar fade-more px-6 lg:min-h-0 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:px-0"
                 >
-                  <div className={`${enter} pt-[22px] lg:pt-[28px] lg:pb-[24px] ${inBuilder ? "pb-3" : "pb-[calc(2rem+env(safe-area-inset-bottom,0px))]"}`}>
+                  <div className={`${enter} pt-[15px] lg:pt-[28px] lg:pb-[24px] ${inBuilder ? "pb-3" : "pb-[calc(2rem+env(safe-area-inset-bottom,0px))]"}`}>
                     {!item ? null : tabShown === "details" ? (
                       <DetailsTab
                         item={item}
@@ -1150,13 +1169,23 @@ function ItemDetailPageContent() {
         </div>
       </div>
 
+      {viewingPhoto && photos.length > 0 && (
+        <PhotoViewer
+          photos={photos.map(({ side, url }) => ({ url, alt: photoWords(side), flip: side === "front" && item?.needsFlip === true }))}
+          shown={shownPhoto}
+          onShown={setPhotoIndex}
+          from={() => shownImage.current}
+          onClose={() => setViewingPhoto(false)}
+        />
+      )}
+
       {/* Along the foot of a phone's page, whichever tab's open. */}
       {inBuilder && (
         <div className="shrink-0 px-5 pt-2.5 pb-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.375rem))] lg:hidden">
           <Link
             href={`/outfits/new?with=${id}`}
             aria-label="BUILD OUTFIT WITH THIS PIECE"
-            className="relative mx-auto flex h-[45px] w-full max-w-[520px] items-center justify-center rounded-full bg-black text-[12px] tracking-[0.2em] text-white transition-opacity hover:opacity-90 dark:bg-[#e9e8e3] dark:text-black"
+            className="relative mx-auto flex h-[42px] w-full max-w-[520px] items-center justify-center rounded-full bg-black text-[12px] tracking-[0.16em] text-white transition-opacity hover:opacity-90 dark:bg-[#e9e8e3] dark:text-black"
           >
             BUILD OUTFIT
             <ChevronIcon direction="right" className="absolute right-5 h-[18px] w-[18px]" />
@@ -1586,7 +1615,8 @@ function ItemDetailPageContent() {
                     PRICE
                     <input
                       value={editItemValue}
-                      onChange={(e) => setEditItemValue(e.target.value)}
+                      onChange={(e) => setEditItemValue(typedPrice(e.target.value))}
+                      onBlur={() => setEditItemValue(priceText(editItemValue))}
                       placeholder="$67"
                       className={editField}
                     />

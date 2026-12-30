@@ -185,7 +185,7 @@ Judge the shoes by their relationship to the whole: pant width and opening, the 
 ==================================================
 12. ACCESSORIES AND FINISHING DETAILS
 ==================================================
-Judge whether accessories (necklaces, bracelets, rings, hats, belts, bags, sunglasses) improve the composition, give a useful focal point, or compete. An outfit with no accessories is not penalized, and can score full marks here when nothing would improve it. Weigh accessories by visibility: a necklace hidden under a hoodie isn't a major element; a silver chain against a plain black sweater can be. Recommend one only for a clear visual purpose.
+Judge whether accessories (necklaces, bracelets, rings, hats, scarves, belts, bags, sunglasses) improve the composition, give a useful focal point, or compete. An outfit with no accessories is not penalized, and can score full marks here when nothing would improve it. Weigh accessories by visibility: a necklace hidden under a hoodie isn't a major element; a silver chain against a plain black sweater can be. Recommend one only for a clear visual purpose.
 
 ==================================================
 13. FRAGRANCE

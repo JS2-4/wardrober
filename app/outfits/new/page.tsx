@@ -40,7 +40,7 @@ import { pageOf } from "../../address"
 // Each row holds one piece, but for ACCESSORIES, which holds several:
 // everything in the closet's accessories but hats, which have a row of
 // their own (one hat to an outfit). Still one of each kind (one belt, one
-// bag, one pair of sunglasses, one fragrance): picking a second swaps it
+// bag, one pair of sunglasses, one scarf, one fragrance): picking a second swaps it
 // for the first. Only jewelry, and the OTHER kind, which is anything, take
 // as many as you like. See `multi` in components/OutfitSlider.tsx
 // for how picking several works.
@@ -168,7 +168,7 @@ const ROWS: Row[] = [
   },
   {
     key: "accessories",
-    // The drawing's chain and bag. The rest (belts, sunglasses, fragrances)
+    // The drawing's chain and bag. The rest (belts, sunglasses, scarves, fragrances)
     // have no place on it.
     parts: ["chain", "bag"],
     caption: "ACCESSORIES",
@@ -194,6 +194,7 @@ function choicesOf(row: Row, items: Item[]): Item[] {
 const ONE_OF: Record<string, string> = {
   BELTS: "BELT",
   SUNGLASSES: "PAIR OF SUNGLASSES",
+  SCARVES: "SCARF",
   BAGS: "BAG",
   FRAGRANCES: "FRAGRANCE",
 }

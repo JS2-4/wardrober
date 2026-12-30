@@ -7,7 +7,8 @@ import { useDeviceMutation } from "@/contexts/device"
 import { categoryDisplayName } from "../closetCatalog"
 import type { ClosetItem } from "../closetTiles"
 import { PiecePhoto } from "./parts"
-import { parseValue, priceText } from "./wardrobeRating"
+import { priceText, typedPrice } from "../price"
+import { parseValue } from "./wardrobeRating"
 
 // ADD PRICES, from PURCHASE COST on the analytics page: every piece with a
 // box for its price, the ones without one first, to fill in one after
@@ -122,7 +123,7 @@ export function PricesDialog({ pieces, symbol, onClose }: { pieces: ClosetItem[]
                     }}
                     value={drafts[piece._id] ?? piece.itemValue ?? ""}
                     onChange={(event) => {
-                      const value = event.target.value
+                      const value = typedPrice(event.target.value, symbol)
                       setDrafts((now) => ({ ...now, [piece._id]: value }))
                       setStatus((now) => without(now, piece._id))
                     }}

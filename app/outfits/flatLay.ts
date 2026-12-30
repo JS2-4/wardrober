@@ -5,7 +5,7 @@
 // other); and what isn't worn that way beside it: a second layer or two, as
 // big as they'd be worn, and under them the accessories (a bag, the smaller
 // things, a fragrance last of all) in two columns, sharing the room that's
-// left. Only arranged, nothing drawn or generated: it's the closet's own
+// left. All but a scarf, which goes over them all, up by the neck. Only arranged, nothing drawn or generated: it's the closet's own
 // photos, placed. components/FlatLay.tsx draws it, and
 // app/smallPhotos.worker.ts into one picture: after changing how anything's
 // placed here, add one to PICTURE_VERSION in convex/outfits.ts.
@@ -137,6 +137,10 @@ const SMALL: Record<string, Box> = {
   BAGS: { w: 22, h: 20 },
 }
 const SMALL_DEFAULT: Box = { w: 18, h: 16 }
+// A scarf, folded once: most of a shirt's length. Short of room, it shrinks
+// less than the smaller things do, by this much.
+const SCARF: Box = { w: 32, h: 44 }
+const SCARF_KEEPS = 1.3
 
 // The worn column's middle, and the span of what's beside it, when there's
 // anything beside; the worn column is centred when there isn't.
@@ -288,15 +292,15 @@ function inRows(things: Beside[], columns: 1 | 2, scale: number, column: Column)
 
 const heightOf = (rows: Row[]) => rows.reduce((sum, row) => sum + row.height, 0) + SIDE_GAP * Math.max(0, rows.length - 1)
 
-// Things in rows, as big as fits this height, up to `most`.
-function fitted(things: Beside[], columns: 1 | 2, height: number, most: number, column: Column): { rows: Row[]; scale: number } {
-  let scale = most
-  let rows = inRows(things, columns, scale, column)
-  while (heightOf(rows) > height && scale > 0.1) {
-    scale *= 0.98
-    rows = inRows(things, columns, scale, column)
+// Things in rows, and any scarf in its own, as big as fits this height, up
+// to `most`.
+type Fitted = { high: Row[]; rows: Row[]; scale: number }
+function fitted(scarves: Beside[], things: Beside[], columns: 1 | 2, height: number, most: number, column: Column): Fitted {
+  for (let scale = most; ; scale *= 0.98) {
+    const high = inRows(scarves, 1, Math.min(most, scale * SCARF_KEEPS), column)
+    const rows = inRows(things, columns, scale, column)
+    if (heightOf([...high, ...rows]) <= height || scale <= 0.1) return { high, rows, scale }
   }
-  return { rows, scale }
 }
 
 export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
@@ -312,7 +316,8 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   const bag = accessories.find((piece) => piece.subcategory === "BAGS")
   // A fragrance goes at the very bottom, after everything else.
   const isFragrance = (piece: FlatLayPiece) => piece.subcategory === "FRAGRANCES"
-  const others = accessories.filter((piece) => piece !== hat && piece !== bag)
+  const isScarf = (piece: FlatLayPiece) => piece.subcategory === "SCARVES"
+  const others = accessories.filter((piece) => piece !== hat && piece !== bag && !isScarf(piece))
   const smalls = [...others.filter((piece) => !isFragrance(piece)), ...others.filter(isFragrance)]
 
   // Worn: the inner layer if there is one (a hoodie's what shows), else the
@@ -321,6 +326,7 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   const top = inner ?? shirt ?? under ?? outer
   const sideLayers = [outer, shirt, under].filter((piece): piece is FlatLayPiece => !!piece && piece !== top)
   const beside: Beside[] = [
+    ...accessories.filter(isScarf).map((piece) => ({ piece, role: "small" as Role, box: SCARF })),
     ...sideLayers.map((piece) => ({ piece, role: "layer" as Role, box: piece === outer ? jacketOver(piece, inner) : layerSize(piece) })),
     ...(bag ? [{ piece: bag, role: "bag" as Role, box: BAG }] : []),
     ...smalls.map((piece) => ({ piece, role: "small" as Role, box: SMALL[piece.subcategory ?? ""] ?? SMALL_DEFAULT })),
@@ -349,8 +355,10 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   let center = side.length > 0 ? WORN_CENTER_WITH_SIDE : BOARD_W / 2
   const wornWidth = side.length > 0 ? 2 * (center - EDGE) + 6 : BOARD_W - 2 * EDGE
 
-  // The worn column's scale, which the column beside shares.
+  // The worn column's scale, which the column beside shares, and where the
+  // top's neck comes on the board.
   let wornScale = 1
+  let neck = 0
   // Where what's beside goes, and a jacket, which may need more (below).
   const sideColumn: Column = { middle: (SIDE_LEFT + SIDE_RIGHT) / 2, width: SIDE_RIGHT - SIDE_LEFT }
   const jacketColumn = { ...sideColumn }
@@ -391,6 +399,7 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
       // down; the rest straight down the middle.
       const x = row.role === "shoes" ? center - w / 2 - 4 * scale : center - w / 2
       const flip = row.piece.flip === true
+      if (row.role === "top") neck = y + h - garmentIn({ w, h }, row.piece.bounds).h * (1 + MARGIN)
       if (row.role === "shoes") {
         // A pair: the near shoe down and to the left, the far one up and
         // to the right, behind it.
@@ -455,10 +464,12 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   }
 
   // Beside it, from the top: the layers, on the worn column's scale, then
-  // the accessories, on it too or as big as fits under the layers.
+  // the accessories, on it too or as big as fits under the layers. A scarf's
+  // over them all, level with the neck where there's the room.
   if (side.length > 0) {
     const over = side.filter((item) => item.role === "layer")
-    const things = side.filter((item) => item.role !== "layer")
+    const scarves = side.filter((item) => isScarf(item.piece))
+    const things = side.filter((item) => item.role !== "layer" && !isScarf(item.piece))
     const room = SIDE_BOTTOM - SIDE_TOP
     // All down the one line, wherever the jacket has it.
     const column = { ...sideColumn, middle: jacketColumn.middle }
@@ -472,19 +483,25 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
     // In two columns under a layer. With nothing over them they've the whole
     // height, so they're in one, unless there are so many that they'd be
     // bigger in two.
-    let two = fitted(things, 2, left(), wornScale, below)
+    let two = fitted(scarves, things, 2, left(), wornScale, below)
     while (over.length > 0 && two.scale < SMALLEST && layerScale > wornScale / 2) {
       layerScale *= 0.98
       layers = layersAt(layerScale)
-      two = fitted(things, 2, left(), wornScale, below)
+      two = fitted(scarves, things, 2, left(), wornScale, below)
     }
-    const one = fitted(things, 1, left(), wornScale, below)
-    const rows = [...layers, ...(over.length > 0 || two.scale > one.scale ? two : one).rows]
+    const one = fitted(scarves, things, 1, left(), wornScale, below)
+    const best = over.length > 0 || two.scale > one.scale ? two : one
+    const rows = [...best.high, ...layers, ...best.rows]
     const used = rows.reduce((sum, row) => sum + row.height, 0)
     const gap = Math.min(SIDE_GAP_MOST, Math.max(SIDE_GAP, (room - used) / (rows.length + 1)))
-    let y = SIDE_TOP + Math.max(0, (room - used - gap * (rows.length - 1)) / 2)
+    // In the middle of the height, but a scarf's by the neck, and the rest in
+    // the middle of what's under it.
+    const spare = Math.max(0, room - used - gap * (rows.length - 1))
+    const high = best.high.length > 0 ? Math.min(spare, Math.max(0, neck - SIDE_TOP)) : spare / 2
+    let y = SIDE_TOP + high
     let n = 0
-    for (const row of rows) {
+    for (const [i, row] of rows.entries()) {
+      if (i > 0 && i === best.high.length) y += (spare - high) / 2
       // Alternately a touch one way and the other; the layers straight.
       for (const item of row.items) put(item, item.x, y + row.height / 2, item.role === "layer" ? 0 : n++ % 2 === 0 ? 4 : -4)
       y += row.height + gap

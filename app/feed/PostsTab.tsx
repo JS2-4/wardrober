@@ -4,8 +4,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
-import { useDeviceResult } from "@/contexts/device"
+import { useConvex } from "convex/react"
+import { useDevice, useDeviceResult } from "@/contexts/device"
 import { FeedIcon, HangerDrawing, MoreIcon, PersonIcon } from "@/components/icons"
+import { PullToReload } from "@/components/PullToReload"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { NeedProfile } from "../profile/NeedProfile"
@@ -47,6 +49,17 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
   const [reporting, setReporting] = useState<FeedPost | null>(null)
   const [leaving, setLeaving] = useState<FeedPost["by"] | null>(null)
 
+  // Pulled down: one post's asked for by itself, which nothing else does, so
+  // the server has to answer, and by then the ones here are as new as it.
+  const convex = useConvex()
+  const device = useDevice()
+  const [now, setNow] = useState(() => Date.now())
+  async function reload() {
+    if (device) await convex.query(api.feed.list, { device, limit: 1 })
+    setNow(Date.now())
+    if (error || feed === undefined) onRetry()
+  }
+
   // Whenever the posts are drawn, the one you were looking at goes back to
   // where it was: on coming back to the feed, and when someone posts while
   // you're part-way down it, which mustn't push it away. Safari won't see to
@@ -81,8 +94,9 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
   }, [more, limit, scroller])
 
   return (
-    <div
-      ref={scroller}
+    <PullToReload
+      scroller={scroller}
+      onReload={reload}
       // It goes back to where it was by itself (./left.ts).
       data-own-place
       onScroll={(event) => {
@@ -124,7 +138,7 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
               {feed.posts.map((post, i) => (
                 <li key={post._id} data-post={post._id} className="border-b border-black/10 pt-3 pb-4 last:border-b-0 dark:border-white/10">
                   <div className={back.has(post._id) ? "" : "rise-in"} style={{ animationDelay: `${Math.min(i, 3) * 90}ms` }}>
-                    <PostCard post={post} canReact={canReact} onNeedProfile={onNeedProfile} onAbout={() => setAbout(post)} />
+                    <PostCard post={post} now={Math.max(now, post.createdAt)} canReact={canReact} onNeedProfile={onNeedProfile} onAbout={() => setAbout(post)} />
                   </div>
                 </li>
               ))}
@@ -187,7 +201,7 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
       )}
       {reporting && <ReportSheet of={{ post: reporting._id }} onClose={() => setReporting(null)} />}
       {leaving && <UnfollowSheet username={leaving.username} isPrivate={leaving.isPrivate} onClose={() => setLeaving(null)} />}
-    </div>
+    </PullToReload>
   )
 }
 
@@ -205,7 +219,7 @@ function lookingAt(box: HTMLElement, list: HTMLElement | null) {
 
 const option = "flex min-h-12 w-full items-center border-b border-black/10 text-left text-xs tracking-[0.16em] last:border-b-0 dark:border-white/10"
 
-function PostCard({ post, canReact, onNeedProfile, onAbout }: { post: FeedPost; canReact: boolean; onNeedProfile: () => void; onAbout: () => void }) {
+function PostCard({ post, now, canReact, onNeedProfile, onAbout }: { post: FeedPost; now: number; canReact: boolean; onNeedProfile: () => void; onAbout: () => void }) {
   const { by } = post
   const title = postTitle(post)
   const show = () => openPost(post._id)
@@ -221,7 +235,7 @@ function PostCard({ post, canReact, onNeedProfile, onAbout }: { post: FeedPost; 
           title={new Date(post.createdAt).toLocaleString()}
           className="as-typed shrink-0 text-[12px] text-black/55 dark:text-white/50"
         >
-          {agoOf(post.createdAt)}
+          {agoOf(post.createdAt, now)}
         </time>
         <button type="button" onClick={onAbout} aria-label={`Options for ${by.username}'s post`} className="-mr-3 ml-auto flex h-11 w-11 shrink-0 items-center justify-center text-black/70 dark:text-white/75">
           <MoreIcon className="h-5 w-5" />

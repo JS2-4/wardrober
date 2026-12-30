@@ -98,3 +98,36 @@ export function Setting({ label, checked, onChange, children }: { label: string;
     </div>
   )
 }
+
+/**
+ * What people can do with a post: like it, give it stars, or neither. Turned
+ * off on one that has some (`likes`, `ratings`), they're kept out of sight.
+ */
+export function Reacting({
+  canLike,
+  onLike,
+  canRate,
+  onRate,
+  likes = 0,
+  ratings = 0,
+}: {
+  canLike: boolean
+  onLike: (next: boolean) => void
+  canRate: boolean
+  onRate: (next: boolean) => void
+  likes?: number
+  ratings?: number
+}) {
+  const kept = (count: number, one: string) =>
+    count > 0 ? ` Its ${count === 1 ? one : `${count} ${one}s`} ${count === 1 ? "is" : "are"} hidden, and back if you turn this on again.` : ""
+  return (
+    <>
+      <Setting label="LIKES" checked={canLike} onChange={onLike}>
+        {canLike ? "People can like it, and see how many do." : `Nobody can like it.${kept(likes, "like")}`}
+      </Setting>
+      <Setting label="STAR RATINGS" checked={canRate} onChange={onRate}>
+        {canRate ? "People can give it 1 to 5 stars. Only you see them." : `Nobody can rate it.${kept(ratings, "rating")}`}
+      </Setting>
+    </>
+  )
+}

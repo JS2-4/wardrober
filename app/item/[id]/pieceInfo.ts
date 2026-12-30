@@ -22,7 +22,7 @@ export const subcategoryOptions: Record<Category, string[]> = {
   PANTS: ["LONG PANTS", "SHORTS", "OTHER"],
   SHOES: ["SNEAKERS", "BOOTS", "SANDALS", "SLIDES", "OTHER"],
   OUTERWEAR: ["HOODIES", "JACKETS", "VESTS", "COATS"],
-  ACCESSORIES: ["BELTS", "SUNGLASSES", "HATS", "JEWELRY", "BAGS", "FRAGRANCES", "OTHER"],
+  ACCESSORIES: ["BELTS", "SUNGLASSES", "HATS", "SCARVES", "JEWELRY", "BAGS", "FRAGRANCES", "OTHER"],
 }
 
 // Default color palette for the EDIT menu's COLOR(S) picker — easy to edit:

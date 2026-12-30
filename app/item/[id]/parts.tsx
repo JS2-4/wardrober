@@ -144,7 +144,7 @@ export function PieceTile({ piece, named = false, flies, from }: { piece: Closet
   const photoUrl = backFirst ? smallBack(piece) : smallFront(piece)
   return (
     <Link href={pieceHref(piece._id, from, photoUrl)} title={label} className="group flex min-w-0 flex-col gap-2">
-      <span className="flex aspect-square items-center justify-center overflow-hidden rounded-[14px] border border-black/10 bg-neutral-50 p-1.5 transition-colors group-hover:border-black/30 lg:aspect-[5/4] lg:rounded-[8px] lg:p-[10px] dark:border-white/15 dark:bg-[#141414] dark:group-hover:border-white/30">
+      <span className="flex aspect-square items-center justify-center overflow-hidden rounded-[13px] border border-black/40 p-1.5 transition-colors group-hover:border-black/60 lg:aspect-[5/4] lg:rounded-[8px] lg:border-black/10 lg:bg-neutral-50 lg:p-[10px] lg:group-hover:border-black/30 dark:border-white/50 dark:group-hover:border-white/70 dark:lg:border-white/15 dark:lg:bg-[#141414] dark:lg:group-hover:border-white/30">
         {photoUrl ? (
           <FlyingPhoto id={flies ? piece._id : null}>
             <span className="block aspect-square w-full lg:aspect-auto lg:h-full">
@@ -162,7 +162,7 @@ export function PieceTile({ piece, named = false, flies, from }: { piece: Closet
         )}
       </span>
       {named && (
-        <span className="truncate text-center text-[10.5px] tracking-[0.08em] text-black/80 lg:text-[13px] lg:tracking-[0.04em] lg:text-black/75 dark:text-white/85 dark:lg:text-white/75">
+        <span className="truncate text-center text-[10.5px] tracking-[0.08em] lg:text-[13px] lg:tracking-[0.04em] lg:text-black/75 dark:lg:text-white/75">
           {label}
         </span>
       )}

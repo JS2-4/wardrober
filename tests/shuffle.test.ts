@@ -137,6 +137,15 @@ describe("SHUFFLE", () => {
     expect(belts(looped)).toBeGreaterThan(0)
   })
 
+  test("no scarf with shorts", () => {
+    const scarf = piece("ACCESSORIES", "SCARVES", "Black Wool Scarf", { ...color("BLACK"), tags: ["minimalist"] })
+    const scarves = (pants: ShuffleItem) =>
+      outfits([whiteTee, pants, whiteSneakers], ["accessories"], [...closet, scarf]).filter((result) => result.accessories?.includes(scarf._id)).length
+    const trousers = piece("PANTS", "LONG PANTS", "Black Trousers", { ...color("BLACK"), tags: ["minimalist"] })
+    expect(scarves(greenShorts)).toBe(0)
+    expect(scarves(trousers)).toBeGreaterThan(0)
+  })
+
   test("no boots with shorts", () => {
     const shoes = picksIn(outfits([whiteTee, greenShorts], ["shoes"]), "shoes")
     expect(shoes).toEqual(new Set(["White Sneakers"]))

@@ -1,15 +1,17 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { api } from "@/convex/_generated/api"
 import { afterProfile, SERVICES } from "@/contexts/account"
-import { useDeviceQuery } from "@/contexts/device"
+import { useConvex } from "convex/react"
+import { useDevice, useDeviceQuery } from "@/contexts/device"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { GearIcon } from "@/components/icons"
 import { MenuPanel } from "@/components/MenuPanel"
 import { NotificationBell } from "@/components/NotificationBell"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
+import { PullToReload } from "@/components/PullToReload"
 import { SettingsModal } from "@/components/SettingsModal"
 import { SignInButtons } from "@/components/SignInButtons"
 import { backPath } from "../pieceHref"
@@ -25,6 +27,15 @@ export default function ProfilePage() {
   const mine = useDeviceQuery(api.profiles.mine)
   const [posting, setPosting] = usePosting()
   const [settings, setSettings] = useState(false)
+
+  // Pulled down: one post's asked for by itself, which nothing on the page
+  // does, so the server has to answer, and by then the page is as new as it.
+  const scroller = useRef<HTMLDivElement>(null)
+  const convex = useConvex()
+  const device = useDevice()
+  const reload = async () => {
+    if (device && mine) await convex.query(api.posts.list, { device, username: mine.username, limit: 1 })
+  }
 
   // ESC closes SETTINGS, as it does opened from the menu (MenuPanel), once
   // it's back from any page of it.
@@ -72,7 +83,7 @@ export default function ProfilePage() {
         </div>
       </header>
 
-      <div className={`no-scrollbar flex-1 overflow-y-auto ${clearsPhoneNav}`}>
+      <PullToReload scroller={scroller} onReload={reload} className={`no-scrollbar flex-1 overflow-y-auto ${clearsPhoneNav}`}>
         {mine === undefined ? (
           <LoadingProfile />
         ) : mine ? (
@@ -80,7 +91,7 @@ export default function ProfilePage() {
         ) : (
           <MakeProfile />
         )}
-      </div>
+      </PullToReload>
 
       <PhoneNav current="profile" add={mine ? { label: "NEW POST", onClick: () => setPosting({ first: "OUTFITS" }) } : undefined} />
       <SettingsModal isOpen={settings} onClose={() => setSettings(false)} />

@@ -11,6 +11,7 @@ import { ChevronRightIcon, MoreIcon } from "@/components/icons"
 import { categoryDisplayName, PieceRow, Viewer } from "../outfits/OutfitParts"
 import { smallBack, smallFront } from "../smallPhotos"
 import { pageOf } from "../address"
+import { EditPost } from "./EditPost"
 import { closePost } from "./openPost"
 import { Reactions } from "./Reactions"
 import { note, Problem, quietButton, softButton, useAttempt } from "./parts"
@@ -96,8 +97,8 @@ export function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
   )
 }
 
-/** Its owner's ••• beside the ×: REMOVE POST, asked twice. */
-function PostMenu({ post, onRemoved }: { post: Post; onRemoved: () => void }) {
+/** Its owner's ••• beside the ×: EDIT POST, and REMOVE POST, asked twice. */
+function PostMenu({ post, onEdit, onRemoved }: { post: Post; onEdit: () => void; onRemoved: () => void }) {
   const remove = useDeviceMutation(api.posts.remove)
   const { busy, problem, attempt } = useAttempt()
   const [open, setOpen] = useState(false)
@@ -158,13 +159,22 @@ function PostMenu({ post, onRemoved }: { post: Post; onRemoved: () => void }) {
               </span>
             </span>
           ) : (
-            <button
-              type="button"
-              onClick={() => setSure(true)}
-              className="flex h-11 items-center rounded-lg px-3 text-left text-[11px] tracking-[0.14em] text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400"
-            >
-              REMOVE POST
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onEdit}
+                className="flex h-11 items-center rounded-lg px-3 text-left text-[11px] tracking-[0.14em] transition-colors hover:bg-black/[0.05] dark:hover:bg-white/10"
+              >
+                EDIT POST
+              </button>
+              <button
+                type="button"
+                onClick={() => setSure(true)}
+                className="flex h-11 items-center rounded-lg px-3 text-left text-[11px] tracking-[0.14em] text-red-600 transition-colors hover:bg-red-500/10 dark:text-red-400"
+              >
+                REMOVE POST
+              </button>
+            </>
           )}
         </span>
       )}
@@ -202,11 +212,18 @@ export function PostSheet({
 }) {
   const title = postTitle(post)
   const [reporting, setReporting] = useState(false)
+  const [editing, setEditing] = useState(false)
   // In its place, rather than over it.
   if (reporting) return <ReportSheet of={{ post: post._id }} onClose={onClose} />
   return (
-    <Sheet title="POST" onClose={onClose} width="sm:w-[520px]" action={post.source ? (close) => <PostMenu post={post} onRemoved={close} /> : undefined}>
-      <div className="flex flex-col gap-5 pb-1">
+    <Sheet
+      title={editing ? "EDIT POST" : "POST"}
+      onClose={onClose}
+      width="sm:w-[520px]"
+      action={post.source && !editing ? (close) => <PostMenu post={post} onEdit={() => setEditing(true)} onRemoved={close} /> : undefined}
+    >
+      {editing && <EditPost post={post} onDone={() => setEditing(false)} />}
+      <div className={editing ? "hidden" : "flex flex-col gap-5 pb-1"}>
         {post.kind === "PIECE" ? (
           <PiecePhotos post={post} />
         ) : (

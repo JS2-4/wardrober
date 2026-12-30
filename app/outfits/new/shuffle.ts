@@ -76,6 +76,7 @@ const isBoots = (item: ShuffleItem) => item.category === "SHOES" && item.subcate
 const isOpenShoe = (item: ShuffleItem) =>
   item.category === "SHOES" && (item.subcategory === "SANDALS" || item.subcategory === "SLIDES")
 const isCoat = (item: ShuffleItem) => item.category === "OUTERWEAR" && item.subcategory === "COATS"
+const isScarf = (item: ShuffleItem) => item.category === "ACCESSORIES" && item.subcategory === "SCARVES"
 const isBelt = (item: ShuffleItem) => item.category === "ACCESSORIES" && item.subcategory === "BELTS"
 
 function colorsOf(item: ShuffleItem): string[] {
@@ -235,6 +236,9 @@ function sense(item: ShuffleItem, worn: ShuffleItem[]): number {
   if (isShorts(item) && (has(isBoots) || has(isCoat))) score *= 0.4
   if (isOpenShoe(item) && has(isCoat)) score *= 0.45
   if (isCoat(item) && (has(isShorts) || has(isOpenShoe))) score *= 0.45
+  // A scarf's for the cold.
+  if (isScarf(item) && (has(isShorts) || has(isOpenShoe))) score *= 0.4
+  if ((isShorts(item) || isOpenShoe(item)) && has(isScarf)) score *= 0.4
   // A belt needs belt loops: never with drawstring or elastic pants, and
   // less likely when nothing says the pants have loops.
   if (isBelt(item)) {

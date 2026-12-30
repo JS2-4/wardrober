@@ -66,6 +66,7 @@ const SUBJECTS: Record<string, string> = {
   BELTS: "belt",
   SUNGLASSES: "sunglasses",
   HATS: "hat",
+  SCARVES: "scarf",
   JEWELRY: "jewellery",
   BAGS: "bag",
   FRAGRANCES: "fragrance bottle",
@@ -122,6 +123,8 @@ function presentation(category: string, subcategory: string | undefined, side: P
   switch (subcategory) {
     case "HATS":
       return `Show it the way a hat shop does: upright, seen straight from the ${view}, centred.`
+    case "SCARVES":
+      return `Lay it out flat, seen from straight above, ${view} side up: folded once across its middle and smoothed out, both ends side by side at the bottom, centred.`
     case "BAGS":
       return `Show it standing upright, seen straight from the ${view}, its strap or handles arranged neatly, centred.`
     case "JEWELRY":
