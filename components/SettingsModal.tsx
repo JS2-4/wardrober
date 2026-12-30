@@ -332,7 +332,6 @@ function SettingsModal({
                       <circle cx="11" cy="11" r="7" />
                       <path d="M21 21l-4.35-4.35" />
                     </svg>
-                    {/* 16px, or an iPhone zooms in on it. */}
                     <input
                       type="search"
                       enterKeyHint="search"

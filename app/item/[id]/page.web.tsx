@@ -14,7 +14,7 @@ import { type Enhancing, holdPhoto, useEnhancing } from "../../enhancing"
 import { useObjectUrl } from "../../useObjectUrl"
 import { categoryDisplayName, isFragrance, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, colorWords, titleCase } from "./pieceInfo"
 import { FragrancePanel } from "./fragrance"
-import { enhancePlan, offersRedo, type Photo, startsOn } from "./enhancePlan"
+import { enhancePlan, offersRedo, shownInMenu, type Photo, startsOn } from "./enhancePlan"
 import { type PhotoSide, editField, editPillOn, editPillOff, EditCheck, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
 import { DETAILS_TABS, type DetailsTab as TabKey, subscribeToHash, hashOf, showDetails, pickTab, hideDetails, swapPiece } from "./detailsNav"
 import { useBeside } from "./beside"
@@ -1544,74 +1544,94 @@ function ItemDetailPageContent({
                     {
                       side: "front",
                       title: "FRONT PHOTO",
-                      preview: editFrontPreviewUrl ?? item?.frontImageUrl ?? null,
+                      saved: item?.frontImageUrl ?? null,
+                      original: item?.frontOriginalImageUrl ?? null,
+                      enhanced: item?.frontEnhancedImageUrl ?? null,
+                      picked: editFrontPreviewUrl,
                       chosen: editFrontImageFile !== null,
                       choose: setEditFrontImageFile,
                     },
                     {
                       side: "back",
                       title: "BACK PHOTO",
-                      preview: editBackPreviewUrl ?? item?.backImageUrl ?? null,
+                      saved: item?.backImageUrl ?? null,
+                      original: item?.backOriginalImageUrl ?? null,
+                      enhanced: item?.backEnhancedImageUrl ?? null,
+                      picked: editBackPreviewUrl,
                       chosen: editBackImageFile !== null,
                       choose: setEditBackImageFile,
                     },
                   ] as const
-                ).map((photo) => (
-                  <div key={photo.side} className="flex min-w-0 flex-col gap-1.5">
-                    <span>{photo.title}</span>
-                    <label className="group block cursor-pointer overflow-hidden rounded-xl border border-black/10 transition-colors hover:border-black/30 has-[input:focus-visible]:border-black dark:border-white/10 dark:hover:border-white/30 dark:has-[input:focus-visible]:border-white">
-                      {photo.preview ? (
-                        <span className="relative block bg-neutral-50 dark:bg-neutral-800">
-                          <img
-                            src={photo.preview}
-                            alt={`${photo.chosen ? "New" : "Current"} ${photo.side} photo`}
-                            className={`aspect-square w-full object-contain transition-opacity duration-300 ${
-                              enhancing[photo.side].busy && !photo.chosen ? "opacity-0" : ""
-                            }`}
-                            style={
-                              photo.side === "front" && editCategory === "SHOES" && editNeedsFlip
-                                ? { transform: "scaleX(-1)" }
-                                : undefined
-                            }
-                          />
-                          {item && (
-                            <EnhancingPhoto
-                              on={enhancing[photo.side].busy && !photo.chosen}
-                              category={item.category}
-                              subcategory={item.subcategory}
-                            />
-                          )}
+                ).map((photo, at) => {
+                  // By the switch, though nothing's changed till SAVE: the
+                  // other one's here to be faded to as soon as the menu's open.
+                  const shows = shownInMenu(editPhotos[at], editEnhanced)
+                  const { saved, original, enhanced } = photo
+                  const preview = photo.picked ?? (shows === "ORIGINAL" ? original : shows === "ENHANCED" ? enhanced : null) ?? saved
+                  const other = showEditForm && !photo.picked && original && enhanced ? (preview === enhanced ? original : enhanced) : null
+                  return (
+                    <div key={photo.side} className="flex min-w-0 flex-col gap-1.5">
+                      <span>{photo.title}</span>
+                      <label className="group block cursor-pointer overflow-hidden rounded-xl border border-black/10 transition-colors hover:border-black/30 has-[input:focus-visible]:border-black dark:border-white/10 dark:hover:border-white/30 dark:has-[input:focus-visible]:border-white">
+                        {preview ? (
+                          <span className="relative block bg-neutral-50 dark:bg-neutral-800">
+                            {/* In one order whichever's showing, so that they
+                                fade rather than trade places. */}
+                            {(other ? [original!, enhanced!] : [preview]).map((url, layer) => (
+                              <img
+                                key={url}
+                                src={url}
+                                alt={url === preview ? `${photo.chosen ? "New" : "Current"} ${photo.side} photo` : ""}
+                                aria-hidden={url === preview ? undefined : true}
+                                className={`aspect-square w-full object-contain transition-opacity duration-300 ${layer > 0 ? "absolute inset-0" : ""} ${
+                                  url !== preview || shows === "MAKING" ? "opacity-0" : ""
+                                }`}
+                                style={
+                                  photo.side === "front" && editCategory === "SHOES" && editNeedsFlip
+                                    ? { transform: "scaleX(-1)" }
+                                    : undefined
+                                }
+                              />
+                            ))}
+                            {item && (
+                              <EnhancingPhoto
+                                on={shows === "MAKING"}
+                                category={item.category}
+                                subcategory={item.subcategory}
+                              />
+                            )}
+                          </span>
+                        ) : (
+                          <span className="flex aspect-square w-full items-center justify-center bg-neutral-50 text-black/25 dark:bg-neutral-800 dark:text-white/25">
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="h-6 w-6"
+                              aria-hidden
+                            >
+                              <path d="M3 8.5A1.5 1.5 0 014.5 7h2.3l1.4-2h7.6l1.4 2h2.3A1.5 1.5 0 0121 8.5v9a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5z" />
+                              <circle cx="12" cy="13" r="3.5" />
+                            </svg>
+                          </span>
+                        )}
+                        <span className="block border-t border-black/10 px-3 py-2 text-black/45 transition-colors group-hover:text-black dark:border-white/10 dark:text-white/45 dark:group-hover:text-white">
+                          {photo.chosen ? "NEW · TAP TO CHANGE" : preview ? "TAP TO CHANGE" : photo.side === "back" ? "OPTIONAL · TAP TO ADD" : "TAP TO ADD"}
                         </span>
-                      ) : (
-                        <span className="flex aspect-square w-full items-center justify-center bg-neutral-50 text-black/25 dark:bg-neutral-800 dark:text-white/25">
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="h-6 w-6"
-                            aria-hidden
-                          >
-                            <path d="M3 8.5A1.5 1.5 0 014.5 7h2.3l1.4-2h7.6l1.4 2h2.3A1.5 1.5 0 0121 8.5v9a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5z" />
-                            <circle cx="12" cy="13" r="3.5" />
-                          </svg>
-                        </span>
-                      )}
-                      <span className="block border-t border-black/10 px-3 py-2 text-black/45 transition-colors group-hover:text-black dark:border-white/10 dark:text-white/45 dark:group-hover:text-white">
-                        {photo.chosen ? "NEW · TAP TO CHANGE" : photo.preview ? "TAP TO CHANGE" : photo.side === "back" ? "OPTIONAL · TAP TO ADD" : "TAP TO ADD"}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => photo.choose(e.target.files?.[0] ?? null)}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-                ))}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => photo.choose(e.target.files?.[0] ?? null)}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+                  )
+                })}
               </div>
 
               {/* Which photo goes first, on the closet tile and on this page:

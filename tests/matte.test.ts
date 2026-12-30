@@ -4,7 +4,7 @@
 // on small made-up photos: a dark "shoe" on a light backdrop, as the
 // photos where the model went wrong were.
 import { describe, expect, test } from "vitest"
-import { fillGaps, gapRuleFor, softenEdges, type Pixels } from "../app/matte"
+import { clearSlivers, fillGaps, gapRuleFor, softenEdges, type Pixels } from "../app/matte"
 import { chooseBackdrop, firmAlpha } from "../app/photoMath"
 
 type RGB = [number, number, number]
@@ -106,6 +106,63 @@ describe("gaps the model cut inside a piece", () => {
     expect(gapRuleFor("ACCESSORIES", "BELTS")).toBe("open")
     expect(gapRuleFor("ACCESSORIES", "JEWELRY")).toBe("open")
     expect(gapRuleFor(undefined, undefined)).toBe("open")
+  })
+})
+
+describe("the backdrop left between a belt's two turns", () => {
+  // A dark belt, 200 by 100, on a plain backdrop, with whatever's put on it.
+  type Box = { x: number; y: number; w: number; h: number; is: RGB }
+  const [w, h] = [260, 160]
+  const LEATHER: RGB = [30, 28, 32]
+  function belt(boxes: Box[], backdrop: RGB = [255, 255, 255]): { cut: Pixels; photo: Pixels } {
+    const data = new Uint8ClampedArray(w * h * 4)
+    const cut = new Uint8ClampedArray(w * h * 4)
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const on = x >= 30 && x < 230 && y >= 30 && y < 130
+        const box = boxes.filter((one) => x >= one.x && x < one.x + one.w && y >= one.y && y < one.y + one.h).at(-1)
+        const colour = on ? (box?.is ?? LEATHER) : backdrop
+        data.set([...colour, 255], (y * w + x) * 4)
+        if (on) cut.set([...colour, 255], (y * w + x) * 4)
+      }
+    }
+    return { cut: { data: cut, width: w, height: h }, photo: { data, width: w, height: h } }
+  }
+  const pixel = (p: Pixels, x: number, y: number) => Array.from(p.data.subarray((y * w + x) * 4, (y * w + x) * 4 + 4))
+  const WHITE: RGB = [252, 252, 252]
+
+  test("is shaded in where it's thin, and cut where there's any width to it", () => {
+    const { cut, photo } = belt([{ x: 60, y: 94, w: 30, h: 2, is: WHITE }, { x: 150, y: 90, w: 40, h: 6, is: WHITE }])
+    expect(clearSlivers(cut, photo)).toBe(2)
+    expect(pixel(cut, 70, 94)).toEqual([...LEATHER, 255])
+    expect(pixel(cut, 170, 93)[3]).toBe(0)
+    // And only that.
+    expect(pixel(cut, 170, 80)).toEqual([...LEATHER, 255])
+  })
+
+  test("is followed to where it narrows, and not into the buckle", () => {
+    const STEEL: RGB = [170, 170, 170]
+    const { cut, photo } = belt([{ x: 100, y: 40, w: 40, h: 60, is: STEEL }, { x: 70, y: 94, w: 30, h: 2, is: WHITE }, { x: 66, y: 94, w: 4, h: 1, is: [160, 160, 160] }])
+    expect(clearSlivers(cut, photo)).toBe(1)
+    expect(pixel(cut, 67, 94)).toEqual([...LEATHER, 255])
+    expect(pixel(cut, 120, 94)).toEqual([...STEEL, 255])
+  })
+
+  test("isn't taken for the belt's own white: stitches, letters, a buckle, a stripe, a pattern, or the shine at the top of the buckle", () => {
+    const left = (boxes: Box[], backdrop?: RGB) => {
+      const { cut, photo } = belt(boxes, backdrop)
+      const before = cut.data.slice()
+      expect(clearSlivers(cut, photo)).toBe(0)
+      expect(cut.data).toEqual(before)
+    }
+    left([{ x: 60, y: 94, w: 3, h: 1, is: WHITE }])
+    left([{ x: 60, y: 86, w: 10, h: 10, is: WHITE }])
+    left([{ x: 90, y: 70, w: 70, h: 32, is: WHITE }])
+    left([{ x: 40, y: 94, w: 180, h: 3, is: WHITE }])
+    left(Array.from({ length: 9 }, (_, i) => ({ x: 36 + i * 20, y: 94, w: 12, h: 4, is: WHITE })))
+    left([{ x: 100, y: 44, w: 50, h: 2, is: WHITE }])
+    // Nor on a grey backdrop, which a metal buckle can be the colour of.
+    left([{ x: 60, y: 94, w: 30, h: 3, is: [140, 140, 140] }], [140, 140, 140])
   })
 })
 

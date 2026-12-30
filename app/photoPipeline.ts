@@ -150,8 +150,9 @@ export async function uploadImage(
 // most of the piece, or kept the model's backdrop with it, is a long way out
 // on one or the other: then the original is better than half a shirt.
 //
-// A belt's is only held to being something: rolled up, or straight, in the
-// photo, it's a loop in what comes back, which is nothing like the shape.
+// A belt's is only held to being something: laid out straight, or in a heap,
+// in the photo, it's wound round twice in what comes back, which is nothing
+// like the shape.
 export function plausibleCutout(original: Shape, cleaned: Shape, subcategory?: string): boolean {
   const coverage = cleaned.coverage / original.coverage
   const aspect = cleaned.aspect / original.aspect

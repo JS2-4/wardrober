@@ -44,7 +44,7 @@ import {
   fitWithin,
   unsharpMask,
 } from "./photoMath"
-import { fillGaps, gapRuleFor, softenEdges, type GapRule } from "./matte"
+import { clearSlivers, fillGaps, gapRuleFor, softenEdges } from "./matte"
 
 // Same idea as the resize/edge-cleanup/crop helpers that used to live
 // directly in app/page.tsx and app/item/[id]/page.web.tsx — identical logic,
@@ -81,9 +81,10 @@ async function cleanEdges(blob: Blob): Promise<Blob> {
 }
 
 // The gaps the model cut inside a piece, put back from the photo where
-// they're the piece rather than the backdrop (fillGaps in ./matte). `photo`
-// is what the model was given, drawn at the cut-out's size.
-async function repairGaps(cutout: Blob, photo: Blob, rule: GapRule): Promise<Blob> {
+// they're the piece rather than the backdrop (fillGaps in ./matte), and the
+// backdrop it left between a belt's two turns taken out (clearSlivers).
+// `photo` is what the model was given, drawn at the cut-out's size.
+async function repairGaps(cutout: Blob, photo: Blob, { category, subcategory }: { category?: string; subcategory?: string }): Promise<Blob> {
   const image = await readPixels(cutout)
   const bitmap = await createImageBitmap(photo)
   const canvas = new OffscreenCanvas(image.width, image.height)
@@ -91,8 +92,9 @@ async function repairGaps(cutout: Blob, photo: Blob, rule: GapRule): Promise<Blo
   ctx.drawImage(bitmap, 0, 0, image.width, image.height)
   bitmap.close()
   const original = ctx.getImageData(0, 0, image.width, image.height)
-  const { filled } = fillGaps(image, original, rule)
-  return filled > 0 ? await toPng(image) : cutout
+  const { filled } = fillGaps(image, original, gapRuleFor(category, subcategory))
+  const cleared = subcategory === "BELTS" ? clearSlivers(image, original) : 0
+  return filled + cleared > 0 ? await toPng(image) : cutout
 }
 
 async function toPng(image: ImageData): Promise<Blob> {
@@ -331,7 +333,7 @@ self.onmessage = async (event: MessageEvent) => {
         output: { format: "image/png" },
       })
       const resizedBlob = await resizeImage(removedBgBlob)
-      const repairedBlob = await repairGaps(resizedBlob, photo, gapRuleFor(request.category, request.subcategory))
+      const repairedBlob = await repairGaps(resizedBlob, photo, request)
       const edgedBlob = await cleanEdges(repairedBlob)
       const finalBlob = await cropToContent(edgedBlob)
       self.postMessage({ blob: finalBlob, shape: await measure(finalBlob) })
@@ -345,7 +347,7 @@ self.onmessage = async (event: MessageEvent) => {
       output: { format: "image/png" },
     })
     const resizedBlob = await resizeImage(removedBgBlob)
-    const repairedBlob = await repairGaps(resizedBlob, photo, gapRuleFor(request.category, request.subcategory))
+    const repairedBlob = await repairGaps(resizedBlob, photo, request)
     const cleanedBlob = await colourCleanup(repairedBlob, original)
     const edgedBlob = await cleanEdges(cleanedBlob)
     const finalBlob = await cropToContent(edgedBlob)

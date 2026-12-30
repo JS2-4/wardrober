@@ -46,6 +46,18 @@ export const startsOn = (photos: Photo[], aiOff: boolean) => {
   return saved.length === 0 ? !aiOff : saved.some((photo) => photo.busy || photo.version === "ENHANCED")
 }
 
+/**
+ * Which of a photo's the menu shows, for how the switch is: the one SAVE would
+ * leave the piece with, or its silhouette (MAKING) while that's being made.
+ * SAVED is whichever's there, with only the one, or the switch not pressed.
+ */
+export function shownInMenu({ chosen, version, busy, aside }: Photo, { on, touched }: Pick<Left, "on" | "touched">): Version | "SAVED" | "MAKING" {
+  if (chosen) return "SAVED"
+  if (on && (busy || (aside && touched))) return "MAKING"
+  if (!touched || version === null) return "SAVED"
+  return on ? "ENHANCED" : "ORIGINAL"
+}
+
 /** Whether REDO ENHANCEMENT is offered: turned on again, with one from before that'd be shown. */
 export const offersRedo = (photos: Photo[], { on, wasOff }: { on: boolean; wasOff: boolean }) =>
   on && wasOff && photos.some((photo) => photo.saved && !photo.chosen && photo.version !== null)

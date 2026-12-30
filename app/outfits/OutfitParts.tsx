@@ -242,7 +242,7 @@ function PieceSlide({ piece, linked, from, children }: { piece: PieceView; linke
   const href = pieceHref(piece._id, from, piece.frontImageUrl)
   return (
     <div
-      // Not the browser's own double-tap, which zooms in.
+      // Not the browser's own double-tap.
       className={`${className} cursor-pointer touch-manipulation select-none`}
       onClick={(event) => {
         if (event.timeStamp - tapped.current > DOUBLE_TAP_MS) {

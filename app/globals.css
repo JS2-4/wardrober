@@ -100,6 +100,12 @@
   letter-spacing: normal;
 }
 
+/* Scrolled, and never zoomed, by a pinch or a double tap (viewport in
+   app/layout.tsx). */
+html {
+  touch-action: pan-x pan-y;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

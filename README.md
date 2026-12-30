@@ -137,15 +137,17 @@ Built with Next.js, Convex and the Anthropic API.
   the garment is filed by the category and type you pick. Where the model
   cuts a hole in the piece (a sneaker's white stripes, read as backdrop
   showing through), the hole is put back from the photo unless it's the
-  backdrop's colour, and the edge gets the piece's colour rather than a
+  backdrop's colour, the white left showing between a belt's two turns is
+  taken out, and the edge gets the piece's colour rather than a
   backdrop fringe (`app/matte.ts`). AI checks the photo
   against them, and when it looks like something else, switches to that and
   says so, with REVERT to put back what was picked. ENHANCE PHOTOS turns the front photo, and the back one if there is
   one, into the product photo a store would show of that side: clothes laid
-  flat and squared up, shoes side on, bags and hats upright, belts in one loop.
-  The original is kept: a piece's edit menu has ENHANCED PHOTOS, a switch
-  between the two. Nothing's done till SAVE. Switched on for photos that
-  haven't been, SAVE enhances them; switched off, it puts the originals back;
+  flat and squared up, shoes side on, bags and hats upright, belts wound round
+  twice and stood on their edge. The original is kept: a piece's edit menu has
+  ENHANCED PHOTOS, a switch between the two, which the photos in the menu go
+  by. Nothing's done till SAVE. Switched on for photos that haven't been, SAVE
+  enhances them; switched off, it puts the originals back;
   and on again, the enhanced ones, unless REDO ENHANCEMENT under it is ticked,
   which makes new ones (`app/item/[id]/enhancePlan.ts`). Once it's started it
   finishes, whatever's done meanwhile (`convex/enhancements.ts`,

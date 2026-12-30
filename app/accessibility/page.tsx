@@ -10,7 +10,7 @@ import { List, MySite, Out, PolicyPage, Section } from "@/components/PolicyPage"
 // the wardrobe, a piece, outfits, the builder, the feed, a profile,
 // analytics, sizing help and settings, light and dark, phone and computer.
 
-const UPDATED = "December 28, 2026"
+const UPDATED = "December 30, 2026"
 
 export const metadata: Metadata = {
   title: "Accessibility statement · Wardrober",
@@ -40,7 +40,7 @@ export default function AccessibilityPage() {
           <li>Buttons, links and boxes to fill in have names a screen reader can read out.</li>
           <li>You can get around with a keyboard. What you&apos;re on has an outline, and Esc closes menus and windows.</li>
           <li>With Reduce Motion on, on your phone or computer, things stop sliding and pulsing.</li>
-          <li>You can zoom in, and pages fit a small screen without scrolling sideways.</li>
+          <li>Pages fit a small screen without scrolling sideways, and a photo of a piece can be zoomed in on.</li>
           <li>There&apos;s a dark mode, in Settings → Appearance.</li>
         </List>
       </Section>
@@ -48,7 +48,7 @@ export default function AccessibilityPage() {
       <Section title="WHAT DOESN'T YET">
         <List>
           <li>Some small gray text is paler than the guidelines ask for, such as the tabs you&apos;re not on, some headings and notes.</li>
-          <li>Many labels are small and in capitals, which can be harder to read. Text doesn&apos;t follow your phone&apos;s text size setting, but zooming in works.</li>
+          <li>Many labels are small and in capitals, which can be harder to read. Text doesn&apos;t follow your phone&apos;s text size setting, and pages can&apos;t be pinched bigger on a phone. Your phone&apos;s own Zoom, in its accessibility settings, works, and so does your browser&apos;s on a computer.</li>
           <li>Some windows, such as Add Item, don&apos;t move the keyboard into them when they open, or keep it there.</li>
           <li>A photo of a piece is read out by the piece&apos;s name. If it has no name, you&apos;ll hear its code, such as HD-04.</li>
         </List>

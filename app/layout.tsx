@@ -41,8 +41,17 @@ export const metadata: Metadata = {
 // env(safe-area-inset-…) is 0, and the bar along the bottom
 // (components/PhoneNav.tsx) wouldn't know to float over the phone's own. In
 // landscape, the body keeps clear of the sides (app/globals.css).
+//
+// And it stays the size it is, as an app does: a phone doesn't zoom in on a box
+// that's typed in (an iPhone does on any whose text is under 16px), nor when
+// it's pinched or tapped twice. Safari only heeds the first of those here; the
+// rest are the touch-action on <html> (app/globals.css) and the gesturestart
+// below. A piece's photo is zoomed by its viewer (components/PhotoViewer.tsx),
+// and a computer's browser zooms the page as ever.
 export const viewport: Viewport = {
   viewportFit: "cover",
+  maximumScale: 1,
+  userScalable: false,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -70,6 +79,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script
           dangerouslySetInnerHTML={{
             __html: `
+              if ("ontouchstart" in window) document.addEventListener("gesturestart", function (event) { event.preventDefault() }, { passive: false })
               try {
                 if (localStorage.getItem("darkMode") === "true") {
                   document.documentElement.classList.add("dark");

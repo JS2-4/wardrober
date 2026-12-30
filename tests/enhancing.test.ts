@@ -3,7 +3,7 @@
 // and what the edit menu's switch comes to (app/item/[id]/enhancePlan.ts).
 import { beforeEach, describe, expect, test } from "vitest"
 import { enhancingNow, holdPhoto, putJobs } from "../app/enhancing"
-import { enhancePlan, offersRedo, type Photo, startsOn } from "../app/item/[id]/enhancePlan"
+import { enhancePlan, offersRedo, type Photo, shownInMenu, startsOn } from "../app/item/[id]/enhancePlan"
 
 const NOT = { busy: false, aside: false, error: null }
 const BUSY = { ...NOT, busy: true }
@@ -75,6 +75,26 @@ describe("ENHANCED PHOTOS, on SAVE", () => {
   test("off goes back to the plain ones", () => {
     expect(enhancePlan([photo("front", { version: "ENHANCED" }), photo("back", { version: "ORIGINAL" })], off)).toEqual({ front: "ORIGINAL" })
     expect(enhancePlan([photo("front", { busy: true }), photo("back")], off)).toEqual({ front: "ORIGINAL" })
+  })
+
+  test("the menu shows what it's switched to, of a photo that has both", () => {
+    const enhanced = photo("front", { version: "ENHANCED" })
+    const original = photo("front", { version: "ORIGINAL" })
+    for (const both of [enhanced, original]) {
+      expect(shownInMenu(both, on)).toBe("ENHANCED")
+      expect(shownInMenu(both, off)).toBe("ORIGINAL")
+      // Not pressed: the one that's there, even if the other side's is the other.
+      expect(shownInMenu(both, { on: true, touched: false })).toBe("SAVED")
+    }
+    // With only the plain one, there's nothing else to show.
+    expect(shownInMenu(photo("front"), on)).toBe("SAVED")
+    expect(shownInMenu(photo("front"), off)).toBe("SAVED")
+    expect(shownInMenu(photo("front", { version: "ENHANCED", chosen: true }), off)).toBe("SAVED")
+    // Its silhouette while it's being made, unless that's not what's wanted.
+    expect(shownInMenu(photo("front", { busy: true }), { on: true, touched: false })).toBe("MAKING")
+    expect(shownInMenu(photo("front", { busy: true, version: "ENHANCED" }), off)).toBe("ORIGINAL")
+    expect(shownInMenu(photo("front", { aside: true }), on)).toBe("MAKING")
+    expect(shownInMenu(photo("front", { aside: true }), { on: false, touched: false })).toBe("SAVED")
   })
 
   test("REDO is offered once it's been off and is on again, and makes them anew", () => {

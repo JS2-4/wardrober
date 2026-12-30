@@ -16,6 +16,10 @@
 // see-through gaps, so a small difference is enough; a belt, a bag, a ring or
 // a sandal does, so it takes a large one.
 //
+// SLIVERS. The other way round, it leaves the backdrop in where it shows
+// between the two turns of a belt, a bright white line on a dark card. Those
+// are shaded in or cut (clearSlivers), when that's surely what they are.
+//
 // EDGES. Every pixel used to be snapped to fully there or fully gone at 200
 // of 255, so the edge looked cut with scissors (stair-stepped on fur, notched
 // on a cuff), and a thin part the model was less sure of, like a drawstring,
@@ -34,6 +38,9 @@ const OPEN: Record<string, string[]> = {
   SHOES: ["SANDALS", "SLIDES"],
   ACCESSORIES: ["BELTS", "SUNGLASSES", "SCARVES", "JEWELRY", "BAGS", "OTHER"],
 }
+
+/** How far a sliver's soft rim goes past it, in pixels (clearSlivers). */
+const RIM = 2
 
 export function gapRuleFor(category?: string, subcategory?: string): GapRule {
   if (!category) return "open"
@@ -130,6 +137,26 @@ function distanceFrom(from: Uint8Array, width: number, height: number): Float32A
   return d
 }
 
+/**
+ * The backdrop, read from the photo just outside the piece: past the model's
+ * soft edge, which is part piece, and not so far out that the room's corners
+ * count. Its colour, and how far from that it strays. Null with too little.
+ */
+function backdropAround(p: Uint8ClampedArray, outside: (i: number) => boolean, solid: Uint8Array, width: number, height: number) {
+  const reach = distanceFrom(solid, width, height)
+  const near = Math.max(3, Math.round(0.006 * Math.max(width, height)))
+  const far = Math.max(8, Math.round(0.03 * Math.max(width, height)))
+  const sample: number[] = []
+  for (let i = 0; i < width * height; i++) {
+    if (reach[i] >= near && reach[i] <= far && outside(i)) sample.push(i)
+  }
+  if (sample.length < 16) return null
+  const channel = (c: number) => median(Float32Array.from(sample, (i) => p[i * 4 + c]))
+  const [r, g, b] = [channel(0), channel(1), channel(2)]
+  const from = (i: number) => distance(p[i * 4], p[i * 4 + 1], p[i * 4 + 2], r, g, b)
+  return { colour: [r, g, b], from, spread: Float32Array.from(sample, from) }
+}
+
 export type GapReport = {
   /** Gaps put back, as part of the piece. */
   filled: number
@@ -157,20 +184,9 @@ export function fillGaps(cut: Pixels, photo: Pixels, rule: GapRule): GapReport {
   for (let l = 1; l <= count; l++) if (!touchesEdge[l]) gaps.push(l)
   if (gaps.length === 0) return { filled: 0, left: 0 }
 
-  // The backdrop, read from the photo just outside the piece: past the
-  // model's soft edge, which is part piece, and not so far out that the
-  // room's corners count.
-  const reach = distanceFrom(solid, width, height)
-  const near = Math.max(3, Math.round(0.006 * Math.max(width, height)))
-  const far = Math.max(8, Math.round(0.03 * Math.max(width, height)))
-  const sample: number[] = []
-  for (let i = 0; i < n; i++) {
-    if (clear[i] && touchesEdge[label[i]] && reach[i] >= near && reach[i] <= far) sample.push(i)
-  }
-  if (sample.length < 16) return { filled: 0, left: gaps.length }
-  const channel = (c: number) => median(Float32Array.from(sample, (i) => p[i * 4 + c]))
-  const [br, bg, bb] = [channel(0), channel(1), channel(2)]
-  const spread = Float32Array.from(sample, (i) => distance(p[i * 4], p[i * 4 + 1], p[i * 4 + 2], br, bg, bb))
+  const backdrop = backdropAround(p, (i) => clear[i] === 1 && touchesEdge[label[i]], solid, width, height)
+  if (!backdrop) return { filled: 0, left: gaps.length }
+  const { from, spread } = backdrop
   // How different a gap has to be from the backdrop to be part of the piece.
   // "solid" goes by the backdrop's usual variation, "open" by its widest,
   // shadows included, since a real gap is often in the piece's shadow.
@@ -186,7 +202,7 @@ export function fillGaps(cut: Pixels, photo: Pixels, rule: GapRule): GapReport {
   for (let i = 0; i < n; i++) {
     if (!clear[i]) continue
     const l = label[i]
-    differences[fillAt[l]++] = distance(p[i * 4], p[i * 4 + 1], p[i * 4 + 2], br, bg, bb)
+    differences[fillAt[l]++] = from(i)
   }
 
   const back = new Uint8Array(count + 1)
@@ -212,6 +228,122 @@ export function fillGaps(cut: Pixels, photo: Pixels, rule: GapRule): GapReport {
     a[i * 4 + 3] = 255
   }
   return { filled, left: gaps.length - filled }
+}
+
+/**
+ * Sees to the slivers of a white backdrop the model left in a belt, where they
+ * show between its two turns, on either side of the buckle: a thin one's
+ * shaded in, as the shadow it'd be, and one with any width to it is cut.
+ * Changes `cut` in place, and returns how many there were.
+ *
+ * Only from a plain white backdrop, as a shop's photos have, and the AI's of
+ * anything dark; and only a flat patch of just its colour, longer than it's
+ * tall, with the belt all round it, about where the turns meet. A stitch is
+ * too short to be one, a letter or a stud too square, a buckle too tall, and a
+ * stripe too long; and a belt with a lot of them is patterned, and is left as
+ * it is. The shine along the foot of a buckle can pass for a thin one, which is
+ * why those aren't cut: it's only duller for it.
+ */
+export function clearSlivers(cut: Pixels, photo: Pixels): number {
+  const { width, height } = cut
+  const n = width * height
+  const a = cut.data
+  const solid = new Uint8Array(n)
+  const piece = { x1: width, x2: 0, y1: height, y2: 0 }
+  const take = (box: typeof piece, x: number, y: number) => {
+    box.x1 = Math.min(box.x1, x)
+    box.x2 = Math.max(box.x2, x)
+    box.y1 = Math.min(box.y1, y)
+    box.y2 = Math.max(box.y2, y)
+  }
+  for (let i = 0; i < n; i++) {
+    solid[i] = a[i * 4 + 3] >= 16 ? 1 : 0
+    if (a[i * 4 + 3] >= CLEAR) take(piece, i % width, Math.floor(i / width))
+  }
+  const [across, tall] = [piece.x2 - piece.x1 + 1, piece.y2 - piece.y1 + 1]
+  const backdrop = backdropAround(photo.data, () => true, solid, width, height)
+  if (!backdrop || Math.min(...backdrop.colour) < 225 || percentile(backdrop.spread, 0.9) > 16) return 0
+
+  // Everything nearer the backdrop than the belt, in patches.
+  const pale = new Uint8Array(n)
+  const belt = new Uint8Array(n)
+  for (let i = 0; i < n; i++) {
+    pale[i] = a[i * 4 + 3] >= CLEAR && backdrop.from(i) <= 110 ? 1 : 0
+    belt[i] = pale[i] ? 0 : 1
+  }
+  const { label, count } = regions(pale, width, height)
+  const deep = distanceFrom(belt, width, height)
+  const patches = Array.from({ length: count + 1 }, () => ({ x1: width, x2: 0, y1: height, y2: 0, size: 0, sure: 0, half: 0, open: false }))
+  for (let i = 0; i < n; i++) {
+    if (!pale[i]) continue
+    const x = i % width
+    const y = (i - x) / width
+    const patch = patches[label[i]]
+    take(patch, x, y)
+    patch.size++
+    patch.half = Math.max(patch.half, deep[i])
+    if (backdrop.from(i) <= 60) patch.sure++
+    // Next to what's cut already, it's the belt's own edge.
+    if (x === 0 || y === 0 || x === width - 1 || y === height - 1 || [i - 1, i + 1, i - width, i + width].some((j) => a[j * 4 + 3] < CLEAR)) patch.open = true
+  }
+  const wide = ({ x1, x2 }: typeof piece) => x2 - x1 + 1
+  const high = ({ y1, y2 }: typeof piece) => y2 - y1 + 1
+  if (patches.some((patch) => patch.size > 0 && wide(patch) > 0.5 * across)) return 0
+  // Where the two turns meet, as a share of the belt's height.
+  const between = ({ y1, y2 }: typeof piece) => (y1 + y2) / 2 >= piece.y1 + 0.48 * tall && (y1 + y2) / 2 <= piece.y1 + 0.78 * tall
+  const is = patches.map(
+    (patch) => !patch.open && patch.sure >= 0.25 * patch.size && wide(patch) >= 0.02 * across && wide(patch) >= 2 * high(patch) && high(patch) <= 0.18 * tall && between(patch)
+  )
+  const found = patches.filter((_, l) => is[l])
+  if (found.length === 0 || found.length > 6) return 0
+  // With the soft rim round each, which is part backdrop.
+  const thin = new Uint8Array(n)
+  for (let i = 0; i < n; i++) {
+    if (!pale[i] || !is[label[i]]) continue
+    if (2 * patches[label[i]].half >= 0.011 * across) a[i * 4 + 3] = 0
+    else thin[i] = 1
+  }
+  // And its ends, where it narrows to a greyer point: on from the last column
+  // of it, past a strand or two, till there's no more, or it's something wider,
+  // like the buckle.
+  for (const { x1, x2, y1, y2 } of found) {
+    for (const [end, step] of [[x1, -1], [x2, 1]]) {
+      const lit = (x: number, y: number) => a[(y * width + x) * 4 + 3] >= CLEAR && backdrop.from(y * width + x) <= 190
+      let rows: number[] = []
+      let missed = 0
+      for (let y = y1; y <= y2; y++) if (is[label[y * width + end]]) rows.push(y)
+      for (let x = end + step; x >= 0 && x < width && Math.abs(x - end) <= 0.04 * across; x += step) {
+        let [from, to] = [Math.max(0, rows[0] - 1), Math.min(height - 1, rows[rows.length - 1] + 1)]
+        while (from > 0 && lit(x, from) && lit(x, from - 1)) from--
+        while (to < height - 1 && lit(x, to) && lit(x, to + 1)) to++
+        const next = Array.from({ length: to - from + 1 }, (_, y) => from + y).filter((y) => lit(x, y))
+        if (next.length > Math.max(3, 0.009 * across) || (next.length === 0 && ++missed > 0.007 * across)) break
+        if (next.length === 0) continue
+        missed = 0
+        rows = next
+        for (const y of rows) thin[y * width + x] = 1
+      }
+    }
+  }
+  const near = distanceFrom(thin, width, height)
+  const shade = (i: number) => near[i] <= RIM && a[i * 4 + 3] >= CLEAR
+  const was = a.slice()
+  for (let i = 0; i < n; i++) {
+    if (!shade(i)) continue
+    // The darker of what's over it and under it.
+    let darkest: number[] | null = null
+    for (const step of [-width, width]) {
+      let j = i
+      while (j >= 0 && j < n && shade(j)) j += step
+      const [r, g, b] = [0, 1, 2].map((c) => {
+        const along = [-3, -2, -1, 0, 1, 2, 3].map((x) => j + x).filter((k) => k >= 0 && k < n && was[k * 4 + 3] >= CLEAR && near[k] > RIM)
+        return along.length > 0 ? along.reduce((all, k) => all + was[k * 4 + c], 0) / along.length : 255
+      })
+      if (!darkest || r + g + b < darkest[0] + darkest[1] + darkest[2]) darkest = [r, g, b]
+    }
+    if (darkest && darkest[0] + darkest[1] + darkest[2] < 765) a.set(darkest, i * 4)
+  }
+  return found.length
 }
 
 /** The model's alpha below this is background, above it solid piece. */

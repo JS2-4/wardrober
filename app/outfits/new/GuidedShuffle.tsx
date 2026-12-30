@@ -43,7 +43,6 @@ function Bar({
   return (
     <div className="flex h-12 items-center gap-2.5 rounded-xl border border-black/15 pl-3.5 transition-colors focus-within:border-black/45 dark:border-white/20 dark:focus-within:border-white/50">
       <span className="shrink-0 text-black/50 dark:text-white/50">{icon}</span>
-      {/* 16px on a phone: any smaller and iOS zooms the page in on it. */}
       <input
         ref={inputRef}
         id={id}

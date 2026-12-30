@@ -63,11 +63,16 @@ describe("the prompt", () => {
     expect(buildPrompt("ACCESSORIES", undefined, "WHITE")).toContain("Show it seen straight from the front, arranged neatly, centred.")
   })
 
-  test("lays a belt out as its silhouette is: one low loop, never rolled up", () => {
+  test("stands a belt up as a shop does, and as its silhouette is: wound round twice, on its edge", () => {
     const prompt = buildPrompt("ACCESSORIES", "BELTS", "WHITE")
-    expect(prompt).toContain("buckled into one single loop, lying on its side as a wide, low oval, about twice as wide as it's tall")
-    expect(prompt).toContain("no coil, no spiral, no swirl")
+    expect(prompt).toContain("fastened, wound round exactly twice, and standing up on its edge")
+    expect(prompt).toContain("a wide, low oval, about twice as wide as it's tall")
+    expect(prompt).toContain("The buckle is at the front, just left of the middle, upright and facing the camera, in full view.")
+    expect(prompt).toContain("its tip points right and sticks out a little past the right side of the oval")
+    expect(prompt).toContain("two bands across the front, one above the other")
+    expect(prompt).toContain("no flat spiral, no swirl, no snail-shell roll, no single hoop")
     expect(prompt).not.toContain("neatly coiled")
+    expect(buildPrompt("ACCESSORIES", "BELTS", "WHITE", "BACK")).toContain("facing the camera from behind, in full view")
     // Wider, as shoes' are; the rest are square.
     expect([aspectFor("ACCESSORIES", "BELTS"), aspectFor("SHOES", "BOOTS"), aspectFor("ACCESSORIES", "BAGS")]).toEqual(["4:3", "4:3", "1:1"])
   })

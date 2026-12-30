@@ -134,13 +134,15 @@ function presentation(category: string, subcategory: string | undefined, side: P
     case "JEWELRY":
       return "Lay it out flat, seen from straight above, arranged neatly and symmetrically, centred."
     case "BELTS":
-      // As its loading silhouette is (accessories-belts.svg), so that the two
-      // sit the same on a tile.
+      // The way shops have them, and as its loading silhouette is
+      // (accessories-belts.svg). Asked for as "coiled", or "rolled", it came
+      // back lying flat, as a swirl seen from above: so it's said how it
+      // stands, and where each part of it is.
       return [
-        "Show it the way a belt shop does: buckled into one single loop, lying on its side as a wide, low oval, about twice as wide as it's tall, and seen from the front and a little above.",
-        `The buckle is at the top of the loop, just left of the middle, facing the camera${side === "BACK" ? " from behind" : ""}, and the strap goes through it and on to the right, its rounded end showing in full past the loop's right edge.`,
-        "The rest of the belt curves round underneath in one smooth, even band, with the plain background showing through the middle of the loop.",
-        "Never roll it up: no coil, no spiral, no swirl, no layers wound round each other. Centred and filling most of the frame's width.",
+        "Show it in the classic position belts are sold in: fastened, wound round exactly twice, and standing up on its edge, like a belt resting on a shelf, photographed from straight in front with the camera only slightly higher than the belt. As a whole it's a wide, low oval, about twice as wide as it's tall.",
+        `The buckle is at the front, just left of the middle, upright and facing the camera${side === "BACK" ? " from behind" : ""}, in full view. The strap comes to it from the left, goes through it, and carries on level to the right, through its keeper loop if it has one, and its tip points right and sticks out a little past the right side of the oval.`,
+        "The second turn of the strap comes round the front directly below the first, curving in one smooth band of the same width from the left side to the right, so there are two bands across the front, one above the other, close together with hardly any space between them. Above them, the inside of the back of the belt can just be seen across the top.",
+        "The outer face of the strap faces the camera all the way across the front, never its thin edge. Do not lay the belt down, and do not show it from above: no flat spiral, no swirl, no snail-shell roll, no single hoop. Centred and filling most of the frame's width.",
       ].join(" ")
     case "SUNGLASSES":
       return `Show them upright, seen straight from the ${view}, with the arms open, centred.`
@@ -182,7 +184,7 @@ export function buildPrompt(
 
 // The product photo's shape, the same for every photo of a kind of piece
 // rather than the photo's own, as the piece is laid out anew: square, or
-// wider for shoes, seen side on, and a belt's loop. At 1K, the cheapest size.
+// wider for shoes, seen side on, and for belts. At 1K, the cheapest size.
 export function aspectFor(category: string, subcategory?: string): "1:1" | "4:3" {
   return category === "SHOES" || (category === "ACCESSORIES" && subcategory === "BELTS") ? "4:3" : "1:1"
 }
