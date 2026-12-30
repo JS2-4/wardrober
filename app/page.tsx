@@ -4,7 +4,9 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ConvexError } from "convex/values"
-import { WhereItGoes } from "@/components/WhereItGoes"
+import { DeletePopup } from "@/components/DeletePopup"
+import { PieceOptions } from "./item/[id]/PieceOptions"
+import { PieceShareDialog } from "./item/[id]/PieceShareDialog"
 import { problemText } from "@/components/problemText"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { useAiAction, useAskForAi } from "@/components/AiPermission"
@@ -20,8 +22,8 @@ import { ENHANCE_ENABLED, processPhoto, smallJpeg } from "./photoPipeline"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
 import { useObjectUrl } from "./useObjectUrl"
 import { type Category, categories, categoryPrefix, categoryDisplayName, subcategoryOptions, pickerIcon, getImageScale } from "./closetCatalog"
-import { ClosetTile, LoadingTile } from "./closetTiles"
-import { sortOptions, useSortMode, typeRank, typeHeading, byRank, colorSortRank, lighterFirst } from "./closetSort"
+import { ClosetTile, editPieceHref, LoadingTile, TypeHeading } from "./closetTiles"
+import { sortOptions, useSortMode, typeRank, byRank, colorSortRank, lighterFirst } from "./closetSort"
 import { priceText, typedPrice } from "./price"
 import { addSheetClass, detailField, Optional, PhotoTile, SheetGrabber, SwitchRow, useSheetDrag } from "./addItemParts"
 import { Tips, useTips } from "@/components/Tips"
@@ -33,6 +35,7 @@ import { backToPosting } from "./profile/postAsked"
 import { useSmallCopies } from "./smallPhotos"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
 import { edgeFade } from "@/components/EdgeFade"
+import { showTab, SwipeTabs } from "@/components/SwipeTabs"
 import { SkeletonPage, SkeletonTile } from "@/components/Skeleton"
 import { useAsLeft } from "@/components/asLeft"
 import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
@@ -49,15 +52,6 @@ const useExamplesGiven = storedSetting<boolean>("examplesGiven", false, (stored)
 // "1 piece", "12 pieces".
 function countOf(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`
-}
-
-// Straight to the top of something that scrolls. Held still for a moment, or
-// one that's still coasting would carry on from there.
-function toTop(box: HTMLElement | null) {
-  if (!box) return
-  box.style.overflowY = "hidden"
-  box.scrollTop = 0
-  requestAnimationFrame(() => (box.style.overflowY = ""))
 }
 
 type ReturnHint = {
@@ -198,6 +192,9 @@ function HomePageContent() {
   // applied. There's no separate "ALL" option — clicking the already-active
   // subcategory again clears this back to null.
   const [subcategoryFilter, setActiveSubcategoryFilter] = useAsLeft<string | null>("closet type", null)
+  // The one a tab that's being swiped away from was filtered by: it's still
+  // on its way out.
+  const [leftType, setLeftType] = useState<string | null>(null)
   // Gone back to from a piece that's been moved to another tab, it's on that
   // one, where the last one's types aren't.
   const activeSubcategoryFilter =
@@ -303,8 +300,6 @@ function HomePageContent() {
   // in the row's flow, starting at the left and scrolling sideways, as on a
   // phone, where they start at the left like the tabs above them.
   const tabsRef = useRef<HTMLElement>(null)
-  // The part of the page that scrolls: the pieces.
-  const closetRef = useRef<HTMLDivElement>(null)
   const typeRowRef = useRef<HTMLElement>(null)
   // On a phone both rows scroll sideways, and fade at an edge with more
   // beyond it (components/EdgeFade.ts).
@@ -472,85 +467,94 @@ function HomePageContent() {
   // Convex.
   const [menuItemId, setMenuItemId] = useState<string | null>(null)
   const [isDeletingItem, setIsDeletingItem] = useState(false)
+  // On a phone it's a sheet instead, PIECE OPTIONS, of this piece; and the one
+  // whose link's being shared, as it is now.
+  const [optionsFor, setOptionsFor] = useState<NonNullable<typeof items>[number] | null>(null)
+  const [sharingItem, setSharingItem] = useState<string | null>(null)
+  const sharing = items?.find((item) => item._id === sharingItem)
 
   const trimmedSearchQuery = searchQuery.trim().toLowerCase()
 
   // Filtered by category/subcategory/search, then sorted according to
-  // whichever SORT BY option is active. RECENTLY ADDED is oldest-first
+  // whichever SORT BY option is active: a tab's pieces, the one that's open or
+  // one it's being swiped to or from. RECENTLY ADDED is oldest-first
   // (the item you added longest ago comes first, most recent comes last);
   // COLOR uses the rainbow-ish family order defined above; FAVORITES puts
   // the hearted pieces first. Ties go by when the piece was added, as in
   // RECENTLY ADDED. (Grouped by type, below, they're in this order within
   // each type.)
-  const visibleItems = (items ?? [])
-    .filter(
-      (item) =>
-        item.category === activeCategory &&
-        (activeSubcategoryFilter === null || item.subcategory === activeSubcategoryFilter) &&
-        (trimmedSearchQuery === "" || (item.name ?? "").toLowerCase().includes(trimmedSearchQuery)) &&
-        // Keep a freshly-created item out of the real grid for as long as
-        // its matching pending upload is still tracking it (see itemId in
-        // PendingUploadsContext.tsx) — that upload only attaches its itemId
-        // once AI analysis (color/material/name) is actually in flight, and
-        // only gets removed once that analysis settles. Without this, the
-        // item would appear here — bare, mid-analysis — at the same time
-        // its own skeleton tile is still showing further down.
-        !pendingUploads.some((pending) => pending.itemId === item._id)
-    )
-    .sort((a, b) => {
-      switch (sortMode) {
-        case "NAME": {
-          const aName = (a.name ?? a.code).toLowerCase()
-          const bName = (b.name ?? b.code).toLowerCase()
-          return aName.localeCompare(bName)
-        }
-        case "COLOR":
-          // By the photo, lightest first; the colour names AI gave only
-          // order pieces whose photos aren't measured yet.
-          return lighterFirst(a, b) || byRank(colorSortRank(a), colorSortRank(b)) || a.createdAt - b.createdAt
-        case "FAVORITES":
-          return Number(!!b.favorite) - Number(!!a.favorite) || a.createdAt - b.createdAt
-        case "RECENTLY_ADDED":
-        default:
-          return a.createdAt - b.createdAt
-      }
-    })
-  // Pieces still being added, in this tab and, filtered by type, of that
-  // type. A search doesn't hide them: most don't have their name yet.
-  const visiblePendingUploads = pendingUploads.filter(
-    (pending) =>
-      pending.category === activeCategory &&
-      (activeSubcategoryFilter === null || pending.subcategory === activeSubcategoryFilter)
-  )
-
-  // The grid, in order. With GROUP BY TYPE on (SETTINGS), each type's
-  // pieces are together under a heading, the types in the TYPE filter's
-  // order and the pieces sorted within each. A piece still being added has
-  // its loading tile in its type's place, at the end of it: where it lands
-  // in RECENTLY ADDED, which adding a piece switches to. Without headings,
-  // it's all one list, the loading tiles last. While the closet loads there
-  // are no groups to place anything in.
   const grouped = typeHeadings && items !== undefined
-  type GridEntry =
-    | { subcategory: string | undefined; item: (typeof visibleItems)[number] }
-    | { subcategory: string | undefined; pending: (typeof visiblePendingUploads)[number] }
-  const gridEntries: GridEntry[] = [
-    ...visibleItems.map((item) => ({ subcategory: item.subcategory, item })),
-    ...visiblePendingUploads.map((pending) => ({ subcategory: pending.subcategory, pending })),
-  ]
-  // A stable sort: each type keeps its pieces in their order, loading tiles
-  // last.
-  if (grouped) {
-    gridEntries.sort(
-      (a, b) =>
-        byRank(typeRank(activeCategory, a.subcategory), typeRank(activeCategory, b.subcategory)) ||
-        (a.subcategory ?? "").localeCompare(b.subcategory ?? "")
+  function piecesOf(category: Category, type: string | null) {
+    const visibleItems = (items ?? [])
+      .filter(
+        (item) =>
+          item.category === category &&
+          (type === null || item.subcategory === type) &&
+          (trimmedSearchQuery === "" || (item.name ?? "").toLowerCase().includes(trimmedSearchQuery)) &&
+          // Keep a freshly-created item out of the real grid for as long as
+          // its matching pending upload is still tracking it (see itemId in
+          // PendingUploadsContext.tsx) — that upload only attaches its itemId
+          // once AI analysis (color/material/name) is actually in flight, and
+          // only gets removed once that analysis settles. Without this, the
+          // item would appear here — bare, mid-analysis — at the same time
+          // its own skeleton tile is still showing further down.
+          !pendingUploads.some((pending) => pending.itemId === item._id)
+      )
+      .sort((a, b) => {
+        switch (sortMode) {
+          case "NAME": {
+            const aName = (a.name ?? a.code).toLowerCase()
+            const bName = (b.name ?? b.code).toLowerCase()
+            return aName.localeCompare(bName)
+          }
+          case "COLOR":
+            // By the photo, lightest first; the colour names AI gave only
+            // order pieces whose photos aren't measured yet.
+            return lighterFirst(a, b) || byRank(colorSortRank(a), colorSortRank(b)) || a.createdAt - b.createdAt
+          case "FAVORITES":
+            return Number(!!b.favorite) - Number(!!a.favorite) || a.createdAt - b.createdAt
+          case "RECENTLY_ADDED":
+          default:
+            return a.createdAt - b.createdAt
+        }
+      })
+    // Pieces still being added, in this tab and, filtered by type, of that
+    // type. A search doesn't hide them: most don't have their name yet.
+    const visiblePendingUploads = pendingUploads.filter(
+      (pending) =>
+        pending.category === category &&
+        (type === null || pending.subcategory === type)
     )
+
+    // The grid, in order. With GROUP BY TYPE on (SETTINGS), each type's
+    // pieces are together under a heading, the types in the TYPE filter's
+    // order and the pieces sorted within each. A piece still being added has
+    // its loading tile in its type's place, at the end of it: where it lands
+    // in RECENTLY ADDED, which adding a piece switches to. Without headings,
+    // it's all one list, the loading tiles last. While the closet loads there
+    // are no groups to place anything in.
+    type GridEntry =
+      | { subcategory: string | undefined; item: (typeof visibleItems)[number] }
+      | { subcategory: string | undefined; pending: (typeof visiblePendingUploads)[number] }
+    const gridEntries: GridEntry[] = [
+      ...visibleItems.map((item) => ({ subcategory: item.subcategory, item })),
+      ...visiblePendingUploads.map((pending) => ({ subcategory: pending.subcategory, pending })),
+    ]
+    // A stable sort: each type keeps its pieces in their order, loading tiles
+    // last.
+    if (grouped) {
+      gridEntries.sort(
+        (a, b) =>
+          byRank(typeRank(category, a.subcategory), typeRank(category, b.subcategory)) ||
+          (a.subcategory ?? "").localeCompare(b.subcategory ?? "")
+      )
+    }
+    // Each piece's place in the grid's entrance stagger, in grid order.
+    const staggerOf = new Map(
+      gridEntries.flatMap((entry) => ("item" in entry ? [entry.item._id] : [])).map((id, place) => [id, place])
+    )
+    return { gridEntries, staggerOf }
   }
-  // Each piece's place in the grid's entrance stagger, in grid order.
-  const staggerOf = new Map(
-    gridEntries.flatMap((entry) => ("item" in entry ? [entry.item._id] : [])).map((id, place) => [id, place])
-  )
 
   // ---- grid entrance replay ------------------------------------------------
   // Tiles already stagger in with animate-fade-in-up, but only on MOUNT. Since
@@ -579,16 +583,13 @@ function HomePageContent() {
   }, [trimmedSearchQuery])
 
   // GROUP BY TYPE too: switching it regroups the grid, or ungroups it.
-  const gridEpoch = `${activeCategory}|${activeSubcategoryFilter ?? ""}|${sortMode}|${typeHeadings}|${debouncedSearchQuery}`
+  const epochOf = (category: Category, type: string | null) => `${category}|${type ?? ""}|${sortMode}|${typeHeadings}|${debouncedSearchQuery}`
 
   // While the real item list is still loading (e.g. right after navigating
   // back from an item page), show just the one item we came from — enough
   // for the reverse shared-element morph to have something to land on —
   // instead of a flash of an empty grid.
-  const showReturnPlaceholder =
-    items === undefined &&
-    returnHint !== null &&
-    returnHint.category === activeCategory
+  const showReturnPlaceholder = (category: Category) => items === undefined && returnHint !== null && returnHint.category === category
 
   // Real items stagger in at 40ms apart. A freshly-created pending/loading
   // tile waits for all of those to finish, then a deliberate extra beat —
@@ -971,18 +972,20 @@ function HomePageContent() {
   // component's own state, so rendering one of these on the phone layout and
   // another on the desktop layout keeps them in step for free.
 
+  function goTo(category: Category) {
+    setActiveCategory(category)
+    setTabTapped(true)
+    // Subcategory options are category-specific — clear any active filter
+    // so a stale selection from the previous category can't silently keep
+    // filtering the new one.
+    setActiveSubcategoryFilter(null)
+  }
+
   const categoryTabs = categories.map((category) => (
     <button
       key={category}
-      onClick={() => {
-        if (category !== activeCategory) toTop(closetRef.current)
-        setActiveCategory(category)
-        setTabTapped(true)
-        // Subcategory options are category-specific — clear any active filter
-        // so a stale selection from the previous category can't silently keep
-        // filtering the new one.
-        setActiveSubcategoryFilter(null)
-      }}
+      data-tab={category}
+      onClick={() => goTo(category)}
       className={`relative shrink-0 pb-1 text-xs tracking-widest transition-colors duration-200 ${
         category === activeCategory
           ? "text-black font-medium dark:text-white"
@@ -1097,6 +1100,131 @@ function HomePageContent() {
       <PlusIcon />
     </HeaderActionButton>
   )
+
+  // One category's pieces, which scroll by themselves under the header and the
+  // TYPE row: flex-1 fills whatever height they don't take up, overflow-y-auto
+  // lets them scroll when there are more than fit, and no-scrollbar keeps that
+  // scrolling invisible instead of drawing a track. Each is put up afresh as
+  // it's gone to, so it starts from its top.
+  function closetPage(category: Category, leaving: boolean) {
+    // Filtered by type, if it's the open one; or was, and is on its way out.
+    const type = category === activeCategory ? activeSubcategoryFilter : leaving ? leftType : null
+    const { gridEntries, staggerOf } = piecesOf(category, type)
+    const epoch = epochOf(category, type)
+    return (
+      <div className="no-scrollbar flex-1 overflow-y-auto">
+        {items !== undefined && <FirstLookLine look={firstLook(items, pendingUploads)} onAdd={openAddForm} />}
+        {/* Item grid — keyed by its category + gridRefreshKey so switching
+            tabs, or completing an add-item submission, both remount the grid
+            and replay the entrance animation on the tiles */}
+        <section
+          key={`${category}-${gridRefreshKey}`}
+          /* pt-4, down from the original py-14. 56px of clearance made sense
+             when a rule sat above the grid and needed room to breathe; with
+             the rule gone it just read as a gap, and 32px still did. The
+             bottom keeps pb-14 — that one is scroll comfort at the end of the
+             list, not separation from anything above it. */
+          /* One gap in both directions now, not gap-x-6/gap-y-10. The old
+             split existed because a tile was a bare image with its caption
+             floating beneath it, so rows needed extra separation to stop the
+             caption reading as part of the tile below. Tiles are bordered
+             cards now and carry their own caption inside, so the frame does
+             that work and an even 22px gutter is what the mockup shows. */
+          /* Capped and centred rather than filling whatever width the window
+             happens to be. Five columns across a 2560px monitor gave tiles
+             nearly 500px wide — a t-shirt photo rendered larger than the
+             garment, with the grid reading as a wall rather than a list. At
+             1600px the same five columns land around 290px each, and below
+             that nothing changes at all: a 1440 or 1512 laptop never reaches
+             the cap, so the layout it had is the layout it keeps. */
+          /* Closer under the TYPE row while it's open (it has room of its
+             own below it), easing with it as it opens and closes. */
+          className={`mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-4 px-5 ${clearsPhoneNav} transition-[padding-top] duration-300 ease-out sm:grid-cols-3 sm:gap-[22px] sm:px-8 md:grid-cols-5 ${
+            showSubcategoryMenu ? "pt-1 sm:pt-2" : "pt-4 sm:pt-6"
+          }`}
+        >
+        {/* Until the closet's here, quiet tiles where it will be (not
+            when coming back from a piece, which shows that one). */}
+        {items === undefined && !showReturnPlaceholder(category) && (
+          <SkeletonPage
+            label="Loading your closet"
+            className="col-span-full grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-[22px] md:grid-cols-5"
+          >
+            {Array.from({ length: 10 }, (_, i) => (
+              <SkeletonTile key={i} />
+            ))}
+          </SkeletonPage>
+        )}
+        {showReturnPlaceholder(category) && returnHint && (
+          <Link
+            key={returnHint.id}
+            href={pageOf("item", returnHint.id, { img: returnHint.img ?? undefined })}
+            className="flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.02]"
+          >
+            <FlyingPhoto id={returnHint.id}>
+              <div className="flex aspect-square w-full items-center justify-center overflow-hidden">
+                {/* At its category's scale, like the tile it stands in for. */}
+                <img
+                  src={returnHint.img ?? undefined}
+                  onLoad={dontWait}
+                  alt={returnHint.name ?? returnHint.code}
+                  className="h-full w-full object-contain"
+                  style={{ transform: `scale(${getImageScale(returnHint.category)})` }}
+                />
+              </div>
+            </FlyingPhoto>
+            <span className="mt-3 truncate text-xs tracking-widest uppercase">
+              {returnHint.name ?? returnHint.code}
+            </span>
+          </Link>
+        )}
+        {gridEntries.flatMap((entry, position) => {
+          // A heading where each type's group starts (grouped: GROUP BY TYPE
+          // on), across the whole grid, so each group starts a row of its
+          // own. Filtered or not: what the TYPE filter or a search leaves
+          // stays under its heading. It comes in with the first tile under
+          // it (delayMs), or is just there over a loading tile that already
+          // has (null).
+          const headed = grouped && (position === 0 || gridEntries[position - 1].subcategory !== entry.subcategory)
+          const heading = (delayMs: number | null) =>
+            headed && <TypeHeading key={`${epoch}-type-${entry.subcategory ?? ""}`} type={entry.subcategory} delayMs={delayMs} first={position === 0} />
+
+          if ("pending" in entry) {
+            const pending = entry.pending
+            // How its one-time entrance works: see LoadingTile.
+            const tile = <LoadingTile key={pending.localId} pending={pending} />
+            const top = heading(pending.revealed ? null : pending.revealDelayMs)
+            return top ? [top, tile] : [tile]
+          }
+
+          const item = entry.item
+          const index = staggerOf.get(item._id) ?? 0
+          const tile = (
+            <ClosetTile
+              /* epoch prefix is what makes the entrance replay when the
+                 view changes — see the comment where it's defined. The item
+                 id stays in the key so tiles remain individually stable for
+                 everything else React does with them. */
+              key={`${epoch}-${item._id}`}
+              item={item}
+              delayMs={index * 40}
+              menuOpen={menuItemId === item._id}
+              onMenu={(open) => {
+                if (open && window.matchMedia("(max-width: 639.98px)").matches) setOptionsFor(item)
+                else setMenuItemId(open ? item._id : null)
+              }}
+              onShare={() => setSharingItem(item._id)}
+              onDelete={() => setItemPendingDelete(item)}
+              onFavorite={() => void toggleFavorite({ id: item._id })}
+            />
+          )
+          const top = heading(index * 40)
+          return top ? [top, tile] : [tile]
+        })}
+        </section>
+      </div>
+    )
+  }
 
   return (
     /* h-screen + overflow-hidden (rather than the old min-h-screen, which
@@ -1362,162 +1490,59 @@ function HomePageContent() {
         </div>
       </div>
 
-      {/* Scrolls independently of the header/TYPE row above (see the
-          h-screen/overflow-hidden comment on <main>) — flex-1 fills
-          whatever height they don't take up, overflow-y-auto lets this
-          area scroll when the grid is taller than that, and no-scrollbar
-          keeps that scrolling invisible instead of drawing a track. */}
-      <div ref={closetRef} className="no-scrollbar flex-1 overflow-y-auto">
-        {closetEmpty && !examplesPending && (
-          <div className={`animate-fade-in-up mx-auto flex max-w-md flex-col items-center gap-5 px-6 pt-20 text-center sm:pt-28 ${clearsPhoneNav}`}>
-            <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">BUILD YOUR FIRST LOOK</p>
-            <p className="sentence text-balance text-black/55 dark:text-white/55">
-              A shirt, pants and shoes you wear often are enough to start. Add the rest whenever you like.
-            </p>
-            <div className="flex flex-wrap justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => openAddForm()}
-                className="rounded-full bg-black px-5 py-2.5 text-[11px] tracking-[0.2em] text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-black"
-              >
-                ADD A PIECE
-              </button>
-              {sample && (
+      {/* The pieces of the category that's open, swiped left and right to
+          the ones beside it (components/SwipeTabs.tsx). Or, with none in the
+          closet at all, how to start. */}
+      {closetEmpty ? (
+        <div className="no-scrollbar flex-1 overflow-y-auto">
+          {!examplesPending && (
+            <div className={`animate-fade-in-up mx-auto flex max-w-md flex-col items-center gap-5 px-6 pt-20 text-center sm:pt-28 ${clearsPhoneNav}`}>
+              <p className="text-xs tracking-[0.3em] text-black/60 dark:text-white/60">BUILD YOUR FIRST LOOK</p>
+              <p className="sentence text-balance text-black/55 dark:text-white/55">
+                A shirt, pants and shoes you wear often are enough to start. Add the rest whenever you like.
+              </p>
+              <div className="flex flex-wrap justify-center gap-3">
                 <button
                   type="button"
-                  onClick={loadSampleCloset}
-                  disabled={loadingSample}
-                  title={`${countOf(sample.pieces, "piece")} and ${countOf(sample.outfits, "outfit")}, yours to sort, build with and delete`}
-                  className="rounded-full border border-black/20 px-5 py-2.5 text-[11px] tracking-[0.2em] transition-colors hover:border-black/40 disabled:opacity-40 dark:border-white/20 dark:hover:border-white/40"
+                  onClick={() => openAddForm()}
+                  className="rounded-full bg-black px-5 py-2.5 text-[11px] tracking-[0.2em] text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-black"
                 >
-                  {loadingSample ? "LOADING…" : "LOAD SAMPLE CLOSET"}
+                  ADD A PIECE
                 </button>
+                {sample && (
+                  <button
+                    type="button"
+                    onClick={loadSampleCloset}
+                    disabled={loadingSample}
+                    title={`${countOf(sample.pieces, "piece")} and ${countOf(sample.outfits, "outfit")}, yours to sort, build with and delete`}
+                    className="rounded-full border border-black/20 px-5 py-2.5 text-[11px] tracking-[0.2em] transition-colors hover:border-black/40 disabled:opacity-40 dark:border-white/20 dark:hover:border-white/40"
+                  >
+                    {loadingSample ? "LOADING…" : "LOAD SAMPLE CLOSET"}
+                  </button>
+                )}
+              </div>
+              {sampleError && (
+                <p role="alert" className="sentence text-red-500">
+                  {sampleError}
+                </p>
               )}
             </div>
-            {sampleError && (
-              <p role="alert" className="sentence text-red-500">
-                {sampleError}
-              </p>
-            )}
-          </div>
-        )}
-        {items !== undefined && <FirstLookLine look={firstLook(items, pendingUploads)} onAdd={openAddForm} />}
-        {/* Item grid — keyed by activeCategory + gridRefreshKey so switching
-            tabs, or completing an add-item submission, both remount the grid
-            and replay the entrance animation on the tiles */}
-        <section
-          key={`${activeCategory}-${gridRefreshKey}`}
-          /* pt-4, down from the original py-14. 56px of clearance made sense
-             when a rule sat above the grid and needed room to breathe; with
-             the rule gone it just read as a gap, and 32px still did. The
-             bottom keeps pb-14 — that one is scroll comfort at the end of the
-             list, not separation from anything above it. */
-          /* One gap in both directions now, not gap-x-6/gap-y-10. The old
-             split existed because a tile was a bare image with its caption
-             floating beneath it, so rows needed extra separation to stop the
-             caption reading as part of the tile below. Tiles are bordered
-             cards now and carry their own caption inside, so the frame does
-             that work and an even 22px gutter is what the mockup shows. */
-          /* Capped and centred rather than filling whatever width the window
-             happens to be. Five columns across a 2560px monitor gave tiles
-             nearly 500px wide — a t-shirt photo rendered larger than the
-             garment, with the grid reading as a wall rather than a list. At
-             1600px the same five columns land around 290px each, and below
-             that nothing changes at all: a 1440 or 1512 laptop never reaches
-             the cap, so the layout it had is the layout it keeps. */
-          /* Closer under the TYPE row while it's open (it has room of its
-             own below it), easing with it as it opens and closes. */
-          className={`mx-auto grid w-full max-w-[1600px] grid-cols-2 gap-4 px-5 ${clearsPhoneNav} transition-[padding-top] duration-300 ease-out sm:grid-cols-3 sm:gap-[22px] sm:px-8 md:grid-cols-5 ${
-            showSubcategoryMenu ? "pt-1 sm:pt-2" : "pt-4 sm:pt-6"
-          } ${closetEmpty ? "hidden" : ""}`}
+          )}
+          {items !== undefined && <FirstLookLine look={firstLook(items, pendingUploads)} onAdd={openAddForm} />}
+        </div>
+      ) : (
+        <SwipeTabs
+          tabs={categories}
+          at={activeCategory}
+          onSwipe={(category) => {
+            setLeftType(activeSubcategoryFilter)
+            goTo(category)
+            showTab(tabsRef.current, category)
+          }}
         >
-        {/* Until the closet's here, quiet tiles where it will be (not
-            when coming back from a piece, which shows that one). */}
-        {items === undefined && !showReturnPlaceholder && (
-          <SkeletonPage
-            label="Loading your closet"
-            className="col-span-full grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-[22px] md:grid-cols-5"
-          >
-            {Array.from({ length: 10 }, (_, i) => (
-              <SkeletonTile key={i} />
-            ))}
-          </SkeletonPage>
-        )}
-        {showReturnPlaceholder && returnHint && (
-          <Link
-            key={returnHint.id}
-            href={pageOf("item", returnHint.id, { img: returnHint.img ?? undefined })}
-            className="flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.02]"
-          >
-            <FlyingPhoto id={returnHint.id}>
-              <div className="flex aspect-square w-full items-center justify-center overflow-hidden">
-                {/* At its category's scale, like the tile it stands in for. */}
-                <img
-                  src={returnHint.img ?? undefined}
-                  onLoad={dontWait}
-                  alt={returnHint.name ?? returnHint.code}
-                  className="h-full w-full object-contain"
-                  style={{ transform: `scale(${getImageScale(returnHint.category)})` }}
-                />
-              </div>
-            </FlyingPhoto>
-            <span className="mt-3 truncate text-xs tracking-widest uppercase">
-              {returnHint.name ?? returnHint.code}
-            </span>
-          </Link>
-        )}
-        {gridEntries.flatMap((entry, position) => {
-          // A heading where each type's group starts (grouped: GROUP BY TYPE
-          // on), across the whole grid, so each group starts a row of its
-          // own. Filtered or not: what the TYPE filter or a search leaves
-          // stays under its heading. It comes in with the first tile under
-          // it (delayMs), or is just there over a loading tile that already
-          // has (null).
-          const headed = grouped && (position === 0 || gridEntries[position - 1].subcategory !== entry.subcategory)
-          const heading = (delayMs: number | null) =>
-            headed && (
-              <h2
-                key={`${gridEpoch}-type-${entry.subcategory ?? ""}`}
-                className={`col-span-full flex items-center gap-3 text-[11px] tracking-[0.25em] text-black/45 dark:text-white/45 ${
-                  delayMs === null ? "" : "animate-fade-in-up"
-                } ${position === 0 ? "" : "mt-4"}`}
-                style={delayMs === null ? undefined : { animationDelay: `${delayMs}ms` }}
-              >
-                {typeHeading(entry.subcategory)}
-                <span aria-hidden className="h-px flex-1 bg-black/10 dark:bg-white/10" />
-              </h2>
-            )
-
-          if ("pending" in entry) {
-            const pending = entry.pending
-            // How its one-time entrance works: see LoadingTile.
-            const tile = <LoadingTile key={pending.localId} pending={pending} />
-            const top = heading(pending.revealed ? null : pending.revealDelayMs)
-            return top ? [top, tile] : [tile]
-          }
-
-          const item = entry.item
-          const index = staggerOf.get(item._id) ?? 0
-          const tile = (
-            <ClosetTile
-              /* gridEpoch prefix is what makes the entrance replay when the
-                 view changes — see the comment where it's defined. The item
-                 id stays in the key so tiles remain individually stable for
-                 everything else React does with them. */
-              key={`${gridEpoch}-${item._id}`}
-              item={item}
-              delayMs={index * 40}
-              menuOpen={menuItemId === item._id}
-              onMenu={(open) => setMenuItemId(open ? item._id : null)}
-              onDelete={() => setItemPendingDelete(item)}
-              onFavorite={() => void toggleFavorite({ id: item._id })}
-            />
-          )
-          const top = heading(index * 40)
-          return top ? [top, tile] : [tile]
-        })}
-        </section>
-      </div>
+          {closetPage}
+        </SwipeTabs>
+      )}
 
       <PhoneNav current="wardrobe" add={{ label: "ADD ITEM", onClick: () => openAddForm() }} />
 
@@ -2053,39 +2078,36 @@ function HomePageContent() {
         </div>
       )}
 
-      {/* Delete-item confirmation, triggered by the delete button on a
-          grid tile. The same dialog as the item detail page's, both in the
-          SWITCHED TO alert's rounded style. */}
       {itemPendingDelete && (
-        <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-label="DELETE ITEM"
-            className="flex w-[360px] max-w-full flex-col gap-4 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
-          >
-            <h2 className="text-xs tracking-widest">DELETE ITEM</h2>
-            <p className="sentence text-black/60 dark:text-white/60">
-              Delete {itemPendingDelete.name ?? itemPendingDelete.code}? <WhereItGoes example={itemPendingDelete.example === true} />
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={handleConfirmDeleteFromGrid}
-                disabled={isDeletingItem}
-                className="flex-1 rounded-lg bg-black py-2 text-xs tracking-widest text-white disabled:opacity-50 dark:bg-neutral-200 dark:text-black"
-              >
-                {isDeletingItem ? "DELETING..." : "DELETE"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setItemPendingDelete(null)}
-                className="flex-1 rounded-lg border border-black/10 py-2 text-xs tracking-widest dark:border-white/10"
-              >
-                CANCEL
-              </button>
-            </div>
-          </div>
-        </div>
+        <DeletePopup
+          what="PIECE"
+          name={itemPendingDelete.name ?? itemPendingDelete.code}
+          example={itemPendingDelete.example === true}
+          deleting={isDeletingItem}
+          onDelete={handleConfirmDeleteFromGrid}
+          onCancel={() => setItemPendingDelete(null)}
+        />
+      )}
+      {/* A tile's ••• on a phone, and its SHARE PIECE. */}
+      {optionsFor && (
+        <PieceOptions
+          name={optionsFor.name ?? optionsFor.code}
+          shared={optionsFor.shareToken !== undefined}
+          onShare={() => setSharingItem(optionsFor._id)}
+          onEdit={() => router.push(editPieceHref(optionsFor))}
+          onDelete={() => setItemPendingDelete(optionsFor)}
+          onClose={() => setOptionsFor(null)}
+        />
+      )}
+      {sharing && (
+        <PieceShareDialog
+          id={sharing._id}
+          title={sharing.name ?? sharing.code}
+          token={sharing.shareToken}
+          price={sharing.itemValue}
+          sharePrice={sharing.sharePrice === true}
+          onClose={() => setSharingItem(null)}
+        />
       )}
       {/* This page's small tutorial (components/Tips.tsx), out of the way
           while ADD ITEM's sheet is up. */}

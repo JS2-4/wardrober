@@ -2,7 +2,6 @@
 // from their files, and drawn at the size the finished photo will be.
 import { readFileSync } from "node:fs"
 import { describe, expect, test } from "vitest"
-import { decodePng } from "../convex/lookImages"
 import {
   PHOTO_FILL,
   categories,
@@ -26,6 +25,27 @@ const files = [...new Set(shapes.map(({ category, subcategory }) => silhouetteKe
   (key) => key.startsWith("/")
 )
 
+/** A silhouette's own size, and points all along its outline: its one path, of lines and curves. */
+function drawn(file: string) {
+  const svg = readFileSync(`public${file}`, "utf8")
+  const [, , width, height] = /viewBox="([^"]+)"/.exec(svg)![1].split(" ").map(Number)
+  const points: [number, number][] = []
+  for (const [, command, numbers] of /<path d="([^"]+)"/.exec(svg)![1].matchAll(/([MLC])([^MLCZ]*)/g)) {
+    const at = numbers.trim().split(" ").map(Number)
+    const [x0, y0] = points.at(-1) ?? [0, 0]
+    if (command !== "C") {
+      points.push([at[0], at[1]])
+      continue
+    }
+    for (let i = 1; i <= 20; i++) {
+      const [t, u] = [i / 20, 1 - i / 20]
+      const along = (a: number, b: number, c: number, d: number) => u ** 3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t ** 3 * d
+      points.push([along(x0, at[0], at[2], at[4]), along(y0, at[1], at[3], at[5])])
+    }
+  }
+  return { width, height, points }
+}
+
 describe("loading silhouettes", () => {
   test("every one has its bounds", () => {
     for (const { category, subcategory } of shapes) {
@@ -34,23 +54,15 @@ describe("loading silhouettes", () => {
   })
 
   test.each(files)("%s is measured from the file as it is", (file) => {
-    const image = decodePng(new Uint8Array(readFileSync(`public${file}`)))
-    let [left, top, right, bottom] = [image.width, image.height, 0, 0]
-    for (let y = 0; y < image.height; y++) {
-      for (let x = 0; x < image.width; x++) {
-        if (image.data[(y * image.width + x) * 4 + 3] <= 64) continue
-        left = Math.min(left, x)
-        top = Math.min(top, y)
-        right = Math.max(right, x + 1)
-        bottom = Math.max(bottom, y + 1)
-      }
-    }
+    const { width, height, points } = drawn(file)
+    const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)]
+    const [left, top, right, bottom] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
     const bounds = silhouetteBounds[file]
-    expect(bounds.left).toBeCloseTo(left / image.width, 2)
-    expect(bounds.top).toBeCloseTo(top / image.height, 2)
-    expect(bounds.right).toBeCloseTo(right / image.width, 2)
-    expect(bounds.bottom).toBeCloseTo(bottom / image.height, 2)
-    expect(bounds.aspect).toBeCloseTo(image.width / image.height, 2)
+    expect(bounds.left).toBeCloseTo(Math.max(0, left) / width, 2)
+    expect(bounds.top).toBeCloseTo(Math.max(0, top) / height, 2)
+    expect(bounds.right).toBeCloseTo(right / width, 2)
+    expect(bounds.bottom).toBeCloseTo(bottom / height, 2)
+    expect(bounds.aspect).toBeCloseTo(width / height, 2)
   })
 
   test("are as long as the finished photo's piece, in its own shape", () => {
@@ -92,7 +104,7 @@ describe("loading silhouettes", () => {
   test("a T-shirt's is a touch bigger than its photo's piece, and only a T-shirt's", () => {
     for (const { category, subcategory } of shapes) {
       const photo = silhouetteSize(silhouetteBounds[silhouetteKey(category, subcategory)], getImageScale(category, subcategory))
-      const bigger = category === "SHIRTS" && silhouetteKey(category, subcategory) === "/category-icons/shirts.png"
+      const bigger = category === "SHIRTS" && silhouetteKey(category, subcategory) === "/category-icons/shirts.svg"
       expect(loadingSize(category, subcategory).width / photo.width, `${category} ${subcategory ?? ""}`).toBeCloseTo(bigger ? 1.1 : 1, 6)
       expect(loadingSize(category, subcategory).width).toBeLessThan(0.9)
     }
@@ -103,7 +115,7 @@ describe("the Add Item form's picker", () => {
   test("every type has a picture, there in public/, and no two in a category the same", () => {
     for (const category of categories) {
       const icons = subcategoryOptions[category].map((subcategory) => pickerIcon(category, subcategory))
-      for (const icon of icons) expect(readFileSync(`public${icon}`).length).toBeGreaterThan(500)
+      for (const icon of icons) expect(drawn(icon!).points.length).toBeGreaterThan(10)
       expect(new Set(icons).size, category).toBe(icons.length)
     }
   })

@@ -6,7 +6,7 @@ import type { Id } from "../convex/_generated/dataModel"
 // saved. It takes a while, so it carries on with the menu closed, and with
 // the page left: that's why it's kept here rather than on the page, which is
 // put up afresh each time. As it goes, its photo is the loading silhouette
-// (EnhancingPhoto in app/item/[id]/parts.tsx).
+// (components/EnhancingPhoto.tsx), there and on its closet tile.
 
 type Side = "front" | "back"
 export type Enhancing = { busy: boolean; error: string | null }

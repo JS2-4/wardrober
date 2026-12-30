@@ -8,6 +8,7 @@ import { useConvex } from "convex/react"
 import { useDevice, useDeviceResult } from "@/contexts/device"
 import { FeedIcon, HangerDrawing, MoreIcon, PersonIcon } from "@/components/icons"
 import { PullToReload } from "@/components/PullToReload"
+import { useStill } from "@/components/SwipeTabs"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { Arriving } from "../profile/Arriving"
@@ -38,6 +39,7 @@ export function PostsTab(props: Props) {
 }
 
 function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { onRetry: () => void }) {
+  const still = useStill()
   const [limit, setLimit] = useState(left.posts.limit)
   const { data: fresh, error } = useDeviceResult(api.feed.list, { limit })
   // What was showing stays while more are on their way.
@@ -107,7 +109,7 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
       }}
       className="no-scrollbar flex-1 overflow-x-hidden overflow-y-auto [overflow-anchor:none]"
     >
-      <div className={`${column} ${enter}`}>
+      <div className={`${column} ${still ? "" : enter}`}>
         {error ? (
           <DidntLoad what="Your feed" onRetry={onRetry} />
         ) : feed === undefined ? (

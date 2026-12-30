@@ -56,29 +56,29 @@ export const subcategoryOptions: Record<Category, string[]> = {
 // OTHER, JACKETS) take their category's shape instead.
 export const subcategoryTemplateImages: Partial<Record<Category, Partial<Record<string, string>>>> = {
   SHIRTS: {
-    "LONG SLEEVE": "/subcategory-templates/shirts-long-sleeve.png",
-    "BUTTON UP": "/subcategory-templates/shirts-button-up.png",
+    "LONG SLEEVE": "/subcategory-templates/shirts-long-sleeve.svg",
+    "BUTTON UP": "/subcategory-templates/shirts-button-up.svg",
   },
-  PANTS: { SHORTS: "/subcategory-templates/pants-shorts.png" },
+  PANTS: { SHORTS: "/subcategory-templates/pants-shorts.svg" },
   SHOES: {
-    SNEAKERS: "/subcategory-templates/shoes-sneakers.png",
-    BOOTS: "/subcategory-templates/shoes-boots.png",
-    SANDALS: "/subcategory-templates/shoes-sandals.png",
-    SLIDES: "/subcategory-templates/shoes-slides.png",
+    SNEAKERS: "/subcategory-templates/shoes-sneakers.svg",
+    BOOTS: "/subcategory-templates/shoes-boots.svg",
+    SANDALS: "/subcategory-templates/shoes-sandals.svg",
+    SLIDES: "/subcategory-templates/shoes-slides.svg",
   },
   OUTERWEAR: {
-    HOODIES: "/subcategory-templates/outerwear-hoodies.png",
-    VESTS: "/subcategory-templates/outerwear-vests.png",
-    COATS: "/subcategory-templates/outerwear-coats.png",
+    HOODIES: "/subcategory-templates/outerwear-hoodies.svg",
+    VESTS: "/subcategory-templates/outerwear-vests.svg",
+    COATS: "/subcategory-templates/outerwear-coats.svg",
   },
   ACCESSORIES: {
-    BELTS: "/subcategory-templates/accessories-belts.png",
-    SUNGLASSES: "/subcategory-templates/accessories-sunglasses.png",
-    HATS: "/subcategory-templates/accessories-hats.png",
-    SCARVES: "/subcategory-templates/accessories-scarves.png",
-    JEWELRY: "/subcategory-templates/accessories-jewelry.png",
-    BAGS: "/subcategory-templates/accessories-bags.png",
-    FRAGRANCES: "/subcategory-templates/accessories-fragrances.png",
+    BELTS: "/subcategory-templates/accessories-belts.svg",
+    SUNGLASSES: "/subcategory-templates/accessories-sunglasses.svg",
+    HATS: "/subcategory-templates/accessories-hats.svg",
+    SCARVES: "/subcategory-templates/accessories-scarves.svg",
+    JEWELRY: "/subcategory-templates/accessories-jewelry.svg",
+    BAGS: "/subcategory-templates/accessories-bags.svg",
+    FRAGRANCES: "/subcategory-templates/accessories-fragrances.svg",
   },
 }
 
@@ -90,10 +90,10 @@ export function getSubcategoryTemplateImage(category: Category, subcategory: str
 // (a tank top, a skirt, a heel, a tie). Only a picture of the type: a piece
 // put there can be anything, so its loading tile keeps its category's shape.
 const otherIcons: Partial<Record<Category, string>> = {
-  SHIRTS: "/subcategory-templates/shirts-other.png",
-  PANTS: "/subcategory-templates/pants-other.png",
-  SHOES: "/subcategory-templates/shoes-other.png",
-  ACCESSORIES: "/subcategory-templates/accessories-other.png",
+  SHIRTS: "/subcategory-templates/shirts-other.svg",
+  PANTS: "/subcategory-templates/pants-other.svg",
+  SHOES: "/subcategory-templates/shoes-other.svg",
+  ACCESSORIES: "/subcategory-templates/accessories-other.svg",
 }
 
 /** The silhouette beside a type in the Add Item form's picker: its own, or
@@ -107,21 +107,21 @@ export function pickerIcon(category: Category, subcategory: string): string | nu
 // Styled after the finance app's ADD TRANSACTION dialog (its ChoiceButton
 // rows and form fields), so the two apps' add dialogs look alike.
 
-// Background-removed silhouettes traced from real reference photos (saved
-// under public/category-icons/) — used as the loading skeleton's shape via
-// CSS mask, so the placeholder actually looks like the garment instead of a
-// generic icon. This is the CATEGORY-level fallback: categoryIconMaskUrl
-// below checks the more specific subcategoryTemplateImages map first (e.g.
-// SHIRTS + BUTTON UP gets the actual button-up silhouette, not just a
-// generic shirt), and only falls back to these when that specific
-// (category, subcategory) pair has no template yet. Categories without
-// even a category-level reference photo fall back further, to a small
+// Silhouettes of real pieces, used as the loading skeleton's shape via CSS
+// mask, so the placeholder actually looks like the garment instead of a
+// generic icon. Drawn as shapes (SVG, each one path), so their edges are sharp
+// at any size, the piece page's as much as a tile's. This is the
+// CATEGORY-level fallback: categoryIconMaskUrl below checks the more specific
+// subcategoryTemplateImages map first (e.g. SHIRTS + BUTTON UP gets the actual
+// button-up silhouette, not just a generic shirt), and only falls back to
+// these when that specific (category, subcategory) pair has no template yet.
+// Categories without even a category-level one fall back further, to a small
 // hand-drawn shape below (currently just ACCESSORIES).
 export const categoryIconSrc: Partial<Record<Category, string>> = {
-  SHIRTS: "/category-icons/shirts.png",
-  PANTS: "/category-icons/pants.png",
-  SHOES: "/category-icons/shoes.png",
-  OUTERWEAR: "/category-icons/outerwear.png",
+  SHIRTS: "/category-icons/shirts.svg",
+  PANTS: "/category-icons/pants.svg",
+  SHOES: "/category-icons/shoes.svg",
+  OUTERWEAR: "/category-icons/outerwear.svg",
 }
 
 // Fallback line-art path data, only used for categories that don't have a
@@ -221,35 +221,34 @@ export function categoryIconMaskUrl(category: Category, subcategory?: string): s
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
-// Where each silhouette is drawn inside its image: the box around its
-// opaque pixels (alpha over 64) as fractions of the image's width and
-// height, and the image's width over its height. Measured from the files
-// in public/ (and the fallback shape's paths, in its 100 x 100 box). A file
-// swapped for another needs measuring again; tests/closetCatalog.test.ts
-// checks that every silhouette has an entry.
+// Where each silhouette is drawn inside its image: the box around its shape
+// as fractions of the image's width and height, and the image's width over
+// its height. Measured from the files in public/ (and the fallback shape's
+// paths, in its 100 x 100 box). A file swapped for another needs measuring
+// again; tests/closetCatalog.test.ts checks that every one is right.
 type SilhouetteBounds = { left: number; top: number; right: number; bottom: number; aspect: number }
 export const silhouetteBounds: Record<string, SilhouetteBounds> = {
-  "/category-icons/outerwear.png": { left: 0.003, top: 0.1, right: 0.997, bottom: 0.9, aspect: 1 },
-  "/category-icons/pants.png": { left: 0.099, top: 0, right: 0.901, bottom: 0.998, aspect: 0.731 },
-  "/category-icons/shirts.png": { left: 0.004, top: 0.1, right: 0.996, bottom: 0.9, aspect: 1.05 },
-  "/category-icons/shoes.png": { left: 0.037, top: 0.1, right: 0.954, bottom: 0.9, aspect: 1.505 },
-  "/subcategory-templates/accessories-bags.png": { left: 0.024, top: 0.013, right: 0.964, bottom: 0.983, aspect: 0.46 },
-  "/subcategory-templates/accessories-belts.png": { left: 0.009, top: 0.093, right: 0.991, bottom: 0.907, aspect: 2.035 },
-  "/subcategory-templates/accessories-fragrances.png": { left: 0.089, top: 0.014, right: 0.911, bottom: 0.989, aspect: 0.511 },
-  "/subcategory-templates/accessories-hats.png": { left: 0.095, top: 0.095, right: 0.905, bottom: 0.905, aspect: 1.062 },
-  "/subcategory-templates/accessories-jewelry.png": { left: 0.136, top: 0, right: 0.881, bottom: 0.86, aspect: 0.835 },
-  "/subcategory-templates/accessories-scarves.png": { left: 0.127, top: 0.033, right: 0.873, bottom: 0.936, aspect: 0.714 },
-  "/subcategory-templates/accessories-sunglasses.png": { left: 0.092, top: 0.092, right: 0.908, bottom: 0.908, aspect: 3.18 },
-  "/subcategory-templates/outerwear-coats.png": { left: 0.044, top: 0.007, right: 0.956, bottom: 0.959, aspect: 0.709 },
-  "/subcategory-templates/outerwear-hoodies.png": { left: 0.094, top: 0.083, right: 0.906, bottom: 0.914, aspect: 0.883 },
-  "/subcategory-templates/outerwear-vests.png": { left: 0.009, top: 0.036, right: 0.991, bottom: 0.993, aspect: 0.777 },
-  "/subcategory-templates/pants-shorts.png": { left: 0.009, top: 0.051, right: 0.991, bottom: 0.949, aspect: 1 },
-  "/subcategory-templates/shirts-button-up.png": { left: 0.016, top: 0.091, right: 0.984, bottom: 0.909, aspect: 0.914 },
-  "/subcategory-templates/shirts-long-sleeve.png": { left: 0.095, top: 0.091, right: 0.922, bottom: 0.882, aspect: 1.436 },
-  "/subcategory-templates/shoes-boots.png": { left: 0.096, top: 0.096, right: 0.904, bottom: 0.904, aspect: 1.025 },
-  "/subcategory-templates/shoes-sandals.png": { left: 0.009, top: 0.093, right: 0.991, bottom: 0.907, aspect: 2.035 },
-  "/subcategory-templates/shoes-slides.png": { left: 0.045, top: 0.089, right: 0.955, bottom: 0.911, aspect: 2.536 },
-  "/subcategory-templates/shoes-sneakers.png": { left: 0.126, top: 0.35, right: 0.874, bottom: 0.656, aspect: 1 },
+  "/category-icons/outerwear.svg": { left: 0.004, top: 0.101, right: 0.996, bottom: 0.893, aspect: 1 },
+  "/category-icons/pants.svg": { left: 0.1, top: 0.002, right: 0.9, bottom: 0.997, aspect: 0.731 },
+  "/category-icons/shirts.svg": { left: 0.008, top: 0.102, right: 0.992, bottom: 0.9, aspect: 1.05 },
+  "/category-icons/shoes.svg": { left: 0.043, top: 0.109, right: 0.958, bottom: 0.821, aspect: 1.505 },
+  "/subcategory-templates/accessories-bags.svg": { left: 0.024, top: 0.013, right: 0.964, bottom: 0.983, aspect: 0.46 },
+  "/subcategory-templates/accessories-belts.svg": { left: 0.009, top: 0.093, right: 0.991, bottom: 0.91, aspect: 2.035 },
+  "/subcategory-templates/accessories-fragrances.svg": { left: 0.089, top: 0.014, right: 0.911, bottom: 0.989, aspect: 0.511 },
+  "/subcategory-templates/accessories-hats.svg": { left: 0.095, top: 0.095, right: 0.905, bottom: 0.898, aspect: 1.062 },
+  "/subcategory-templates/accessories-jewelry.svg": { left: 0.138, top: 0, right: 0.881, bottom: 0.859, aspect: 0.835 },
+  "/subcategory-templates/accessories-scarves.svg": { left: 0.127, top: 0.033, right: 0.873, bottom: 0.939, aspect: 0.714 },
+  "/subcategory-templates/accessories-sunglasses.svg": { left: 0.092, top: 0.092, right: 0.908, bottom: 0.912, aspect: 3.18 },
+  "/subcategory-templates/outerwear-coats.svg": { left: 0.042, top: 0.01, right: 0.958, bottom: 0.959, aspect: 0.709 },
+  "/subcategory-templates/outerwear-hoodies.svg": { left: 0.094, top: 0.086, right: 0.906, bottom: 0.913, aspect: 0.883 },
+  "/subcategory-templates/outerwear-vests.svg": { left: 0.012, top: 0.036, right: 0.988, bottom: 0.991, aspect: 0.777 },
+  "/subcategory-templates/pants-shorts.svg": { left: 0.008, top: 0.055, right: 0.992, bottom: 0.947, aspect: 1 },
+  "/subcategory-templates/shirts-button-up.svg": { left: 0.014, top: 0.091, right: 0.986, bottom: 0.906, aspect: 0.914 },
+  "/subcategory-templates/shirts-long-sleeve.svg": { left: 0.096, top: 0.096, right: 0.921, bottom: 0.883, aspect: 1.436 },
+  "/subcategory-templates/shoes-boots.svg": { left: 0.098, top: 0.096, right: 0.902, bottom: 0.904, aspect: 1.025 },
+  "/subcategory-templates/shoes-sandals.svg": { left: 0.01, top: 0.101, right: 0.991, bottom: 0.91, aspect: 2.035 },
+  "/subcategory-templates/shoes-slides.svg": { left: 0.045, top: 0.098, right: 0.953, bottom: 0.911, aspect: 2.536 },
+  "/subcategory-templates/shoes-sneakers.svg": { left: 0.126, top: 0.35, right: 0.871, bottom: 0.656, aspect: 1 },
   "fallback:ACCESSORIES": { left: 0.04, top: 0.26, right: 0.96, bottom: 0.63, aspect: 1 },
 }
 
@@ -280,7 +279,7 @@ export function silhouetteSize(bounds: SilhouetteBounds, scale: number): { width
 
 // A T-shirt's silhouette is wide and short, sleeves out, so drawn as long as
 // its photo's piece it looked small beside the rest: a touch bigger.
-const loadingScale: Record<string, number> = { "/category-icons/shirts.png": 1.1 }
+const loadingScale: Record<string, number> = { "/category-icons/shirts.svg": 1.1 }
 
 /**
  * How big a loading tile's silhouette is, as fractions of the tile. Or, with

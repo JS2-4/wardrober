@@ -9,6 +9,7 @@ import { ChevronRightIcon, CloseIcon, SearchIcon } from "@/components/icons"
 import { NeedProfile } from "../profile/NeedProfile"
 import { FollowButton, LoadingPeople, PersonRow, RequestsSheet } from "../profile/People"
 import { PullToReload } from "@/components/PullToReload"
+import { useStill } from "@/components/SwipeTabs"
 import { note, Problem } from "../profile/parts"
 import { left, useLastShown } from "./left"
 import { column, DidntLoad, useSlow } from "./parts"
@@ -22,6 +23,7 @@ import { column, DidntLoad, useSlow } from "./parts"
 const FEWEST = 2
 
 export function PeopleTab({ scroller, enter }: { scroller: RefObject<HTMLDivElement | null>; enter: string }) {
+  const still = useStill()
   const mine = useDeviceQuery(api.profiles.mine)
   const waiting = useDeviceQuery(api.follows.waiting) ?? 0
   const [typed, setTyped] = useState(left.people.typed)
@@ -67,7 +69,7 @@ export function PeopleTab({ scroller, enter }: { scroller: RefObject<HTMLDivElem
       }}
       className="no-scrollbar flex-1 overflow-x-hidden overflow-y-auto"
     >
-      <div className={`${column} pt-4 ${enter}`}>
+      <div className={`${column} pt-4 ${still ? "" : enter}`}>
         {mine === undefined ? (
           <LoadingPeople />
         ) : mine === null ? (

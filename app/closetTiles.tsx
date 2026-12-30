@@ -1,9 +1,13 @@
 import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
+import { EnhancingPhoto } from "@/components/EnhancingPhoto"
 import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
+import { useStill } from "@/components/SwipeTabs"
 import type { PendingUpload } from "./PendingUploadsContext"
 import { categoryDisplayName, getImageScale, skeletonShape } from "./closetCatalog"
+import { typeHeading } from "./closetSort"
+import { useEnhancing } from "./enhancing"
 import { smallBack, smallFront } from "./smallPhotos"
 import { pageOf } from "./address"
 
@@ -12,6 +16,17 @@ import { pageOf } from "./address"
 // while its photo is still being cut out and saved.
 
 export type ClosetItem = FunctionReturnType<typeof api.items.getAllItems>[number]
+
+// The photo a piece's tile shows: the back, when it has one and it's been put
+// first in its edit menu (backFirst), else the front. It's the photo the
+// piece's page opens on, and morphs into, so it's what the link passes along
+// for the morph. Its small copy, which the page swaps for the full photo as
+// that loads.
+const isBackFirst = (item: ClosetItem) => item.backFirst === true && !!item.backImageUrl
+const photoOf = (item: ClosetItem) => (isBackFirst(item) ? smallBack(item) : smallFront(item))
+
+/** A piece's page, with its edit menu open on it. */
+export const editPieceHref = (item: ClosetItem) => pageOf("item", item._id, { img: photoOf(item) ?? undefined, edit: "1" })
 
 /* The card is a <div>, not a <Link>. The ••• and the heart are real
    buttons and nesting an interactive control inside an <a> is invalid
@@ -24,6 +39,7 @@ export function ClosetTile({
   delayMs,
   menuOpen,
   onMenu,
+  onShare,
   onDelete,
   onFavorite,
 }: {
@@ -32,17 +48,19 @@ export function ClosetTile({
   delayMs: number
   menuOpen: boolean
   onMenu: (open: boolean) => void
+  onShare: () => void
   onDelete: () => void
   onFavorite: () => void
 }) {
-  // The photo the tile shows: the back, when the piece has one and it's
-  // been put first in its edit menu (backFirst), else the front. It's the
-  // photo the piece's page opens on, and morphs into, so it's what the
-  // link passes along for the morph. Its small copy, which the page swaps
-  // for the full photo as that loads.
-  const backFirst = item.backFirst === true && !!item.backImageUrl
-  const photoUrl = backFirst ? smallBack(item) : smallFront(item)
+  const backFirst = isBackFirst(item)
+  const photoUrl = photoOf(item)
   const itemHref = pageOf("item", item._id, { img: photoUrl ?? undefined })
+  // Being enhanced, from its page: the loading tile's silhouette and sweeps
+  // are here too meanwhile.
+  const enhancing = useEnhancing(item._id, backFirst ? "back" : "front").busy
+  const still = useStill()
+  const menuItem =
+    "block w-full px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
 
   return (
     <>
@@ -50,11 +68,12 @@ export function ClosetTile({
         /* z-35 while its menu is open: above the click catcher beside it
            (see the end), so the menu stays clickable, and under the dialogs
            (z-40 and up). */
-        className={`group animate-fade-in-up relative flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 transition-transform duration-150 hover:scale-[1.02] dark:border-white/10 dark:bg-white/[0.02] ${
+        className={`group ${still ? "" : "animate-fade-in-up"} relative flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 transition-transform duration-150 hover:scale-[1.02] dark:border-white/10 dark:bg-white/[0.02] ${
           menuOpen ? "z-35" : ""
         }`}
         style={{ animationDelay: `${delayMs}ms` }}
       >
+        {enhancing && <span aria-hidden className="shimmer-ring" />}
         {/* One of the example pieces a new device starts with
             (convex/examples.ts), which go once you add your own. */}
         {item.example && (
@@ -88,14 +107,22 @@ export function ClosetTile({
               onClick={() => onMenu(false)}
               className="fixed inset-0 z-30 cursor-default"
             />
-            <div className="absolute right-3 top-11 z-40 w-32 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
-              <Link
-                href={itemHref}
-                onClick={() => onMenu(false)}
-                className="block px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
-              >
-                EDIT
+            {/* As an outfit's (app/outfits/page.tsx). A phone has PIECE
+                OPTIONS instead (item/[id]/PieceOptions.tsx). */}
+            <div className="absolute right-3 top-11 z-40 w-44 overflow-hidden rounded-lg border border-black/10 bg-white py-1 shadow-lg dark:border-white/10 dark:bg-neutral-900">
+              <Link href={editPieceHref(item)} onClick={() => onMenu(false)} className={menuItem}>
+                EDIT PIECE
               </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  onMenu(false)
+                  onShare()
+                }}
+                className={menuItem}
+              >
+                SHARE PIECE
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -104,7 +131,7 @@ export function ClosetTile({
                 }}
                 className="block w-full px-3 py-2 text-left text-xs tracking-widest text-red-500 hover:bg-red-500/10"
               >
-                DELETE
+                DELETE PIECE
               </button>
             </div>
           </>
@@ -127,7 +154,7 @@ export function ClosetTile({
                     front photo, so a back shown first isn't flipped, as on
                     the piece's page. */}
                 <div
-                  className="relative h-full w-full"
+                  className={`relative h-full w-full transition-opacity duration-300 ${enhancing ? "opacity-0" : ""}`}
                   style={{
                     transform: `scale(${getImageScale(item.category, item.subcategory)})${
                       item.needsFlip && !backFirst ? " scaleX(-1)" : ""
@@ -141,6 +168,7 @@ export function ClosetTile({
                     className="h-full w-full object-contain"
                   />
                 </div>
+                <EnhancingPhoto on={enhancing} category={item.category} subcategory={item.subcategory} scale={getImageScale(item.category, item.subcategory)} />
               </div>
             </FlyingPhoto>
           ) : (
@@ -274,5 +302,21 @@ export function LoadingTile({ pending }: { pending: PendingUpload }) {
         />
       )}
     </div>
+  )
+}
+
+/** The heading over a type's pieces (GROUP BY TYPE). It comes in with the first tile under it, or is just there. */
+export function TypeHeading({ type, delayMs, first }: { type: string | undefined; delayMs: number | null; first: boolean }) {
+  const there = useStill() || delayMs === null
+  return (
+    <h2
+      className={`col-span-full flex items-center gap-3 text-[11px] tracking-[0.25em] text-black/45 dark:text-white/45 ${there ? "" : "animate-fade-in-up"} ${
+        first ? "" : "mt-4"
+      }`}
+      style={there ? undefined : { animationDelay: `${delayMs}ms` }}
+    >
+      {typeHeading(type)}
+      <span aria-hidden className="h-px flex-1 bg-black/10 dark:bg-white/10" />
+    </h2>
   )
 }

@@ -1,11 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import type { Id } from "@/convex/_generated/dataModel"
 import Link from "next/link"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
-import { WhereItGoes } from "@/components/WhereItGoes"
+import { DeletePopup } from "@/components/DeletePopup"
 import MenuPanel from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { NotificationBell } from "@/components/NotificationBell"
@@ -24,6 +24,7 @@ import { useDayAsked } from "./dayAsked"
 import { WearCalendar } from "./WearCalendar"
 import { useOutfitPictures } from "../smallPhotos"
 import { edgeFade } from "@/components/EdgeFade"
+import { FadesIn, showTab, SwipeTabs, useStill } from "@/components/SwipeTabs"
 import { Skeleton, SkeletonPage, SkeletonTile } from "@/components/Skeleton"
 import { useAsLeft } from "@/components/asLeft"
 import { pageOf } from "../address"
@@ -45,15 +46,17 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "CALENDAR", label: "CALENDAR" },
 ]
 
+const TAB_KEYS = TABS.map(({ key }) => key)
+
 type Outfit = NonNullable<ReturnType<typeof useDeviceQuery<typeof api.outfits.getAllOutfits>>>[number]
 
 // What a tab with nothing in it says, and how to change that.
 function EmptyTab({ title, hint }: { title: string; hint: string }) {
   return (
-    <div className="animate-fade-in flex flex-col items-center justify-center gap-3 py-24 text-center">
+    <FadesIn className="flex flex-col items-center justify-center gap-3 py-24 text-center">
       <p className="text-xs tracking-[0.2em]">{title}</p>
       <p className="sentence max-w-[300px] text-balance text-black/60 dark:text-white/60">{hint}</p>
-    </div>
+    </FadesIn>
   )
 }
 
@@ -89,6 +92,7 @@ function OutfitCard({
 }) {
   const name = outfit.name ?? "Untitled outfit"
   const href = pageOf("outfit", outfit._id)
+  const still = useStill()
   // ?? []: for the moment between the site updating and the server
   // (convex/outfits.ts) sending each outfit's pieces with it.
   const pieces = outfit.pieces ?? []
@@ -99,7 +103,7 @@ function OutfitCard({
       <div
         /* z-35 while its menu is open: above the click catcher beside it,
            so the menu stays clickable, and under the dialogs. */
-        className={`relative animate-fade-in-up flex flex-col rounded-xl border border-black/10 bg-white p-2.5 transition-transform duration-150 hover:scale-[1.02] dark:border-white/10 dark:bg-[#0e0e0e] ${
+        className={`relative ${still ? "" : "animate-fade-in-up"} flex flex-col rounded-xl border border-black/10 bg-white p-2.5 transition-transform duration-150 hover:scale-[1.02] dark:border-white/10 dark:bg-[#0e0e0e] ${
           menuOpen ? "z-35" : ""
         }`}
         style={{ animationDelay: `${index * 50}ms` }}
@@ -325,6 +329,11 @@ export default function OutfitsPage() {
   const today = useToday()
 
   const [tab, setTab] = useAsLeft<Tab>("outfits tab", "ALL")
+  const row = useRef<HTMLElement>(null)
+  const tabsRow = useCallback((nav: HTMLElement | null) => {
+    row.current = nav
+    return edgeFade(nav)
+  }, [])
   // Back from making an outfit for a day of the CALENDAR (./dayAsked.ts).
   const asked = useDayAsked()
   const [answered, setAnswered] = useState<string | null>(null)
@@ -368,9 +377,9 @@ export default function OutfitsPage() {
   const newestFirst = [...(outfits ?? [])].sort((a, b) => b.createdAt - a.createdAt)
   const pieces = (outfit: Outfit) => (outfit.pieceCount === 1 ? "1 PIECE" : `${outfit.pieceCount} PIECES`)
 
-  // A grid of cards. Keyed with the tab too (and the collection), so
-  // switching plays the cards' entrance again rather than silently
-  // rearranging them.
+  // A grid of cards. Each tab has its own, and they're keyed with the
+  // collection too, so switching plays the cards' entrance again rather than
+  // silently rearranging them.
   const grid = (
     list: Outfit[],
     subtitle: (outfit: Outfit) => string = pieces,
@@ -379,7 +388,7 @@ export default function OutfitsPage() {
     <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${cols}`}>
       {list.map((outfit, i) => (
         <OutfitCard
-          key={`${tab}-${inCollection?._id ?? shownCollection ?? ""}-${outfit._id}`}
+          key={`${inCollection?._id ?? shownCollection ?? ""}-${outfit._id}`}
           outfit={outfit}
           index={i}
           subtitle={subtitle(outfit)}
@@ -401,7 +410,7 @@ export default function OutfitsPage() {
     </div>
   )
 
-  function content() {
+  function content(tab: Exclude<Tab, "COLLECTIONS">) {
     if (tab === "FAVORITES") {
       const favorites = newestFirst.filter((outfit) => outfit.favorite)
       return favorites.length > 0
@@ -436,7 +445,7 @@ export default function OutfitsPage() {
     const round =
       "flex h-10 w-10 items-center justify-center rounded-full border border-black/15 transition-colors hover:border-black/40 dark:border-white/15 dark:hover:border-white/40"
     return (
-      <div className="animate-fade-in flex min-h-0 flex-1 flex-col lg:flex-row">
+      <FadesIn className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <aside className="shrink-0 lg:no-scrollbar lg:w-[272px] lg:overflow-y-auto lg:border-r lg:border-black/10 lg:px-6 lg:py-8 dark:lg:border-white/10">
           <p className="mb-4 hidden px-1 text-[11px] tracking-[0.2em] text-black/50 lg:block dark:text-white/50">COLLECTIONS</p>
           <div
@@ -579,7 +588,7 @@ export default function OutfitsPage() {
             </>
           )}
         </section>
-      </div>
+      </FadesIn>
     )
   }
 
@@ -647,7 +656,7 @@ export default function OutfitsPage() {
               past it, as the closet's categories do. */}
           <div className="mx-5 shrink-0 border-b border-black/10 sm:mx-8 dark:border-white/10">
           <nav
-            ref={edgeFade}
+            ref={tabsRow}
             aria-label="Outfits"
             className="edge-fade no-scrollbar -mx-5 flex justify-start gap-6 overflow-x-auto overflow-y-hidden px-5 sm:mx-0 sm:justify-center sm:gap-16 sm:px-0"
           >
@@ -655,6 +664,7 @@ export default function OutfitsPage() {
               <button
                 key={key}
                 type="button"
+                data-tab={key}
                 onClick={() => setTab(key)}
                 aria-pressed={tab === key}
                 className={`shrink-0 whitespace-nowrap pb-4 text-xs tracking-widest transition-colors duration-200 sm:pt-3 ${
@@ -676,15 +686,27 @@ export default function OutfitsPage() {
           </nav>
           </div>
 
-          {tab === "COLLECTIONS" ? (
-            collectionsView()
-          ) : (
-            <div className={`no-scrollbar flex-1 overflow-y-auto px-5 pt-6 sm:px-8 sm:pt-8 ${clearsPhoneNav}`}>
-              <div key={tab} className="animate-fade-in">
-                {content()}
-              </div>
-            </div>
-          )}
+          {/* What's on the one that's open, swiped left and right to the ones
+              beside it. */}
+          <SwipeTabs
+            tabs={TAB_KEYS}
+            at={tab}
+            onSwipe={(key) => {
+              setTab(key)
+              setHeadingMenu(null)
+              showTab(row.current, key)
+            }}
+          >
+            {(key) =>
+              key === "COLLECTIONS" ? (
+                collectionsView()
+              ) : (
+                <div className={`no-scrollbar flex-1 overflow-y-auto px-5 pt-6 sm:px-8 sm:pt-8 ${clearsPhoneNav}`}>
+                  <FadesIn>{content(key)}</FadesIn>
+                </div>
+              )
+            }
+          </SwipeTabs>
         </>
       )}
 
@@ -711,39 +733,14 @@ export default function OutfitsPage() {
       />
 
       {outfitPendingDelete && (
-        <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-label="DELETE OUTFIT"
-            className="flex w-[360px] max-w-full flex-col gap-4 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
-          >
-            <h2 className="text-xs tracking-widest">DELETE OUTFIT</h2>
-            {/* Says explicitly that the pieces survive. Deleting something
-                assembled out of other things reasonably raises the question,
-                and the answer is reassuring, so it belongs here. */}
-            <p className="sentence text-black/60 dark:text-white/60">
-              Delete {outfitPendingDelete.name ?? "this outfit"}? The pieces in it stay in your closet.{" "}
-              <WhereItGoes example={outfitPendingDelete.example} />
-            </p>
-            <div className="flex gap-3">
-              <button
-                onClick={handleConfirmDelete}
-                disabled={isDeletingOutfit}
-                className="flex-1 rounded-lg bg-black py-2 text-xs tracking-widest text-white disabled:opacity-50 dark:bg-neutral-200 dark:text-black"
-              >
-                {isDeletingOutfit ? "DELETING..." : "DELETE"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOutfitPendingDelete(null)}
-                className="flex-1 rounded-lg border border-black/10 py-2 text-xs tracking-widest dark:border-white/10"
-              >
-                CANCEL
-              </button>
-            </div>
-          </div>
-        </div>
+        <DeletePopup
+          what="OUTFIT"
+          name={outfitPendingDelete.name ?? "Untitled outfit"}
+          example={outfitPendingDelete.example}
+          deleting={isDeletingOutfit}
+          onDelete={handleConfirmDelete}
+          onCancel={() => setOutfitPendingDelete(null)}
+        />
       )}
       {editor && outfits && (
         <CollectionEditor

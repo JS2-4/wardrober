@@ -4,6 +4,7 @@ import { Component, Suspense } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { IPHONE_APP } from "@/app/address"
 import { isGoingBack, sayGoingBack } from "./asLeft"
+import { isSideways } from "./sideways"
 
 // Swiping right to go back, as an iPhone's own apps do: the page follows the
 // finger, with the one it came from under it, and goes if it's let go of past
@@ -115,19 +116,6 @@ function letPhotosFly(yes: boolean) {
 const onScreen = (element: Element) => {
   const { top, bottom, width } = element.getBoundingClientRect()
   return width > 0 && bottom > 0 && top < window.innerHeight
-}
-
-/** Whether what's under the finger is something that's swiped sideways itself. */
-function isSideways(target: Element, within: HTMLElement): boolean {
-  if (target.closest("input, textarea, select")) return true
-  for (let element: Element | null = target; element && element !== within; element = element.parentElement) {
-    const own = (element as HTMLElement).dataset?.swipes
-    if (own === "false") return false
-    const { overflowX, touchAction } = getComputedStyle(element)
-    if (touchAction !== "auto" && touchAction !== "manipulation") return true
-    if ((overflowX === "auto" || overflowX === "scroll") && element.scrollWidth > element.clientWidth + 1) return true
-  }
-  return false
 }
 
 type Props = { address: string; back: () => void }

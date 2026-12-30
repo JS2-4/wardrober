@@ -11,18 +11,21 @@ type Inside = React.ReactNode | ((close: () => void) => React.ReactNode)
 // card in the middle of a wider screen, as OUTFIT OPTIONS and a day on the
 // calendar are. It's put up by being rendered, so what's in it starts afresh
 // each time, and `onClose` is called once it's slid away. Its contents can
-// close it too, given as a function of `close`. `action` goes beside the ×.
+// close it too, given as a function of `close`. `action` goes beside the ×,
+// and `about`, what it's of, under the title.
 //
 // Drawn at the end of the page (a portal): inside anything that fades in, it
 // would sit under the bar along the bottom, whatever its z-index.
 export function Sheet({
   title,
+  about,
   onClose,
   width = "sm:w-[440px]",
   action,
   children,
 }: {
   title: string
+  about?: string
   onClose: () => void
   width?: string
   action?: Inside
@@ -51,7 +54,8 @@ export function Sheet({
       cancelAnimationFrame(frame)
       window.clearTimeout(closing.current)
       closing.current = undefined
-      if (before instanceof HTMLElement) before.focus({ preventScroll: true })
+      // Unless what it led to has it already: a question before deleting, say.
+      if (before instanceof HTMLElement && (document.activeElement ?? document.body) === document.body) before.focus({ preventScroll: true })
     }
   }, [])
 
@@ -86,8 +90,11 @@ export function Sheet({
         <div className="no-scrollbar flex min-h-0 flex-col overflow-y-auto overscroll-contain px-5 pt-2.5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:p-7">
           <div {...drag.handle} className="-mx-5 -mt-2.5 flex shrink-0 touch-none flex-col gap-3 px-5 pt-2.5 pb-4 select-none sm:m-0 sm:touch-auto sm:p-0 sm:pb-4 sm:select-auto">
             <SheetGrabber />
-            <div className="flex items-center justify-between gap-4">
-              <h2 className={title.startsWith("@") ? "as-typed text-[16px]" : "text-sm tracking-[0.2em]"}>{title}</h2>
+            <div className={`flex justify-between gap-4 ${about ? "items-start" : "items-center"}`}>
+              <div className={`flex min-w-0 flex-col ${about ? "gap-2 pt-2.5 pb-1" : ""}`}>
+                <h2 className={title.startsWith("@") ? "as-typed text-[16px]" : "text-sm tracking-[0.2em]"}>{title}</h2>
+                {about && <p className="truncate text-xs tracking-[0.2em] text-black/50 uppercase dark:text-white/50">{about}</p>}
+              </div>
               <span className="-my-0.5 -mr-3 flex shrink-0 items-center">
                 {action && <Contents close={close}>{action}</Contents>}
                 <button

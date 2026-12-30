@@ -1,0 +1,240 @@
+"use client"
+
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { IPHONE_APP } from "@/app/address"
+import { isSideways } from "./sideways"
+
+// What's under a row of tabs, swiped left and right to go from one to the
+// next: the closet's categories, the outfits' tabs, and the feed's two. The
+// page follows the finger with the next one beside it, and goes if it's let
+// go of past a third of the way or with a flick. Before the first and after
+// the last there's nothing to go to, and it only gives a little: it's never
+// from one section to another, which are the bar's along the bottom
+// (./PhoneNav.tsx).
+//
+// Each tab has a part of the page of its own, which scrolls by itself, so the
+// next one starts at its top. The one that's swiped to is put up as it's
+// swiped, and is the same one, not another like it, once it's there; what's in
+// it is just there, rather than coming in as it does for a tab that's tapped
+// (useStill).
+//
+// It isn't started on what's swiped sideways itself, nor on a popup, nor, in a
+// browser, from the edge of the screen, where the browser's own swipe is.
+
+const SLOP = 9
+const EDGE = 26
+// How far across, or how fast (pixels a millisecond), it has to be let go.
+const FAR = 0.33
+const FAST = 0.3
+
+const Still = createContext(false)
+
+/** Whether this was put up by a swipe, and so is just there rather than coming in. */
+export function useStill(): boolean {
+  const still = useContext(Still)
+  const [was] = useState(still)
+  return was
+}
+
+/** Fades in as it's put up, unless it was swiped to. */
+export function FadesIn({ className = "", children }: { className?: string; children: ReactNode }) {
+  return <div className={`${useStill() ? "" : "animate-fade-in"} ${className}`}>{children}</div>
+}
+
+const quiet = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
+
+/** Has a row of tabs that scrolls show one of them (`data-tab`), in its middle if there's room for that. */
+export function showTab(row: HTMLElement | null, tab: string) {
+  const button = row?.querySelector<HTMLElement>(`[data-tab="${tab}"]`)
+  if (!row || !button) return
+  const [around, at] = [row.getBoundingClientRect(), button.getBoundingClientRect()]
+  row.scrollTo({ left: row.scrollLeft + at.left - around.left - (around.width - at.width) / 2, behavior: quiet() ? "instant" : "smooth" })
+}
+
+type Drag<Tab> = {
+  x: number
+  y: number
+  from: Tab
+  to: Tab | null
+  going: boolean
+  dx: number
+  width: number
+  past: { x: number; at: number }[]
+}
+
+export function SwipeTabs<Tab extends string>({
+  tabs,
+  at,
+  onSwipe,
+  children,
+}: {
+  tabs: readonly Tab[]
+  // The one that's open, and being swiped to another.
+  at: Tab
+  onSwipe: (to: Tab) => void
+  // What's on one of them. `leaving`: it's been swiped away from, and is on its way out.
+  children: (tab: Tab, leaving: boolean) => ReactNode
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  // The two there are while it's swiped.
+  const [pair, setPair] = useState<{ from: Tab; to: Tab } | null>(null)
+  if (pair && at !== pair.from && at !== pair.to) setPair(null)
+  const latest = useRef({ tabs, at, onSwipe })
+  useLayoutEffect(() => {
+    latest.current = { tabs, at, onSwipe }
+  })
+  // Puts the one that's just been put up where it is in the swipe.
+  const place = useRef<() => void>(() => {})
+  useLayoutEffect(() => place.current(), [pair])
+
+  // Another tab starts at its top: whatever goes by how far down the page is,
+  // as the bar along the bottom does (./useSmallBar.ts), hears it.
+  const was = useRef(at)
+  useEffect(() => {
+    if (was.current === at) return
+    was.current = at
+    for (const part of box.current?.querySelectorAll(`[data-panel="${at}"] .overflow-y-auto`) ?? []) part.dispatchEvent(new Event("scroll"))
+  }, [at])
+
+  useEffect(() => {
+    const whole = box.current!
+    let drag: Drag<Tab> | null = null
+    let drawing = 0
+    let timer = 0
+    // Ends the slide that's under way now, if there is one.
+    let finish: (() => void) | null = null
+
+    const panel = (tab: Tab | null) => (tab === null ? null : whole.querySelector<HTMLElement>(`:scope > [data-panel="${tab}"]`))
+    const side = ({ from, to }: Drag<Tab>) => (to !== null && latest.current.tabs.indexOf(to) < latest.current.tabs.indexOf(from) ? -1 : 1)
+    const put = (now: Drag<Tab>, dx: number) => {
+      const [leaving, coming] = [panel(now.from), panel(now.to)]
+      if (leaving) leaving.style.transform = `translate3d(${dx}px, 0, 0)`
+      if (coming) coming.style.transform = `translate3d(${dx + side(now) * now.width}px, 0, 0)`
+    }
+    // Past the last one it gives less and less.
+    const given = ({ to, dx, width }: Drag<Tab>) => (to !== null ? dx : Math.sign(dx) * width * (1 - 1 / ((Math.abs(dx) * 0.35) / width + 1)))
+    place.current = () => {
+      if (drag?.going) put(drag, given(drag))
+    }
+    const clear = (element: HTMLElement | null) => {
+      for (const what of ["transform", "transition"]) element?.style.removeProperty(what)
+    }
+
+    const settle = (now: Drag<Tab>, goes: boolean, speed: number) => {
+      cancelAnimationFrame(drawing)
+      drawing = 0
+      const from = given(now)
+      const end = goes ? -side(now) * now.width : 0
+      const rest = Math.abs(end - from)
+      // It carries on at the speed the finger had, and slows to its place.
+      const pace = Math.max(0, speed * Math.sign(end - from))
+      const ms = quiet() ? 0 : Math.round(Math.min(360, Math.max(200, (rest * 2.2) / Math.max(0.9, pace))))
+      const start = Math.min(3.4, Math.max(1.2, (pace * ms) / Math.max(1, rest)))
+      put(now, from)
+      void whole.offsetWidth
+      for (const one of [panel(now.from), panel(now.to)]) {
+        if (one) one.style.transition = `transform ${ms}ms cubic-bezier(0.25, ${(0.25 * start).toFixed(3)}, 0.3, 1)`
+      }
+      put(now, end)
+      const { to } = now
+      const started = performance.now()
+      const done = () => {
+        window.clearTimeout(timer)
+        // The feed's is in its address, which can take a moment to change.
+        if (goes && latest.current.at === now.from && performance.now() - started < 1500) return void (timer = window.setTimeout(done, 16))
+        finish = null
+        // The other goes as it is, off the screen.
+        clear(goes ? panel(to) : panel(now.from))
+        setPair(null)
+      }
+      finish = done
+      timer = window.setTimeout(done, ms + 10)
+      if (goes && to !== null) latest.current.onSwipe(to)
+    }
+
+    const onStart = (event: TouchEvent) => {
+      const before = drag
+      drag = null
+      // Another finger, part-way.
+      if (before?.going) return settle(before, false, 0)
+      finish?.()
+      const { tabs, at } = latest.current
+      if (finish || event.touches.length !== 1 || !(event.target instanceof Element) || !tabs.includes(at)) return
+      const { clientX: x, clientY: y } = event.touches[0]
+      if (!IPHONE_APP && (x < EDGE || x > window.innerWidth - EDGE)) return
+      if (isSideways(event.target, whole)) return
+      for (let element: Element | null = event.target; element && element !== whole; element = element.parentElement) {
+        if (getComputedStyle(element).position === "fixed") return
+      }
+      drag = { x, y, from: at, to: null, going: false, dx: 0, width: whole.clientWidth, past: [{ x, at: event.timeStamp }] }
+    }
+
+    const onMove = (event: TouchEvent) => {
+      if (!drag) return
+      const { clientX: x, clientY: y } = event.touches[0]
+      if (!drag.going) {
+        const [dx, dy] = [Math.abs(x - drag.x), Math.abs(y - drag.y)]
+        // The page is being scrolled, or it's a pinch.
+        if (event.touches.length > 1 || dy > SLOP || (dx > SLOP && (dx < dy * 1.3 || !event.cancelable))) drag = null
+        if (!drag || dx <= SLOP) return
+        drag.going = true
+        // From here, so it doesn't jump by how far it took to be sure.
+        drag.x = x
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      }
+      if (event.cancelable) event.preventDefault()
+      const { tabs } = latest.current
+      drag.dx = Math.max(-drag.width, Math.min(drag.width, x - drag.x))
+      drag.past = [...drag.past.filter(({ at }) => event.timeStamp - at < 90), { x, at: event.timeStamp }]
+      const to = drag.dx === 0 ? drag.to : (tabs[tabs.indexOf(drag.from) + (drag.dx < 0 ? 1 : -1)] ?? null)
+      if (to !== drag.to) {
+        drag.to = to
+        setPair(to === null ? null : { from: drag.from, to })
+      }
+      // Once each time the screen's drawn, however often the finger's heard from.
+      drawing ||= requestAnimationFrame(() => {
+        drawing = 0
+        place.current()
+      })
+    }
+
+    const onEnd = (event: TouchEvent) => {
+      const now = drag
+      drag = null
+      if (!now?.going) return
+      const [first, last] = [now.past[0], now.past.at(-1)!]
+      const speed = event.timeStamp - last.at > 60 ? 0 : (last.x - first.x) / Math.max(1, last.at - first.at)
+      // Which way it's going, and how fast that way.
+      const way = Math.sign(now.dx)
+      const along = speed * way
+      const goes = event.type !== "touchcancel" && now.to !== null && (Math.abs(now.dx) > now.width * FAR ? along > -FAST : along > FAST && Math.abs(now.dx) > 16)
+      settle(now, goes, speed)
+    }
+
+    whole.addEventListener("touchstart", onStart, { passive: true })
+    // Not passive: a swipe that's begun stops the page scrolling with it.
+    whole.addEventListener("touchmove", onMove, { passive: false })
+    whole.addEventListener("touchend", onEnd)
+    whole.addEventListener("touchcancel", onEnd)
+    return () => {
+      window.clearTimeout(timer)
+      cancelAnimationFrame(drawing)
+      whole.removeEventListener("touchstart", onStart)
+      whole.removeEventListener("touchmove", onMove)
+      whole.removeEventListener("touchend", onEnd)
+      whole.removeEventListener("touchcancel", onEnd)
+    }
+  }, [])
+
+  return (
+    <div ref={box} className="relative min-h-0 flex-1 overflow-hidden">
+      {tabs
+        .filter((tab) => tab === at || tab === pair?.from || tab === pair?.to)
+        .map((tab) => (
+          <div key={tab} data-panel={tab} inert={tab !== at} className="absolute inset-0 flex flex-col">
+            <Still value={pair !== null && tab === pair.to}>{children(tab, pair?.from === tab && at !== tab)}</Still>
+          </div>
+        ))}
+    </div>
+  )
+}

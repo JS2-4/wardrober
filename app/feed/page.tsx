@@ -10,6 +10,7 @@ import { MenuPanel } from "@/components/MenuPanel"
 import { NotificationBell } from "@/components/NotificationBell"
 import { Tips } from "@/components/Tips"
 import { PhoneNav } from "@/components/PhoneNav"
+import { SwipeTabs } from "@/components/SwipeTabs"
 import { NeedProfileSheet, type Reason } from "../profile/NeedProfile"
 import { NewPostSheet } from "../profile/NewPost"
 import { usePosting } from "../profile/postAsked"
@@ -31,11 +32,18 @@ const TABS = [
   { key: "posts", label: "POSTS", href: "/feed" },
   { key: "people", label: "PEOPLE", href: "/feed?tab=people" },
 ] as const
+type Tab = (typeof TABS)[number]["key"]
+const TAB_KEYS = TABS.map(({ key }) => key)
+
+// Only the address changes, so it's there at once: nothing's asked of the
+// server for it.
+const goTo = (tab: Tab) => window.history.replaceState(null, "", TABS.find(({ key }) => key === tab)!.href)
 
 function Feed() {
-  const tab = useSearchParams().get("tab") === "people" ? "people" : "posts"
-  // Going from one to the other, it comes in from its own side. Arriving on
-  // the page, it doesn't.
+  const tab: Tab = useSearchParams().get("tab") === "people" ? "people" : "posts"
+  // Tapped, going from one to the other, it comes in from its own side.
+  // Arriving on the page, it doesn't; nor swiped to, as it's there already
+  // (useStill, in each).
   const [was, setWas] = useState(tab)
   const [moved, setMoved] = useState(false)
   if (tab !== was) {
@@ -47,7 +55,8 @@ function Feed() {
   const [posting, setPosting] = usePosting()
   const [needs, setNeeds] = useState<Reason | null>(null)
   // The part that scrolls, which each tab has of its own.
-  const scroller = useRef<HTMLDivElement>(null)
+  const posts = useRef<HTMLDivElement>(null)
+  const people = useRef<HTMLDivElement>(null)
   const newPost = () => (mine ? setPosting({ first: "OUTFITS" }) : mine === null && setNeeds("post"))
 
   return (
@@ -76,11 +85,9 @@ function Feed() {
           <Link
             key={key}
             href={href}
-            // Only the address changes, so it's there at once: nothing's asked
-            // of the server for it.
             onNavigate={(event) => {
               event.preventDefault()
-              window.history.replaceState(null, "", href)
+              goTo(key)
             }}
             aria-current={tab === key ? "page" : undefined}
             className={`flex h-11 items-center justify-center text-[11px] tracking-[0.18em] transition-colors duration-300 ${
@@ -98,13 +105,22 @@ function Feed() {
         />
       </nav>
 
-      {tab === "posts" ? (
-        <PostsTab scroller={scroller} enter={enter} canReact={!!mine} onNeedProfile={() => setNeeds("react")} />
-      ) : (
-        <PeopleTab scroller={scroller} enter={enter} />
-      )}
+      {/* The two are swiped between as well (components/SwipeTabs.tsx). */}
+      <SwipeTabs
+        tabs={TAB_KEYS}
+        at={tab}
+        onSwipe={goTo}
+      >
+        {(key) =>
+          key === "posts" ? (
+            <PostsTab scroller={posts} enter={key === tab ? enter : ""} canReact={!!mine} onNeedProfile={() => setNeeds("react")} />
+          ) : (
+            <PeopleTab scroller={people} enter={key === tab ? enter : ""} />
+          )
+        }
+      </SwipeTabs>
 
-      <PhoneNav current="feed" add={{ label: "NEW POST", onClick: newPost }} onAgain={() => scroller.current?.scrollTo({ top: 0, behavior: "smooth" })} />
+      <PhoneNav current="feed" add={{ label: "NEW POST", onClick: newPost }} onAgain={() => (tab === "posts" ? posts : people).current?.scrollTo({ top: 0, behavior: "smooth" })} />
       {mine && posting && <NewPostSheet {...posting} onClose={() => setPosting(null)} />}
       {needs && <NeedProfileSheet reason={needs} onClose={() => setNeeds(null)} />}
       {/* This page's small tutorial (components/Tips.tsx). */}

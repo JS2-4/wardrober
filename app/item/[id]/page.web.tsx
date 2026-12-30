@@ -1,12 +1,12 @@
 "use client"
 
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
+import { Suspense, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useConvex } from "convex/react"
 import { ConvexError } from "convex/values"
 import { useDevice, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
-import { WhereItGoes } from "@/components/WhereItGoes"
+import { DeletePopup } from "@/components/DeletePopup"
 import { useAiAction, useAskForAi } from "@/components/AiPermission"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
@@ -15,7 +15,7 @@ import { type Enhancing, enhanceMeanwhile, sayOfPhoto, stopEnhancing, useEnhanci
 import { useObjectUrl } from "../../useObjectUrl"
 import { categoryDisplayName, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, colorWords, titleCase } from "./pieceInfo"
 import { isFragrance, FragrancePanel } from "./fragrance"
-import { type PhotoSide, PhotoVersionControls, EnhancingPhoto, editField, editPillOn, editPillOff, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
+import { type PhotoSide, PhotoVersionControls, editField, editPillOn, editPillOff, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
 import { DETAILS_TABS, type DetailsTab as TabKey, subscribeToHash, hashOf, showDetails, pickTab, hideDetails } from "./detailsNav"
 import { AnalyticsTab, DetailsTab, FROM_WARDROBE, StylingTab, WideButton } from "./tabs"
 import { EditStyling } from "./EditStyling"
@@ -31,6 +31,7 @@ import { backPath } from "../../pieceHref"
 import { priceText, typedPrice } from "../../price"
 import { Skeleton } from "@/components/Skeleton"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
+import { EnhancingPhoto } from "@/components/EnhancingPhoto"
 import { pageOf, useWhich } from "../../address"
 
 // Photo processing — background removal, the free colour clean-up, framing,
@@ -438,6 +439,23 @@ function ItemDetailPageContent() {
     sayOfPhoto(id, "back", null)
     setShowEditForm(true)
   }
+
+  // Opened with EDIT PIECE, from its closet tile's menu (?edit=1): the edit
+  // menu comes up over the page once it's here, and its photo's done flying
+  // to it. The 1 goes off the address, so it doesn't on a reload.
+  const askedToEdit = searchParams.get("edit") === "1"
+  const editAsAsked = useEffectEvent(() => {
+    const address = new URL(window.location.href)
+    address.searchParams.delete("edit")
+    window.history.replaceState(null, "", address)
+    openEditForm()
+  })
+  const pieceIsHere = !!item
+  useEffect(() => {
+    if (!askedToEdit || !pieceIsHere) return
+    const timer = window.setTimeout(editAsAsked, 380)
+    return () => window.clearTimeout(timer)
+  }, [askedToEdit, pieceIsHere])
 
   // Clicking an unselected color appends it (making it the least prominent
   // so far); clicking a selected one removes it. The resulting array order
@@ -1241,10 +1259,14 @@ function ItemDetailPageContent() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="edit-item-title"
-          className={`flex max-h-full w-[860px] max-w-full flex-col gap-6 overflow-y-auto rounded-2xl bg-white p-5 text-black shadow-lg transition-all duration-200 ease-out sm:p-8 dark:bg-neutral-900 dark:text-white ${
+          className={`flex max-h-full w-[860px] max-w-full flex-col overflow-hidden rounded-2xl bg-white text-black shadow-lg transition-all duration-200 ease-out dark:bg-neutral-900 dark:text-white ${
             showEditForm ? "scale-100 opacity-100" : "scale-95 opacity-0"
           }`}
         >
+          {/* Everything but SAVE and CANCEL, which stay along the bottom as
+              this scrolls. */}
+          <div ref={fadeWhenMoreBelow} className="fade-more min-h-0 overflow-y-auto overscroll-contain px-5 pt-5 pb-6 sm:px-8 sm:pt-8">
+          <div className="flex flex-col gap-6">
           <h2 id="edit-item-title" className="text-xs tracking-widest">
             EDIT ITEM
           </h2>
@@ -1660,8 +1682,10 @@ function ItemDetailPageContent() {
               </details>
             </div>
           </div>
+          </div>
+          </div>
 
-          <div className="flex gap-3">
+          <div className="flex shrink-0 gap-3 px-5 pb-5 sm:px-8 sm:pb-8">
             <button
               type="submit"
               disabled={isSavingEdit}
@@ -1680,41 +1704,15 @@ function ItemDetailPageContent() {
         </form>
       </div>
 
-      {/* Delete confirmation, in the closet's SWITCHED TO alert's style. */}
       {showDeleteConfirm && item && (
-        <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4">
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="delete-item-title"
-            className="flex w-[360px] max-w-full flex-col gap-5 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
-          >
-            <div className="flex flex-col gap-2">
-              <h2 id="delete-item-title" className="text-xs tracking-widest">
-                DELETE ITEM
-              </h2>
-              <p className="sentence text-black/60 dark:text-white/60">
-                Delete {item.name ?? item.code}? <WhereItGoes example={item.example === true} />
-              </p>
-            </div>
-            <div className="flex gap-3">
-              <button
-                onClick={handleDelete}
-                disabled={isDeleting}
-                className="flex-1 rounded-lg bg-black py-2 text-xs tracking-widest text-white disabled:opacity-50 dark:bg-neutral-200 dark:text-black"
-              >
-                {isDeleting ? "DELETING..." : "DELETE"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowDeleteConfirm(false)}
-                className="flex-1 rounded-lg border border-black/10 py-2 text-xs tracking-widest dark:border-white/10"
-              >
-                CANCEL
-              </button>
-            </div>
-          </div>
-        </div>
+        <DeletePopup
+          what="PIECE"
+          name={item.name ?? item.code}
+          example={item.example === true}
+          deleting={isDeleting}
+          onDelete={handleDelete}
+          onCancel={() => setShowDeleteConfirm(false)}
+        />
       )}
       {sharing && item && (
         <PieceShareDialog
@@ -1728,6 +1726,7 @@ function ItemDetailPageContent() {
       )}
       {showOptions && item && (
         <PieceOptions
+          name={item.name ?? item.code}
           shared={item.shareToken !== undefined}
           onShare={() => setSharing(true)}
           onEdit={openEditForm}
@@ -1736,8 +1735,9 @@ function ItemDetailPageContent() {
         />
       )}
       {editingStyling && item && <EditStyling id={item._id} now={item.whenToApply} onClose={() => setEditingStyling(false)} />}
-      {/* This page's small tutorial (components/Tips.tsx). */}
-      <Tips page="piece" />
+      {/* This page's small tutorial (components/Tips.tsx), out of the way of
+          the edit menu. */}
+      {!showEditForm && !askedToEdit && <Tips page="piece" />}
     </main>
   )
 }

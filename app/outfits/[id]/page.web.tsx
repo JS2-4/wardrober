@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
-import { WhereItGoes } from "@/components/WhereItGoes"
+import { DeletePopup } from "@/components/DeletePopup"
 import { AiOffNote, useAiOff, useAskForAi } from "@/components/AiPermission"
 import { useToday, wornWhen } from "../wear"
 import { api } from "@/convex/_generated/api"
@@ -440,37 +440,14 @@ export default function OutfitDetailPage() {
       </div>
 
       {confirmingDelete && (
-        <div className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-label="DELETE OUTFIT"
-            className="flex w-[360px] max-w-full flex-col gap-4 rounded-2xl border border-black/5 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-neutral-900"
-          >
-            <h2 className="text-xs tracking-widest">DELETE OUTFIT</h2>
-            <p className="sentence text-black/60 dark:text-white/60">
-              Delete {title}? Its pieces stay in your closet. <WhereItGoes example={outfit.example} />
-            </p>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                autoFocus
-                onClick={handleDelete}
-                disabled={deleting}
-                className="flex-1 rounded-lg bg-black py-2 text-xs tracking-widest text-white disabled:opacity-50 dark:bg-neutral-200 dark:text-black"
-              >
-                {deleting ? "DELETING..." : "DELETE"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmingDelete(false)}
-                className="flex-1 rounded-lg border border-black/10 py-2 text-xs tracking-widest dark:border-white/10"
-              >
-                CANCEL
-              </button>
-            </div>
-          </div>
-        </div>
+        <DeletePopup
+          what="OUTFIT"
+          name={title}
+          example={outfit.example}
+          deleting={deleting}
+          onDelete={handleDelete}
+          onCancel={() => setConfirmingDelete(false)}
+        />
       )}
 
       {sharing && <ShareDialog id={id} title={title} token={outfit.shareToken} onClose={() => setSharing(false)} />}

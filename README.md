@@ -122,6 +122,9 @@ Built with Next.js, Convex and the Anthropic API.
   section's made of: a piece, an outfit or a post. ANALYTICS is the chart at
   the top of WARDROBE. It's 15% smaller while you scroll down, and its own
   size again as you scroll up or press it (`components/useSmallBar.ts`).
+  Within a section, swiping left or right goes to the next of its tabs: the
+  closet's categories, the outfits' five, POSTS and PEOPLE. It never leaves the
+  section (`components/SwipeTabs.tsx`).
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. Where the model
   cuts a hole in the piece (a sneaker's white stripes, read as backdrop
@@ -134,7 +137,8 @@ Built with Next.js, Convex and the Anthropic API.
   flat and squared up, shoes side on, bags and hats upright. The original is
   kept, to switch back to. From a piece's edit menu it carries on with the
   menu closed, or the page left (`app/enhancing.ts`), and the piece's photo is
-  its loading silhouette until the new one's there. A piece with a back photo can show its back first,
+  its loading silhouette, on its page and on its closet tile, until the new one's
+  there. A piece with a back photo can show its back first,
   on its closet tile and its page (FIRST PHOTO in its edit menu).
 - **Sort and filter the closet.** Pieces are grouped by type (subcategory),
   under a heading each, however they're sorted or filtered, unless
@@ -220,7 +224,7 @@ Built with Next.js, Convex and the Anthropic API.
 - **Outfits page** in four tabs: ALL OUTFITS; FAVORITES, the ones you've
   hearted; COLLECTIONS; and RECENTLY WORN, the ones you've pressed WORE IT
   TODAY on, which also counts a wear for each piece. Each card has a heart
-  and a ••• menu (EDIT, COPY, ADD TO COLLECTION, DELETE), like the closet's
+  and a ••• menu (EDIT, DUPLICATE, ADD TO COLLECTION, DELETE), like the closet's
   tiles.
 - **Collections** in a sidebar (a row along the top on a phone), one shown
   at a time and sortable: one for each style the analysis gave the outfits

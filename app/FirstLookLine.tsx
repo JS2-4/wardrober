@@ -7,6 +7,7 @@ import { api } from "@/convex/_generated/api"
 import { useDevice } from "@/contexts/device"
 import { storedSetting } from "@/contexts/storedSetting"
 import { CloseIcon } from "@/components/icons"
+import { FadesIn } from "@/components/SwipeTabs"
 import { type Category, categoryDisplayName } from "./closetCatalog"
 import type { FirstLook } from "./firstLook"
 
@@ -14,6 +15,10 @@ import type { FirstLook } from "./firstLook"
 // then that it's ready, which opens the builder with the pieces picked. It
 // goes by itself with the first outfit, or for good with its ×.
 const useHidden = storedSetting<boolean>("firstLookHidden", false, (stored) => stored === "true")
+
+// What the server last said of each closet, for the next of the closet's tabs,
+// which has this line too, to have it from the start.
+const answers = new Map<string, boolean>()
 
 const button = "flex h-9 shrink-0 items-center rounded-lg px-3.5 text-[10px] tracking-widest"
 
@@ -23,13 +28,16 @@ export function FirstLookLine({ look, onAdd }: { look: FirstLook | null; onAdd: 
   const [hidden, setHidden] = useHidden()
   // Whether there's an outfit already. Not said until it's known, so nobody
   // with outfits sees this for a moment; and if it can't be asked, not at all.
-  const [hasOutfit, setHasOutfit] = useState<boolean | null>(null)
+  const [hasOutfit, setHasOutfit] = useState<boolean | null>(() => answers.get(device ?? "") ?? null)
   const asking = look !== null && !hidden && device !== null
   useEffect(() => {
     if (!asking) return
     let left = false
     convex.query(api.outfits.hasOwn, { device }).then(
-      (has) => void (left || setHasOutfit(has)),
+      (has) => {
+        answers.set(device, has)
+        if (!left) setHasOutfit(has)
+      },
       () => {}
     )
     return () => {
@@ -40,7 +48,7 @@ export function FirstLookLine({ look, onAdd }: { look: FirstLook | null; onAdd: 
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-5 pt-1 sm:px-8 sm:pt-3">
-      <div className="animate-fade-in flex min-h-12 items-center gap-2 rounded-xl border border-black/10 py-1.5 pr-1 pl-4 dark:border-white/10">
+      <FadesIn className="flex min-h-12 items-center gap-2 rounded-xl border border-black/10 py-1.5 pr-1 pl-4 dark:border-white/10">
         <p role="status" className="sentence min-w-0 flex-1 text-black/70 dark:text-white/70">
           {"pieces" in look ? "Your first look is ready." : `Add ${look.words} for your first look.`}
         </p>
@@ -68,7 +76,7 @@ export function FirstLookLine({ look, onAdd }: { look: FirstLook | null; onAdd: 
         >
           <CloseIcon className="h-3.5 w-3.5" />
         </button>
-      </div>
+      </FadesIn>
     </div>
   )
 }
