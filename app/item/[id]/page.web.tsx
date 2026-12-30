@@ -3,17 +3,19 @@
 import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
+import { useConvex } from "convex/react"
 import { ConvexError } from "convex/values"
-import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { useDevice, useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { WhereItGoes } from "@/components/WhereItGoes"
 import { useAiAction, useAskForAi } from "@/components/AiPermission"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
-import { ENHANCE_ENABLED, enhanceSavedPhoto, processPhoto, reasonOf } from "../../photoPipeline"
+import { cutOutPhoto, ENHANCE_ENABLED, enhanceSavedPhoto, reasonOf } from "../../photoPipeline"
+import { type Enhancing, enhanceMeanwhile, sayOfPhoto, stopEnhancing, useEnhancing } from "../../enhancing"
 import { useObjectUrl } from "../../useObjectUrl"
 import { categoryDisplayName, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, colorWords, titleCase } from "./pieceInfo"
 import { isFragrance, FragrancePanel } from "./fragrance"
-import { type PhotoSide, PhotoVersionControls, editField, editPillOn, editPillOff, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
+import { type PhotoSide, PhotoVersionControls, EnhancingPhoto, editField, editPillOn, editPillOff, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
 import { DETAILS_TABS, type DetailsTab as TabKey, subscribeToHash, hashOf, showDetails, pickTab, hideDetails } from "./detailsNav"
 import { AnalyticsTab, DetailsTab, FROM_WARDROBE, StylingTab, WideButton } from "./tabs"
 import { EditStyling } from "./EditStyling"
@@ -73,17 +75,22 @@ function subscribeToResize(onChange: () => void): () => void {
   window.addEventListener("resize", onChange)
   return () => window.removeEventListener("resize", onChange)
 }
+/** Has a photo loaded, or tried to be: never throws. */
+async function loadPhoto(url: string | null | undefined) {
+  if (!url) return
+  const image = new Image()
+  image.src = url
+  await image.decode().catch(() => {})
+}
+
 /** A photo once it's loaded, and until then the one that's here already, if there's one. */
 function useOnceLoaded(photo: string | null | undefined, meanwhile: string | null): string | null {
   const [loaded, setLoaded] = useState<string | null>(null)
   useEffect(() => {
     if (!photo || !meanwhile || photo === meanwhile) return
     let wanted = true
-    const image = new Image()
-    image.src = photo
     // Shown even if it can't be: its own page says so, as it always has.
-    const show = () => wanted && setLoaded(photo)
-    image.decode().then(show, show)
+    void loadPhoto(photo).then(() => wanted && setLoaded(photo))
     return () => {
       wanted = false
     }
@@ -227,8 +234,12 @@ function ItemDetailPageContent() {
   const [editEnhance, setEditEnhance] = useState(true)
   // The per-photo controls under each preview act straight away rather than
   // on SAVE (see PhotoVersionControls), so each side tracks its own work.
-  const [photoBusy, setPhotoBusy] = useState<Record<PhotoSide, boolean>>({ front: false, back: false })
-  const [photoError, setPhotoError] = useState<Record<PhotoSide, string | null>>({ front: null, back: null })
+  // An enhancing goes on after the menu's closed, and the page: it's kept in
+  // app/enhancing.ts, with why the last one on each side didn't work.
+  const enhancing: Record<PhotoSide, Enhancing> = { front: useEnhancing(id, "front"), back: useEnhancing(id, "back") }
+  const enhanceError = enhancing.front.error ?? enhancing.back.error
+  const convex = useConvex()
+  const device = useDevice()
 
   // The back photo goes first when the piece has one and it's been put first
   // (FIRST PHOTO in the edit menu), here and on its closet tile.
@@ -423,7 +434,8 @@ function ItemDetailPageContent() {
     setEditFrontImageFile(null)
     setEditBackImageFile(null)
     setEditEnhance(true)
-    setPhotoError({ front: null, back: null })
+    sayOfPhoto(id, "front", null)
+    sayOfPhoto(id, "back", null)
     setShowEditForm(true)
   }
 
@@ -521,6 +533,12 @@ function ItemDetailPageContent() {
           {item.brand}
         </p>
       )}
+      {/* The edit menu, where it was asked for, may have been closed since. */}
+      {enhanceError && !showEditForm && (
+        <p role="alert" className="sentence mt-2 max-w-[420px] text-red-500 dark:text-red-400">
+          {`The photo wasn't enhanced. ${enhanceError}`}
+        </p>
+      )}
     </>
   )
 
@@ -537,49 +555,48 @@ function ItemDetailPageContent() {
     }
   }
 
+  // Has a photo enhanced, with the edit menu closed or not, and with the page
+  // left or not (app/enhancing.ts).
+  function enhanceNow(side: PhotoSide, make: () => Promise<Id<"_storage">>) {
+    void enhanceMeanwhile(id, side, {
+      make,
+      save: async (enhancedImageId) => {
+        await setEnhancedPhoto({ id, side, enhancedImageId })
+        // It's saved: this only has the new one here before it's shown.
+        if (!device) return
+        const now = await convex.query(api.items.getItem, { device, id }).catch(() => null)
+        await loadPhoto(side === "front" ? now?.frontImageUrl : now?.backImageUrl)
+      },
+      words: reasonOf,
+    })
+  }
+
   // Cleans up the photo that's already saved on one side, from its plain
   // original when it has one — a second clean-up starts from the real photo,
   // never from the first clean-up's output — and puts the result on show.
-  async function handleEnhanceSaved(side: PhotoSide) {
+  function handleEnhanceSaved(side: PhotoSide) {
     if (!item) return
     const source =
       side === "front"
         ? (item.frontOriginalImageUrl ?? item.frontImageUrl)
         : (item.backOriginalImageUrl ?? item.backImageUrl)
     if (!source) return
-    setPhotoBusy((prev) => ({ ...prev, [side]: true }))
-    setPhotoError((prev) => ({ ...prev, [side]: null }))
-    try {
-      const enhancedImageId = await enhanceSavedPhoto(source, {
-        category: editCategory,
-        subcategory: editSubcategory,
-        side: side === "front" ? "FRONT" : "BACK",
-        enhancePhoto,
-        generateUploadUrl,
-      })
-      await setEnhancedPhoto({ id, side, enhancedImageId })
-    } catch (err) {
-      // Read the message out before the updater closes over it: capturing a
-      // catch binding inside a closure trips an invariant in the React
-      // Compiler, which then skips linting this whole component.
-      const message = reasonOf(err)
-      setPhotoError((prev) => ({ ...prev, [side]: message }))
-    }
-    // After the try rather than in a finally: the catch above never rethrows,
-    // so this always runs, and the React Compiler can't yet handle finally.
-    setPhotoBusy((prev) => ({ ...prev, [side]: false }))
+    const options = {
+      category: editCategory,
+      subcategory: editSubcategory,
+      side: side === "front" ? "FRONT" : "BACK",
+      enhancePhoto,
+      generateUploadUrl,
+    } as const
+    enhanceNow(side, () => enhanceSavedPhoto(source, options))
   }
 
   async function handleShowVersion(side: PhotoSide, version: "ORIGINAL" | "ENHANCED") {
-    setPhotoError((prev) => ({ ...prev, [side]: null }))
+    sayOfPhoto(id, side, null)
     try {
       await showPhotoVersion({ id, side, version })
     } catch (err) {
-      // Read the message out before the updater closes over it: capturing a
-      // catch binding inside a closure trips an invariant in the React
-      // Compiler, which then skips linting this whole component.
-      const message = reasonOf(err)
-      setPhotoError((prev) => ({ ...prev, [side]: message }))
+      sayOfPhoto(id, side, reasonOf(err))
     }
   }
 
@@ -615,8 +632,12 @@ function ItemDetailPageContent() {
         enhancePhoto,
         generateUploadUrl,
       }
-      const front = editFrontImageFile ? await processPhoto(editFrontImageFile, { ...photoOptions, side: "FRONT" }) : undefined
-      const back = editBackImageFile ? await processPhoto(editBackImageFile, { ...photoOptions, side: "BACK" }) : undefined
+      // Cut out, and saved like that. Enhancing them comes after, with the
+      // menu closed.
+      const front = editFrontImageFile ? await cutOutPhoto(editFrontImageFile, { ...photoOptions, side: "FRONT" }) : undefined
+      const back = editBackImageFile ? await cutOutPhoto(editBackImageFile, { ...photoOptions, side: "BACK" }) : undefined
+      if (front) stopEnhancing(id, "front")
+      if (back) stopEnhancing(id, "back")
 
       await updateItem({
         id,
@@ -627,10 +648,6 @@ function ItemDetailPageContent() {
         colorShade: editColorShade || undefined,
         frontImageId: front?.imageId,
         backImageId: back?.imageId,
-        frontOriginalImageId: front?.originalImageId,
-        frontEnhancedImageId: front?.enhancedImageId,
-        backOriginalImageId: back?.originalImageId,
-        backEnhancedImageId: back?.enhancedImageId,
         materialHint: editMaterialHint || undefined,
         silhouetteHint: editSilhouetteHint || undefined,
         itemValue: priceText(editItemValue) || undefined,
@@ -649,6 +666,8 @@ function ItemDetailPageContent() {
           : undefined,
       })
 
+      if (front?.enhance) enhanceNow("front", front.enhance)
+      if (back?.enhance) enhanceNow("back", back.enhance)
       setShowEditForm(false)
     } catch (err) {
       console.error(err)
@@ -842,28 +861,32 @@ function ItemDetailPageContent() {
                       <button
                         type="button"
                         onClick={() => {
-                          if (!photoSwiped.current) setViewingPhoto(true)
+                          if (!photoSwiped.current && !enhancing[photo.side].busy) setViewingPhoto(true)
                         }}
+                        aria-disabled={enhancing[photo.side].busy}
                         tabIndex={index === shownPhoto ? undefined : -1}
                         aria-hidden={index !== shownPhoto}
                         aria-label={`See the ${photos.length > 1 ? `${photo.side} ` : ""}photo closer`}
                         aria-haspopup="dialog"
-                        className="block aspect-square h-[120%] shrink-0 cursor-zoom-in lg:aspect-auto lg:h-[124%] lg:w-[124%]"
+                        className={`relative block aspect-square h-[120%] shrink-0 lg:aspect-auto lg:h-[124%] lg:w-[124%] ${enhancing[photo.side].busy ? "" : "cursor-zoom-in"}`}
                       >
                         {/* Footwear gets a horizontal flip when needsFlip was set
                             by the AI analysis, so every shoe reads as pointing
                             right — the same flip as its closet tile. */}
-                        <img
-                          ref={index === shownPhoto ? shownImage : undefined}
-                          src={photo.url}
-                          alt={photoWords(photo.side)}
-                          draggable={false}
-                          decoding="sync"
-                          onLoad={dontWait}
-                          // It's what's on show, while it is.
-                          className={`h-full w-full object-contain ${viewingPhoto ? "opacity-0" : ""}`}
-                          style={photo.side === "front" && item?.needsFlip ? { transform: "scaleX(-1)" } : undefined}
-                        />
+                        <span className={`block h-full w-full transition-opacity duration-300 ${enhancing[photo.side].busy ? "opacity-0" : ""}`}>
+                          <img
+                            ref={index === shownPhoto ? shownImage : undefined}
+                            src={photo.url}
+                            alt={photoWords(photo.side)}
+                            draggable={false}
+                            decoding="sync"
+                            onLoad={dontWait}
+                            // It's what's on show, while it is.
+                            className={`h-full w-full object-contain ${viewingPhoto ? "opacity-0" : ""}`}
+                            style={photo.side === "front" && item?.needsFlip ? { transform: "scaleX(-1)" } : undefined}
+                          />
+                        </span>
+                        {item && <EnhancingPhoto on={enhancing[photo.side].busy} category={item.category} subcategory={item.subcategory} />}
                       </button>
                     </FlyingPhoto>
                   </div>
@@ -1461,16 +1484,27 @@ function ItemDetailPageContent() {
                     <span>{photo.title}</span>
                     <label className="group block cursor-pointer overflow-hidden rounded-xl border border-black/10 transition-colors hover:border-black/30 has-[input:focus-visible]:border-black dark:border-white/10 dark:hover:border-white/30 dark:has-[input:focus-visible]:border-white">
                       {photo.preview ? (
-                        <img
-                          src={photo.preview}
-                          alt={`${photo.chosen ? "New" : "Current"} ${photo.side} photo`}
-                          className="aspect-square w-full bg-neutral-50 object-contain dark:bg-neutral-800"
-                          style={
-                            photo.side === "front" && editCategory === "SHOES" && editNeedsFlip
-                              ? { transform: "scaleX(-1)" }
-                              : undefined
-                          }
-                        />
+                        <span className="relative block bg-neutral-50 dark:bg-neutral-800">
+                          <img
+                            src={photo.preview}
+                            alt={`${photo.chosen ? "New" : "Current"} ${photo.side} photo`}
+                            className={`aspect-square w-full object-contain transition-opacity duration-300 ${
+                              enhancing[photo.side].busy && !photo.chosen ? "opacity-0" : ""
+                            }`}
+                            style={
+                              photo.side === "front" && editCategory === "SHOES" && editNeedsFlip
+                                ? { transform: "scaleX(-1)" }
+                                : undefined
+                            }
+                          />
+                          {item && (
+                            <EnhancingPhoto
+                              on={enhancing[photo.side].busy && !photo.chosen}
+                              category={item.category}
+                              subcategory={item.subcategory}
+                            />
+                          )}
+                        </span>
                       ) : (
                         <span className="flex aspect-square w-full items-center justify-center bg-neutral-50 text-black/25 dark:bg-neutral-800 dark:text-white/25">
                           <svg
@@ -1502,8 +1536,8 @@ function ItemDetailPageContent() {
                     {!photo.chosen && photo.saved && (ENHANCE_ENABLED || photo.version !== null) && (
                       <PhotoVersionControls
                         version={photo.version}
-                        busy={photoBusy[photo.side]}
-                        error={photoError[photo.side]}
+                        busy={enhancing[photo.side].busy}
+                        error={enhancing[photo.side].error}
                         onEnhance={ENHANCE_ENABLED ? () => handleEnhanceSaved(photo.side) : undefined}
                         onShow={(version) => handleShowVersion(photo.side, version)}
                       />

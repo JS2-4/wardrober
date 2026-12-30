@@ -1,4 +1,4 @@
-import { storedSetting } from "@/contexts/storedSetting"
+import { storedSetting } from "../contexts/storedSetting"
 import { type Category, subcategoryOptions } from "./closetCatalog"
 
 // The closet's SORT BY, and the grouping by type that goes with every sort
@@ -40,6 +40,17 @@ export function typeHeading(subcategory: string | undefined): string {
 // still count as equal.
 export function byRank(a: number, b: number): number {
   return a === b ? 0 : a - b
+}
+
+// The outfit builder's order: by type, as the closet's grouped, and in each
+// the ones worn most first; of ones worn as often, the newest.
+type Worn = { category: string; subcategory?: string; timesWorn?: number; createdAt: number }
+export function mostWornFirst(a: Worn, b: Worn): number {
+  return (
+    byRank(typeRank(a.category, a.subcategory), typeRank(b.category, b.subcategory)) ||
+    (b.timesWorn ?? 0) - (a.timesWorn ?? 0) ||
+    b.createdAt - a.createdAt
+  )
 }
 
 // The COLOR sort: lightest first, by how light each piece's photo actually

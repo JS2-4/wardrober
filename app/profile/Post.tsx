@@ -9,6 +9,7 @@ import { Sheet } from "@/components/Sheet"
 import { categoryDisplayName, PieceRow, Viewer } from "../outfits/OutfitParts"
 import { smallBack, smallFront } from "../smallPhotos"
 import { closePost } from "./openPost"
+import { sidesOf, useStrip } from "./Pictures"
 import { Reactions } from "./Reactions"
 import { quietButton } from "./parts"
 import { ReportSheet } from "./Report"
@@ -167,38 +168,37 @@ export function PostSheet({
   )
 }
 
+/** Its front and back, swiped between, or picked under them. */
 function PiecePhotos({ post }: { post: Extract<Post, { kind: "PIECE" }> }) {
-  const both = !!post.frontImageUrl && !!post.backImageUrl
-  const [side, setSide] = useState<"front" | "back">(post.backFirst || !post.frontImageUrl ? "back" : "front")
-  const photo = side === "back" ? post.backImageUrl : post.frontImageUrl
+  const sides = sidesOf(post)
+  const { strip, at, go } = useStrip()
   return (
     <div className="flex flex-col items-center gap-3">
-      <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-2xl bg-black/[0.03] p-[2%] dark:bg-white/[0.04]">
-        {photo && (
-          <img
-            key={side}
-            src={photo}
-            alt={`${postTitle(post)}${side === "back" ? " (back)" : ""}`}
-            className={`h-full w-full object-contain ${post.needsFlip && side === "front" ? "-scale-x-100" : ""}`}
-          />
-        )}
+      <div className="aspect-square w-full overflow-hidden rounded-2xl bg-black/[0.03] dark:bg-white/[0.04]">
+        <div {...strip}>
+          {sides.map(({ side, url, flip, alt }) => (
+            <div key={side} className="h-full w-full shrink-0 snap-center snap-always p-[2%]">
+              <img src={url} alt={alt} draggable={false} className={`h-full w-full object-contain ${flip ? "-scale-x-100" : ""}`} />
+            </div>
+          ))}
+        </div>
       </div>
-      {both && (
+      {sides.length > 1 && (
         <div role="radiogroup" aria-label="Photo" className="flex gap-2">
-          {(["front", "back"] as const).map((which) => (
+          {sides.map(({ side }, index) => (
             <button
-              key={which}
+              key={side}
               type="button"
               role="radio"
-              aria-checked={side === which}
-              onClick={() => setSide(which)}
+              aria-checked={index === at}
+              onClick={() => go(index)}
               className={`h-11 rounded-full border px-5 text-[10px] tracking-[0.18em] transition-colors ${
-                side === which
+                index === at
                   ? "border-black bg-black text-white dark:border-neutral-200 dark:bg-neutral-200 dark:text-black"
                   : "border-black/15 text-black/55 hover:text-black dark:border-white/15 dark:text-white/55 dark:hover:text-white"
               }`}
             >
-              {which.toUpperCase()}
+              {side.toUpperCase()}
             </button>
           ))}
         </div>

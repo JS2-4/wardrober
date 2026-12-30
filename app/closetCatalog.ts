@@ -282,11 +282,18 @@ export function silhouetteSize(bounds: SilhouetteBounds, scale: number): { width
 // its photo's piece it looked small beside the rest: a touch bigger.
 const loadingScale: Record<string, number> = { "/category-icons/shirts.png": 1.1 }
 
-/** How big a loading tile's silhouette is, as fractions of the tile. */
-export function loadingSize(category: Category, subcategory?: string): { width: number; height: number } {
+/**
+ * How big a loading tile's silhouette is, as fractions of the tile. Or, with
+ * a `scale` of 1, of a photo that's shown as it is, rather than on a tile.
+ */
+export function loadingSize(
+  category: Category,
+  subcategory?: string,
+  scale = getImageScale(category, subcategory)
+): { width: number; height: number } {
   const key = silhouetteKey(category, subcategory)
   const bounds = silhouetteBounds[key] ?? WHOLE
-  return silhouetteSize(bounds, getImageScale(category, subcategory) * (loadingScale[key] ?? 1))
+  return silhouetteSize(bounds, scale * (loadingScale[key] ?? 1))
 }
 const WHOLE: SilhouetteBounds = { left: 0, top: 0, right: 1, bottom: 1, aspect: 1 }
 
@@ -296,9 +303,9 @@ const WHOLE: SilhouetteBounds = { left: 0, top: 0, right: 1, bottom: 1, aspect: 
 // shape lands centred, as a photo does, at its silhouetteSize. The
 // image's empty margin falls outside the shape's box, where the tile
 // crops it.
-export function skeletonShape(category: Category, subcategory?: string): CSSProperties {
+export function skeletonShape(category: Category, subcategory?: string, scale?: number): CSSProperties {
   const bounds = silhouetteBounds[silhouetteKey(category, subcategory)] ?? WHOLE
-  const shape = loadingSize(category, subcategory)
+  const shape = loadingSize(category, subcategory, scale)
   const width = shape.width / (bounds.right - bounds.left)
   const height = shape.height / (bounds.bottom - bounds.top)
   const percent = (fraction: number) => `${(fraction * 100).toFixed(2)}%`

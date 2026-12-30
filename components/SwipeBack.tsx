@@ -25,6 +25,7 @@ import { isGoingBack, sayGoingBack } from "./asLeft"
 //   data-swipe   something over a page that's gone back from by itself
 //   data-moves   what of that follows the finger, if not all of it
 //   data-stays   what of a page keeps its place on the screen as the page goes
+//   data-kept    a popup that's open still when its page is gone back to
 //
 // The page under it is a picture of it as it was left, put there and drawn
 // while nothing's happening, so that a swipe only has to slide two things
@@ -210,9 +211,11 @@ class Swipes extends Component<Props> {
     // React names what it's about to move from this page to the next, and no
     // two can have one name.
     for (const named of copy.querySelectorAll<HTMLElement>('[style*="view-transition"]')) named.style.removeProperty("view-transition-name")
-    // Nor what's open over it, which won't be when it's gone back to.
+    // Nor what's open over it, which won't be when it's gone back to, but for
+    // what's `data-kept`.
     const copied = copy.querySelectorAll<HTMLElement>("*")
     for (const popup of main.querySelectorAll('[role="dialog"], [role="alertdialog"]')) {
+      if (popup.closest("[data-kept]")) continue
       let over: Element | null = null
       for (let element: Element | null = popup; element && element !== main; element = element.parentElement) {
         if (getComputedStyle(element).position === "fixed") over = element

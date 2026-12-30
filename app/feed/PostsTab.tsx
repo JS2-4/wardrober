@@ -14,7 +14,8 @@ import { Arriving } from "../profile/Arriving"
 import { NeedProfile } from "../profile/NeedProfile"
 import { closePost, openPost, useOpenPost } from "../profile/openPost"
 import { profileHref, UnfollowSheet } from "../profile/People"
-import { frontOf, PostSheet, postKind, postTitle, TilePicture, useShownPost } from "../profile/Post"
+import { Dots, sidesOf, useStrip } from "../profile/Pictures"
+import { PostSheet, postKind, postTitle, TilePicture, useShownPost } from "../profile/Post"
 import { ReportSheet } from "../profile/Report"
 import { Avatar, doneButton, note } from "../profile/parts"
 import { Reactions } from "../profile/Reactions"
@@ -213,6 +214,11 @@ function PostCard({ post, now, canReact, onNeedProfile, onAbout }: { post: FeedP
   const { by } = post
   const title = postTitle(post)
   const show = () => openPost(post._id)
+  const { strip, at } = useStrip()
+  const pictures =
+    post.kind === "OUTFIT"
+      ? [<TilePicture key="laid" pieces={post.pieces} picture={post.pictureUrl} label="" />]
+      : sidesOf(post).map(({ side, small, flip }) => <TilePicture key={side} photo={small} flip={flip} label="" />)
   return (
     <article aria-label={`${title}, from ${by.username}`} className="flex flex-col">
       <div className="flex items-center gap-2 pb-2">
@@ -232,18 +238,29 @@ function PostCard({ post, now, canReact, onNeedProfile, onAbout }: { post: FeedP
         </button>
       </div>
 
-      <button
-        type="button"
-        onClick={show}
-        aria-label={`Open ${title}`}
-        className={`tile-spotlight relative block w-full overflow-hidden rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.02] ${
+      {/* A piece's front and back, swiped between, each opening it. */}
+      <div
+        className={`tile-spotlight relative w-full overflow-hidden rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.02] ${
           post.kind === "OUTFIT" ? "aspect-[4/5]" : "aspect-square"
         }`}
       >
-        <Arriving>
-          {post.kind === "OUTFIT" ? <TilePicture pieces={post.pieces} picture={post.pictureUrl} label="" /> : <TilePicture {...frontOf(post)} label="" />}
-        </Arriving>
-      </button>
+        <div {...strip}>
+          {pictures.map((picture, index) => (
+            <button
+              key={index}
+              type="button"
+              onClick={show}
+              tabIndex={index === at ? undefined : -1}
+              aria-hidden={index !== at}
+              aria-label={`Open ${title}`}
+              className="relative block h-full w-full shrink-0 snap-center snap-always overflow-hidden"
+            >
+              <Arriving>{picture}</Arriving>
+            </button>
+          ))}
+        </div>
+        {pictures.length > 1 && <Dots of={pictures.length} at={at} className="pointer-events-none absolute inset-x-0 bottom-2.5" />}
+      </div>
 
       <div className="flex flex-col">
         <h2>

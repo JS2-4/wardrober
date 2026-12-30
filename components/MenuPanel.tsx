@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
+import { useAsLeft } from "./asLeft"
 import { SettingsModal } from "./SettingsModal"
 import { SERVICES, useAccount } from "@/contexts/account"
 
@@ -16,7 +17,7 @@ const links = [
 
 function MenuPanel() {
   const [isOpen, setIsOpen] = useState(false)
-  const [showSettings, setShowSettings] = useState(false)
+  const [showSettings, setShowSettings] = useAsLeft("settings from the menu", false)
   // The page of SETTINGS to open on: ACCOUNT, from SIGN IN or SIGN OUT.
   const [first, setFirst] = useState<"account" | null>(null)
   const account = useAccount()
@@ -36,7 +37,7 @@ function MenuPanel() {
     }
     document.addEventListener("keydown", handleKeyDown)
     return () => document.removeEventListener("keydown", handleKeyDown)
-  }, [isOpen, showSettings])
+  }, [isOpen, showSettings, setShowSettings])
 
   return (
     <>
@@ -122,7 +123,7 @@ function MenuPanel() {
         </div>
       </div>
 
-      <SettingsModal isOpen={showSettings} first={first} onClose={() => setShowSettings(false)} />
+      <SettingsModal of="menu" isOpen={showSettings} first={first} onClose={() => setShowSettings(false)} />
     </>
   )
 }

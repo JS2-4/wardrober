@@ -21,7 +21,7 @@ import { GuidedShufflePanel } from "./GuidedShuffle"
 import { PieceGrid, PieceStrip, type TileRow } from "./PieceTiles"
 import { WhyThisOutfit } from "./WhyThisOutfit"
 import { categoryIconSrc } from "../../closetCatalog"
-import { byRank, typeRank } from "../../closetSort"
+import { mostWornFirst } from "../../closetSort"
 import { smallFront } from "../../smallPhotos"
 import { backToPosting } from "../../profile/postAsked"
 import { dayFor } from "../dayAsked"
@@ -181,13 +181,9 @@ const ROWS: Row[] = [
 ]
 
 // What a row's slider offers, by type in the order the closet's TYPE filter
-// lists them (LONG PANTS, then SHORTS; JACKETS, VESTS, COATS), and in the
-// order they were added within each, as the slider always had them.
-function choicesOf(row: Row, items: Item[]): Item[] {
-  return items
-    .filter(row.holds)
-    .sort((a, b) => byRank(typeRank(a.category, a.subcategory), typeRank(b.category, b.subcategory)))
-}
+// lists them (LONG PANTS, then SHORTS; JACKETS, VESTS, COATS), and in each the
+// ones worn most first, then the newest.
+const choicesOf = (row: Row, items: Item[]): Item[] => items.filter(row.holds).sort(mostWornFirst)
 
 // The kinds of accessory an outfit has one of, and how the note that a
 // second one swapped for the first names each.

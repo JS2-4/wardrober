@@ -220,14 +220,14 @@ export type ProcessedPhoto = {
 }
 
 /**
- * Processes and uploads a new photo. With `enhance`, also makes the AI
- * clean-up — and if that fails for any reason, returns the plain cut-out
- * with the reason, rather than failing the upload.
+ * Cuts out and uploads a new photo. `enhance`, when it's asked for, then makes
+ * the AI clean-up of it: apart, as it takes a good deal longer, for a piece's
+ * edit menu to save the photo and close meanwhile.
  */
-export async function processPhoto(
+export async function cutOutPhoto(
   file: File,
   options: CleanUpOptions & { enhance: boolean }
-): Promise<ProcessedPhoto> {
+): Promise<{ imageId: Id<"_storage">; enhance: (() => Promise<Id<"_storage">>) | null }> {
   const processed = await runPhotoTask({
     task: "process",
     file,
@@ -236,12 +236,26 @@ export async function processPhoto(
     category: options.category,
     subcategory: options.subcategory,
   })
-  if (!processed.blob) throw new Error("Photo processing returned nothing")
-  const originalImageId = await uploadImage(options.generateUploadUrl, processed.blob)
-  if (!options.enhance || !processed.aiInput || !processed.shape) return { imageId: originalImageId }
+  const { blob, aiInput, shape } = processed
+  if (!blob) throw new Error("Photo processing returned nothing")
+  const imageId = await uploadImage(options.generateUploadUrl, blob)
+  return { imageId, enhance: options.enhance && aiInput && shape ? () => cleanUp(aiInput, shape, options) : null }
+}
+
+/**
+ * Processes and uploads a new photo. With `enhance`, also makes the AI
+ * clean-up — and if that fails for any reason, returns the plain cut-out
+ * with the reason, rather than failing the upload.
+ */
+export async function processPhoto(
+  file: File,
+  options: CleanUpOptions & { enhance: boolean }
+): Promise<ProcessedPhoto> {
+  const { imageId: originalImageId, enhance } = await cutOutPhoto(file, options)
+  if (!enhance) return { imageId: originalImageId }
 
   try {
-    const enhancedImageId = await cleanUp(processed.aiInput, processed.shape, options)
+    const enhancedImageId = await enhance()
     return { imageId: enhancedImageId, originalImageId, enhancedImageId }
   } catch (err) {
     console.error("Photo clean-up failed; keeping the plain cut-out.", err)

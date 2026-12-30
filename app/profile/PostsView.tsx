@@ -6,11 +6,12 @@ import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { agoInWords } from "../feed/ago"
 import { fromTop } from "../feed/place"
 import { PieceRow } from "../outfits/OutfitParts"
-import { smallBack, smallFront } from "../smallPhotos"
+import { smallFront } from "../smallPhotos"
 import { Arriving } from "./Arriving"
 import { closePost, justOpened, movePost } from "./openPost"
 import { postKind, postTitle, TagPills, TilePicture, type Post } from "./Post"
 import { PostOptions } from "./PostOptions"
+import { Dots, Photo, sidesOf, useStrip } from "./Pictures"
 import { Avatar } from "./parts"
 import { Reactions } from "./Reactions"
 import { ReportSheet } from "./Report"
@@ -403,8 +404,7 @@ type Slide = { key: string; says: string; picture: ReactNode }
  * is. `full`: photos in full, not their small copies.
  */
 function Pictures({ post, full }: { post: Post; full: boolean }) {
-  const strip = useRef<HTMLDivElement>(null)
-  const [at, setAt] = useState(0)
+  const { strip, at, go } = useStrip()
   // The one it's come to rest on: the photos it slides past aren't loaded in full.
   const [on, setOn] = useState(0)
   useEffect(() => {
@@ -440,29 +440,18 @@ function Pictures({ post, full }: { post: Post; full: boolean }) {
       })
     }
   } else {
-    const backs = post.backFirst || !post.frontImageUrl ? (["back", "front"] as const) : (["front", "back"] as const)
-    for (const side of backs) {
-      const url = side === "back" ? post.backImageUrl : post.frontImageUrl
-      if (!url) continue
-      const alt = `${postTitle(post)}${side === "back" ? " (back)" : ""}`
-      slides.push({
-        key: side,
-        says: side === "back" ? "The back" : "The front",
-        picture: <Photo small={side === "back" ? smallBack(post) : smallFront(post)} full={sharp(slides.length) ? url : null} flip={post.needsFlip && side === "front"} alt={alt} />,
-      })
+    for (const { side, small, url, flip, alt } of sidesOf(post)) {
+      slides.push({ key: side, says: side === "back" ? "The back" : "The front", picture: <Photo small={small} full={sharp(slides.length) ? url : null} flip={flip} alt={alt} /> })
     }
   }
 
-  const go = (to: number) => strip.current?.scrollTo({ left: to * strip.current.clientWidth, behavior: "smooth" })
   const arrow = "absolute top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white/80 text-black shadow-sm transition-opacity disabled:opacity-0 [@media(hover:hover)]:flex dark:bg-neutral-800/80 dark:text-white"
   return (
     <div role="group" aria-roledescription="carousel" aria-label={slides.length > 1 ? `Picture ${at + 1} of ${slides.length}` : undefined}>
       {/* On the same ground as its tile, and the same shape. */}
       <div data-pictures={at} className="relative aspect-[4/5] w-full overflow-hidden bg-[#F3F3F3] sm:rounded-xl dark:bg-[#191919]">
         <div
-          ref={strip}
-          onScroll={({ currentTarget: { scrollLeft, clientWidth } }) => setAt(Math.round(scrollLeft / Math.max(1, clientWidth)))}
-          className="no-scrollbar flex h-full w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden"
+          {...strip}
         >
           {slides.map(({ key, says, picture }, index) => (
             <div key={key} data-shown={index === at ? "" : undefined} aria-hidden={index !== at} aria-label={says} className="relative h-full w-full shrink-0 snap-center snap-always overflow-hidden">
@@ -485,44 +474,6 @@ function Pictures({ post, full }: { post: Post; full: boolean }) {
         )}
       </div>
       {slides.length > 1 ? <Dots of={slides.length} at={at} /> : <div className="h-2.5" />}
-    </div>
-  )
-}
-
-/** A photo as its tile has it, and in full over that once it's asked for and here. */
-function Photo({ small, full, flip, alt }: { small: string | null; full: string | null; flip?: boolean; alt: string }) {
-  // Once asked for, it stays.
-  const [asked, setAsked] = useState(full)
-  if (full && full !== asked) setAsked(full)
-  const [here, setHere] = useState<string | null>(null)
-  const place = `absolute inset-0 h-full w-full scale-108 object-contain p-[3%] ${flip ? "-scale-x-108" : ""}`
-  return (
-    <>
-      {small && <img src={small} alt={alt} loading="lazy" draggable={false} className={place} />}
-      {asked && asked !== small && (
-        <img src={asked} alt="" draggable={false} onLoad={() => setHere(asked)} className={`${place} transition-opacity duration-200 ${here === asked ? "" : "opacity-0"}`} />
-      )}
-    </>
-  )
-}
-
-// The most dots there are, before those furthest off are smaller, and then not there.
-const DOTS = 5
-
-function Dots({ of, at }: { of: number; at: number }) {
-  const start = Math.max(0, Math.min(at - Math.floor(DOTS / 2), of - DOTS))
-  const last = start + DOTS - 1
-  return (
-    <div aria-hidden className="flex h-7 items-center justify-center">
-      {Array.from({ length: of }, (_, i) => {
-        const off = Math.max(start - i, i - last)
-        const size = off > 0 ? "w-0 opacity-0" : (i === start && start > 0) || (i === last && last < of - 1) ? "w-3 *:scale-60" : "w-3"
-        return (
-          <span key={i} className={`flex justify-center transition-[width,opacity] duration-300 ${size}`}>
-            <span className={`h-1.5 w-1.5 shrink-0 rounded-full transition-[scale,background-color] duration-300 ${i === at ? "bg-black dark:bg-white" : "bg-black/25 dark:bg-white/30"}`} />
-          </span>
-        )
-      })}
     </div>
   )
 }

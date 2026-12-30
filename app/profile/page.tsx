@@ -6,6 +6,7 @@ import { api } from "@/convex/_generated/api"
 import { afterProfile, SERVICES } from "@/contexts/account"
 import { useConvex } from "convex/react"
 import { useDevice, useDeviceQuery } from "@/contexts/device"
+import { useAsLeft } from "@/components/asLeft"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { GearIcon } from "@/components/icons"
 import { MenuPanel } from "@/components/MenuPanel"
@@ -26,7 +27,7 @@ import { LoadingProfile, ProfileView } from "./ProfileView"
 export default function ProfilePage() {
   const mine = useDeviceQuery(api.profiles.mine)
   const [posting, setPosting] = usePosting()
-  const [settings, setSettings] = useState(false)
+  const [settings, setSettings] = useAsLeft("settings on the profile", false)
 
   // Pulled down: one post's asked for by itself, which nothing on the page
   // does, so the server has to answer, and by then the page is as new as it.
@@ -46,7 +47,7 @@ export default function ProfilePage() {
     }
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
-  }, [settings])
+  }, [settings, setSettings])
 
   return (
     <main className="flex h-dvh flex-col bg-white text-black dark:bg-neutral-950 dark:text-white">
@@ -94,7 +95,7 @@ export default function ProfilePage() {
       </PullToReload>
 
       <PhoneNav current="profile" add={mine ? { label: "NEW POST", onClick: () => setPosting({ first: "OUTFITS" }) } : undefined} />
-      <SettingsModal isOpen={settings} onClose={() => setSettings(false)} />
+      <SettingsModal of="profile" isOpen={settings} onClose={() => setSettings(false)} />
     </main>
   )
 }

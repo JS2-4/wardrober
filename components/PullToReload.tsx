@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode, type 
 
 // The part of a page that scrolls, which reloads when it's pulled down from
 // its top. What's in it follows the finger, and above it is a circle of lines,
-// lit one after another, clockwise, the further it's pulled. Once they all
-// are it reloads: they fade, the first one lit the most, and the light goes on
-// round them from the last, till it's done (.lines in app/globals.css).
+// lit one after another, clockwise, the further it's pulled, and out again as
+// it's let back up. Let go of with all of them lit, it reloads: they fade, the
+// first one lit the most, and the light goes on round them from the last, till
+// it's done (.lines in app/globals.css). Until then they only stay lit.
 //
 // The pages are kept up to date as they are (Convex), so `onReload` is to make
 // sure of it: it asks the server something, and what's on the page is as new
@@ -95,9 +96,6 @@ export function PullToReload({
         await wait(SAYS_MS)
         if (gone) return
       }
-      // Whether or not a finger's still on it: it can be pulled again after.
-      from = null
-      pulling = false
       put(0, 320)
       await wait(320)
       if (gone) return
@@ -125,20 +123,19 @@ export function PullToReload({
       // Instead of the page's own bounce. Pushed back up past where it
       // started, it scrolls.
       event.preventDefault()
-      if (dy < 0 && !reloading) box.scrollTop = -dy
+      if (dy < 0) box.scrollTop = -dy
       const pulled = Math.max(0, dy) / 2
-      put(Math.max(reloading ? HELD : 0, pulled <= FULL ? pulled : FULL + (pulled - FULL) / 4))
-      if (reloading) return
+      put(pulled <= FULL ? pulled : FULL + (pulled - FULL) / 4)
       light(down / FULL)
-      if (down >= FULL) void reload()
     }
-    const onEnd = () => {
+    const onEnd = (event: TouchEvent) => {
       if (!from) return
       from = null
       if (!pulling) return
       pulling = false
-      if (reloading) put(HELD, 260)
-      else away()
+      if (down < FULL || event.type === "touchcancel") return away()
+      put(HELD, 260)
+      void reload()
     }
 
     box.addEventListener("touchstart", onStart, { passive: true })

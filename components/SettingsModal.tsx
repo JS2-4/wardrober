@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useTheme } from "@/contexts/ThemeContext"
@@ -28,6 +28,7 @@ import {
   SettingSwitch,
 } from "./SettingsSections"
 import { findSettings, labelOf, SETTINGS_PAGES, SETTINGS_SUBPAGES, type FoundSetting, type SettingsPage } from "./settingsSearch"
+import { useAsLeft } from "./asLeft"
 import { HelpNote } from "./HelpNote"
 import { useTips } from "./Tips"
 import { placesText } from "./tipsLeft"
@@ -95,10 +96,14 @@ function OutfitView() {
 function SettingsModal({
   isOpen,
   onClose,
+  of,
   first = null,
 }: {
   isOpen: boolean
   onClose: () => void
+  // Which one it is: a policy's page is gone back from to the page of it that
+  // was open (useAsLeft, which whatever opens it has to keep `isOpen` with).
+  of: "menu" | "profile"
   // The page to open on, rather than the menu.
   first?: SettingsPage | null
 }) {
@@ -109,9 +114,9 @@ function SettingsModal({
   // The page that's open, and the ones it was reached through, or none for the
   // menu; which way it's come from; and, from SEARCH SETTINGS, the setting to
   // show on it.
-  const [trail, setTrail] = useState<SettingsPage[]>([])
+  const [trail, setTrail] = useAsLeft<SettingsPage[]>(`settings of the ${of}`, [])
   const page = trail.at(-1) ?? null
-  const [moved, setMoved] = useState<"in" | "back" | null>(null)
+  const [moved, setMoved] = useState<"in" | "back" | null>(() => (isOpen && trail.length > 0 ? "back" : null))
   const [looking, setLooking] = useState<string | null>(null)
   const [typed, setTyped] = useState("")
   const [wasOpen, setWasOpen] = useState(isOpen)
@@ -151,11 +156,11 @@ function SettingsModal({
     setLooking(setting)
   }
 
-  function back() {
+  const back = useCallback(() => {
     setTrail((was) => was.slice(0, -1))
     setMoved("back")
     setLooking(null)
-  }
+  }, [setTrail])
 
   // Once it's faded away, it's back to the menu for next time.
   useEffect(() => {
@@ -167,7 +172,7 @@ function SettingsModal({
       setTyped("")
     }, 250)
     return () => window.clearTimeout(timer)
-  }, [isOpen])
+  }, [isOpen, setTrail])
 
   // What the keyboard's on: in here while it's open, and back where it was
   // once it's closed.
@@ -211,7 +216,7 @@ function SettingsModal({
     }
     card.addEventListener("keydown", onKey)
     return () => card.removeEventListener("keydown", onKey)
-  }, [page, typed])
+  }, [page, typed, back])
 
   // The setting that was searched for, brought into view and lit for a
   // moment, once the card's done gliding to the page's height (SmoothHeight):
@@ -252,6 +257,8 @@ function SettingsModal({
     <div
       aria-hidden={!isOpen}
       inert={!isOpen}
+      // Left open, it's there when the page is gone back to (SwipeBack.tsx).
+      data-kept={isOpen ? "" : undefined}
       onClick={onClose}
       className={`fixed inset-0 z-50 flex items-center justify-center bg-black/20 transition-opacity duration-200 [--most:calc(100dvh-2*max(1rem,env(safe-area-inset-top,0px)))] dark:bg-black/60 ${
         isOpen ? "opacity-100" : "pointer-events-none opacity-0"
@@ -518,7 +525,8 @@ function SettingsModal({
                         <Rows>
                           {POLICIES.map(({ href, label }) => (
                             <li key={href}>
-                              <Link href={href} onClick={onClose} className={row}>
+                              {/* It stays open, to be gone back to. */}
+                              <Link href={href} className={row}>
                                 <span className={rowName}>{label}</span>
                                 <ChevronRightIcon className={chevron} />
                               </Link>

@@ -1,5 +1,6 @@
 import Link from "next/link"
 import type { ReactNode } from "react"
+import { PageHeader, PageIn } from "./PageHeader"
 
 // PRIVACY, TERMS and ACCESSIBILITY (app/privacy, app/terms,
 // app/accessibility): how the three are laid out, and the links to them, in
@@ -40,21 +41,19 @@ const heading = "font-bold tracking-wide text-balance"
 /** `intro` is what comes under the title and the date. */
 export function PolicyPage({ title, updated, intro, children }: { title: string; updated: string; intro: ReactNode; children: ReactNode }) {
   return (
-    <main className="flex min-h-dvh flex-col bg-white text-black tracking-normal uppercase dark:bg-neutral-950 dark:text-white">
-      <header className="flex shrink-0 items-center px-5 py-5 lg:px-6">
-        <Link href="/" className="text-xs tracking-[0.3em]">
-          WARDROBER
-        </Link>
-      </header>
-      <article className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-5 pt-6 pb-16 text-base leading-relaxed text-pretty">
-        <div className="flex flex-col gap-3">
-          <h1 className={heading}>{title}</h1>
-          <p>Last updated: {updated}</p>
-          {intro}
-        </div>
-        {children}
-      </article>
-      <PolicyLinks className="px-5 pb-12" />
+    <main className="flex min-h-dvh flex-col overflow-x-clip bg-white text-black tracking-normal uppercase dark:bg-neutral-950 dark:text-white">
+      <PageHeader />
+      <PageIn>
+        <article className="mx-auto flex w-full max-w-[640px] flex-col gap-8 px-5 pt-6 pb-16 text-base leading-relaxed text-pretty">
+          <div className="flex flex-col gap-3">
+            <h1 className={heading}>{title}</h1>
+            <p>Last updated: {updated}</p>
+            {intro}
+          </div>
+          {children}
+        </article>
+        <PolicyLinks className="px-5 pb-12" />
+      </PageIn>
     </main>
   )
 }

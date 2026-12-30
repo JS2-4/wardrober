@@ -110,9 +110,10 @@ Built with Next.js, Convex and the Anthropic API.
   SUGGESTED: your followers, who your friends follow, and public profiles. A
   private profile's only suggested to someone who could see it in a list
   already, and none with SUGGEST MY PROFILE off (EDIT PROFILE).
-  Pulled down from the top, FEED and PROFILE reload: a circle of lines lights
-  up the further they're pulled, and goes round until the server's answered
-  (`components/PullToReload.tsx`).
+  A post of a piece with a back photo is swiped between the two. Pulled down
+  from the top, FEED and PROFILE reload: a circle of lines lights
+  up the further they're pulled, and let go with them all lit, it goes round
+  until the server's answered (`components/PullToReload.tsx`).
 - **Notifications.** The bell at the top of each section has a dot when
   there's something new: a request to follow you (answered there), a yes to
   yours, a new follower, a like, a rating. A rating's never says whose it is.
@@ -131,7 +132,9 @@ Built with Next.js, Convex and the Anthropic API.
   says so, with REVERT to put back what was picked. ENHANCE PHOTOS turns the front photo, and the back one if there is
   one, into the product photo a store would show of that side: clothes laid
   flat and squared up, shoes side on, bags and hats upright. The original is
-  kept, to switch back to. A piece with a back photo can show its back first,
+  kept, to switch back to. From a piece's edit menu it carries on with the
+  menu closed, or the page left (`app/enhancing.ts`), and the piece's photo is
+  its loading silhouette until the new one's there. A piece with a back photo can show its back first,
   on its closet tile and its page (FIRST PHOTO in its edit menu).
 - **Sort and filter the closet.** Pieces are grouped by type (subcategory),
   under a heading each, however they're sorted or filtered, unless
@@ -155,7 +158,9 @@ Built with Next.js, Convex and the Anthropic API.
   footwear, hat, accessories),
   and the part you're picking lights up on a line drawing of the model; click
   a part of the drawing to go to its slider. Parts you've picked something
-  for show a shade lighter than the rest. Every slider takes one piece but
+  for show a shade lighter than the rest. A slider's pieces go by type, then
+  the most worn first, and among those worn as much, the newest (`mostWornFirst`
+  in `app/closetSort.ts`). Every slider takes one piece but
   ACCESSORIES, which takes several of everything but hats, though only one
   belt, bag, pair of sunglasses, scarf and fragrance (a second swaps for the
   first); jewelry and OTHER take as many as you like. An outfit needs at least a

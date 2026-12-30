@@ -5,6 +5,7 @@ import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
+import { PageHeader, PageIn } from "@/components/PageHeader"
 import { SkeletonPage, Skeleton } from "@/components/Skeleton"
 import { agoOf } from "../feed/ago"
 import { profileHref } from "../profile/People"
@@ -20,14 +21,9 @@ type Reported = NonNullable<FunctionReturnType<typeof api.reports.open>>[number]
 export default function ReportsPage() {
   const reported = useDeviceQuery(api.reports.open)
   return (
-    <main className="flex min-h-dvh flex-col bg-white text-black dark:bg-neutral-950 dark:text-white">
-      <header className="grid shrink-0 grid-cols-3 items-center px-5 py-5 lg:px-6">
-        <Link href="/" className="text-xs tracking-[0.3em]">
-          WARDROBER
-        </Link>
-        <h1 className="text-center text-sm tracking-[0.2em] sm:text-xs">REPORTS</h1>
-      </header>
-      <div className="mx-auto flex w-full max-w-[520px] flex-1 flex-col px-5 pb-16">
+    <main className="flex min-h-dvh flex-col overflow-x-clip bg-white text-black dark:bg-neutral-950 dark:text-white">
+      <PageHeader title="REPORTS" />
+      <PageIn className="mx-auto flex w-full max-w-[520px] flex-1 flex-col px-5 pb-16">
         {reported === undefined ? (
           <SkeletonPage label="Loading the reports" className="flex flex-col gap-4 pt-4">
             <Skeleton className="h-40 w-full rounded-xl" />
@@ -44,7 +40,7 @@ export default function ReportsPage() {
             ))}
           </ul>
         )}
-      </div>
+      </PageIn>
     </main>
   )
 }

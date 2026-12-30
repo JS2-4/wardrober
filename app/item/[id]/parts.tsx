@@ -1,6 +1,8 @@
+import { useState } from "react"
 import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
+import { skeletonShape, type Category } from "../../closetCatalog"
 import { smallBack, smallFront } from "../../smallPhotos"
 import { pieceHref } from "../../pieceHref"
 import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
@@ -87,6 +89,40 @@ export function PhotoVersionControls({
         </p>
       )}
     </div>
+  )
+}
+
+// In a photo's place while it's being enhanced (app/enhancing.ts): the
+// loading tile's silhouette and its sweep (LoadingTile, app/closetTiles.tsx),
+// as big as the piece in the photo is. It goes over the photo, which fades
+// out as it fades in, and the other way round once the new one's there.
+export function EnhancingPhoto({ on, category, subcategory }: { on: boolean; category: string; subcategory?: string }) {
+  // Still there as it fades away.
+  const [there, setThere] = useState(on)
+  if (on && !there) setThere(true)
+  if (!there) return null
+  const shape = skeletonShape(category as Category, subcategory, 1)
+  return (
+    <span
+      data-enhancing={on}
+      onTransitionEnd={() => {
+        if (!on) setThere(false)
+      }}
+      className={`pointer-events-none absolute inset-0 flex items-center justify-center transition-opacity duration-300 [container-type:size] starting:opacity-0 ${
+        on ? "opacity-100" : "opacity-0"
+      }`}
+    >
+      {/* As square as a photo is, in the middle of whatever it's in. */}
+      <span aria-hidden className="relative block h-[100cqmin] w-[100cqmin] overflow-hidden">
+        <span className="block bg-neutral-200 dark:bg-neutral-700" style={shape} />
+        <span className="animate-shimmer block" style={shape} />
+      </span>
+      {on && (
+        <span role="status" className="sr-only">
+          Enhancing the photo
+        </span>
+      )}
+    </span>
   )
 }
 
