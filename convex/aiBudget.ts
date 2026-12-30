@@ -11,9 +11,13 @@ import { AI_OFF } from "./aiOff"
 // and all visitors together a ceiling on the day's total. A day is midnight
 // to midnight UTC.
 //
-// The owner's own devices have no limit: their recovery codes (SETTINGS →
-// DATA & BACKUP) go in a Convex setting, comma-separated, set once from the
-// terminal:
+// The owner's own closet has no limit. It's said by its profile's username,
+// from the terminal, and it goes with the closet if its code changes:
+//
+//   npm run live -- run aiBudget:setNoLimit '{"username": "avery.fits"}'
+//
+// ("on": false puts it back.) Or, without a profile, by its recovery code
+// (SETTINGS → DATA & BACKUP) in a Convex setting, comma-separated:
 //
 //   npx convex env set AI_OWNER_CODES "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"
 
@@ -60,6 +64,31 @@ function ownerDevices(): Set<string> {
   return new Set(codes.map(keyFromCode).filter((key): key is string => key !== null))
 }
 
+/** Whether a closet has no limit. Nothing it can say of itself: only the terminal. */
+async function hasNoLimit(ctx: QueryCtx, owner: string): Promise<boolean> {
+  if (ownerDevices().has(owner)) return true
+  const profile = await ctx.db
+    .query("profiles")
+    .withIndex("by_owner", (q) => q.eq("owner", owner))
+    .first()
+  return profile?.noAiLimit === true
+}
+
+export const setNoLimit = internalMutation({
+  args: { username: v.string(), on: v.optional(v.boolean()) },
+  returns: v.string(),
+  handler: async (ctx, args) => {
+    const profile = await ctx.db
+      .query("profiles")
+      .withIndex("by_username", (q) => q.eq("username", args.username.toLowerCase().replace(/^@/, "")))
+      .first()
+    if (!profile) throw new ConvexError(`There's no profile called "${args.username}"`)
+    const on = args.on ?? true
+    await ctx.db.patch("profiles", profile._id, { noAiLimit: on || undefined })
+    return on ? `@${profile.username} has no AI limit now.` : `@${profile.username} has the same AI limit as everyone else again.`
+  },
+})
+
 const today = () => new Date().toISOString().slice(0, 10)
 
 async function usage(ctx: QueryCtx, day: string, owner: string, kind: AiKind) {
@@ -80,7 +109,7 @@ export const spend = internalMutation({
     // Nothing's sent for a closet that hasn't said it can be, whoever's it is
     // and whatever asked.
     if (!(await mayUseAi(ctx, owner))) throw new ConvexError(AI_OFF)
-    if (ownerDevices().has(owner)) return null
+    if (await hasNoLimit(ctx, owner)) return null
     const day = today()
     const mine = await usage(ctx, day, owner, kind)
     const everyone = await usage(ctx, day, VISITORS, kind)
@@ -113,7 +142,7 @@ export const enhancesLeft = query({
   returns: v.union(v.number(), v.null()),
   handler: async (ctx, args) => {
     const owner = ownerOf(args.device)
-    if (ownerDevices().has(owner)) return null
+    if (await hasNoLimit(ctx, owner)) return null
     const mine = await usage(ctx, today(), owner, "enhance")
     const everyone = await usage(ctx, today(), VISITORS, "enhance")
     return Math.max(

@@ -126,11 +126,12 @@ Built with Next.js, Convex and the Anthropic API.
   the top of WARDROBE. It's 15% smaller while you scroll down, and its own
   size again as you scroll up or press it (`components/useSmallBar.ts`).
   Within a section, swiping left or right goes to the next of its tabs: the
-  closet's categories, the outfits' four, POSTS and PEOPLE. It never leaves the
-  section (`components/SwipeTabs.tsx`). A piece's page goes to the piece before
+  closet's categories, the outfits' four, POSTS and PEOPLE, a profile's posts
+  and calendar. It never leaves the section (`components/SwipeTabs.tsx`). A piece's page goes to the piece before
   or after it the same way: the closet's, in the order it's sorted and filtered,
   or an outfit's, opened from one (`app/item/[id]/beside.ts`). On a photo with a
-  back, that comes first.
+  back, that comes first. The photos beside what's open are loaded before
+  they're swiped to (`app/loadAhead.ts`).
 - **Catalogue.** Upload a photo; the background is removed in the browser and
   the garment is filed by the category and type you pick. Where the model
   cuts a hole in the piece (a sneaker's white stripes, read as backdrop
@@ -383,9 +384,10 @@ key.
   together 500 and 50, renewed at midnight UTC: at most about $20 a day for
   Claude. ENHANCE PHOTOS is 20 photos a day each and 100 together, at about 3.4
   cents a photo on your Google account: at most about $3.40 a day. Your own
-  devices aren't
-  counted once their recovery codes are set, comma-separated:
-  `npm run live -- env set AI_OWNER_CODES "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"`. A
+  closet has no limit once you've said which it is, by its profile:
+  `npm run live -- run aiBudget:setNoLimit '{"username": "yours"}'` (add
+  `"on": false` to put it back). Without a profile, by its recovery code
+  instead: `npm run live -- env set AI_OWNER_CODES "XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"`. A
   monthly spend limit in the Anthropic console is a good backstop. Each
   device can keep up to 300 pieces and 30 size charts, so nobody passing
   through can fill your free Convex storage.

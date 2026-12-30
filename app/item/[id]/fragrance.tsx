@@ -4,14 +4,6 @@ import { FRAGRANCE_WHEN_CATEGORIES, type WhenKey } from "@/convex/scentWhen"
 // A fragrance's panel on the piece page, in place of the garment details:
 // its notes, how it performs and WHEN TO APPLY it.
 
-// Fragrances get a different info panel entirely — NOTES / PERFORMANCE /
-// WHEN TO APPLY instead of SILHOUETTE / COLOR(S) / MATERIAL, none of which
-// describe a scent. Kept in sync with wantsFragranceProfile in
-// convex/analyze.ts, which decides whether that data gets generated at all.
-export function isFragrance(category?: string | null, subcategory?: string | null): boolean {
-  return category === "ACCESSORIES" && subcategory === "FRAGRANCES"
-}
-
 // When to wear one, and with what: the lists analysis picks from
 // (convex/scentWhen.ts), by the names the page has for them.
 const WHEN_LABELS: Record<WhenKey, string> = {

@@ -19,7 +19,8 @@ import { EDGE, isSideways } from "./sideways"
 //
 // It starts anywhere but on what's swiped sideways itself (a row of tabs, a
 // piece's photos), where it starts from the screen's edge, as it does
-// everywhere on a page marked `data-swipe-edge`. Not under a popup or a
+// everywhere on a page marked `data-swipe-edge`, or with something in it that
+// is. Not under a popup or a
 // sheet, which are closed their own way.
 //
 // How a page says what it has:
@@ -327,7 +328,8 @@ class Swipes extends Component<Props> {
     const way = this.wayFrom(event.target)
     if (!way) return
     const fromEdge = x <= EDGE
-    if (!fromEdge && (way.moves.dataset.swipeEdge !== undefined || isSideways(event.target, way.moves))) return
+    const edgeAlone = way.moves.matches("[data-swipe-edge]") || way.moves.querySelector("[data-swipe-edge]") !== null
+    if (!fromEdge && (edgeAlone || isSideways(event.target, way.moves))) return
     this.swipe = { x, y, way, readied: false, going: false, dx: 0, past: [{ x, at: event.timeStamp }] }
   }
 

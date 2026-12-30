@@ -87,6 +87,30 @@ describe("a day's AI", () => {
     }
   })
 
+  test("a closet the terminal's said has no limit isn't counted either, and only that one", async () => {
+    const t = convexTest(schema, modules)
+    const profile = (owner: string, username: string) =>
+      t.run(async (ctx) => void (await ctx.db.insert("profiles", { owner, username, isPrivate: true, showCalendar: false, followers: 0, following: 0, createdAt: 1 })))
+    await profile(V, "vee")
+    await profile(W, "dub")
+    await expect(t.mutation(internal.aiBudget.setNoLimit, { username: "nobody" })).rejects.toThrow("no profile called")
+    // Used up already, it's lifted there and then.
+    for (let i = 0; i < AI_DAILY.enhance.device; i++) await spend(t, V, "enhance")
+    await expect(spend(t, V, "enhance")).rejects.toThrow(ENHANCED_ENOUGH)
+    expect(await t.mutation(internal.aiBudget.setNoLimit, { username: "@Vee" })).toContain("@vee has no AI limit")
+    const before = await rows(t)
+    for (let i = 0; i < AI_DAILY.enhance.visitors + 5; i++) await spend(t, V, "enhance")
+    expect(await rows(t)).toEqual(before)
+    expect(await t.query(api.aiBudget.enhancesLeft, { device: V })).toBeNull()
+    expect(await t.query(api.aiBudget.enhancesLeft, { device: W })).toBe(AI_DAILY.enhance.device)
+    // Saving the profile doesn't change it, nor does it say so to anyone.
+    await t.mutation(api.profiles.save, { device: V, username: "vee", name: "V", bio: "", isPrivate: false, showCalendar: false })
+    expect(await t.query(api.aiBudget.enhancesLeft, { device: V })).toBeNull()
+    expect(JSON.stringify([await t.query(api.profiles.mine, { device: V }), await t.query(api.profiles.view, { device: W, username: "vee" })])).not.toContain("noAiLimit")
+    await t.mutation(internal.aiBudget.setNoLimit, { username: "vee", on: false })
+    await expect(spend(t, V, "enhance")).rejects.toThrow(ENHANCED_ENOUGH)
+  })
+
   test("at midnight UTC it starts again, and the last day's counts go", async () => {
     const t = convexTest(schema, modules)
     for (let i = 0; i < AI_DAILY.image.device; i++) await spend(t, V, "image")

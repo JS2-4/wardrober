@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
@@ -9,9 +9,12 @@ import { HelpNote } from "@/components/HelpNote"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { useAsLeft } from "@/components/asLeft"
+import { FadesIn, SwipeTabs, useStill } from "@/components/SwipeTabs"
 import { CalendarIcon, ChevronRightIcon, GridIcon, LockIcon, LookbookDrawing, MoreIcon, ShareIcon } from "@/components/icons"
 import { useDayAsked } from "../outfits/dayAsked"
-import { WearCalendar } from "../outfits/WearCalendar"
+import { dayOf, WearCalendar } from "../outfits/WearCalendar"
+import { loadAhead } from "../loadAhead"
+import { smallFront } from "../smallPhotos"
 import { FollowerCalendar } from "./FollowerCalendar"
 import { DayLook } from "./DayLook"
 import { NewPostSheet } from "./NewPost"
@@ -27,7 +30,8 @@ import { Avatar, doneButton, note, Problem, softButton, tapRoom, useAttempt } fr
 import { ReportSheet } from "./Report"
 
 // A profile (convex/profiles.ts): who it is, what can be done, and under
-// that, two tabs: the grid of what's posted, and the calendar. Your own (app/profile/page.tsx) has EDIT PROFILE; anyone else's
+// that, two tabs, swiped between: the grid of what's posted, and the calendar.
+// Your own (app/profile/page.tsx) has EDIT PROFILE; anyone else's
 // (app/u/[username]/page.web.tsx) has FOLLOW; both have a button to share it.
 // What each person can see is the server's to say, and this only shows what
 // it's given.
@@ -35,6 +39,8 @@ import { ReportSheet } from "./Report"
 type Profile = NonNullable<FunctionReturnType<typeof api.profiles.view>>
 type SheetName = "edit" | "share" | "requests" | "more" | "unfollow" | "make" | "makeToReact"
 type Tab = "posts" | "calendar"
+const BOTH: Tab[] = ["posts", "calendar"]
+const POSTS: Tab[] = ["posts"]
 
 // Posts shown at first, and how many more each SHOW MORE brings.
 const PAGE = 30
@@ -84,7 +90,9 @@ export function ProfileView({
   // An open post is over the grid it's in.
   const shownTab = calendar && !open ? tab : "posts"
   return (
-    <div className="mx-auto w-full max-w-[820px]">
+    // Swiped right on the calendar, someone else's goes to their posts, and only
+    // from the screen's edge back to the page before.
+    <div data-swipe-edge={!own && shownTab === "calendar" ? "" : undefined} className="mx-auto w-full max-w-[820px]">
       <div className={`flex flex-col pt-6 sm:pt-9 ${gutter}`}>
         <div className="flex items-center gap-5 sm:gap-7">
           <button type="button" disabled={!own} onClick={() => setSheet("edit")} aria-label="Change your photo" aria-hidden={!own} className="shrink-0">
@@ -129,37 +137,40 @@ export function ProfileView({
         </div>
       </div>
 
-      {shownTab === "posts" ? (
-        profile.canSee ? (
-          <Posts
-            username={profile.username}
-            pictureUrl={profile.pictureUrl}
-            own={own}
-            canReact={profile.canFollow}
-            covered={sheet !== null}
-            onNeedProfile={() => setSheet("makeToReact")}
-            onPost={(first) => onPosting?.({ first })}
-          />
-        ) : (
-          <div className="flex flex-col items-center gap-3 px-8 pt-16 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full border border-black/25 dark:border-white/30">
-              <LockIcon className="h-6 w-6" />
-            </span>
-            <p className="pt-1 text-xs tracking-[0.2em]">{profile.youBlocked ? "YOU'VE BLOCKED THEM" : "THIS PROFILE IS PRIVATE"}</p>
-            <p className={note}>
-              {profile.youBlocked
-                ? "Unblock them to see their posts."
-                : profile.relation === "asked"
-                  ? "You'll see their posts once they accept."
-                  : "Follow them to see their posts."}
-            </p>
-          </div>
-        )
-      ) : (
-        <div className={`animate-fade-in pt-5 sm:pt-8 ${gutter}`}>
-          {own ? <OwnCalendar onEdit={() => setSheet("edit")} /> : <FollowerCalendar username={profile.username} />}
-        </div>
-      )}
+      <SwipeTabs flows tabs={calendar ? BOTH : POSTS} at={shownTab} onSwipe={setTab} edgeGoesBack={!own} firstGoesBack={!own}>
+        {(shown) =>
+          shown === "calendar" ? (
+            <FadesIn className={`pt-5 sm:pt-8 ${gutter}`}>
+              {own ? <OwnCalendar onEdit={() => setSheet("edit")} /> : <FollowerCalendar username={profile.username} />}
+            </FadesIn>
+          ) : profile.canSee ? (
+            <Posts
+              username={profile.username}
+              pictureUrl={profile.pictureUrl}
+              own={own}
+              canReact={profile.canFollow}
+              covered={sheet !== null}
+              onNeedProfile={() => setSheet("makeToReact")}
+              onPost={(first) => onPosting?.({ first })}
+            />
+          ) : (
+            <div className="flex flex-col items-center gap-3 px-8 pt-16 text-center">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full border border-black/25 dark:border-white/30">
+                <LockIcon className="h-6 w-6" />
+              </span>
+              <p className="pt-1 text-xs tracking-[0.2em]">{profile.youBlocked ? "YOU'VE BLOCKED THEM" : "THIS PROFILE IS PRIVATE"}</p>
+              <p className={note}>
+                {profile.youBlocked
+                  ? "Unblock them to see their posts."
+                  : profile.relation === "asked"
+                    ? "You'll see their posts once they accept."
+                    : "Follow them to see their posts."}
+              </p>
+            </div>
+          )
+        }
+      </SwipeTabs>
+      {calendar && shownTab === "posts" && <CalendarAhead username={profile.username} own={own} />}
 
       {posting && <NewPostSheet {...posting} onClose={() => onPosting?.(null)} />}
       {sheet === "edit" && <EditSheet onClose={closeSheet} />}
@@ -312,6 +323,7 @@ function Posts({
   if (fresh !== undefined && fresh !== last) setLast(fresh)
   const shown = fresh ?? last
   const open = useShownPost(useOpenPost(), shown?.posts)
+  const still = useStill()
   // One from a notification can be further down than these go.
   if (open && shown && limit < shown.total && !shown.posts.some((post) => post._id === open._id)) setLimit(shown.total)
   // The page, for what's opened to be over all of.
@@ -365,7 +377,7 @@ function Posts({
 
   const { posts, total } = shown
   return (
-    <div ref={(grid) => void (grid && setPage(grid.closest("main")))} className="animate-fade-in flex flex-col gap-3 pt-5">
+    <div ref={(grid) => void (grid && setPage(grid.closest("main")))} className={`${still ? "" : "animate-fade-in"} flex flex-col gap-3 pt-5`}>
       <ul className="mx-6 grid grid-cols-3 gap-[3px] sm:mx-8">
         {posts.map((post) => (
           <li key={post._id}>
@@ -397,6 +409,21 @@ function Posts({
         )}
     </div>
   )
+}
+
+/** Has this month of the calendar here, and its pictures, before it's gone to. */
+function CalendarAhead({ username, own }: { username: string; own: boolean }) {
+  const now = new Date()
+  const month = { from: dayOf(new Date(now.getFullYear(), now.getMonth(), 1)), to: dayOf(new Date(now.getFullYear(), now.getMonth() + 1, 0)) }
+  const outfits = useDeviceQuery(api.outfits.getAllOutfits, own ? {} : "skip")
+  const wears = useDeviceQuery(api.wears.getWears, own ? month : "skip")
+  const theirs = useDeviceQuery(api.profiles.calendar, own ? "skip" : { username, ...month })
+  const worn = own ? outfits?.filter((outfit) => wears?.some((wear) => wear.outfitId === outfit._id)) : theirs?.outfits
+  const pictures = (worn ?? []).flatMap((outfit) => outfit.pictureUrl ?? outfit.pieces.map(smallFront)).join(" ")
+  useEffect(() => {
+    if (pictures) loadAhead(pictures.split(" "))
+  }, [pictures])
+  return null
 }
 
 /** The closet's own calendar, and who else sees it. */

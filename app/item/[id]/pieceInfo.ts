@@ -8,6 +8,14 @@ export function categoryDisplayName(category?: string | null): string {
   return category ?? ""
 }
 
+// Fragrances get a different info panel entirely — NOTES / PERFORMANCE /
+// WHEN TO APPLY instead of SILHOUETTE / COLOR(S) / MATERIAL, none of which
+// describe a scent. Kept in sync with wantsFragranceProfile in
+// convex/analyze.ts, which decides whether that data gets generated at all.
+export function isFragrance(category?: string | null, subcategory?: string | null): boolean {
+  return category === "ACCESSORIES" && subcategory === "FRAGRANCES"
+}
+
 // Kept in sync with app/page.tsx's Category type/options — duplicated here
 // since there's no shared utils module yet. Used by the EDIT menu's
 // CATEGORY/TYPE dropdowns.

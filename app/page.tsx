@@ -22,7 +22,8 @@ import { ENHANCE_ENABLED, processPhoto, smallJpeg } from "./photoPipeline"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
 import { useObjectUrl } from "./useObjectUrl"
 import { type Category, categories, categoryPrefix, categoryDisplayName, subcategoryOptions, pickerIcon, getImageScale } from "./closetCatalog"
-import { ClosetTile, editPieceHref, LoadingTile, TypeHeading } from "./closetTiles"
+import { ClosetTile, editPieceHref, LoadingTile, photoOf, TypeHeading } from "./closetTiles"
+import { loadAhead } from "./loadAhead"
 import { SortBy } from "@/components/SortBy"
 import { byType, inTab, sortOptions, useSortMode } from "./closetSort"
 import { priceText, typedPrice } from "./price"
@@ -45,6 +46,9 @@ import { pageOf } from "./address"
 // Whether this browser has been given the example pieces yet (see the
 // effect in HomePageContent), so it only happens once, on a new device.
 const useExamplesGiven = storedSetting<boolean>("examplesGiven", false, (stored) => stored === "true")
+
+// How many of a tab's pieces are seen as it's swiped to.
+const FIRST_SEEN = 8
 
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up behind ENHANCE PHOTOS — lives in
@@ -535,6 +539,19 @@ function HomePageContent() {
 
   // GROUP BY TYPE too: switching it regroups the grid, or ungroups it.
   const epochOf = (category: Category, type: string | null) => `${category}|${type ?? ""}|${sortMode}|${typeHeadings}|${debouncedSearchQuery}`
+
+  // The first photos of the tabs beside this one, a moment after it's here, so
+  // they're there when they're swiped to.
+  const beside = categories.indexOf(activeCategory)
+  const besidePhotos = [beside + 1, beside - 1]
+    .flatMap((at) => (categories[at] ? piecesOf(categories[at], null).gridEntries.slice(0, FIRST_SEEN) : []))
+    .flatMap((entry) => ("item" in entry ? (photoOf(entry.item) ?? []) : []))
+    .join(" ")
+  useEffect(() => {
+    if (!besidePhotos) return
+    const timer = setTimeout(() => loadAhead(besidePhotos.split(" ")), 500)
+    return () => clearTimeout(timer)
+  }, [besidePhotos])
 
   // While the real item list is still loading (e.g. right after navigating
   // back from an item page), show just the one item we came from — enough

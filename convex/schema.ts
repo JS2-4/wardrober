@@ -686,6 +686,9 @@ export default defineSchema({
     // It's one that reports go to (convex/reports.ts). Only ever set from the
     // terminal.
     moderator: v.optional(v.boolean()),
+    // Its closet has no daily limit on AI (convex/aiBudget.ts): the owner's
+    // own. Only ever set from the terminal.
+    noAiLimit: v.optional(v.boolean()),
   })
     .index("by_owner", ["owner"])
     .index("by_username", ["username"])

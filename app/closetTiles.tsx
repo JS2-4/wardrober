@@ -23,7 +23,7 @@ export type ClosetItem = FunctionReturnType<typeof api.items.getAllItems>[number
 // for the morph. Its small copy, which the page swaps for the full photo as
 // that loads.
 const isBackFirst = (item: ClosetItem) => item.backFirst === true && !!item.backImageUrl
-const photoOf = (item: ClosetItem) => (isBackFirst(item) ? smallBack(item) : smallFront(item))
+export const photoOf = (item: ClosetItem) => (isBackFirst(item) ? smallBack(item) : smallFront(item))
 
 /** A piece's page, with its edit menu open on it. */
 export const editPieceHref = (item: ClosetItem) => pageOf("item", item._id, { img: photoOf(item) ?? undefined, edit: "1" })

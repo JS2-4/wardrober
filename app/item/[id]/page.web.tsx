@@ -13,11 +13,14 @@ import { Id } from "@/convex/_generated/dataModel"
 import { cutOutPhoto, ENHANCE_ENABLED, enhanceSavedPhoto, reasonOf } from "../../photoPipeline"
 import { type Enhancing, enhanceMeanwhile, sayOfPhoto, stopEnhancing, useEnhancing } from "../../enhancing"
 import { useObjectUrl } from "../../useObjectUrl"
-import { categoryDisplayName, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, colorWords, titleCase } from "./pieceInfo"
-import { isFragrance, FragrancePanel } from "./fragrance"
+import { categoryDisplayName, isFragrance, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, colorWords, titleCase } from "./pieceInfo"
+import { FragrancePanel } from "./fragrance"
 import { type PhotoSide, PhotoVersionControls, editField, editPillOn, editPillOff, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
 import { DETAILS_TABS, type DetailsTab as TabKey, subscribeToHash, hashOf, showDetails, pickTab, hideDetails, swapPiece } from "./detailsNav"
 import { useBeside } from "./beside"
+import { pairsFor } from "./pairs"
+import { loadAhead } from "../../loadAhead"
+import { smallBack, smallFront } from "../../smallPhotos"
 import { AnalyticsTab, DetailsTab, FROM_WARDROBE, StylingTab, WideButton } from "./tabs"
 import { EditStyling } from "./EditStyling"
 import { PieceOptions } from "./PieceOptions"
@@ -44,6 +47,10 @@ import { IPHONE_APP, pageOf } from "../../address"
 // notes, or where a piece's chips will go; and in the tabs, in DETAILS until
 // it's been analyzed, and in ANALYTICS.
 type AnalyzeSpot = "fragrance" | "chips" | "details" | "analytics"
+
+// How long after a piece is opened the photos beside it are loaded in full: its
+// own come first.
+const AHEAD_MS = 250
 
 // How long a way back can be, from piece to piece to piece, before the oldest
 // of it's forgotten.
@@ -78,6 +85,9 @@ function subscribeToResize(onChange: () => void): () => void {
   window.addEventListener("resize", onChange)
   return () => window.removeEventListener("resize", onChange)
 }
+/** Whether a piece's back photo goes first: it has one, and it's been put first (FIRST PHOTO in the edit menu). */
+const backGoesFirst = (piece: { backFirst?: boolean; backImageUrl: string | null }) => piece.backFirst === true && !!piece.backImageUrl
+
 /** Has a photo loaded, or tried to be: never throws. */
 async function loadPhoto(url: string | null | undefined) {
   if (!url) return
@@ -125,6 +135,26 @@ function ItemDetailPages() {
   // The tab that's open, which the next one's on too.
   const [tab, setTab] = useState<TabKey>("details")
   const alone = wide || beside.length < 2
+
+  // What's swiped to is there already: the small photos of the two either
+  // side, and of what the nearest go with; then the nearest's in full.
+  const pieces = useDeviceQuery(api.items.getAllItems)
+  const at = beside.indexOf(id)
+  const near = alone ? "" : [1, -1, 2, -2].map((by) => beside[at + by] ?? "").join()
+  const lookAhead = useEffectEvent(() => {
+    const found = near.split(",").map((one) => pieces?.find((piece) => piece._id === one))
+    loadAhead([
+      ...found.map((piece) => piece && (backGoesFirst(piece) ? smallBack(piece) : smallFront(piece))),
+      ...found.slice(0, 2).flatMap((piece) => pairsFor(piece, pieces ?? []).slice(0, 4).map((pair) => (backGoesFirst(pair) ? smallBack(pair) : smallFront(pair)))),
+    ])
+    return window.setTimeout(() => loadAhead(found.slice(0, 2).map((piece) => piece && (backGoesFirst(piece) ? piece.backImageUrl : piece.frontImageUrl))), AHEAD_MS)
+  })
+  const here = pieces !== undefined
+  useEffect(() => {
+    if (!near || !here) return
+    const timer = lookAhead()
+    return () => window.clearTimeout(timer)
+  }, [near, here])
 
   function go(to: string) {
     // In this one's place: going back is still to the page they were opened from.
@@ -303,16 +333,20 @@ function ItemDetailPageContent({
   const convex = useConvex()
   const device = useDevice()
 
-  // The back photo goes first when the piece has one and it's been put first
-  // (FIRST PHOTO in the edit menu), here and on its closet tile.
-  const backFirst = item?.backFirst === true && !!item.backImageUrl
+  // The back photo can go first, here and on its closet tile.
+  const backFirst = !!item && backGoesFirst(item)
   // The photo that goes first. While the real item is still loading, fall
   // back to the image URL passed in from the grid tile (the tile's photo,
   // which is this one) so the shared-element morph has something to match
-  // against right away. Once the Convex query resolves, the item's own URL
+  // against right away; or, without one, to the piece's small photo, which is
+  // much quicker to come. Once the Convex query resolves, the item's own URL
   // takes over (it'll be the same image, just from the authoritative source).
+  const inSmall = allItems?.find((other) => other._id === id)
   const displayImageUrl =
-    useOnceLoaded(backFirst ? item?.backImageUrl : item?.frontImageUrl, previewImageUrl) ?? undefined
+    useOnceLoaded(
+      backFirst ? item?.backImageUrl : item?.frontImageUrl,
+      previewImageUrl ?? (inSmall && backFirst === backGoesFirst(inSmall) ? (backFirst ? smallBack(inSmall) : smallFront(inSmall)) : null)
+    ) ?? undefined
 
   // Carries this item's essentials back to the grid page so it can render a
   // stand-in tile immediately (before its own item list has reloaded),
@@ -389,39 +423,7 @@ function ItemDetailPageContent({
   const chips = item ? (item.silhouette ?? "").split(",").map((part) => part.trim()).filter(Boolean) : []
   const material = item?.material?.trim() || null
 
-  // STYLE WITH → From your wardrobe: the closet's other kinds of piece in any
-  // of this one's complementary colours. The strongest pairings come first,
-  // and one of each kind before any second of a kind, so four tiles show
-  // four different things where the closet allows.
-  const tierRank: Record<string, number> = { EXCELLENT: 3, STRONG: 2, GOOD: 1 }
-  const pairingColors = new Map(
-    (item?.complementaryColors ?? []).map((color) => [color.name.toUpperCase(), tierRank[color.tier ?? ""] ?? 1])
-  )
-  const scoredPairs = (allItems ?? [])
-    .filter(
-      (other) =>
-        item &&
-        other._id !== item._id &&
-        other.category !== item.category &&
-        !isFragrance(other.category, other.subcategory)
-    )
-    .map((other) => {
-      const colors = other.colors?.length ? other.colors : other.primaryColor ? [other.primaryColor] : []
-      return { other, score: Math.max(0, ...colors.map((color) => pairingColors.get(color.name.toUpperCase()) ?? 0)) }
-    })
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score)
-  const pairedKinds = new Set<string>()
-  const firstOfKind: typeof scoredPairs = []
-  const moreOfKind: typeof scoredPairs = []
-  for (const entry of scoredPairs) {
-    if (pairedKinds.has(entry.other.category)) moreOfKind.push(entry)
-    else {
-      pairedKinds.add(entry.other.category)
-      firstOfKind.push(entry)
-    }
-  }
-  const wardrobePairs = [...firstOfKind, ...moreOfKind].map((entry) => entry.other)
+  const wardrobePairs = pairsFor(item, allItems ?? [])
   const pairColors = item?.complementaryColors ?? []
   const fragrance = item ? isFragrance(item.category, item.subcategory) : false
 
