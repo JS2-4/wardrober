@@ -247,12 +247,37 @@ html {
   mask-image: linear-gradient(to bottom, black calc(100% - 56px), transparent);
 }
 
-/* PIECE DETAILS opening on a piece's page (app/item/[id]/page.web.tsx) on a
-   wide screen, where it takes the place of the details column. A phone always
-   has it. */
-@media (min-width: 1024px) {
-  .piece-details-in {
-    animation: fadeIn 220ms ease-out both;
+/* What's under a piece's photo (app/item/[id]/page.web.tsx), as its page opens
+   and the photo flies to it; and PIECE DETAILS on a wide screen, where it
+   takes the place of the details column. */
+.piece-details-in {
+  animation: fadeIn 260ms ease-out both;
+}
+
+/* A piece's photo on its way to its page, or back (components/FlyingPhoto.tsx):
+   at the pace of the bar's pill. The two photos stay laid over each other,
+   even in frames that aren't quite the same shape. */
+::view-transition-group(.flying-photo) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+::view-transition-old(.flying-photo),
+::view-transition-new(.flying-photo) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation-duration: 240ms;
+}
+/* One with nowhere to go, its place on the next page being out of sight, is
+   just gone. */
+::view-transition-old(.flying-photo):only-child {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 

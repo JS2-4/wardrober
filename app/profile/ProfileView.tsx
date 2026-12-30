@@ -198,7 +198,13 @@ function TabButton({ on, label, onClick, children }: { on: boolean; label: strin
       }`}
     >
       {children}
-      <span aria-hidden className={`absolute inset-x-0 -bottom-px h-[2px] bg-black transition-opacity dark:bg-white ${on ? "opacity-100" : "opacity-0"}`} />
+      {/* It draws itself out from its middle, as the wardrobe's tabs' does. */}
+      <span
+        aria-hidden
+        className={`absolute -bottom-px left-1/2 h-[2px] w-[84px] origin-center -translate-x-1/2 bg-black transition-transform duration-300 dark:bg-white ${
+          on ? "scale-x-100" : "scale-x-0"
+        }`}
+      />
     </button>
   )
 }

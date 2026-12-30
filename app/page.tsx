@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, ViewTransition } from "react"
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
 import { ConvexError } from "convex/values"
@@ -34,6 +34,7 @@ import { storedSetting, useHydrated } from "@/contexts/storedSetting"
 import { edgeFade } from "@/components/EdgeFade"
 import { SkeletonPage, SkeletonTile } from "@/components/Skeleton"
 import { useAsLeft } from "@/components/asLeft"
+import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
 import { pageOf } from "./address"
 
 // Whether this browser has been given the example pieces yet (see the
@@ -1427,17 +1428,18 @@ function HomePageContent() {
             href={pageOf("item", returnHint.id, { img: returnHint.img ?? undefined })}
             className="flex flex-col tile-spotlight rounded-xl border border-black/10 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.02]"
           >
-            <ViewTransition name={`item-image-${returnHint.id}`}>
+            <FlyingPhoto id={returnHint.id}>
               <div className="flex aspect-square w-full items-center justify-center overflow-hidden">
                 {/* At its category's scale, like the tile it stands in for. */}
                 <img
                   src={returnHint.img ?? undefined}
+                  onLoad={dontWait}
                   alt={returnHint.name ?? returnHint.code}
                   className="h-full w-full object-contain"
                   style={{ transform: `scale(${getImageScale(returnHint.category)})` }}
                 />
               </div>
-            </ViewTransition>
+            </FlyingPhoto>
             <span className="mt-3 truncate text-xs tracking-widest uppercase">
               {returnHint.name ?? returnHint.code}
             </span>

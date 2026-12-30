@@ -32,6 +32,7 @@ const TIPS: Record<TipsPage, string[]> = {
   outfit: [
     "The rating and notes are made by AI when an outfit is saved, and again when its pieces change.",
     "WORE IT TODAY keeps count of what you wear, for RECENTLY WORN.",
+    "Swipe through its pieces at the top, and double-tap one to open it.",
   ],
   piece: [
     "What AI read from the photo: its colors, material, and the colors and pieces to pair it with.",

@@ -83,6 +83,8 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
   return (
     <div
       ref={scroller}
+      // It goes back to where it was by itself (./left.ts).
+      data-own-place
       onScroll={(event) => {
         if (placed.current) left.posts.at = lookingAt(event.currentTarget, list.current)
       }}

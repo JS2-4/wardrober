@@ -49,6 +49,8 @@ export function PeopleTab({ scroller, enter }: { scroller: RefObject<HTMLDivElem
   return (
     <div
       ref={scroller}
+      // It goes back to where it was by itself (./left.ts).
+      data-own-place
       onScroll={(event) => {
         if (restored.current) left.people.top = event.currentTarget.scrollTop
       }}

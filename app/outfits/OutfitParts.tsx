@@ -1,10 +1,13 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { FlatLay } from "@/components/FlatLay"
 import { ChevronRightIcon } from "@/components/icons"
 import { edgeFade } from "@/components/EdgeFade"
+import { useAsLeft } from "@/components/asLeft"
+import { FlyingPhoto } from "@/components/FlyingPhoto"
 import { pieceHref } from "../pieceHref"
 import { smallFront } from "../smallPhotos"
 
@@ -75,7 +78,8 @@ export const label = "text-[11px] tracking-[0.2em] text-black/50 dark:text-white
 // each piece's photo, one at a time: swiped through on a phone, or picked by
 // the dots or the pieces below it. On the
 // page's own colours, like the closet's tiles. Each piece's picture opens
-// its page, unless `linked` is false (a shared outfit's page).
+// its page on a double-tap, unless `linked` is false (a shared outfit's page),
+// and it's on the same picture when that's gone back from.
 export function Viewer({
   outfit,
   title,
@@ -90,13 +94,19 @@ export function Viewer({
   from?: string
 }) {
   const strip = useRef<HTMLDivElement>(null)
-  const [slide, setSlide] = useState(0)
+  const [slide, setSlide] = useAsLeft(`viewer ${from}`, 0)
+  // Before it's drawn, so a piece's photo has its picture to fly back to.
+  const [first] = useState(slide)
+  useLayoutEffect(() => {
+    const el = strip.current
+    if (el && first > 0) el.scrollTo({ left: first * el.clientWidth, behavior: "instant" })
+  }, [first])
   // What comes before the pieces.
   const before = ["All the pieces", ...(selfieUrl ? [`A selfie in ${title}`] : [])]
   const slides = before.length + outfit.pieces.length
   // The one it's come to rest on, whose full photo is loaded: not those it
   // slides past on the way.
-  const [restingOn, setRestingOn] = useState(0)
+  const [restingOn, setRestingOn] = useState(slide)
   useEffect(() => {
     const timer = setTimeout(() => setRestingOn(slide), 200)
     return () => clearTimeout(timer)
@@ -133,7 +143,11 @@ export function Viewer({
           <PieceSlide key={piece._id} piece={piece} linked={linked} from={from}>
             {/* The small copy, until it's the one showing. */}
             {piece.frontImageUrl ? (
-              <img src={(restingOn === i + before.length ? piece.frontImageUrl : smallFront(piece)) ?? undefined} alt={piece.name ?? piece.code} className="h-full w-full object-contain" />
+              <PiecePhoto
+                id={linked ? piece._id : null}
+                src={(restingOn === i + before.length ? piece.frontImageUrl : smallFront(piece)) ?? undefined}
+                alt={piece.name ?? piece.code}
+              />
             ) : (
               <span className="text-xs text-black/30 dark:text-white/30">{categoryDisplayName(piece.category)}</span>
             )}
@@ -189,17 +203,62 @@ export function Viewer({
 }
 
 
-// One piece's picture in the viewer: a link to its page, or just the picture.
+// A piece's photo, as big as it can be in its picture. Once its shape's known,
+// it's in a square that's as big as its longer side, to fly from.
+function PiecePhoto({ id, src, alt }: { id: string | null; src: string | undefined; alt: string }) {
+  const [shape, setShape] = useState<number | null>(null)
+  const side = shape === null ? null : shape < 1 ? `min(100cqw / ${shape}, 100cqh)` : `min(100cqw, 100cqh * ${shape})`
+  return (
+    <span className="[container-type:size] flex h-full w-full items-center justify-center">
+      <FlyingPhoto id={id}>
+        <span className="block h-full w-full shrink-0" style={side === null ? undefined : { width: side, height: side }}>
+          <img
+            src={src}
+            alt={alt}
+            draggable={false}
+            onLoad={({ currentTarget: { naturalWidth, naturalHeight } }) => setShape(naturalWidth / naturalHeight || null)}
+            className="h-full w-full object-contain"
+          />
+        </span>
+      </FlyingPhoto>
+    </span>
+  )
+}
+
+// How soon a second tap has to be, to be a double-tap.
+const DOUBLE_TAP_MS = 350
+
+// One piece's picture in the viewer. Double-tapped, it opens the piece's page,
+// unless it's just the picture. Once is for looking: it's swiped through, and
+// the pieces' names further down open with a tap.
 // `from`, here and in PieceRow: the page to come back to from the piece's
 // (../pieceHref.ts).
 function PieceSlide({ piece, linked, from, children }: { piece: PieceView; linked: boolean; from?: string; children: React.ReactNode }) {
+  const router = useRouter()
+  const tapped = useRef(-Infinity)
   const className = "relative flex h-full w-full shrink-0 snap-center items-center justify-center p-10"
-  return linked ? (
-    <Link href={pieceHref(piece._id, from)} aria-label={`Open ${piece.name ?? piece.code}`} className={className}>
+  if (!linked) return <div className={className}>{children}</div>
+  // With the photo that's here, for its page to have straight away.
+  const href = pieceHref(piece._id, from, piece.frontImageUrl)
+  return (
+    <div
+      // Not the browser's own double-tap, which zooms in.
+      className={`${className} cursor-pointer touch-manipulation select-none`}
+      onClick={(event) => {
+        if (event.timeStamp - tapped.current > DOUBLE_TAP_MS) {
+          tapped.current = event.timeStamp
+          return
+        }
+        tapped.current = -Infinity
+        router.push(href)
+      }}
+    >
       {children}
-    </Link>
-  ) : (
-    <div className={className}>{children}</div>
+      {/* For a keyboard or a screen reader, which can't tap twice. */}
+      <Link href={href} onClick={(event) => event.stopPropagation()} className="sr-only">
+        Open {piece.name ?? piece.code}
+      </Link>
+    </div>
   )
 }
 

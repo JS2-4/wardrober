@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useEffect, useRef, useState, useSyncExternalStore, ViewTransition, type CSSProperties } from "react"
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ConvexError } from "convex/values"
@@ -14,17 +14,19 @@ import { useObjectUrl } from "../../useObjectUrl"
 import { categoryDisplayName, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, colorWords, titleCase } from "./pieceInfo"
 import { isFragrance, FragrancePanel } from "./fragrance"
 import { type PhotoSide, PhotoVersionControls, editField, editPillOn, editPillOff, EditSwitch, PieceTile, detailsNote, ChevronIcon, BarsIcon, fadeWhenMoreBelow } from "./parts"
-import { DETAILS_TABS, subscribeToHash, currentHash, showDetails, pickTab, hideDetails } from "./detailsNav"
+import { DETAILS_TABS, type DetailsTab as TabKey, subscribeToHash, hashOf, showDetails, pickTab, hideDetails } from "./detailsNav"
 import { AnalyticsTab, DetailsTab, FROM_WARDROBE, StylingTab, WideButton } from "./tabs"
 import { EditStyling } from "./EditStyling"
 import { PieceOptions } from "./PieceOptions"
+import { sayGoingBack, useAsLeft } from "@/components/asLeft"
+import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
 import { Tips } from "@/components/Tips"
 import { AddIcon, MoreIcon, ShareIcon } from "@/components/icons"
 import { PieceShareDialog } from "./PieceShareDialog"
 import { backPath } from "../../pieceHref"
 import { Skeleton } from "@/components/Skeleton"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
-import { useWhich } from "../../address"
+import { pageOf, useWhich } from "../../address"
 
 // Photo processing — background removal, the free colour clean-up, framing,
 // and the optional AI clean-up — lives in app/photoPipeline.ts, shared with
@@ -34,6 +36,10 @@ import { useWhich } from "../../address"
 // notes, or where a piece's chips will go; and in the tabs, in DETAILS until
 // it's been analyzed, and in ANALYTICS.
 type AnalyzeSpot = "fragrance" | "chips" | "details" | "analytics"
+
+// How long a way back can be, from piece to piece to piece, before the oldest
+// of it's forgotten.
+const LONGEST_WAY_BACK = 1500
 
 // ---- the window, for the wide layout --------------------------------------
 // A phone has the piece, its three tabs (./tabs.tsx) and BUILD OUTFIT, one
@@ -64,6 +70,24 @@ function subscribeToResize(onChange: () => void): () => void {
   window.addEventListener("resize", onChange)
   return () => window.removeEventListener("resize", onChange)
 }
+/** A photo once it's loaded, and until then the one that's here already, if there's one. */
+function useOnceLoaded(photo: string | null | undefined, meanwhile: string | null): string | null {
+  const [loaded, setLoaded] = useState<string | null>(null)
+  useEffect(() => {
+    if (!photo || !meanwhile || photo === meanwhile) return
+    let wanted = true
+    const image = new Image()
+    image.src = photo
+    // Shown even if it can't be: its own page says so, as it always has.
+    const show = () => wanted && setLoaded(photo)
+    image.decode().then(show, show)
+    return () => {
+      wanted = false
+    }
+  }, [photo, meanwhile])
+  return photo && (!meanwhile || loaded === photo) ? photo : meanwhile ?? photo ?? null
+}
+
 const windowWidth = () => window.innerWidth
 const windowHeight = () => window.innerHeight
 
@@ -73,7 +97,14 @@ function ItemDetailPageContent() {
   const id = useWhich("id") as Id<"items">
   const previewImageUrl = searchParams.get("img")
 
-  const item = useDeviceQuery(api.items.getItem, { id })
+  const allItems = useDeviceQuery(api.items.getAllItems)
+  const asked = useDeviceQuery(api.items.getItem, { id })
+  // What the closet has of it, if that's here first (as it is, opened from
+  // the closet or another piece), so its page isn't empty meanwhile.
+  const inCloset = asked === undefined ? allItems?.find((other) => other._id === id) : undefined
+  const item = inCloset
+    ? { ...inCloset, frontOriginalImageUrl: null, backOriginalImageUrl: null, frontPhotoVersion: null, backPhotoVersion: null }
+    : asked
   const analyzeItem = useAiAction(api.analyze.analyzeItem, "pressed")
   const deleteItem = useDeviceMutation(api.items.deleteItem)
   const updateItem = useDeviceMutation(api.items.updateItem)
@@ -99,8 +130,7 @@ function ItemDetailPageContent() {
   // EDIT STYLING, for a fragrance.
   const [editingStyling, setEditingStyling] = useState(false)
   // Whether STYLING shows every piece it goes with.
-  const [allPairs, setAllPairs] = useState(false)
-  const allItems = useDeviceQuery(api.items.getAllItems)
+  const [allPairs, setAllPairs] = useAsLeft(`all that go with ${id}`, false)
 
   // The wide layout's scale and size (see DESIGN_WIDTH).
   const width = useSyncExternalStore(subscribeToResize, windowWidth, () => DESIGN_WIDTH)
@@ -121,13 +151,29 @@ function ItemDetailPageContent() {
   )
   const cardWidth = Math.round(Math.min(cardHeight, columns * CARD_SHARE))
 
+  const wide = width >= WIDE
+
   // PIECE DETAILS, when open on a wide screen, and on which tab. A phone
   // always has it, and starts on DETAILS.
-  const hash = useSyncExternalStore(subscribeToHash, currentHash, () => "")
+  const hash = useSyncExternalStore(subscribeToHash, () => hashOf(id), () => "")
   const openTab = DETAILS_TABS.find((tab) => tab.key === hash)?.key ?? null
   const detailsOpen = openTab !== null
-  const tabShown = openTab ?? "details"
-  const wide = width >= WIDE
+  const [tabsWereOpen, setTabsWereOpen] = useState(detailsOpen)
+  if (tabsWereOpen !== detailsOpen) setTabsWereOpen(detailsOpen)
+  // On a phone, gone back to from a piece it goes with, it's on the tab it was.
+  const [leftOn, setLeftOn] = useAsLeft<TabKey | null>(`tab of ${id}`, null)
+  if (openTab && openTab !== leftOn) setLeftOn(openTab)
+  const tabShown = openTab ?? (wide ? null : leftOn) ?? "details"
+  // Going from one to another, it comes in from its own side. Arriving on the
+  // page, it doesn't.
+  const tabAt = DETAILS_TABS.findIndex((tab) => tab.key === tabShown)
+  const [wasAt, setWasAt] = useState(tabAt)
+  const [enter, setEnter] = useState("")
+  if (tabAt !== wasAt) {
+    setWasAt(tabAt)
+    // Not as they open on a wide screen, which has its own way in.
+    setEnter(wide && !tabsWereOpen ? "" : tabAt > wasAt ? "tab-from-right" : "tab-from-left")
+  }
 
   // EDIT menu state — mirrors the Add Item form's fields (CATEGORY, TYPE,
   // NAME, PHOTOS, MATERIAL/SILHOUETTE/PRICE), plus COLOR(S) and
@@ -184,7 +230,8 @@ function ItemDetailPageContent() {
   // which is this one) so the shared-element morph has something to match
   // against right away. Once the Convex query resolves, the item's own URL
   // takes over (it'll be the same image, just from the authoritative source).
-  const displayImageUrl = (backFirst ? item?.backImageUrl : item?.frontImageUrl) ?? previewImageUrl ?? undefined
+  const displayImageUrl =
+    useOnceLoaded(backFirst ? item?.backImageUrl : item?.frontImageUrl, previewImageUrl) ?? undefined
 
   // Carries this item's essentials back to the grid page so it can render a
   // stand-in tile immediately (before its own item list has reloaded),
@@ -206,6 +253,9 @@ function ItemDetailPageContent() {
   // when its link said (Analytics, an outfit: ../../pieceHref.ts), or else
   // the closet, on the piece's tab.
   const backTo = backPath(searchParams.get("from"))
+  // And where the pieces it goes with come back to: here, which then goes back
+  // to where it would have.
+  const herePath = pageOf("item", id, { from: backTo && backTo.length < LONGEST_WAY_BACK ? backTo : undefined })
   const closeHref = backTo ?? (item ? `/?category=${item.category}&back=${backHint}` : "/")
 
   // What color(s) currently determine every colors displayed — a legacy
@@ -328,6 +378,7 @@ function ItemDetailPageContent() {
       } else if (wide && detailsOpen) {
         hideDetails()
       } else {
+        sayGoingBack(true)
         router.push(closeHref)
       }
     }
@@ -717,7 +768,7 @@ function ItemDetailPageContent() {
           the details on the right, laid out as on a 1440x829 window, and
           shrunk to fit a smaller one (see DESIGN_WIDTH). The lg: sizes inside
           are that window's pixels. */}
-      <div ref={fadeWhenMoreBelow} className={`no-scrollbar min-h-0 flex-1 overflow-y-auto lg:flex lg:justify-center ${wide ? "" : "fade-more"}`}>
+      <div ref={fadeWhenMoreBelow} className={`no-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto lg:flex lg:justify-center ${wide ? "" : "fade-more"}`}>
         <div className="mx-auto w-full max-w-[560px] lg:mx-0 lg:flex lg:h-[var(--canvas-height)] lg:w-[var(--canvas-width)] lg:max-w-none lg:shrink-0 lg:flex-col lg:px-[55px] lg:pb-16 lg:pt-6 lg:[zoom:var(--scale)]">
           {/* A window taller than the layout puts a third of the spare
               height above it and two thirds below, which reads as centred
@@ -757,43 +808,42 @@ function ItemDetailPageContent() {
                   {item ? categoryDisplayName(item.category) : ""}
                 </span>
               ) : (
-                photos.map((photo, index) => {
-                  const image = (
-                    <div
-                      className={`absolute inset-x-0 top-0 flex items-center justify-center transition-opacity duration-300 lg:bottom-0 lg:p-[11%] ${photos.length > 1 ? "bottom-[22px]" : "bottom-0"} ${
-                        index === shownPhoto ? "opacity-100" : "pointer-events-none opacity-0"
-                      }`}
-                    >
-                      {/* Footwear gets a horizontal flip when needsFlip was set
-                          by the AI analysis, so every shoe reads as pointing
-                          right — the same flip as its closet tile. */}
+                photos.map((photo, index) => (
+                  // Keyed by place rather than side, so the photo it opens on
+                  // stays put as the piece loads, whichever side it turns out
+                  // to be.
+                  <div
+                    key={index}
+                    className={`absolute inset-x-0 top-0 flex items-center justify-center transition-opacity duration-300 lg:bottom-0 lg:p-[11%] ${photos.length > 1 ? "bottom-[22px]" : "bottom-0"} ${
+                      index === shownPhoto ? "opacity-100" : "pointer-events-none opacity-0"
+                    }`}
+                  >
+                    {/* The first is the one that flies here from a closet tile,
+                        an outfit or another piece. */}
+                    <FlyingPhoto id={index === 0 ? id : null}>
                       {/* 20% over the space it's given on a phone, so only
                           its own transparent margin (12% all round, from
                           cropToContent) goes past it. On a wide screen 24%
                           over (1 / 0.806), so the piece itself fills the
                           space inside the 11% padding: 78% of the card
                           along its longer side, clear of the bars. */}
-                      <img
-                        src={photo.url}
-                        alt={`${item?.name ?? item?.code ?? "Item"}${photo.side === "back" ? " (back)" : ""}`}
-                        draggable={false}
-                        className="h-full w-full scale-[1.2] object-contain lg:scale-[1.24]"
-                        style={photo.side === "front" && item?.needsFlip ? { transform: "scaleX(-1)" } : undefined}
-                      />
-                    </div>
-                  )
-                  // The first photo is the one the closet tile morphs into.
-                  // Keyed by place rather than side, so the closet tile's
-                  // photo it opens on stays put as the piece loads, whichever
-                  // side it turns out to be.
-                  return index === 0 ? (
-                    <ViewTransition key="first" name={`item-image-${id}`}>
-                      {image}
-                    </ViewTransition>
-                  ) : (
-                    <div key="second">{image}</div>
-                  )
-                })
+                      <div className="aspect-square h-[120%] shrink-0 lg:aspect-auto lg:h-[124%] lg:w-[124%]">
+                        {/* Footwear gets a horizontal flip when needsFlip was set
+                            by the AI analysis, so every shoe reads as pointing
+                            right — the same flip as its closet tile. */}
+                        <img
+                          src={photo.url}
+                          alt={`${item?.name ?? item?.code ?? "Item"}${photo.side === "back" ? " (back)" : ""}`}
+                          draggable={false}
+                          decoding="sync"
+                          onLoad={dontWait}
+                          className="h-full w-full object-contain"
+                          style={photo.side === "front" && item?.needsFlip ? { transform: "scaleX(-1)" } : undefined}
+                        />
+                      </div>
+                    </FlyingPhoto>
+                  </div>
+                ))
               )}
 
               {photos.length > 1 && (
@@ -948,7 +998,7 @@ function ItemDetailPageContent() {
                                   {wardrobePairs.length > 0 ? (
                                     <div className="mt-4 grid grid-cols-4 gap-2.5 lg:mt-[12px] lg:gap-[15px]">
                                       {wardrobePairs.slice(0, 4).map((piece) => (
-                                        <PieceTile key={piece._id} piece={piece} named />
+                                        <PieceTile key={piece._id} piece={piece} named flies={wide && !detailsOpen} from={herePath} />
                                       ))}
                                     </div>
                                   ) : (
@@ -990,7 +1040,15 @@ function ItemDetailPageContent() {
                   >
                     <ChevronIcon direction="left" className="h-5 w-5" />
                   </button>
-                  <div role="tablist" aria-label="Piece details" className="flex flex-1 rounded-full border border-black/15 p-[3px] lg:p-1 dark:border-white/20">
+                  <div role="tablist" aria-label="Piece details" className="relative flex flex-1 rounded-full border border-black/15 p-[3px] lg:p-1 dark:border-white/20">
+                    {/* The pill behind the one that's open, which slides to the
+                        next as the one in the bar along the bottom does. */}
+                    <span aria-hidden className="pointer-events-none absolute inset-[3px] lg:inset-1">
+                      <span
+                        className="nav-slide block h-full w-1/3 rounded-full border border-black/25 bg-black/[0.06] dark:border-white/30 dark:bg-white/[0.12]"
+                        style={{ transform: `translateX(${tabAt * 100}%)` }}
+                      />
+                    </span>
                     {DETAILS_TABS.map((tab) => (
                       <button
                         key={tab.key}
@@ -1000,10 +1058,10 @@ function ItemDetailPageContent() {
                         aria-selected={tabShown === tab.key}
                         aria-controls="piece-tabpanel"
                         onClick={() => pickTab(tab.key)}
-                        className={`h-[36px] flex-1 rounded-full border text-[10.5px] tracking-[0.15em] transition-colors duration-200 lg:h-[44px] lg:text-[12px] ${
+                        className={`relative h-[38px] flex-1 rounded-full text-[10.5px] tracking-[0.15em] transition-colors duration-200 lg:h-[46px] lg:text-[12px] ${
                           tabShown === tab.key
-                            ? "border-black/25 bg-black/[0.06] text-black dark:border-white/30 dark:bg-white/[0.12] dark:text-white"
-                            : "border-transparent text-black/55 hover:text-black dark:text-white/60 dark:hover:text-white"
+                            ? "text-black dark:text-white"
+                            : "text-black/55 hover:text-black dark:text-white/60 dark:hover:text-white"
                         }`}
                       >
                         {tab.label}
@@ -1018,15 +1076,19 @@ function ItemDetailPageContent() {
                   id="piece-tabpanel"
                   role="tabpanel"
                   aria-labelledby={`piece-tab-${tabShown}`}
-                  className="no-scrollbar fade-more px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-0"
+                  className="no-scrollbar fade-more px-6 lg:min-h-0 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto lg:px-0"
                 >
-                  <div className={`pt-[22px] lg:pt-[28px] lg:pb-[24px] ${inBuilder ? "pb-3" : "pb-[calc(2rem+env(safe-area-inset-bottom,0px))]"}`}>
+                  <div className={`${enter} pt-[22px] lg:pt-[28px] lg:pb-[24px] ${inBuilder ? "pb-3" : "pb-[calc(2rem+env(safe-area-inset-bottom,0px))]"}`}>
                     {!item ? null : tabShown === "details" ? (
                       <DetailsTab
                         item={item}
                         fragrance={fragrance}
                         colors={displayColors}
                         pairs={allItems && wardrobePairs}
+                        // Not the ones in the column beside these, on a wide
+                        // screen: only one of each can.
+                        flies={!wide || detailsOpen}
+                        from={herePath}
                         onViewAll={viewAllPairs}
                         analyze={
                           item.analyzedAt === undefined && (
@@ -1050,6 +1112,10 @@ function ItemDetailPageContent() {
                         item={item}
                         fragrance={fragrance}
                         pairs={allItems && wardrobePairs}
+                        // Not the ones in the column beside these, on a wide
+                        // screen: only one of each can.
+                        flies={!wide || detailsOpen}
+                        from={herePath}
                         all={allPairs}
                         onAll={setAllPairs}
                         onEdit={() => setEditingStyling(true)}
@@ -1611,16 +1677,10 @@ function ItemDetailPageContent() {
   )
 }
 
-// Afresh for each piece: one opened from another (STYLE WITH) starts as any
-// other does.
-function EachItem() {
-  return <ItemDetailPageContent key={useWhich("id")} />
-}
-
 export default function ItemDetailPage() {
   return (
     <Suspense fallback={null}>
-      <EachItem />
+      <ItemDetailPageContent />
     </Suspense>
   )
 }

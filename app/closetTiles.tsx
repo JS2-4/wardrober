@@ -1,7 +1,7 @@
-import { ViewTransition } from "react"
 import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
+import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
 import type { PendingUpload } from "./PendingUploadsContext"
 import { categoryDisplayName, getImageScale, skeletonShape } from "./closetCatalog"
 import { smallBack, smallFront } from "./smallPhotos"
@@ -112,7 +112,7 @@ export function ClosetTile({
 
         <Link href={itemHref} className="block">
           {photoUrl ? (
-            <ViewTransition name={`item-image-${item._id}`}>
+            <FlyingPhoto id={item._id}>
               <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
                 {/* Scaled by its category's categoryImageScale, so every
                     category's photos fill their squares alike, at the size
@@ -137,11 +137,12 @@ export function ClosetTile({
                   <img
                     src={photoUrl}
                     alt={`${item.name ?? item.code}${backFirst ? " (back)" : ""}`}
+                    onLoad={dontWait}
                     className="h-full w-full object-contain"
                   />
                 </div>
               </div>
-            </ViewTransition>
+            </FlyingPhoto>
           ) : (
             <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
               <span className="text-xs text-black/20 dark:text-white/20">{categoryDisplayName(item.category)}</span>

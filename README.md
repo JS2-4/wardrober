@@ -544,7 +544,12 @@ After changing anything outside `convex/`, run `npm run iphone` again, then Run.
   for pages, so on the site it's only for what's inside one, like SETTINGS.
   What a page is showing (a tab, a filter, a search) comes back with it if it's
   kept with `useAsLeft` (`components/asLeft.ts`), and what it asked for stays
-  ready for five minutes (`contexts/device.ts`), so nothing loads again.
+  ready for five minutes (`contexts/device.ts`), so nothing loads again. How far
+  down it was comes back too, with a back button as well, on the site and in the
+  app.
+- **A piece's photo flies to its page** (`components/FlyingPhoto.tsx`) from its
+  closet tile, an outfit's pictures (double-tapped) or the pieces another goes
+  with, and back.
 - **Signing in** opens over the app in Safari's own view, since Google won't in
   an app's page. It ends on `public/back-to-app.html`, on the site, which hands
   the app what it needs to finish (`contexts/iphoneSignIn.ts`). So that page has

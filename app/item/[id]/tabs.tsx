@@ -71,12 +71,12 @@ function Pair({ children, split }: { children: ReactNode[]; split: boolean }) {
   )
 }
 
-/** The first of the pieces it goes with, named or not. */
-function Tiles({ pieces, named }: { pieces: ClosetPiece[]; named: boolean }) {
+/** Some of the pieces it goes with, named or not. */
+function Tiles({ pieces, named, flies, from }: { pieces: ClosetPiece[]; named: boolean; flies: boolean; from: string }) {
   return (
     <div className="mt-3.5 grid grid-cols-3 gap-x-2.5 gap-y-4 lg:gap-x-[15px] lg:gap-y-[18px]">
       {pieces.map((piece) => (
-        <PieceTile key={piece._id} piece={piece} named={named} />
+        <PieceTile key={piece._id} piece={piece} named={named} flies={flies} from={from} />
       ))}
     </div>
   )
@@ -89,6 +89,8 @@ export function DetailsTab({
   fragrance,
   colors,
   pairs,
+  flies,
+  from,
   onViewAll,
   analyze,
 }: {
@@ -99,6 +101,9 @@ export function DetailsTab({
   // The closet's pieces in the colours that go with it, best first; undefined
   // until they're here.
   pairs: ClosetPiece[] | undefined
+  // Whether their photos fly to their pages, and the page those come back to.
+  flies: boolean
+  from: string
   onViewAll: () => void
   // ANALYZE WITH AI, for a piece that hasn't been.
   analyze: ReactNode
@@ -184,7 +189,7 @@ export function DetailsTab({
           {!item.complementaryColors?.length ? (
             <p className={`mt-3 ${detailsNote}`}>No colors to pair it with yet.</p>
           ) : pairs === undefined ? null : pairs.length > 0 ? (
-            <Tiles pieces={pairs.slice(0, TILES)} named={false} />
+            <Tiles pieces={pairs.slice(0, TILES)} named={false} flies={flies} from={from} />
           ) : (
             <p className={`mt-3 ${detailsNote}`}>{NOTHING_TO_PAIR}</p>
           )}
@@ -243,6 +248,8 @@ export function StylingTab({
   item,
   fragrance,
   pairs,
+  flies,
+  from,
   all,
   onAll,
   onEdit,
@@ -250,6 +257,8 @@ export function StylingTab({
   item: Item
   fragrance: boolean
   pairs: ClosetPiece[] | undefined
+  flies: boolean
+  from: string
   // Whether every piece it goes with is on show, or the first few.
   all: boolean
   onAll: (all: boolean) => void
@@ -298,7 +307,7 @@ export function StylingTab({
             {pairs.length > 0 && <span className="text-[12px] tracking-[0.1em] text-black/50 dark:text-white/50">{pairs.length}</span>}
           </h3>
           {pairs.length > 0 ? (
-            <Tiles pieces={all ? pairs : pairs.slice(0, TILES)} named />
+            <Tiles pieces={all ? pairs : pairs.slice(0, TILES)} named flies={flies} from={from} />
           ) : (
             <p className={`mt-3 ${detailsNote}`}>{NOTHING_TO_PAIR}</p>
           )}

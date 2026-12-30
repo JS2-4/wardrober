@@ -3,6 +3,7 @@ import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
 import { smallBack, smallFront } from "../../smallPhotos"
 import { pieceHref } from "../../pieceHref"
+import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
 
 // Smaller parts of the piece page: the photo version controls, the edit
 // menu's switch and field styles, closet piece tiles, and two icons.
@@ -133,23 +134,29 @@ export function EditSwitch({
 
 export type ClosetPiece = FunctionReturnType<typeof api.items.getAllItems>[number]
 
-// A piece from the closet, as a tile that opens its page. `named` adds its
-// name under it.
-export function PieceTile({ piece, named = false }: { piece: ClosetPiece; named?: boolean }) {
+// A piece from the closet, as a tile that opens its page, its photo flying
+// there if it `flies`, and which comes back to `from`. `named` adds its name
+// under it.
+export function PieceTile({ piece, named = false, flies, from }: { piece: ClosetPiece; named?: boolean; flies: boolean; from: string }) {
   const label = piece.name ?? piece.code
   // The photo its closet tile shows: the back, if it's been put first.
   const backFirst = piece.backFirst === true && !!piece.backImageUrl
   const photoUrl = backFirst ? smallBack(piece) : smallFront(piece)
   return (
-    <Link href={pieceHref(piece._id)} title={label} className="group flex min-w-0 flex-col gap-2">
+    <Link href={pieceHref(piece._id, from, photoUrl)} title={label} className="group flex min-w-0 flex-col gap-2">
       <span className="flex aspect-square items-center justify-center overflow-hidden rounded-[14px] border border-black/10 bg-neutral-50 p-1.5 transition-colors group-hover:border-black/30 lg:aspect-[5/4] lg:rounded-[8px] lg:p-[10px] dark:border-white/15 dark:bg-[#141414] dark:group-hover:border-white/30">
         {photoUrl ? (
-          <img
-            src={photoUrl}
-            alt={label}
-            className="h-full w-full object-contain max-lg:scale-110"
-            style={piece.needsFlip && !backFirst ? { transform: "scaleX(-1)" } : undefined}
-          />
+          <FlyingPhoto id={flies ? piece._id : null}>
+            <span className="block aspect-square w-full lg:aspect-auto lg:h-full">
+              <img
+                src={photoUrl}
+                alt={label}
+                onLoad={dontWait}
+                className="h-full w-full object-contain max-lg:scale-110"
+                style={piece.needsFlip && !backFirst ? { transform: "scaleX(-1)" } : undefined}
+              />
+            </span>
+          </FlyingPhoto>
         ) : (
           <span className="text-[10px] tracking-widest text-black/30 dark:text-white/30">{piece.code}</span>
         )}

@@ -3,7 +3,7 @@
 import { Component, Suspense } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { IPHONE_APP } from "@/app/address"
-import { sayGoingBack } from "./asLeft"
+import { isGoingBack, sayGoingBack } from "./asLeft"
 
 // Swiping right to go back, as an iPhone's own apps do: the page follows the
 // finger, with the one it came from under it, and goes if it's let go of past
@@ -31,6 +31,10 @@ import { sayGoingBack } from "./asLeft"
 // that are ready. The page itself takes the picture's place once it's the
 // same: its pieces are still here (contexts/device.ts keeps them), its photos
 // are drawn, and nothing in it comes in as it does the first time.
+//
+// A page's back button, and the browser's, put it back as far down as it was
+// left too, on the site as well, on any screen. What sees to that by itself,
+// as the feed does, says so with `data-own-place`.
 
 // The pages the bar along the bottom has (components/PhoneNav.tsx).
 const FIRST = ["/", "/outfits", "/feed", "/profile"]
@@ -52,6 +56,8 @@ const SETTLED_MS = 100
 const ARRIVE_MS = 1500
 // How many pages are kept to show under another.
 const MOST_KEPT = 4
+// And of how many it's kept how far down they were.
+const MOST_PLACES = 40
 
 type Way = {
   // What follows the finger, and pressing what goes back.
@@ -74,9 +80,10 @@ type Staying = { element: HTMLElement; down: number; size: number }
 // The picture of a page under the one that's open, and what darkens it.
 type Under = { name: string | null; element: HTMLElement; shade: HTMLElement; left: Left | undefined }
 
-// A page as it was left: a copy of it, how much there is to it, and how far down
-// each part was.
-type Left = { copy: HTMLElement; size: number; top: number; scrolled: { at: number; top: number; left: number; className: string; nth: number }[] }
+// How a page was left: how much there is to it, and how far down it and each
+// part of it was. And with a copy of it, to show.
+type Place = { size: number; top: number; scrolled: { at: number; top: number; left: number; className: string; nth: number }[] }
+type Left = Place & { copy: HTMLElement }
 
 type Swipe = { x: number; y: number; way: Way; readied: boolean; going: boolean; dx: number; past: { x: number; at: number }[] }
 
@@ -127,6 +134,7 @@ type Props = { address: string; back: () => void }
 class Swipes extends Component<Props> {
   private swipe: Swipe | null = null
   private left = new Map<string, Left>()
+  private places = new Map<string, Place>()
   // The page that's open, as it's named here.
   private here = ""
   // The page under the one that's open, from a moment after it's opened.
@@ -151,10 +159,15 @@ class Swipes extends Component<Props> {
     document.addEventListener("touchend", this.onEnd)
     document.addEventListener("touchcancel", this.onCancel)
     document.addEventListener("click", this.onPress, { capture: true })
+    // Whoever's looking has somewhere of their own to go.
+    window.addEventListener("wheel", this.onMoved, { passive: true })
+    window.addEventListener("keydown", this.onMoved)
   }
 
   componentWillUnmount() {
     document.removeEventListener("click", this.onPress, { capture: true })
+    window.removeEventListener("wheel", this.onMoved)
+    window.removeEventListener("keydown", this.onMoved)
     document.removeEventListener("touchstart", this.onStart)
     document.removeEventListener("touchmove", this.onMove)
     document.removeEventListener("touchend", this.onEnd)
@@ -173,9 +186,9 @@ class Swipes extends Component<Props> {
   // Just before the next page takes this one's place: how it looks is kept, to
   // be shown under another that goes back to it.
   getSnapshotBeforeUpdate(before: Props): null {
-    if (!IPHONE_APP || before.address === this.props.address || this.finish) return null
+    if (before.address === this.props.address || this.finish) return null
     const main = pageNow()
-    if (!main || !this.here || window.innerWidth >= 640) return null
+    if (!main || !this.here) return null
     const scrolled: Left["scrolled"] = []
     const all = [...main.querySelectorAll("*")]
     all.forEach((element, at) => {
@@ -184,6 +197,14 @@ class Swipes extends Component<Props> {
       const nth = all.slice(0, at).filter((other) => other.className === className).length
       scrolled.push({ at, top: element.scrollTop, left: element.scrollLeft, className, nth })
     })
+    const place = { size: all.length, top: window.scrollY, scrolled }
+    this.places.delete(this.here)
+    this.places.set(this.here, place)
+    for (const oldest of this.places.keys()) {
+      if (this.places.size <= MOST_PLACES) break
+      this.places.delete(oldest)
+    }
+    if (!IPHONE_APP || window.innerWidth >= 640) return null
     this.left.delete(this.here)
     const copy = main.cloneNode(true) as HTMLElement
     // React names what it's about to move from this page to the next, and no
@@ -203,7 +224,7 @@ class Swipes extends Component<Props> {
       named.removeAttribute("id")
       named.removeAttribute("name")
     }
-    this.left.set(this.here, { copy, size: all.length, top: window.scrollY, scrolled })
+    this.left.set(this.here, { ...place, copy })
     for (const oldest of this.left.keys()) {
       if (this.left.size <= MOST_KEPT) break
       this.left.delete(oldest)
@@ -214,9 +235,13 @@ class Swipes extends Component<Props> {
   componentDidUpdate(before: Props) {
     if (before.address === this.props.address) return
     this.here = nameOf(new URL(window.location.href))
+    const back = isGoingBack()
     sayGoingBack(false)
     if (this.finish) this.finish()
-    else this.drop()
+    else {
+      this.drop()
+      if (back) this.putBack()
+    }
     this.readySoon()
   }
 
@@ -230,6 +255,31 @@ class Swipes extends Component<Props> {
       const way = main && this.wayOffPage(main, true)
       if (way) this.lay(way.to)
     }, READY_MS)
+  }
+
+  /**
+   * Goes down a page that's been gone back to with a button to where it was
+   * left. Straight away, for a piece's photo to fly back to its tile there,
+   * and again as the rest of the page comes in, if it's still to.
+   */
+  private putBack() {
+    const place = this.places.get(this.here)
+    if (!place || (place.top <= 0 && !place.scrolled.some(({ top }) => top > 0))) return
+    const { here } = this
+    const started = performance.now()
+    let settled = started
+    const check = () => {
+      const now = performance.now()
+      const main = pageNow()
+      if (!main || !this.isBack(main, place)) settled = now
+      const wait = now - settled < SETTLED_MS && now - started < ARRIVE_MS && this.touched < started && this.here === here
+      if (wait) requestAnimationFrame(check)
+    }
+    check()
+  }
+
+  private onMoved = () => {
+    this.touched = performance.now()
   }
 
   private drop() {
@@ -539,7 +589,7 @@ class Swipes extends Component<Props> {
   }
 
   /** Has a page be as it was left, without coming in as a new one does. Whether it is, yet. */
-  private isBack(main: HTMLElement, left: Left): boolean {
+  private isBack(main: HTMLElement, left: Place): boolean {
     for (const coming of main.getAnimations({ subtree: true })) {
       if (coming.effect?.getComputedTiming().endTime !== Infinity) coming.finish()
     }
@@ -554,14 +604,14 @@ class Swipes extends Component<Props> {
   }
 
   /** Puts a page back to how far down it was. Whether it could be, yet. */
-  private scrollBack(main: HTMLElement, from: Left): boolean {
+  private scrollBack(main: HTMLElement, from: Place): boolean {
     if (from.top) window.scrollTo({ top: from.top, behavior: "instant" })
     let there = !from.top || window.scrollY >= from.top - 2
     for (const { top, className, nth } of from.scrolled) {
       if (top <= 0) continue
       const part = [...main.querySelectorAll<HTMLElement>("*")].filter((element) => element.className === className)[nth]
       if (!part) there = false
-      else {
+      else if (part.dataset.ownPlace === undefined) {
         part.scrollTop = top
         if (part.scrollTop < top - 2) there = false
       }

@@ -1,3 +1,5 @@
+import { IPHONE_APP } from "../../address"
+
 // ---- PIECE DETAILS ---------------------------------------------------------
 // The piece's details, styling and analytics, in tabs. A phone always has
 // them, under the piece's name; on a wide screen they take the place of the
@@ -27,6 +29,16 @@ export function subscribeToHash(onChange: () => void): () => void {
 }
 
 export const currentHash = () => window.location.hash.slice(1)
+
+/**
+ * The tab this piece's address says. A page is drawn a moment before the
+ * address is its own, so while it's still another piece's, it says nothing.
+ */
+export function hashOf(id: string): string {
+  const { pathname, search } = window.location
+  const which = IPHONE_APP ? new URLSearchParams(search).get("id") : decodeURIComponent(pathname.split("/").at(-1) ?? "")
+  return which === id ? currentHash() : ""
+}
 
 export const pageAddress = () => `${window.location.pathname}${window.location.search}`
 

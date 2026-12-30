@@ -10,6 +10,13 @@ describe("pieceHref", () => {
     expect(pieceHref("abc", "/analytics?tab=OUTERWEAR#most-worn")).toBe("/item/abc?from=%2Fanalytics%3Ftab%3DOUTERWEAR%23most-worn")
   })
 
+  test("the photo it's opened by, for its page to have straight away", () => {
+    const href = new URL(pieceHref("abc", "/outfits/k57abc", "https://x.convex.cloud/api/storage/1?a=b&c"), "https://wardrober.example")
+    expect(href.searchParams.get("img")).toBe("https://x.convex.cloud/api/storage/1?a=b&c")
+    expect(backPath(href.searchParams.get("from"))).toBe("/outfits/k57abc")
+    expect(pieceHref("abc", undefined, null)).toBe("/item/abc")
+  })
+
   test("which reads back as it went in", () => {
     const from = "/analytics?prices=all#prices"
     const href = new URL(pieceHref("abc", from), "https://wardrober.example")
