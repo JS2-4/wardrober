@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { redirects } from "./app/site";
 
 // What the browser's told about every page, so that a mistake somewhere, or
 // someone else's page, can do less harm.
@@ -67,7 +68,7 @@ const nextConfig: NextConfig = {
   // anyone could otherwise call, is off.
   images: { unoptimized: true },
   // There's nothing to send them with in the app.
-  ...(iphone ? { output: "export" as const } : { headers: async () => [
+  ...(iphone ? { output: "export" as const } : { redirects: async () => redirects, headers: async () => [
     { source: "/:path*", headers: built ? [...headers, contentPolicy(pages)] : headers },
     // Next.js won't start with an address that has no headers, so this one's
     // only there when it has some.

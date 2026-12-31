@@ -82,6 +82,22 @@ export function openAccountCloset(key: string) {
   reload()
 }
 
+/**
+ * The closet this browser had at the old address (app/site.ts), when it was
+ * brought where there was another already (public/move.html).
+ */
+export const brought = remember(() => localStorage, "wardroberBrought")
+
+/** Opens it, by way of the old address, which can let go of it now. */
+export function openBroughtCloset(key: string) {
+  switchDevice(key)
+  dropKeyChange()
+  onAccount.set(null)
+  brought.set(null)
+  const page = new URL("/move.html#opened", window.location.origin)
+  window.location.assign(page)
+}
+
 /** The closet's code was changed somewhere else, and this browser signed out. */
 export function closeStaleCloset() {
   onAccount.set(null)

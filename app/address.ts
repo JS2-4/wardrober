@@ -1,4 +1,5 @@
 import { useParams, useSearchParams } from "next/navigation"
+import { SITE } from "./site"
 
 // The website and the iPhone app are the same pages, built two ways
 // (next.config.ts): `npm run build` for the site, and `npm run iphone` for
@@ -11,7 +12,6 @@ import { useParams, useSearchParams } from "next/navigation"
 export const IPHONE_APP = process.env.NEXT_PUBLIC_IPHONE_APP === "1"
 
 /** Where the website is, for a link to give someone: the app's own pages only open in it. */
-const SITE = "https://wardrober-navy.vercel.app"
 export const siteOrigin = () => (IPHONE_APP ? SITE : window.location.origin)
 
 /** A page of the site that opens beside the app's, in the phone's browser. */

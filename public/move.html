@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <!-- The way from where the site was to where it is (app/site.ts). A closet's
+       key is kept in the browser, for the address it was made at, so moving
+       the site would leave every closet behind that isn't on an account.
+       Whatever's opened at the old address comes here first (next.config.ts),
+       and this has the browser hand over what it kept there: the key, being
+       signed in, and the settings.
+
+         new   makes a lock for this one time, and goes to the old address
+         old   puts what it has in it, and comes back
+         new   opens it, keeps it, and says so
+         old   lets go of its own, so that signing out here is signing out
+         new   on to the page that was asked for
+
+       What's handed over is only ever in the part of an address after the #,
+       which no server is sent, and is encrypted for the tab that asked: a link
+       someone made up can't be given it, or give this browser a closet of
+       theirs. The old address only sends it to the new one.
+
+       A page of its own, without the rest of the app, which would start a new
+       closet as it opened. -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Wardrober</title>
+    <style>
+      body { margin: 0; background: #fff; }
+      .dark body { background: #0a0a0a; }
+    </style>
+    <noscript><meta http-equiv="refresh" content="0; url=https://wardrober.app/" /></noscript>
+    <script>
+      const NEW = "https://wardrober.app"
+      const OLD = "https://wardrober-navy.vercel.app"
+      const PAGE = "/move.html"
+      // As contexts/device.ts has them.
+      const KEY = "wardroberDevice"
+      const KEY_FORMAT = /^[0-9A-HJKMNP-TV-Z]{25}$/
+      // One brought where there was one already, for components/AccountSync.tsx to ask about.
+      const BROUGHT = "wardroberBrought"
+      // There's nothing more at the old address.
+      const MOVED = "wardroberMoved"
+      // Only made again if it's left behind, and big.
+      const LEFT = new Set(["photoBounds", MOVED, BROUGHT])
+      const LONGEST = 8000
+
+      const said = location.hash.slice(1)
+      const search = location.search
+      const read = (store, name) => { try { return store().getItem(name) } catch { return null } }
+      const local = () => localStorage
+      const tab = () => sessionStorage
+      if (read(local, "darkMode") === "true") document.documentElement.classList.add("dark")
+
+      const text = (bytes) => btoa(Array.from(new Uint8Array(bytes), (byte) => String.fromCharCode(byte)).join("")).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "")
+      const bytes = (said) => Uint8Array.from(atob(said.replaceAll("-", "+").replaceAll("_", "/")), (letter) => letter.charCodeAt(0))
+      const CURVE = { name: "ECDH", namedCurve: "P-256" }
+      const lockOf = (mine, theirs, use) => crypto.subtle.deriveKey({ name: "ECDH", public: theirs }, mine, { name: "AES-GCM", length: 256 }, false, [use])
+      // Says which closet it is to an address that has it, and nothing to one that hasn't.
+      const proofOf = async (key) => text(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`moved ${key}`)))
+
+      // Only ever a page of the new site's, whatever it was asked for.
+      function pageOf(path) {
+        try {
+          const page = new URL(path, NEW)
+          return page.origin === NEW ? page.pathname + page.search : "/"
+        } catch {
+          return "/"
+        }
+      }
+      const go = (page) => location.replace(NEW + page)
+      // Where it goes if anything's not as it should be.
+      let meant = "/"
+      const across = (to, what) => location.replace(`${to}${PAGE}#${what}`)
+
+      async function here() {
+        const moving = JSON.parse(read(tab, "moving") ?? "null")
+        if (moving) meant = pageOf(moving.to)
+        const wait = (now) => sessionStorage.setItem("moving", JSON.stringify(now))
+        const key = read(local, KEY)
+
+        // Off to ask the old address, unless there's nothing more there.
+        if (!said) {
+          const asked = new URLSearchParams(search)
+          const path = asked.get("to") ?? "/"
+          asked.delete("to")
+          const to = (meant = pageOf(path + (asked.size > 0 ? `?${asked}` : "")))
+          if (read(local, MOVED)) return go(to)
+          const pair = await crypto.subtle.generateKey(CURVE, true, ["deriveKey"])
+          wait({ to, lock: await crypto.subtle.exportKey("jwk", pair.privateKey) })
+          return across(OLD, text(await crypto.subtle.exportKey("raw", pair.publicKey)))
+        }
+        // The one that was asked about was opened (components/AccountSync.tsx).
+        if (said === "opened" && key) {
+          wait({ to: "/" })
+          return across(OLD, `done=${await proofOf(key)}`)
+        }
+        if (!moving) return go(meant)
+        sessionStorage.removeItem("moving")
+        if (said === "none" || said === "there") localStorage.setItem(MOVED, "1")
+        const [theirs, iv, what] = said.split(".")
+        if (!what || !moving.lock) return go(meant)
+
+        const lock = await lockOf(await crypto.subtle.importKey("jwk", moving.lock, CURVE, false, ["deriveKey"]), await crypto.subtle.importKey("raw", bytes(theirs), CURVE, false, []), "decrypt")
+        const kept = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(iv) }, lock, bytes(what))))
+        if (!KEY_FORMAT.test(kept[KEY])) return go(meant)
+        if (key && key !== kept[KEY]) {
+          localStorage.setItem(BROUGHT, kept[KEY])
+          return go(meant)
+        }
+        if (!key) {
+          // The key last, so it's all here if that is.
+          for (const [name, value] of Object.entries(kept)) if (name !== KEY) localStorage.setItem(name, value)
+          localStorage.setItem(KEY, kept[KEY])
+        }
+        if (localStorage.getItem(KEY) !== kept[KEY]) return go(meant)
+        wait({ to: meant })
+        return across(OLD, `done=${await proofOf(kept[KEY])}`)
+      }
+
+      async function there() {
+        const key = read(local, KEY)
+        if (said.startsWith("done=")) {
+          if (key && said.slice(5) === (await proofOf(key))) localStorage.clear()
+          return across(NEW, "there")
+        }
+        if (!said) return go("/")
+        if (!key || !KEY_FORMAT.test(key)) return across(NEW, "none")
+        const pair = await crypto.subtle.generateKey(CURVE, false, ["deriveKey"])
+        const lock = await lockOf(pair.privateKey, await crypto.subtle.importKey("raw", bytes(said), CURVE, false, []), "encrypt")
+        const kept = Object.fromEntries(Object.entries(localStorage).filter(([name, value]) => !LEFT.has(name) && value.length < LONGEST))
+        const iv = crypto.getRandomValues(new Uint8Array(12))
+        const what = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, lock, new TextEncoder().encode(JSON.stringify(kept)))
+        return across(NEW, [await crypto.subtle.exportKey("raw", pair.publicKey), iv, what].map(text).join("."))
+      }
+
+      // Out of the address, and the history.
+      history.replaceState(null, "", location.pathname)
+      if (location.origin === NEW) here().catch(() => go(meant))
+      // It couldn't, so it's left as it was, for the next time.
+      else if (location.origin === OLD) there().catch(() => across(NEW, "failed"))
+      else location.replace("/")
+    </script>
+  </head>
+  <body></body>
+</html>

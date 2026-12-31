@@ -8,9 +8,11 @@ import { useOauth } from "@convex-dev/auth/methods/oauth/react"
 import { api } from "@/convex/_generated/api"
 import {
   afterSignIn,
+  brought,
   closeStaleCloset,
   onAccount,
   openAccountCloset,
+  openBroughtCloset,
   pendingNotice,
   signingIn,
   useAccount,
@@ -31,12 +33,16 @@ import { SignInButtons } from "./SignInButtons"
 //   own in another, it asks first, and gives that one's recovery code, since
 //   the code is the only way back to it.
 //
+// The same goes for a closet brought from the site's old address
+// (public/move.html) to a browser with one here already.
+//
 // After that it does nothing but notice when the closet's code was changed
 // on another device, which signs this one out.
 
 type Dialog =
   | { kind: Notice }
   | { kind: "conflict"; closet: string; pieces: number }
+  | { kind: "brought"; closet: string; pieces: number; theirs: number }
   | { kind: "taken" }
   | { kind: "failed"; message: string }
 
@@ -162,6 +168,24 @@ export function AccountSync() {
     }
   }, [account, convex, device, endSession, here, keepCloset])
 
+  // One from the old address, once it's known whose the one here is.
+  const settledIn = device !== null && (account === null || (account !== undefined && account.closet === device))
+  const signedIn = account !== null
+  useEffect(() => {
+    const key = brought.get()
+    if (!key || !device || !settledIn || !splashGone || handled.current === key) return
+    handled.current = key
+    if (key === device) return brought.set(null)
+    Promise.all([convex.query(api.examples.demoMode, { device: key }), convex.query(api.examples.demoMode, { device })]).then(
+      ([theirs, mine]) => {
+        if (theirs.own === 0) brought.set(null)
+        else if (mine.own === 0 && !signedIn) openBroughtCloset(key)
+        else setDialog({ kind: "brought", closet: key, pieces: mine.own, theirs: theirs.own })
+      },
+      () => {}
+    )
+  }, [convex, device, settledIn, signedIn, splashGone])
+
   // Said once the page has settled: after a reload, or a sign-in that failed.
   useEffect(() => {
     if (!hydrated || !splashGone) return
@@ -260,8 +284,9 @@ function AccountDialog({
   const [leaving, leave] = usePopupExit()
   const close = () => leave(onClose)
   const worked = dialog.kind === "kept" || dialog.kind === "opened" || dialog.kind === "deleted"
-  const conflict = dialog.kind === "conflict" ? dialog : null
-  const pieces = conflict ? `${conflict.pieces} ${conflict.pieces === 1 ? "piece" : "pieces"}` : ""
+  const conflict = dialog.kind === "conflict" || dialog.kind === "brought" ? dialog : null
+  const counted = (count: number) => `${count} ${count === 1 ? "piece" : "pieces"}`
+  const pieces = conflict ? counted(conflict.pieces) : ""
   const code = device ? formatRecoveryCode(device) : ""
 
   const title = {
@@ -270,6 +295,7 @@ function AccountDialog({
     signedOut: "SIGNED OUT",
     deleted: "YOUR CLOSET IS DELETED",
     conflict: "WHICH CLOSET?",
+    brought: "WHICH CLOSET?",
     taken: "ALREADY ON AN ACCOUNT",
     failed: "COULDN'T SIGN IN",
   }[dialog.kind]
@@ -280,6 +306,10 @@ function AccountDialog({
       "Your closet's recovery code was changed on another device, which signed this one out. Sign in again to open it here, or use the new code, from Settings → Data & Backup → Codes & Backups there.",
     deleted: "Everything in it is gone, and so is its account if it had one. You're back at the demo.",
     conflict: `Your account has a closet already, and this browser has another with ${pieces} in it. They stay separate. Copy this one's recovery code before you leave it: it's the only way back.`,
+    brought:
+      dialog.kind === "brought"
+        ? `Wardrober has a new address, wardrober.app. At the old one this browser had a closet with ${counted(dialog.theirs)} in it, and here it has another with ${pieces}. They stay separate. Copy this one's recovery code before you leave it.`
+        : "",
     taken: "This closet is on a different account, so it can't go on this one. Sign in with the one it's on.",
     failed: dialog.kind === "failed" ? dialog.message : "",
   }[dialog.kind]
@@ -315,18 +345,29 @@ function AccountDialog({
             <button type="button" onClick={copy} className={outlined}>
               {copied ? "COPIED" : "COPY THIS ONE'S CODE"}
             </button>
-            <button type="button" onClick={() => openAccountCloset(conflict.closet)} className={filled}>
-              OPEN MY ACCOUNT&apos;S CLOSET
+            <button
+              type="button"
+              onClick={async () => {
+                if (conflict.kind === "conflict") return openAccountCloset(conflict.closet)
+                // Signed in, this browser would only be taken back to the account's.
+                if (account) await onStay()
+                openBroughtCloset(conflict.closet)
+              }}
+              className={filled}
+            >
+              {conflict.kind === "conflict" ? "OPEN MY ACCOUNT'S CLOSET" : "OPEN THE OTHER ONE"}
             </button>
             <button
               type="button"
               onClick={async () => {
-                await onStay()
+                if (conflict.kind === "conflict") await onStay()
+                // It's still at the old address, to be asked about again from there.
+                else brought.set(null)
                 close()
               }}
               className="min-h-11 text-[10px] tracking-widest text-black/55 underline-offset-4 transition-colors hover:text-black hover:underline dark:text-white/55 dark:hover:text-white"
             >
-              STAY IN THIS ONE, SIGNED OUT
+              {conflict.kind === "conflict" ? "STAY IN THIS ONE, SIGNED OUT" : "STAY IN THIS ONE"}
             </button>
           </div>
         ) : (

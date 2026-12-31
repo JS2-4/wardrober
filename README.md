@@ -322,6 +322,18 @@ whichever page it's on; one that's closed or locked half way goes on when it's
 next open. After a week with none, it's dropped, and the piece keeps the photo
 it has.
 
+**The site moved, and closets came with it.** It was at
+wardrober-navy.vercel.app and is at wardrober.app. A closet's key is kept in
+the browser for the address it was made at, so a plain redirect would have left
+behind every closet that isn't on an account. Instead the old address sends
+each page on (`app/site.ts`, `next.config.ts`) by way of `public/move.html`,
+which has the browser hand over what it kept there: the key, being signed in,
+and the settings. It goes in the part of an address after the #, which no
+server is sent, encrypted for the tab that asked, so a made-up link can neither
+be given a closet nor give someone another. The old address then lets go of its
+own, and with a closet at both, it asks which. So the old address has to stay
+on the project in Vercel, without a redirect set there.
+
 **A piece that's to be enhanced is saved before it's cut out.** It used to be
 cut out first and enhanced after, so it loaded twice. Now it's saved with only
 the photo as it was taken: Google starts on that at once, and the plain cut-out
@@ -497,8 +509,9 @@ them: on a Convex deployment of your own, either set them or turn Google off in
    Each deployment has its own address and its own keys, so do this for the live
    one and the one you test on.
 
-4. If the site isn't at the address in `SITE_ORIGINS` in
-   `convex/signInServices.ts`, change it there.
+4. If the site isn't at the addresses in `SITE_ORIGINS` in
+   `convex/signInServices.ts`, change it there, and in `app/site.ts` and
+   `public/move.html`, which are held to it by `tests/move.test.ts`.
 5. Push both halves: `npx convex dev`, then the site.
 
 Apple is the same with `apple: true` there and four keys, from a Services ID and a

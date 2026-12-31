@@ -109,7 +109,7 @@ describe("signing in", () => {
 
   test("only ever comes back to the site", async () => {
     const t = backend()
-    for (const redirectTo of ["https://evil.example/", "https://wardrober-navy.vercel.app.evil.example/", "http://localhost:4000/"]) {
+    for (const redirectTo of ["https://evil.example/", "https://wardrober.app.evil.example/", "https://wardrober-navy.vercel.app.evil.example/", "http://localhost:4000/"]) {
       await expect(t.mutation(api.auth.startSignInWithGoogle, { redirectTo })).rejects.toThrow(/allowedRedirectOrigins/)
     }
     const { redirect } = await t.mutation(api.auth.startSignInWithGoogle, { redirectTo: "http://localhost:3000/" })

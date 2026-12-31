@@ -30,8 +30,8 @@ test("in the app, which one is in the question, and links given out are the site
   expect(pageOf("outfit", "abc")).toBe("/outfits/one?id=abc")
   expect(pageOf("person", "jo.fits")).toBe("/u?id=jo.fits")
   expect(pieceHref("abc", pageOf("outfit", "x"))).toBe("/item?id=abc&from=%2Foutfits%2Fone%3Fid%3Dx")
-  expect(besidePage("/terms")).toBe("https://wardrober-navy.vercel.app/terms")
-  expect(siteOrigin()).toBe("https://wardrober-navy.vercel.app")
+  expect(besidePage("/terms")).toBe("https://wardrober.app/terms")
+  expect(siteOrigin()).toBe("https://wardrober.app")
 })
 
 test("every page with a name in its address is the site's alone, and the app has its own", () => {

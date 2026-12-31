@@ -15,7 +15,8 @@ export const SIGN_IN: Record<Service, boolean> = {
 
 export const SERVICE_NAMES: Record<Service, string> = { google: "Google", apple: "Apple" }
 
-// The only addresses a sign-in can come back to: the site, and the copy that
-// `npm run dev` runs. Anywhere else is turned away, so a made-up link can't
-// send someone's sign-in to another site.
-export const SITE_ORIGINS = ["https://wardrober-navy.vercel.app", "http://localhost:3000"]
+// The only addresses a sign-in can come back to: the site, where it was before
+// (app/site.ts), which iPhone apps from then still come back to, and the copy
+// that `npm run dev` runs. Anywhere else is turned away, so a made-up link
+// can't send someone's sign-in to another site.
+export const SITE_ORIGINS = ["https://wardrober.app", "https://wardrober-navy.vercel.app", "http://localhost:3000"]
