@@ -12,6 +12,7 @@ import os from "node:os"
 import path from "node:path"
 import { createInterface } from "node:readline/promises"
 import { convexCli, LIVE } from "./live.mjs"
+import { returnToSite, SITE, whyNot } from "./sign-in-address.mjs"
 
 // Where the last one was, so the next can say what's new. It stays on this Mac.
 const LAST = "refs/live/last"
@@ -37,6 +38,13 @@ const changes = ask("git", ["log", "--format=  • %s", ...(since ? [`${since}..
 console.log(`Going live on ${LIVE}.\n`)
 if (since && !changes) console.log("Nothing in the server has changed since last time. It can go again all the same.")
 else console.log(`${since ? "New in the server since last time" : "The server's latest changes"}:\n${changes}`)
+
+// Signing in comes back by way of the site (scripts/sign-in-address.mjs).
+const bySite = !process.argv.includes("--convex-sign-in")
+const notYet = bySite ? await whyNot() : null
+if (notYet) stop(`${notYet}\n\nTo go live without that, with signing in as it was: npm run golive -- --convex-sign-in`)
+if (!returnToSite(bySite)) stop("Convex Auth isn't as scripts/sign-in-address.mjs knows it, so where signing in comes back to couldn't be set.")
+console.log(`\nSigning in with Google comes back to ${bySite ? SITE : "Convex's own address"}.`)
 
 console.log("\nChecking it first. This takes about a minute.\n")
 if (!run("node_modules/.bin/tsc", ["--noEmit", "-p", "convex"])) stop("The server's code has a mistake in it, above.")

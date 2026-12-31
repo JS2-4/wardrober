@@ -36,8 +36,8 @@ export const redirects = [
  * Where Google and Apple send people back to, passed on to Convex, which
  * finishes signing them in (convex/convex.config.ts). They say who's asking by
  * that address: "to continue to wardrober.app", rather than the name of a
- * Convex deployment. It's only used once Convex has been told it's at this
- * site (README, "Sign-in"); till then they go back to Convex themselves.
+ * Convex deployment. scripts/sign-in-address.mjs has them told of it, as the
+ * server goes live.
  */
 export const signInReturns = (convexUrl: string) => [
   {

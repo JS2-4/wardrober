@@ -501,12 +501,11 @@ them: on a Convex deployment of your own, either set them or turn Google off in
    gives, followed by `/oauth/google/callback`.
 
    Google tells people they're going on to that address, which is a Convex
-   one, `happy-animal-123.convex.site`. For it to be the site's own: add
-   `https://<your site>/oauth/google/callback` beside it, then, in the Convex
-   dashboard's Deployment Settings, under Environment Variable Overrides, make
-   `CONVEX_SITE_URL` the site's address. The site passes the end of signing in
-   on to Convex (`signInReturns` in `app/site.ts`), so it has to be live first.
-   Resetting the override puts it back as it was.
+   one, `happy-animal-123.convex.site`. On the live site it's the site's own:
+   `https://wardrober.app/oauth/google/callback` is registered beside it, the
+   site passes the end of signing in on to Convex (`signInReturns` in
+   `app/site.ts`), and `npm run golive` tells Google of it, once it's seen that
+   both are ready (`scripts/sign-in-address.mjs`).
 3. Give Convex the client's ID and secret:
 
    ```bash
