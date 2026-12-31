@@ -499,6 +499,14 @@ them: on a Convex deployment of your own, either set them or turn Google off in
 2. Under Clients, create a client of type **Web application**, with one
    authorized redirect URI: the address `npx convex env get CONVEX_SITE_URL`
    gives, followed by `/oauth/google/callback`.
+
+   Google tells people they're going on to that address, which is a Convex
+   one, `happy-animal-123.convex.site`. For it to be the site's own: add
+   `https://<your site>/oauth/google/callback` beside it, then, in the Convex
+   dashboard's Deployment Settings, under Environment Variable Overrides, make
+   `CONVEX_SITE_URL` the site's address. The site passes the end of signing in
+   on to Convex (`signInReturns` in `app/site.ts`), so it has to be live first.
+   Resetting the override puts it back as it was.
 3. Give Convex the client's ID and secret:
 
    ```bash

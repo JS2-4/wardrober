@@ -31,3 +31,17 @@ export const redirects = [
     permanent: true,
   },
 ]
+
+/**
+ * Where Google and Apple send people back to, passed on to Convex, which
+ * finishes signing them in (convex/convex.config.ts). They say who's asking by
+ * that address: "to continue to wardrober.app", rather than the name of a
+ * Convex deployment. It's only used once Convex has been told it's at this
+ * site (README, "Sign-in"); till then they go back to Convex themselves.
+ */
+export const signInReturns = (convexUrl: string) => [
+  {
+    source: "/oauth/:service(google|apple)/callback",
+    destination: `${convexUrl.replace(/\.convex\.cloud$/, ".convex.site")}/oauth/:service/callback`,
+  },
+]

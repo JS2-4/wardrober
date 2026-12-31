@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs"
 // @ts-expect-error What Next.js reads its rules with, which comes without types.
 import { pathToRegexp } from "next/dist/compiled/path-to-regexp"
 import { beforeEach, describe, expect, test, vi } from "vitest"
-import { OLD_SITE, redirects, SITE } from "../app/site"
+import { OLD_SITE, redirects, signInReturns, SITE } from "../app/site"
 import { SITE_ORIGINS } from "../convex/signInServices"
 
 const page = readFileSync("public/move.html", "utf8")
@@ -74,6 +74,17 @@ describe("where things are", () => {
     expect(old.has).toEqual([{ type: "host", value: "wardrober-navy.vercel.app" }])
     expect(www.has).toEqual([{ type: "host", value: "www.wardrober.app" }])
   })
+})
+
+test("the end of signing in goes on to Convex, and nothing else does", () => {
+  const [{ source, destination }] = signInReturns("https://happy-animal-123.convex.cloud")
+  expect(destination).toBe("https://happy-animal-123.convex.site/oauth/:service/callback")
+  const goes = (path: string) => pathToRegexp(source).test(path)
+  for (const service of ["google", "apple"]) expect(goes(`/oauth/${service}/callback`)).toBe(true)
+  for (const path of ["/oauth/google", "/oauth/other/callback", "/oauth/google/callback/x", "/api/x", "/"]) expect(goes(path), path).toBe(false)
+  // Where the services are installed (convex/convex.config.ts).
+  const installed = readFileSync("convex/convex.config.ts", "utf8")
+  for (const service of ["google", "apple"]) expect(installed).toContain(`httpPrefix: "/oauth/${service}"`)
 })
 
 describe("a closet at the old address", () => {

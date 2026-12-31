@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { redirects } from "./app/site";
+import { redirects, signInReturns } from "./app/site";
 
 // What the browser's told about every page, so that a mistake somewhere, or
 // someone else's page, can do less harm.
@@ -68,12 +68,19 @@ const nextConfig: NextConfig = {
   // anyone could otherwise call, is off.
   images: { unoptimized: true },
   // There's nothing to send them with in the app.
-  ...(iphone ? { output: "export" as const } : { redirects: async () => redirects, headers: async () => [
-    { source: "/:path*", headers: built ? [...headers, contentPolicy(pages)] : headers },
-    // Next.js won't start with an address that has no headers, so this one's
-    // only there when it has some.
-    ...(built ? [{ source: "/_next/static/:path*", headers: [contentPolicy(workers)] }] : []),
-  ] }),
+  ...(iphone ? { output: "export" as const } : {
+    redirects: async () => redirects,
+    // Only where it's known which Convex: a copy without one has no signing in.
+    rewrites: async () => (process.env.NEXT_PUBLIC_CONVEX_URL ? signInReturns(convex) : []),
+    headers: async () => [
+      { source: "/:path*", headers: built ? [...headers, contentPolicy(pages)] : headers },
+      // Next.js won't start with an address that has no headers, so this one's
+      // only there when it has some.
+      ...(built ? [{ source: "/_next/static/:path*", headers: [contentPolicy(workers)] }] : []),
+      // The end of someone's signing in is never kept, by Vercel or a browser.
+      { source: "/oauth/:path*", headers: [{ key: "x-vercel-enable-rewrite-caching", value: "0" }, { key: "Cache-Control", value: "no-store" }] },
+    ],
+  }),
 };
 
 export default nextConfig;
