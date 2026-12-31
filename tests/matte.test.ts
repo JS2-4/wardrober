@@ -4,7 +4,7 @@
 // on small made-up photos: a dark "shoe" on a light backdrop, as the
 // photos where the model went wrong were.
 import { describe, expect, test } from "vitest"
-import { clearSlivers, fillGaps, gapRuleFor, softenEdges, type Pixels } from "../app/matte"
+import { clearSlivers, cutOutCleanly, fillGaps, gapRuleFor, softenEdges, type Pixels } from "../app/matte"
 import { chooseBackdrop, firmAlpha } from "../app/photoMath"
 
 type RGB = [number, number, number]
@@ -46,6 +46,24 @@ function cutOf(original: Pixels, cutAlso: (x: number, y: number) => boolean = ()
 }
 
 const at = (p: Pixels, x: number, y: number) => Array.from(p.data.subarray((y * W + x) * 4, (y * W + x) * 4 + 4))
+
+describe("a product photo, cut out", () => {
+  const picture = photo([200, 202, 205])
+  test("is all right with its backdrop gone and the piece there, a little missing or not", () => {
+    expect(cutOutCleanly(cutOf(picture), picture)).toBe(true)
+    expect(cutOutCleanly(cutOf(picture, (x) => x < 16), picture)).toBe(true)
+  })
+  test("isn't with half the piece gone, nothing there, or the backdrop still behind it", () => {
+    expect(cutOutCleanly(cutOf(picture, (x) => x < 34), picture)).toBe(false)
+    expect(cutOutCleanly(cutOf(picture, () => true), picture)).toBe(false)
+    expect(cutOutCleanly(picture, picture)).toBe(false)
+  })
+  test("of a white piece on white is only held to being there", () => {
+    const white: Pixels = { data: new Uint8ClampedArray(W * H * 4).fill(250), width: W, height: H }
+    expect(cutOutCleanly(cutOf(white), white)).toBe(true)
+    expect(cutOutCleanly(cutOf(white, () => true), white)).toBe(false)
+  })
+})
 
 describe("gaps the model cut inside a piece", () => {
   test("are put back from the photo when they aren't the backdrop's colour", () => {

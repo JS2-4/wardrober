@@ -21,6 +21,17 @@ export default defineSchema({
     frontEnhancedImageId: v.optional(v.id("_storage")),
     backOriginalImageId: v.optional(v.id("_storage")),
     backEnhancedImageId: v.optional(v.id("_storage")),
+    // Each photo as it was taken, background and all, without what a camera
+    // writes into one, and no bigger than AI's sent (app/photoPipeline.ts).
+    // It's what a photo's enhanced from, now or later, since taking out the
+    // background can take part of the piece with it. Only ever for the
+    // closet's own: it's got someone's room in it, so nothing that's shared,
+    // posted or in the demo has it. Not there on pieces from before it was kept.
+    frontTakenImageId: v.optional(v.id("_storage")),
+    backTakenImageId: v.optional(v.id("_storage")),
+    // While a side has only that, with its background still to be taken out:
+    // since when a browser's been at it (convex/cutOuts.ts).
+    uncut: v.optional(v.number()),
     // A small copy of the photo on show on each side, for wherever it's shown
     // small (the closet's grid, an outfit's pieces), made in the browser
     // (app/smallPhotos.ts), and the id of the photo it's a copy of: once that
@@ -254,6 +265,7 @@ export default defineSchema({
     owner: v.optional(v.string()),
   })
     .index("by_owner", ["owner"])
+    .index("by_uncut", ["owner", "uncut"])
     .index("by_shareToken", ["shareToken"])
     .index("by_deletedAt", ["deletedAt"]),
 

@@ -521,7 +521,7 @@ export function AiSection({ isOpen }: { isOpen: boolean }) {
         <h3 className={settingName}>WHAT IT SENDS</h3>
         <ul className={`flex list-disc flex-col gap-1.5 pl-4 ${note}`}>
           <li>Photos and details of your clothes, and your size charts, to Anthropic</li>
-          <li>Photos you enhance, to Google</li>
+          <li>Photos you enhance, as you took them, to Google</li>
         </ul>
         <p className={note}>Your selfies, measurements, prices and calendar are never sent.</p>
       </div>

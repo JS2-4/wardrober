@@ -100,9 +100,32 @@ export const filesOfPiece = (item: Doc<"items">) => [
   item.frontEnhancedImageId,
   item.backOriginalImageId,
   item.backEnhancedImageId,
+  item.frontTakenImageId,
+  item.backTakenImageId,
   item.frontSmallId,
   item.backSmallId,
 ]
+
+type Side = "front" | "back"
+type Photos = Pick<
+  Doc<"items">,
+  "frontImageId" | "frontOriginalImageId" | "frontEnhancedImageId" | "frontTakenImageId" | "backImageId" | "backOriginalImageId" | "backEnhancedImageId" | "backTakenImageId"
+>
+
+/** The photo as it was taken, on a piece from since those have been kept. */
+export const takenOf = (item: Photos, side: Side) => (side === "front" ? item.frontTakenImageId : item.backTakenImageId)
+
+/** The plain cut-out, whichever's on show. None while it's still to be made, though the enhanced one can be there already. */
+export function originalOf(item: Photos, side: Side): Id<"_storage"> | undefined {
+  const [shown, original, enhanced] =
+    side === "front"
+      ? [item.frontImageId, item.frontOriginalImageId, item.frontEnhancedImageId]
+      : [item.backImageId, item.backOriginalImageId, item.backEnhancedImageId]
+  return original ?? (shown === enhanced ? undefined : shown)
+}
+
+/** Whether a side's background is still to be taken out (convex/cutOuts.ts). */
+export const waitsForCutOut = (item: Photos, side: Side) => takenOf(item, side) !== undefined && originalOf(item, side) === undefined
 
 /** The small copy of the photo on show on a side, if it has one that's up to date. */
 export function smallCopyOf(item: Doc<"items">, side: "front" | "back"): Id<"_storage"> | undefined {

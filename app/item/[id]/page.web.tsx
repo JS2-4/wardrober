@@ -9,8 +9,9 @@ import { DeletePopup } from "@/components/DeletePopup"
 import { useAiAction, useAskForAi } from "@/components/AiPermission"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
-import { cutOutPhoto, ENHANCE_ENABLED } from "../../photoPipeline"
-import { type Enhancing, holdPhoto, useEnhancing } from "../../enhancing"
+import { asTaken, cutOutPhoto, ENHANCE_ENABLED, uploadImage } from "../../photoPipeline"
+import { keepFile, keepsTaken, whenCutOut } from "../../cutOuts"
+import { type Enhancing, holdPhoto, isLoading, useEnhancing } from "../../enhancing"
 import { useObjectUrl } from "../../useObjectUrl"
 import { categoryDisplayName, isFragrance, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, colorWords, titleCase } from "./pieceInfo"
 import { FragrancePanel } from "./fragrance"
@@ -331,10 +332,12 @@ function ItemDetailPageContent({
   // with why the last on each side didn't work.
   const enhancing: Record<PhotoSide, Enhancing> = { front: useEnhancing(id, "front"), back: useEnhancing(id, "back") }
   const enhanceError = enhancing.front.error ?? enhancing.back.error
+  // Whether each has its silhouette: that, or there's no photo there yet.
+  const loading: Record<PhotoSide, boolean> = { front: isLoading(enhancing.front), back: isLoading(enhancing.back) }
   // As they are now, for what SAVE's to do about each.
   const editPhotos: Photo[] = [
-    { side: "front", chosen: editFrontImageFile !== null, saved: !!item?.frontImageUrl, version: item?.frontPhotoVersion ?? null, busy: enhancing.front.busy, aside: enhancing.front.aside },
-    { side: "back", chosen: editBackImageFile !== null, saved: !!item?.backImageUrl, version: item?.backPhotoVersion ?? null, busy: enhancing.back.busy, aside: enhancing.back.aside },
+    { side: "front", chosen: editFrontImageFile !== null, saved: !!item?.frontImageUrl || enhancing.front.bare, version: item?.frontPhotoVersion ?? null, busy: enhancing.front.busy, aside: enhancing.front.aside },
+    { side: "back", chosen: editBackImageFile !== null, saved: !!item?.backImageUrl || enhancing.back.bare, version: item?.backPhotoVersion ?? null, busy: enhancing.back.busy, aside: enhancing.back.aside },
   ]
   const enhancedNow = startsOn(editPhotos, aiOff)
   const editEnhanced = {
@@ -347,7 +350,7 @@ function ItemDetailPageContent({
   const redoOffered = ENHANCE_ENABLED && offersRedo(editPhotos, editEnhanced)
 
   // The back photo can go first, here and on its closet tile.
-  const backFirst = !!item && backGoesFirst(item)
+  const backFirst = !!item && (backGoesFirst(item) || (item.backFirst === true && enhancing.back.bare))
   // The photo that goes first. While the real item is still loading, fall
   // back to the image URL passed in from the grid tile (the tile's photo,
   // which is this one) so the shared-element morph has something to match
@@ -400,12 +403,17 @@ function ItemDetailPageContent({
 
   // The card's photos: the first (or the closet tile's, while this loads),
   // then the other side if there is one. The front, then the back, unless
-  // the back's been put first.
-  const photos: { side: PhotoSide; url: string }[] = []
-  if (displayImageUrl) photos.push({ side: backFirst ? "back" : "front", url: displayImageUrl })
+  // the back's been put first. One that's not there yet has its place, for the
+  // silhouette.
+  const [firstSide, secondSide]: PhotoSide[] = backFirst ? ["back", "front"] : ["front", "back"]
+  const photos: { side: PhotoSide; url: string | null }[] = []
+  if (displayImageUrl || enhancing[firstSide].bare) photos.push({ side: firstSide, url: displayImageUrl ?? null })
   const secondImageUrl = backFirst ? item?.frontImageUrl : item?.backImageUrl
-  if (secondImageUrl) photos.push({ side: backFirst ? "front" : "back", url: secondImageUrl })
+  if (secondImageUrl || enhancing[secondSide].bare) photos.push({ side: secondSide, url: secondImageUrl ?? null })
   const shownPhoto = Math.min(photoIndex, Math.max(0, photos.length - 1))
+  // What's looked at closer: both, or the one on show while the other's on its way.
+  const allHere = photos.every((photo) => photo.url)
+  const viewable = photos.flatMap(({ side, url }, index) => (url && (allHere || index === shownPhoto) ? [{ side, url }] : []))
   const photoWords = (side: PhotoSide) => `${item?.name ?? item?.code ?? "Item"}${side === "back" ? " (back)" : ""}`
 
   function handlePhotoPointerDown(e: React.PointerEvent<HTMLDivElement>) {
@@ -693,11 +701,21 @@ function ItemDetailPageContent({
       const wanted = (["front", "back"] as const).filter((side) => plan[side] === "ENHANCE")
       const toEnhance = wanted.length > 0 && ENHANCE_ENABLED && (await askForAi("pressed")) ? wanted : []
 
-      // Cut out, and saved like that. Enhancing them comes after, with the
-      // menu closed.
+      // A new photo's kept as it was taken, which is what it's enhanced from.
+      // One that's to be is saved with only that, and its plain cut-out is
+      // made after, with the menu closed (components/Enhancements.tsx). Any
+      // other is cut out first, and saved with both.
+      const taken = keepsTaken()
       const photoOptions = { category: editCategory, subcategory: editSubcategory, generateUploadUrl }
-      const front = editFrontImageFile ? await cutOutPhoto(editFrontImageFile, photoOptions) : undefined
-      const back = editBackImageFile ? await cutOutPhoto(editBackImageFile, photoOptions) : undefined
+      const newPhoto = async (side: PhotoSide, file: File | null) => {
+        if (!file) return {}
+        const kept = taken ? await uploadImage(generateUploadUrl, await asTaken(file)) : undefined
+        if (!kept || !toEnhance.includes(side)) return { cut: await cutOutPhoto(file, photoOptions), kept }
+        keepFile(kept, file)
+        return { kept }
+      }
+      const front = await newPhoto("front", editFrontImageFile)
+      const back = await newPhoto("back", editBackImageFile)
 
       await updateItem({
         id,
@@ -706,8 +724,10 @@ function ItemDetailPageContent({
         name: editName || undefined,
         colors: editColors.length > 0 ? editColors : undefined,
         colorShade: editColorShade || undefined,
-        frontImageId: front,
-        backImageId: back,
+        frontImageId: front.cut,
+        backImageId: back.cut,
+        frontTakenImageId: front.kept,
+        backTakenImageId: back.kept,
         materialHint: editMaterialHint || undefined,
         silhouetteHint: editSilhouetteHint || undefined,
         itemValue: priceText(editItemValue) || undefined,
@@ -716,7 +736,7 @@ function ItemDetailPageContent({
         size: editSize,
         needsFlip: editCategory === "SHOES" ? editNeedsFlip : undefined,
         // The back can only go first when there is one.
-        backFirst: editBackFirst && (back !== undefined || item?.backImageUrl != null),
+        backFirst: editBackFirst && (editBackImageFile !== null || item?.backImageUrl != null || enhancing.back.bare),
         // Only sent for fragrances, so editing a shirt never touches this.
         // All three fields empty sends null, which clears stored notes — that
         // way emptying the fields is a real "remove these" action rather than
@@ -735,6 +755,8 @@ function ItemDetailPageContent({
         await showPhotoVersion({ id, side, version })
       }
       if (toEnhance.length > 0) {
+        // Nothing comes after their cut-outs here: it's not described afresh.
+        for (const side of toEnhance) if (side === "front" ? editFrontImageFile : editBackImageFile) void whenCutOut(id, side)
         // Its silhouette's there from now. The server has it from here on, and
         // it's seen through whatever happens to this page.
         const letGo = toEnhance.map((side) => holdPhoto(id, side))
@@ -940,32 +962,34 @@ function ItemDetailPageContent({
                       <button
                         type="button"
                         onClick={() => {
-                          if (!photoSwiped.current && !enhancing[photo.side].busy) setViewingPhoto(true)
+                          if (!photoSwiped.current && !loading[photo.side]) setViewingPhoto(true)
                         }}
-                        aria-disabled={enhancing[photo.side].busy}
+                        aria-disabled={loading[photo.side]}
                         tabIndex={index === shownPhoto ? undefined : -1}
                         aria-hidden={index !== shownPhoto}
                         aria-label={`See the ${photos.length > 1 ? `${photo.side} ` : ""}photo closer`}
                         aria-haspopup="dialog"
-                        className={`relative block aspect-square h-[120%] shrink-0 lg:aspect-auto lg:h-[124%] lg:w-[124%] ${enhancing[photo.side].busy ? "" : "cursor-zoom-in"}`}
+                        className={`relative block aspect-square h-[120%] shrink-0 lg:aspect-auto lg:h-[124%] lg:w-[124%] ${loading[photo.side] ? "" : "cursor-zoom-in"}`}
                       >
                         {/* Footwear gets a horizontal flip when needsFlip was set
                             by the AI analysis, so every shoe reads as pointing
                             right — the same flip as its closet tile. */}
-                        <span className={`block h-full w-full transition-opacity duration-300 ${enhancing[photo.side].busy ? "opacity-0" : ""}`}>
-                          <img
-                            ref={index === shownPhoto ? shownImage : undefined}
-                            src={photo.url}
-                            alt={photoWords(photo.side)}
-                            draggable={false}
-                            decoding="sync"
-                            onLoad={dontWait}
-                            // It's what's on show, while it is.
-                            className={`h-full w-full object-contain ${viewingPhoto ? "opacity-0" : ""}`}
-                            style={photo.side === "front" && item?.needsFlip ? { transform: "scaleX(-1)" } : undefined}
-                          />
+                        <span className={`block h-full w-full transition-opacity duration-300 ${loading[photo.side] ? "opacity-0" : ""}`}>
+                          {photo.url && (
+                            <img
+                              ref={index === shownPhoto ? shownImage : undefined}
+                              src={photo.url}
+                              alt={photoWords(photo.side)}
+                              draggable={false}
+                              decoding="sync"
+                              onLoad={dontWait}
+                              // It's what's on show, while it is.
+                              className={`h-full w-full object-contain ${viewingPhoto ? "opacity-0" : ""}`}
+                              style={photo.side === "front" && item?.needsFlip ? { transform: "scaleX(-1)" } : undefined}
+                            />
+                          )}
                         </span>
-                        {item && <EnhancingPhoto on={enhancing[photo.side].busy} category={item.category} subcategory={item.subcategory} />}
+                        {item && <EnhancingPhoto on={loading[photo.side]} category={item.category} subcategory={item.subcategory} />}
                       </button>
                     </FlyingPhoto>
                   </div>
@@ -1272,10 +1296,10 @@ function ItemDetailPageContent({
         </div>
       </div>
 
-      {viewingPhoto && photos.length > 0 && (
+      {viewingPhoto && viewable.length > 0 && (
         <PhotoViewer
-          photos={photos.map(({ side, url }) => ({ url, alt: photoWords(side), flip: side === "front" && item?.needsFlip === true }))}
-          shown={shownPhoto}
+          photos={viewable.map(({ side, url }) => ({ url, alt: photoWords(side), flip: side === "front" && item?.needsFlip === true }))}
+          shown={allHere ? shownPhoto : 0}
           onShown={setPhotoIndex}
           from={() => shownImage.current}
           onClose={() => setViewingPhoto(false)}
@@ -1568,6 +1592,7 @@ function ItemDetailPageContent({
                   // By the switch, though nothing's changed till SAVE: the
                   // other one's here to be faded to as soon as the menu's open.
                   const shows = shownInMenu(editPhotos[at], editEnhanced)
+                  const making = !photo.chosen && (shows === "MAKING" || enhancing[photo.side].bare)
                   const { saved, original, enhanced } = photo
                   const preview = photo.picked ?? (shows === "ORIGINAL" ? original : shows === "ENHANCED" ? enhanced : null) ?? saved
                   const other = showEditForm && !photo.picked && original && enhanced ? (preview === enhanced ? original : enhanced) : null
@@ -1575,18 +1600,19 @@ function ItemDetailPageContent({
                     <div key={photo.side} className="flex min-w-0 flex-col gap-1.5">
                       <span>{photo.title}</span>
                       <label className="group block cursor-pointer overflow-hidden rounded-xl border border-black/10 transition-colors hover:border-black/30 has-[input:focus-visible]:border-black dark:border-white/10 dark:hover:border-white/30 dark:has-[input:focus-visible]:border-white">
-                        {preview ? (
+                        {preview || making ? (
                           <span className="relative block bg-neutral-50 dark:bg-neutral-800">
+                            {!preview && <span className="block aspect-square w-full" />}
                             {/* In one order whichever's showing, so that they
                                 fade rather than trade places. */}
-                            {(other ? [original!, enhanced!] : [preview]).map((url, layer) => (
+                            {(other ? [original!, enhanced!] : preview ? [preview] : []).map((url, layer) => (
                               <img
                                 key={url}
                                 src={url}
                                 alt={url === preview ? `${photo.chosen ? "New" : "Current"} ${photo.side} photo` : ""}
                                 aria-hidden={url === preview ? undefined : true}
                                 className={`aspect-square w-full object-contain transition-opacity duration-300 ${layer > 0 ? "absolute inset-0" : ""} ${
-                                  url !== preview || shows === "MAKING" ? "opacity-0" : ""
+                                  url !== preview || making ? "opacity-0" : ""
                                 }`}
                                 style={
                                   photo.side === "front" && editCategory === "SHOES" && editNeedsFlip
@@ -1597,7 +1623,7 @@ function ItemDetailPageContent({
                             ))}
                             {item && (
                               <EnhancingPhoto
-                                on={shows === "MAKING"}
+                                on={making}
                                 category={item.category}
                                 subcategory={item.subcategory}
                               />
@@ -1622,7 +1648,7 @@ function ItemDetailPageContent({
                           </span>
                         )}
                         <span className="block border-t border-black/10 px-3 py-2 text-black/45 transition-colors group-hover:text-black dark:border-white/10 dark:text-white/45 dark:group-hover:text-white">
-                          {photo.chosen ? "NEW · TAP TO CHANGE" : preview ? "TAP TO CHANGE" : photo.side === "back" ? "OPTIONAL · TAP TO ADD" : "TAP TO ADD"}
+                          {photo.chosen ? "NEW · TAP TO CHANGE" : preview || making ? "TAP TO CHANGE" : photo.side === "back" ? "OPTIONAL · TAP TO ADD" : "TAP TO ADD"}
                         </span>
                         <input
                           type="file"
@@ -1638,7 +1664,7 @@ function ItemDetailPageContent({
 
               {/* Which photo goes first, on the closet tile and on this page:
                   only once there's a back photo, saved or just chosen. */}
-              {(item?.backImageUrl || editBackImageFile) && (
+              {(item?.backImageUrl || editBackImageFile || enhancing.back.bare) && (
                 <div className="flex items-center justify-between gap-3">
                   <span id="first-photo-label">FIRST PHOTO</span>
                   <div role="radiogroup" aria-labelledby="first-photo-label" className="flex gap-1.5">

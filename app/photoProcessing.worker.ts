@@ -30,7 +30,7 @@
 //            and, when the AI clean-up is on, the small copy it's sent
 //   finish   the AI's cleaned-up picture: cut out and framed like any other
 //   prepare  an already-saved cut-out, turned into that small copy, for
-//            cleaning up a piece that's already in the closet
+//            cleaning up a piece from before its photos were kept as taken
 
 import { removeBackground } from "@imgly/background-removal"
 import {
@@ -44,7 +44,7 @@ import {
   fitWithin,
   unsharpMask,
 } from "./photoMath"
-import { clearSlivers, fillGaps, gapRuleFor, softenEdges } from "./matte"
+import { clearSlivers, cutOutCleanly, fillGaps, gapRuleFor, softenEdges } from "./matte"
 
 // Same idea as the resize/edge-cleanup/crop helpers that used to live
 // directly in app/page.tsx and app/item/[id]/page.web.tsx — identical logic,
@@ -86,12 +86,7 @@ async function cleanEdges(blob: Blob): Promise<Blob> {
 // `photo` is what the model was given, drawn at the cut-out's size.
 async function repairGaps(cutout: Blob, photo: Blob, { category, subcategory }: { category?: string; subcategory?: string }): Promise<Blob> {
   const image = await readPixels(cutout)
-  const bitmap = await createImageBitmap(photo)
-  const canvas = new OffscreenCanvas(image.width, image.height)
-  const ctx = canvas.getContext("2d", { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D
-  ctx.drawImage(bitmap, 0, 0, image.width, image.height)
-  bitmap.close()
-  const original = ctx.getImageData(0, 0, image.width, image.height)
+  const original = await readPixels(photo, image)
   const { filled } = fillGaps(image, original, gapRuleFor(category, subcategory))
   const cleared = subcategory === "BELTS" ? clearSlivers(image, original) : 0
   return filled + cleared > 0 ? await toPng(image) : cutout
@@ -209,11 +204,12 @@ async function cropToContent(blob: Blob, paddingPercent = 0.12): Promise<Blob> {
   return await cropCanvas.convertToBlob({ type: "image/png" })
 }
 
-async function readPixels(blob: Blob): Promise<ImageData> {
+// At its own size, or another picture's, to be held up against that.
+async function readPixels(blob: Blob, size?: { width: number; height: number }): Promise<ImageData> {
   const bitmap = await createImageBitmap(blob)
-  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+  const canvas = new OffscreenCanvas(size?.width ?? bitmap.width, size?.height ?? bitmap.height)
   const ctx = canvas.getContext("2d", { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D
-  ctx.drawImage(bitmap, 0, 0)
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   return ctx.getImageData(0, 0, canvas.width, canvas.height)
 }
@@ -335,8 +331,10 @@ self.onmessage = async (event: MessageEvent) => {
       const resizedBlob = await resizeImage(removedBgBlob)
       const repairedBlob = await repairGaps(resizedBlob, photo, request)
       const edgedBlob = await cleanEdges(repairedBlob)
+      const edged = await readPixels(edgedBlob)
+      const clean = cutOutCleanly(edged, await readPixels(photo, edged))
       const finalBlob = await cropToContent(edgedBlob)
-      self.postMessage({ blob: finalBlob, shape: await measure(finalBlob) })
+      self.postMessage({ blob: finalBlob, shape: await measure(finalBlob), clean })
       return
     }
 

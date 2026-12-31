@@ -27,7 +27,7 @@ import { SERVICE_NAMES, SIGN_IN, type Service } from "@/convex/signInServices"
 // Not on it, since it's off: outfits pictured on the model, which would send
 // Cloudflare the pieces' photos (modelsOn in convex/outfits.ts).
 
-const UPDATED = "December 30, 2026"
+const UPDATED = "December 31, 2026"
 
 export const metadata: Metadata = {
   title: "Privacy policy · Wardrober",
@@ -94,8 +94,10 @@ export default function PrivacyPage() {
           )}
         </List>
         <p>
-          Photos of your clothes have their background removed on your own phone or computer before they&apos;re saved, and the
-          location your camera may have written into a photo, or a selfie, is left out.
+          Photos of your clothes have their background removed on your own phone or computer. Each is also kept as you took it,
+          background included, so it can be enhanced later. Only your closet has that one: it&apos;s never on your profile or in
+          anything you share, and it&apos;s deleted with the piece. The location your camera may have written into a photo, or a
+          selfie, is left out.
         </p>
         <p>
           Your browser also keeps the key to your closet, your settings, and whether you&apos;re signed in. Wardrober sets no
@@ -128,8 +130,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             Google makes the AI behind Enhance Photos, which is on unless you switch it off when you add a photo, and which you
-            can switch on or off when you edit a piece. It&apos;s sent the photo with its background removed. Wardrober keeps what&apos;s
-            sent, and what comes back, only until the photo&apos;s finished, or for a week at most. Google says it doesn&apos;t use this to improve its products,
+            can switch on or off when you edit a piece. It&apos;s sent the photo as you took it, background included. If you
+            added the piece before those were kept, it&apos;s sent the one with its background removed. Wardrober keeps what comes back only
+            until the photo&apos;s finished, or for a week at most. Google says it doesn&apos;t use this to improve its products,
             and keeps it for a limited time only to catch misuse. (
             <Out href="https://policies.google.com/privacy">Google&apos;s privacy policy</Out>)
           </li>

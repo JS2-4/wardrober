@@ -22,6 +22,7 @@ import type * as clip from "../clip.js";
 import type * as closet from "../closet.js";
 import type * as collections from "../collections.js";
 import type * as crons from "../crons.js";
+import type * as cutOuts from "../cutOuts.js";
 import type * as daysKept from "../daysKept.js";
 import type * as deleted from "../deleted.js";
 import type * as demoNumbers from "../demoNumbers.js";
@@ -85,6 +86,7 @@ declare const fullApi: ApiFromModules<{
   closet: typeof closet;
   collections: typeof collections;
   crons: typeof crons;
+  cutOuts: typeof cutOuts;
   daysKept: typeof daysKept;
   deleted: typeof deleted;
   demoNumbers: typeof demoNumbers;

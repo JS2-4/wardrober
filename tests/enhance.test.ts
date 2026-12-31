@@ -77,6 +77,19 @@ describe("the prompt", () => {
     expect([aspectFor("ACCESSORIES", "BELTS"), aspectFor("SHOES", "BOOTS"), aspectFor("ACCESSORIES", "BAGS")]).toEqual(["4:3", "4:3", "1:1"])
   })
 
+  test("from a photo as it was taken, picks the piece out of the room, all of it, and gives it a backdrop", () => {
+    const prompt = buildPrompt("OUTERWEAR", "HOODIES", null)
+    expect(prompt).toContain("The hoodie is the main thing in it: show only that, and nothing of what's around it, behind it or worn with it.")
+    expect(prompt).toContain("small, thin and pale parts, such as drawstrings, cords, straps")
+    expect(prompt).toContain("Take out any tint the room's light gave it")
+    expect(prompt).toContain("pure white (#FFFFFF), unless the hoodie is itself mostly white, cream or very pale, and then mid-grey (#8C8C8C)")
+    expect(prompt).not.toContain("background exactly as it is")
+    expect(prompt).toContain("Lay it out flat, seen from straight above, front side up:")
+    expect(buildPrompt("PANTS", "SHORTS", null)).toContain("The shorts are the main thing in it")
+    // A cut-out, already on a backdrop, is told none of it.
+    expect(buildPrompt("OUTERWEAR", "HOODIES", "WHITE")).not.toMatch(/at home|tint|#FFFFFF/)
+  })
+
   test("asks for every detail of the piece as it is, and nothing else in frame", () => {
     for (const [category, subcategory] of [
       ["SHIRTS", "BUTTON UP"],

@@ -157,6 +157,43 @@ function backdropAround(p: Uint8ClampedArray, outside: (i: number) => boolean, s
   return { colour: [r, g, b], from, spread: Float32Array.from(sample, from) }
 }
 
+/** How far from the backdrop's colour a pixel has to be to plainly not be it, or a soft shadow on it. */
+const PLAINLY = 48
+
+/**
+ * Whether a picture of a piece on a plain backdrop (the product photo Google
+ * makes) was cut out properly, by the picture alone: the backdrop's gone, and
+ * most of what plainly isn't it is still there. `photo` is the picture, at
+ * the cut-out's size.
+ */
+export function cutOutCleanly(cut: Pixels, photo: Pixels): boolean {
+  const { width, height } = cut
+  const p = photo.data
+  const across = Math.max(1, Math.round(0.02 * Math.min(width, height)))
+  // The backdrop's colour, from the corners, where the piece never is.
+  const corners = [0, 1, 2, 3].map((corner) => {
+    const spots: number[] = []
+    for (let y = 0; y < across; y++) for (let x = 0; x < across; x++) spots.push((corner & 2 ? height - 1 - y : y) * width + (corner & 1 ? width - 1 - x : x))
+    return spots
+  })
+  const channel = (c: number) => median(Float32Array.from(corners.flat(), (i) => p[i * 4 + c]))
+  const [r, g, b] = [channel(0), channel(1), channel(2)]
+  const left = corners.filter((spots) => spots.filter((i) => cut.data[i * 4 + 3] >= CLEAR).length > spots.length / 2)
+  if (left.length > 1) return false
+  let [there, all, kept] = [0, 0, 0]
+  for (let i = 0; i < width * height; i++) {
+    const solid = cut.data[i * 4 + 3] >= CLEAR
+    if (solid) there++
+    if (distance(p[i * 4], p[i * 4 + 1], p[i * 4 + 2], r, g, b) < PLAINLY) continue
+    all++
+    if (solid) kept++
+  }
+  // Hardly anything stands out from it, a white tee on white, say: then it's
+  // only held to being something.
+  if (all < 0.01 * width * height) return there > 0.01 * width * height
+  return kept >= 0.6 * all
+}
+
 export type GapReport = {
   /** Gaps put back, as part of the piece. */
   filled: number

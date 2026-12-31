@@ -50,9 +50,10 @@ type SampleTable = (typeof TABLES)[number]
 // closet had (an outfit without a picture just has it made again). Nor what
 // the owner paid for a piece, its size, the shape it's in or whether it's out
 // of season: those stay theirs, and a demo's pieces get made-up wears and prices instead
-// (convex/demoNumbers.ts).
+// (convex/demoNumbers.ts). Nor the photos as they were taken, which have the
+// owner's room in them.
 const LEFT_OUT: Record<SampleTable, Set<string>> = {
-  items: new Set(["timesWorn", "example", "itemValue", "size", "condition", "shareToken", "sharePrice", "outOfSeason", "demoWears"]),
+  items: new Set(["timesWorn", "example", "itemValue", "size", "condition", "shareToken", "sharePrice", "outOfSeason", "demoWears", "frontTakenImageId", "backTakenImageId", "uncut"]),
   outfits: new Set(["lastWornAt", "previousWornAt", "timesWorn", "lookError", "lookFailedAt", "analysisError", "analysisAskedAt", "needsAnalysis", "shareToken"]),
 }
 

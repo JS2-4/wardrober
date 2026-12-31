@@ -376,6 +376,8 @@ export function firmAlpha(rgba: Uint8ClampedArray, gone = 32, solid = 80): void 
  */
 export const AI_INPUT_MAX_SIDE = 1536
 export const AI_INPUT_FALLBACK_SIDE = 1024
+/** The most a photo's kept at on either side as it was taken, which is what the AI clean-up's sent. */
+export const TAKEN_MAX_SIDE = 2048
 
 /** Scales (width, height) down so the long side is at most `maxSide`; never enlarges. */
 export function fitWithin(

@@ -5,17 +5,22 @@ import { v } from "convex/values"
 import { ownerOf } from "./device"
 import { spendAi } from "./aiBudget"
 
-// The AI half of ENHANCE PHOTOS: turns a cut-out of a piece into a clean
-// product photo with Google's Nano Banana 3, on the Gemini API. The rest of
-// the pipeline — the cut-out before it and the one after it — runs in the
-// browser; see app/photoPipeline.ts.
+// The AI half of ENHANCE PHOTOS: turns the photo someone took of a piece into
+// a clean product photo with Google's Nano Banana 3, on the Gemini API. The
+// rest of the pipeline — cutting out what comes back, and the plain cut-out
+// it's kept beside — runs in the browser; see app/photoPipeline.ts.
+//
+// It's sent the photo as it was taken, not the cut-out, since taking out the
+// background can take part of the piece with it (a pale sleeve, a drawstring).
+// A piece from before those photos were kept only has its cut-out, so that's
+// sent, on a plain backdrop.
 //
 // Nano Banana 3 edits an input image from a text instruction: here, into the
 // flat-lay product photo a store would show of that side of the piece
 // (buildPrompt), smoothed out and squared up. It replaced FLUX.2 [klein] 9B
 // on Cloudflare's free allowance, which only took photos under 512px and ran
 // four steps, so what came back was a soft, made-up version of the piece.
-// This gets the photo at up to 1024px and keeps its details far better.
+// This gets the photo at up to 2048px and keeps its details far better.
 //
 // It's paid, with no free tier: about 3.4 cents a photo at 1K (the size
 // asked for; Google's price list, December 2026), drawn from the Gemini API
@@ -46,8 +51,11 @@ const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MO
 const RAW_OUTPUT_LIFETIME_MS = 10 * 60 * 1000
 
 // The most the browser sends on either side (AI_INPUT_MAX_SIDE in
-// app/photoMath.ts). Anything bigger is turned away here, before it costs.
+// app/photoMath.ts), and the most a photo's kept at as it was taken
+// (TAKEN_MAX_SIDE there): bigger, since the piece is only part of that one.
+// Anything bigger is turned away here, before it costs.
 export const MAX_INPUT_SIDE = 1536
+export const MAX_TAKEN_SIDE = 2048
 
 // What the piece is called in the prompt, by the closet's own subcategories
 // (app/page.tsx), falling back to the category. "Footwear" and the plural
@@ -152,19 +160,32 @@ function presentation(category: string, subcategory: string | undefined, side: P
   return `Show ${it} seen straight from the ${view}, arranged neatly, centred.`
 }
 
+// Said of a photo as it was taken: which of what's in it is the piece, and
+// that all of it is, down to what a cut-out would lose.
+function outOfTheRoom(subject: string): string {
+  const one = PLURAL_SUBJECTS.has(subject) ? "are" : "is"
+  return [
+    `It's a photo someone took at home, so there may be a room, a bed, a floor, a hanger, a person or other clothes in it too. The ${subject} ${one} the main thing in it: show only that, and nothing of what's around it, behind it or worn with it.`,
+    `Show the whole of it. Look closely for its small, thin and pale parts, such as drawstrings, cords, straps, laces, chains, cuffs, hems and fastenings, and for the parts close in colour to what's behind them: leave none of them out. Where some of it is folded under, covered or past the edge of the photo, finish it plainly to match the rest.`,
+    "Take out any tint the room's light gave it, so that white is white, and otherwise leave its colours as they are.",
+  ].join(" ")
+}
+
 /**
  * What the model is told: to turn the photo of one side of a piece into the
- * product photo a store would show of that side.
+ * product photo a store would show of that side. `backdrop` is what its
+ * cut-out's been put on, or null for a photo as it was taken.
  */
 export function buildPrompt(
   category: string,
   subcategory: string | undefined,
-  backdrop: "WHITE" | "GREY",
+  backdrop: "WHITE" | "GREY" | null,
   side: PhotoSide = "FRONT"
 ): string {
   const subject = subjectOf(category, subcategory)
   return [
     `Turn this photo into the product photo an online store would show of the same ${subject} on its product page.`,
+    ...(backdrop ? [] : [outOfTheRoom(subject)]),
     presentation(category, subcategory, side),
     // Fidelity first and at length: the closet reads its colour names and
     // its outfit suggestions off this picture, and the photo is only useful
@@ -174,10 +195,14 @@ export function buildPrompt(
     "Smooth out wrinkles and creases, remove lint, dust and stray threads,",
     "and light it with soft, even studio lighting.",
     // The backdrop the browser put the piece on, chosen for contrast with it
-    // so the background removal afterwards can find the edges.
-    backdrop === "GREY"
-      ? "Keep the plain flat mid-grey background exactly as it is."
-      : "Keep the plain pure white background exactly as it is.",
+    // so the background removal afterwards can find the edges. From the photo
+    // as it was taken, it's the model's to choose, by the same rule
+    // (chooseBackdrop in app/photoMath.ts).
+    backdrop === null
+      ? `Put it on a plain, flat, evenly lit background of a single colour, the same right up to every edge: pure white (#FFFFFF), unless the ${subject} is itself mostly white, cream or very pale, and then mid-grey (#8C8C8C), so that its outline is easy to see.`
+      : backdrop === "GREY"
+        ? "Keep the plain flat mid-grey background exactly as it is."
+        : "Keep the plain pure white background exactly as it is.",
     "Nothing else in frame: no shadow, no hanger, no mannequin, no person, no hands, no props, no text.",
   ].join(" ")
 }
@@ -384,7 +409,7 @@ function unknownField(status: number, reply: GeminiReply | null): boolean {
   return status === 400 && /Unknown name|Cannot find field|image_?config|aspect_?ratio|image_?size/i.test(reply?.error?.message ?? "")
 }
 
-type Asked = { category: string; subcategory?: string; backdrop: "WHITE" | "GREY"; side: PhotoSide }
+type Asked = { category: string; subcategory?: string; backdrop: "WHITE" | "GREY" | null; side: PhotoSide }
 
 /**
  * Has Google make the product photo, and puts it in storage: `raw`. Or `why`

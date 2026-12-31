@@ -12,13 +12,15 @@ import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { useAiAction, useAskForAi } from "@/components/AiPermission"
 import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { api } from "@/convex/_generated/api"
+import type { Id } from "@/convex/_generated/dataModel"
 import { MenuPanel } from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
 import { NotificationBell } from "@/components/NotificationBell"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { CameraIcon, ChartIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, PencilIcon } from "@/components/icons"
 import { usePendingUploads } from "./PendingUploadsContext"
-import { cutOutPhoto, ENHANCE_ENABLED, smallJpeg } from "./photoPipeline"
+import { asTaken, cutOutPhoto, ENHANCE_ENABLED, smallJpeg, uploadImage } from "./photoPipeline"
+import { keepFile, keepsTaken, whenCutOut } from "./cutOuts"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
 import { PriceInfo } from "@/components/InfoNote"
 import { useObjectUrl } from "./useObjectUrl"
@@ -167,16 +169,16 @@ function HomePageContent() {
   const frontPhotoInput = useRef<HTMLInputElement>(null)
   const backPhotoInput = useRef<HTMLInputElement>(null)
   // The AI clean-up for this upload's photos (see app/photoPipeline.ts): a
-  // product-photo redraw via Cloudflare's free tier, on top of the cut-out.
+  // product-photo redraw of the photo as it was taken, beside the cut-out.
   // On by default, and harmless when it can't run — not set up, or the day's
-  // free allowance used — because the piece just keeps its plain cut-out.
+  // photos used up — because the piece just keeps its plain cut-out.
   const [enhancePhotos, setEnhancePhotos] = useState(true)
   const [isSubmitting, setIsSubmitting] = useState(false)
   // Lives in PendingUploadsContext (provided from layout.tsx), not as local
   // state here — see that file's comment for why: local state would get
   // wiped every time this component unmounts, which happens on every
   // client-side navigation away from this page.
-  const { pendingUploads, addPendingUpload, removePendingUpload, markRevealed, attachItemId } = usePendingUploads()
+  const { pendingUploads, addPendingUpload, removePendingUpload, markRevealed, attachPhoto, attachItemId, landed } = usePendingUploads()
   // Bumped every time an add-item submission closes the modal, so the grid's
   // key changes and it remounts (replaying the fade-in-up stagger) even if
   // the active category didn't change — that's what gives the "refresh" feel.
@@ -478,7 +480,11 @@ function HomePageContent() {
         // only gets removed once that analysis settles. Without this, the
         // item would appear here — bare, mid-analysis — at the same time
         // its own skeleton tile is still showing further down.
-        !pendingUploads.some((pending) => pending.itemId === item._id)
+        !pendingUploads.some(
+          (pending) =>
+            pending.itemId === item._id ||
+            (pending.photo !== null && [item.frontTakenImageId, item.frontImageId, item.backTakenImageId, item.backImageId].some((photo) => photo === pending.photo))
+        )
     )
     // Pieces still being added, in this tab and, filtered by type, of that
     // type. A search doesn't hide them: most don't have their name yet.
@@ -851,6 +857,7 @@ function HomePageContent() {
       revealDelayMs,
       revealed: false,
       itemId: null,
+      photo: null,
     })
     // A plain setTimeout, not a React effect — it has to keep running
     // (and still flip this tile over to "already shown" once the delay is
@@ -878,47 +885,75 @@ function HomePageContent() {
       requestAnimationFrame(() => requestAnimationFrame(resolve))
     )
 
+    let newItemId: Id<"items"> | undefined
     try {
-      // Front and back one after the other, as before: each runs its own
-      // background-removal model, and two at once would only halve the speed
-      // of both on a phone.
+      // The photos as they were taken, kept with the piece, and what they're
+      // enhanced from.
+      const taken = keepsTaken()
+      // To be enhanced, it's saved with only those: Google's on it at once,
+      // and its plain cut-out is made meanwhile (components/Enhancements.tsx).
+      // Otherwise it's cut out first. Front and back one after the other: each
+      // runs its own background-removal model, and two at once would only
+      // halve the speed of both on a phone.
+      const cutOutAfter = enhanceForUpload && taken
+      const keep = async (file: File | null) => {
+        if (!file || !taken) return undefined
+        try {
+          return await uploadImage(generateUploadUrl, await asTaken(file))
+        } catch (error) {
+          // With its cut-out, a piece is all right without.
+          if (cutOutAfter) throw error
+          console.error("The photo as it was taken couldn't be kept:", error)
+        }
+      }
+      const keeping = (async () => [await keep(frontFile), await keep(backFile)] as const)()
       const photoOptions = { category: categoryForUpload, subcategory: subcategoryForUpload, generateUploadUrl }
-      const front = frontFile ? await cutOutPhoto(frontFile, photoOptions) : undefined
-      const back = backFile ? await cutOutPhoto(backFile, photoOptions) : undefined
+      const front = frontFile && !cutOutAfter ? await cutOutPhoto(frontFile, photoOptions) : undefined
+      const back = backFile && !cutOutAfter ? await cutOutPhoto(backFile, photoOptions) : undefined
+      const [frontTaken, backTaken] = await keeping
+      if (cutOutAfter && frontFile && frontTaken) keepFile(frontTaken, frontFile)
+      if (cutOutAfter && backFile && backTaken) keepFile(backTaken, backFile)
 
-      const newItemId = await createItem({
+      attachPhoto(localId, frontTaken ?? front ?? backTaken ?? back)
+      newItemId = await createItem({
         category: categoryForUpload,
         subcategory: subcategoryForUpload,
         code,
         name: nameForUpload || undefined,
         frontImageId: front,
         backImageId: back,
+        frontTakenImageId: frontTaken,
+        backTakenImageId: backTaken,
         materialHint: materialForUpload,
         silhouetteHint: silhouetteForUpload,
         itemValue: itemValueForUpload,
       })
 
-      // Enhancing them comes after, on its own, whatever's on the screen
-      // (components/Enhancements.tsx): the piece has its plain ones till then.
-      if (enhanceForUpload && (front || back) && (await askForAi("adding"))) {
-        const sides = [front ? ("front" as const) : [], back ? ("back" as const) : []].flat()
+      // Attaches the real item's id to this still-alive pending upload —
+      // see itemId in PendingUploadsContext.tsx — which hides the bare,
+      // just-created row from the real grid (visibleItems above) so only
+      // this skeleton tile shows for it.
+      attachItemId(localId, newItemId)
+      const cutOut = cutOutAfter ? whenCutOut(newItemId, frontFile ? "front" : "back") : Promise.resolve(true)
+
+      // Enhancing them goes on by itself, whatever's on the screen
+      // (components/Enhancements.tsx), with its silhouette there till it's
+      // done.
+      if (enhanceForUpload && (await askForAi("adding"))) {
+        const sides = [frontFile ? ("front" as const) : [], backFile ? ("back" as const) : []].flat()
         await enhance({ id: newItemId, sides }).catch((error) => console.error("The photos won't be enhanced:", error))
       }
 
-      if (front) {
-        // Attaches the real item's id to this still-alive pending upload —
-        // see itemId in PendingUploadsContext.tsx — which hides the bare,
-        // just-created row from the real grid (visibleItems above) so only
-        // this skeleton tile shows for it. Analysis is awaited (rather than
-        // fire-and-forget) specifically so the skeleton tile — and the
-        // hiding it causes — lasts exactly as long as AI analysis actually
-        // takes, whether that's a quick single pass or a couple of
+      if ((await cutOut) && frontFile) {
+        // It's read off the plain cut-out, so it waits for that. Analysis is
+        // awaited (rather than fire-and-forget) specifically so the skeleton
+        // tile — and the hiding it causes — lasts exactly as long as AI
+        // analysis actually takes, whether that's a quick single pass or a couple of
         // validation retries inside analyzeItem. A failure here is caught
         // on its own, separately from the outer try/catch below, so an
         // analysis error (e.g. a rate limit) can't make a successful photo
         // upload look like a failed one — the item just ends up shown
         // without AI-filled fields, same fallback as before this change.
-        attachItemId(localId, newItemId)
         try {
           await analyzeItem({ id: newItemId })
         } catch (err) {
@@ -929,7 +964,7 @@ function HomePageContent() {
       console.error(err)
       alert("Upload failed — check the terminal running npx convex dev for details.")
     } finally {
-      removePendingUpload(localId)
+      removePendingUpload(localId, newItemId)
     }
   }
 
@@ -1112,6 +1147,7 @@ function HomePageContent() {
               key={`${epoch}-${item._id}`}
               item={item}
               delayMs={index * 40}
+              landed={landed.includes(item._id)}
               menuOpen={menuItemId === item._id}
               onMenu={(open) => {
                 if (open && window.matchMedia("(max-width: 639.98px)").matches) setOptionsFor(item)

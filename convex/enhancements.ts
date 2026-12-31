@@ -7,17 +7,20 @@ import { mayUseAi } from "./aiChoice"
 import { AI_OFF } from "./aiOff"
 import { clip } from "./clip"
 import { ownerOf, owns } from "./device"
-import { imageSize, makeProductPhoto, MAX_INPUT_SIDE } from "./enhance"
-import { claimUploads, deleteFiles, discard } from "./files"
+import { imageSize, makeProductPhoto, MAX_INPUT_SIDE, MAX_TAKEN_SIDE } from "./enhance"
+import { claimUploads, deleteFiles, discard, originalOf, takenOf } from "./files"
 
 // Pieces' photos on their way to being enhanced (ENHANCE PHOTOS): one row for
 // each, from when it's asked for till the new photo's on the piece. It's kept
 // here, and not only by the page that asked, so that it always finishes: with
 // the page left, another tab in front, the phone locked, or the app closed.
 //
-//   asked    A browser of the closet's (components/Enhancements.tsx) puts the
-//            plain cut-out on a backdrop and sends that (send).
-//   making   Google's making the picture (make), whatever browsers there are.
+//   asked    Only for a piece from before its photos were kept as they were
+//            taken: a browser of the closet's (components/Enhancements.tsx)
+//            puts the plain cut-out on a backdrop and sends that (send).
+//   making   Google's making the picture (make), whatever browsers there are:
+//            from the photo as it was taken, which this starts with, so what
+//            taking out the background may have lost isn't.
 //   made     A browser cuts it out, and it goes on the piece (finish).
 //   failed   Why, for the piece's page to say till it's been seen (dismiss).
 //
@@ -66,14 +69,20 @@ export async function showOnceMade(ctx: MutationCtx, item: Id<"items">, side: Si
   if (job && job.step !== "failed") await ctx.db.patch("enhancements", job._id, { aside: shown ? undefined : true })
 }
 
-const shownOn = (item: Doc<"items">, side: Side) => (side === "front" ? item.frontImageId : item.backImageId)
-const originalOf = (item: Doc<"items">, side: Side) => (side === "front" ? item.frontOriginalImageId : item.backOriginalImageId) ?? shownOn(item, side)
-
 /**
- * Asks for these sides of a piece to be enhanced, from their plain cut-outs:
- * a second go starts from the real photo, never from the first one's. In
- * place of any that's under way.
+ * What a side's enhanced from: the photo as it was taken, or the plain
+ * cut-out on a piece from before those were kept. A second go starts from it
+ * too, never from the first one's.
  */
+const sourceOf = (item: Doc<"items">, side: Side) => takenOf(item, side) ?? originalOf(item, side)
+
+/** On to Google's part, and what to do if it's never heard of again. */
+async function startMaking(ctx: MutationCtx, job: Id<"enhancements">): Promise<void> {
+  await ctx.scheduler.runAfter(0, internal.enhancements.make, { job })
+  await ctx.scheduler.runAfter(LOST_MS, internal.enhancements.lost, { job })
+}
+
+/** Asks for these sides of a piece to be enhanced, in place of any that's under way. */
 export const ask = mutation({
   args: { device: v.string(), id: v.id("items"), sides: v.array(vSide) },
   returns: v.null(),
@@ -83,10 +92,12 @@ export const ask = mutation({
     if (!owns(item, owner)) throw new ConvexError("That piece isn't here any more")
     if (!(await mayUseAi(ctx, owner))) throw new ConvexError(AI_OFF)
     for (const side of new Set(args.sides)) {
-      const of = originalOf(item, side)
+      const of = sourceOf(item, side)
       if (!of) continue
       await forgetEnhancing(ctx, item._id, side)
-      const job = await ctx.db.insert("enhancements", { owner, item: item._id, side, of, step: "asked", at: Date.now() })
+      const taken = of === takenOf(item, side)
+      const job = await ctx.db.insert("enhancements", { owner, item: item._id, side, of, step: taken ? "making" : "asked", at: Date.now() })
+      if (taken) await startMaking(ctx, job)
       await ctx.scheduler.runAfter(KEPT_MS, internal.enhancements.expire, { job })
     }
     return null
@@ -100,7 +111,8 @@ const vJob = v.object({
   step: v.union(v.literal("asked"), v.literal("making"), v.literal("made"), v.literal("failed")),
   // What its next part starts from: the plain cut-out, or Google's picture.
   photoUrl: v.union(v.string(), v.null()),
-  // The cut-out's, for what comes back to be held up against.
+  // The cut-out's, for what comes back to be held up against, if it was made
+  // from that.
   shape: v.union(v.null(), v.object({ coverage: v.number(), aspect: v.number() })),
   category: v.string(),
   subcategory: v.union(v.string(), v.null()),
@@ -183,8 +195,7 @@ export const send = mutation({
       by: undefined,
       since: undefined,
     })
-    await ctx.scheduler.runAfter(0, internal.enhancements.make, { job: job._id })
-    await ctx.scheduler.runAfter(LOST_MS, internal.enhancements.lost, { job: job._id })
+    await startMaking(ctx, job._id)
     return true
   },
 })
@@ -194,8 +205,10 @@ export const toMake = internalQuery({
   handler: async (ctx, args) => {
     const job = await ctx.db.get("enhancements", args.job)
     const item = job && (await ctx.db.get("items", job.item))
-    if (!job || job.step !== "making" || !job.input || !owns(item, job.owner)) return null
-    return { owner: job.owner, input: job.input, backdrop: job.backdrop ?? ("WHITE" as const), side: job.side, category: item.category, subcategory: item.subcategory }
+    if (!job || job.step !== "making" || !owns(item, job.owner)) return null
+    // Without one that a browser sent, it's the photo as it was taken.
+    const [input, backdrop] = job.input ? [job.input, job.backdrop ?? ("WHITE" as const)] : [job.of, null]
+    return { owner: job.owner, input, backdrop, side: job.side, category: item.category, subcategory: item.subcategory }
   },
 })
 
@@ -212,7 +225,8 @@ export const make = internalAction({
       if (!file) throw new ConvexError("The photo sent for clean-up is gone")
       const photo = new Uint8Array(await file.arrayBuffer())
       const size = imageSize(photo)
-      if (!size || size.width > MAX_INPUT_SIDE || size.height > MAX_INPUT_SIDE) throw new ConvexError("The photo couldn't be prepared")
+      const most = job.backdrop ? MAX_INPUT_SIDE : MAX_TAKEN_SIDE
+      if (!size || size.width > most || size.height > most) throw new ConvexError("The photo couldn't be prepared")
       // One of this closet's photos for the day, however many tries it takes.
       if (tried === 0) await spendAi(ctx, job.owner, "enhance")
       const made = await makeProductPhoto(ctx, photo, { ...job, side: job.side === "front" ? "FRONT" : "BACK" })
@@ -281,7 +295,7 @@ export const expire = internalMutation({
 /**
  * The finished photo, cut out and just uploaded: it goes on the piece, and on
  * show, unless the switch has been turned off since. The plain one's always
- * kept. False if it isn't wanted any more, and then it's thrown away.
+ * kept, or put there after if it isn't made yet (convex/cutOuts.ts). False if it isn't wanted any more, and then it's thrown away.
  */
 export const finish = mutation({
   args: { device: v.string(), job: v.id("enhancements"), photo: v.id("_storage") },
@@ -289,7 +303,7 @@ export const finish = mutation({
   handler: async (ctx, args) => {
     const job = await atStep(ctx, args.device, args.job, ["made"])
     const item = job && (await ctx.db.get("items", job.item))
-    if (!job || !owns(item, job.owner) || originalOf(item, job.side) !== job.of) {
+    if (!job || !owns(item, job.owner) || sourceOf(item, job.side) !== job.of) {
       await discard(ctx, args.photo)
       if (job) await forget(ctx, job)
       return false
@@ -297,14 +311,15 @@ export const finish = mutation({
     await claimUploads(ctx, job.owner, [args.photo])
     const front = job.side === "front"
     const before = front ? item.frontEnhancedImageId : item.backEnhancedImageId
-    if (before !== job.of) await deleteFiles(ctx, [before])
-    const show = job.aside ? job.of : args.photo
+    const original = originalOf(item, job.side)
+    if (before !== original) await deleteFiles(ctx, [before])
+    const show = job.aside ? original : args.photo
     await ctx.db.patch(
       "items",
       item._id,
       front
-        ? { frontImageId: show, frontOriginalImageId: job.of, frontEnhancedImageId: args.photo }
-        : { backImageId: show, backOriginalImageId: job.of, backEnhancedImageId: args.photo }
+        ? { frontImageId: show, frontOriginalImageId: original, frontEnhancedImageId: args.photo }
+        : { backImageId: show, backOriginalImageId: original, backEnhancedImageId: args.photo }
     )
     await forget(ctx, job)
     return true

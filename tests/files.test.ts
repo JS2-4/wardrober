@@ -48,6 +48,8 @@ describe("someone else's photo", () => {
       "frontEnhancedImageId",
       "backOriginalImageId",
       "backEnhancedImageId",
+      "frontTakenImageId",
+      "backTakenImageId",
     ]) {
       await expect(t.mutation(api.items.createItem, { device: THIEF, ...shirt, [place]: photo })).rejects.toThrow(NOT_YOUR_UPLOAD)
     }

@@ -7,13 +7,19 @@
 //   1. app/photoProcessing.worker.ts — background removal, the free colour
 //      clean-up (app/photoMath.ts), resize, edge hardening and framing. All on
 //      the device; nothing leaves it.
-//   2. Optionally, the AI clean-up (convex/enhance.ts): a small copy of the
-//      cut-out goes to Google's Nano Banana 3, which redraws it as
+//   2. Optionally, the AI clean-up (convex/enhance.ts): the photo as it was
+//      taken goes to Google's Nano Banana 3, which redraws it as
 //      the product photo a store would show of that side of the piece (laid
 //      flat, front or back up), and the result comes back through the worker
-//      to be cut out and framed like any other photo. The piece is saved with
-//      its plain cut-out first, and this comes after, whatever's on the screen
-//      (components/Enhancements.tsx).
+//      to be cut out and framed like any other photo.
+//
+// With step 2, the piece is saved with only the photo as it was taken, so that
+// the two go on at once, whatever's on the screen (components/Enhancements.tsx,
+// app/cutOuts.ts), and it has its loading silhouette till the photo it's to
+// show is there. Without, it's cut out first and saved with that.
+//
+// The photo as it was taken is kept with the piece, for enhancing it later or
+// again (asTaken), and nobody but its owner is ever given it.
 //
 // The plain cut-out from step 1 is always kept. The AI step is allowed to fail
 // — not set up, the day's photos used up (convex/aiBudget.ts), a picture that won't cut out
@@ -21,7 +27,7 @@
 
 import { ConvexError } from "convex/values"
 import type { Id } from "@/convex/_generated/dataModel"
-import type { Backdrop } from "./photoMath"
+import { type Backdrop, TAKEN_MAX_SIDE } from "./photoMath"
 
 // Where the background-removal model's files are served from. Self-hosted in
 // public/bg-removal so the model loads from this origin rather than a CDN.
@@ -29,7 +35,7 @@ export const BG_REMOVAL_PUBLIC_PATH = "/bg-removal/"
 
 type Shape = { coverage: number; aspect: number }
 type AiInput = { blob: Blob; backdrop: Backdrop }
-type WorkerReply = { blob?: Blob; shape?: Shape; aiInput?: AiInput; error?: string }
+type WorkerReply = { blob?: Blob; shape?: Shape; clean?: boolean; aiInput?: AiInput; error?: string }
 
 // Spins up a fresh worker per call (rather than one shared worker) so
 // concurrent uploads — e.g. submitting a second Add Item while an earlier one
@@ -71,6 +77,14 @@ export async function withoutCameraData(file: Blob): Promise<Blob> {
 }
 
 /**
+ * A photo as it was taken, to be kept with the piece and enhanced from: the
+ * background and all, without what a camera writes into one.
+ */
+export async function asTaken(file: Blob): Promise<Blob> {
+  return await smallCopy(file, TAKEN_MAX_SIDE, "image/jpeg", 0.9)
+}
+
+/**
  * A small JPEG copy of a photo, for a quick look by AI before anything is
  * saved: the Add Item form's category check (checkCategory in
  * convex/analyze.ts). On white, in case the photo has transparent parts.
@@ -79,7 +93,7 @@ export async function smallJpeg(file: Blob, maxSide = 640): Promise<Blob> {
   return await smallCopy(file, maxSide, "image/jpeg")
 }
 
-async function smallCopy(file: Blob, maxSide: number, type: "image/jpeg" | "image/png"): Promise<Blob> {
+async function smallCopy(file: Blob, maxSide: number, type: "image/jpeg" | "image/png", quality?: number): Promise<Blob> {
   const bitmap = await createImageBitmap(file)
   const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement("canvas")
@@ -89,17 +103,18 @@ async function smallCopy(file: Blob, maxSide: number, type: "image/jpeg" | "imag
   if (!context) throw new Error("This browser can't draw the photo")
   context.fillStyle = "#ffffff"
   context.fillRect(0, 0, canvas.width, canvas.height)
+  context.imageSmoothingQuality = "high"
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
   bitmap.close()
-  return await toBlob(canvas, type)
+  return await toBlob(canvas, type, quality)
 }
 
-const toBlob = (canvas: HTMLCanvasElement, type: "image/jpeg" | "image/png"): Promise<Blob> =>
+const toBlob = (canvas: HTMLCanvasElement, type: "image/jpeg" | "image/png", quality = 0.85): Promise<Blob> =>
   new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("Couldn't make a small copy of the photo"))),
       type,
-      0.85
+      quality
     )
   )
 
@@ -141,7 +156,10 @@ export async function uploadImage(
   return storageId
 }
 
-// A cleaned-up picture is only kept if it still cut out like a piece. It's
+// A cleaned-up picture is only kept if it still cut out like a piece. One made
+// from the photo as it was taken is judged by itself (cutOutCleanly in
+// ./matte): the plain cut-out may be the one that's missing something. One
+// made from the plain cut-out is held up against that, as follows. It's
 // laid out anew, as a store's product photo (convex/enhance.ts): a folded
 // pair of trousers comes back full length, a crumpled hoodie squared up. So
 // its share of its frame and its shape aren't expected to match the photo's,
@@ -172,14 +190,14 @@ export const reasonOf = (error: unknown): string =>
 /** What came back can't be used, however often it's tried. */
 export class CantUse extends Error {}
 
-/** Cuts out a new photo and uploads it, for a piece to be saved with. */
-export async function cutOutPhoto(file: File, { category, subcategory, generateUploadUrl }: { category: string; subcategory?: string; generateUploadUrl: GenerateUploadUrl }): Promise<Id<"_storage">> {
+/** Cuts out a new photo and uploads it. */
+export async function cutOutPhoto(file: Blob, { category, subcategory, generateUploadUrl }: { category: string; subcategory?: string; generateUploadUrl: GenerateUploadUrl }): Promise<Id<"_storage">> {
   const { blob } = await runPhotoTask({ task: "process", file, publicPath: bgRemovalPath(), category, subcategory })
   if (!blob) throw new Error("Photo processing returned nothing")
   return await uploadImage(generateUploadUrl, blob)
 }
 
-async function photoAt(url: string): Promise<Blob> {
+export async function photoAt(url: string): Promise<Blob> {
   const response = await fetch(url)
   if (response.status === 404) throw new CantUse("The photo isn't there any more")
   if (!response.ok) throw new Error(`Couldn't load the photo (HTTP ${response.status})`)
@@ -193,11 +211,14 @@ export async function photoForAi(url: string): Promise<AiInput & { shape: Shape 
   return { ...aiInput, shape }
 }
 
-/** What came back, cut out and framed like any other photo, if it still looks like the piece it's `original` of. */
+/**
+ * What came back, cut out and framed like any other photo, if it still looks
+ * like a piece: the one it's `original` of, if it was made from a cut-out.
+ */
 export async function finishedPhoto(url: string, original: Shape | null, { category, subcategory }: { category: string; subcategory?: string }): Promise<Blob> {
   const finished = await runPhotoTask({ task: "finish", file: await photoAt(url), publicPath: bgRemovalPath(), category, subcategory })
   if (!finished.blob || !finished.shape) throw new Error("The cleaned-up photo couldn't be processed")
-  if (original && !plausibleCutout(original, finished.shape, subcategory)) {
+  if (original ? !plausibleCutout(original, finished.shape, subcategory) : finished.clean === false) {
     throw new CantUse("The cleaned-up photo didn't cut out cleanly, so the original was kept")
   }
   return finished.blob

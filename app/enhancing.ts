@@ -5,17 +5,24 @@ import { useCallback, useSyncExternalStore } from "react"
 // and why one last wasn't. The server has them (convex/enhancements.ts), and
 // components/Enhancements.tsx says here what it says, whatever page is up; a
 // photo can be held by this browser besides, from as it's asked for, and till
-// the new one's loaded.
+// the new one's loaded. One that's still being cut out, with nothing to show
+// yet, has the silhouette too (convex/cutOuts.ts).
 
 type Side = "front" | "back"
-/** `aside`: it is, but won't be shown, so the photo that's there stays. */
-export type Enhancing = { busy: boolean; aside: boolean; error: string | null }
+/**
+ * `aside`: it is, but won't be shown, so the photo that's there stays. `bare`:
+ * whether or not it is, there's no photo there yet.
+ */
+export type Enhancing = { busy: boolean; aside: boolean; bare: boolean; error: string | null }
+/** Whether the silhouette's to be there. */
+export const isLoading = ({ busy, bare }: Enhancing) => busy || bare
 type Job = { item: string; side: Side; step: "asked" | "making" | "made" | "failed"; aside: boolean; error: string | null }
 
-const NOT: Enhancing = { busy: false, aside: false, error: null }
+const NOT: Enhancing = { busy: false, aside: false, bare: false, error: null }
 const keyOf = (piece: string, side: Side) => `${piece} ${side}`
 
 let jobs = new Map<string, Enhancing>()
+let without = new Set<string>()
 const held = new Map<string, number>()
 // What each last came to, so that one that hasn't changed is the same one.
 const said = new Map<string, Enhancing>()
@@ -32,10 +39,10 @@ function subscribe(listener: () => void) {
 /** Whether a piece's photo is being enhanced, and why it last wasn't. */
 export function enhancingNow(piece: string, side: Side): Enhancing {
   const key = keyOf(piece, side)
-  const job = jobs.get(key) ?? NOT
-  const now: Enhancing = held.has(key) ? { busy: true, aside: false, error: null } : job
+  const job = held.has(key) ? { ...NOT, busy: true } : (jobs.get(key) ?? NOT)
+  const now: Enhancing = without.has(key) ? { ...job, bare: true } : job
   const before = said.get(key) ?? NOT
-  if (before.busy === now.busy && before.aside === now.aside && before.error === now.error) return before
+  if (before.busy === now.busy && before.aside === now.aside && before.bare === now.bare && before.error === now.error) return before
   said.set(key, now)
   return now
 }
@@ -55,6 +62,12 @@ export function putJobs(now: Job[]) {
       job.step === "failed" ? { ...NOT, error: job.error ?? "It didn't work." } : { ...NOT, busy: !job.aside, aside: job.aside },
     ])
   )
+  tell()
+}
+
+/** The photos there's nothing to show for yet. */
+export function putBare(now: { item: string; side: Side }[]) {
+  without = new Set(now.map(({ item, side }) => keyOf(item, side)))
   tell()
 }
 

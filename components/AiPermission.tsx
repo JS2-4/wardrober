@@ -170,7 +170,7 @@ export function AiPermission() {
         </div>
         <ul className={`flex list-disc flex-col gap-1.5 pl-4 ${text}`}>
           <li>Photos and details of your clothes, and your size charts, to Anthropic</li>
-          <li>Photos you enhance, to Google</li>
+          <li>Photos you enhance, as you took them, to Google</li>
         </ul>
         <p className={text}>Your selfies, measurements, prices and calendar are never sent. You can change this in Settings → AI Features.</p>
         <div className="flex flex-col gap-2">

@@ -55,33 +55,52 @@ export type PendingUpload = {
   // finishes, instead of popping in bare and quietly filling in a moment
   // later.
   itemId: string | null
+  // One of its photos as it's stored, known just before the row is made: the
+  // row can be here before createItem has said what its _id is, and it's kept
+  // out of the grid by this till then.
+  photo: string | null
 }
 
 type PendingUploadsContextValue = {
   pendingUploads: PendingUpload[]
   addPendingUpload: (upload: PendingUpload) => void
-  removePendingUpload: (localId: string) => void
+  removePendingUpload: (localId: string, itemId?: string) => void
   markRevealed: (localId: string) => void
+  attachPhoto: (localId: string, photo: string | undefined) => void
   attachItemId: (localId: string, itemId: string) => void
+  // The pieces whose loading tile has just gone, for a moment: one whose
+  // photo's still on its way takes its place without a second entrance.
+  landed: string[]
 }
+
+const LANDED_MS = 1000
 
 const PendingUploadsContext = createContext<PendingUploadsContextValue | null>(null)
 
 export function PendingUploadsProvider({ children }: { children: ReactNode }) {
   const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([])
+  const [landed, setLanded] = useState<string[]>([])
 
   function addPendingUpload(upload: PendingUpload) {
     setPendingUploads((prev) => [...prev, upload])
   }
 
-  function removePendingUpload(localId: string) {
+  function removePendingUpload(localId: string, itemId?: string) {
     setPendingUploads((prev) => prev.filter((pending) => pending.localId !== localId))
+    if (!itemId) return
+    setLanded((prev) => [...prev, itemId])
+    setTimeout(() => setLanded((prev) => prev.filter((id) => id !== itemId)), LANDED_MS)
   }
 
   function markRevealed(localId: string) {
     setPendingUploads((prev) =>
       prev.map((pending) => (pending.localId === localId ? { ...pending, revealed: true } : pending))
     )
+  }
+
+  function attachPhoto(localId: string, photo: string | undefined) {
+    if (!photo) return
+    setPendingUploads((prev) => prev.map((pending) => (pending.localId === localId ? { ...pending, photo } : pending)))
   }
 
   function attachItemId(localId: string, itemId: string) {
@@ -92,7 +111,7 @@ export function PendingUploadsProvider({ children }: { children: ReactNode }) {
 
   return (
     <PendingUploadsContext.Provider
-      value={{ pendingUploads, addPendingUpload, removePendingUpload, markRevealed, attachItemId }}
+      value={{ pendingUploads, addPendingUpload, removePendingUpload, markRevealed, attachPhoto, attachItemId, landed }}
     >
       {children}
     </PendingUploadsContext.Provider>

@@ -2,15 +2,19 @@
 // Which photos are being enhanced, as the pages are told (app/enhancing.ts),
 // and what the edit menu's switch comes to (app/item/[id]/enhancePlan.ts).
 import { beforeEach, describe, expect, test } from "vitest"
-import { enhancingNow, holdPhoto, putJobs } from "../app/enhancing"
+import { couldntCutOut, isAwaited, keepsTaken, putCutOuts, whenCutOut } from "../app/cutOuts"
+import { enhancingNow, holdPhoto, isLoading, putBare, putJobs } from "../app/enhancing"
 import { enhancePlan, offersRedo, type Photo, shownInMenu, startsOn } from "../app/item/[id]/enhancePlan"
 
-const NOT = { busy: false, aside: false, error: null }
+const NOT = { busy: false, aside: false, bare: false, error: null }
 const BUSY = { ...NOT, busy: true }
 const job = (item: string, side: "front" | "back", more: Partial<Parameters<typeof putJobs>[0][number]> = {}) => ({ item, side, step: "making" as const, aside: false, error: null, ...more })
 
 describe("what's being enhanced", () => {
-  beforeEach(() => putJobs([]))
+  beforeEach(() => {
+    putJobs([])
+    putBare([])
+  })
 
   test("is what the server says, on its own side", () => {
     putJobs([job("shirt", "front"), job("jeans", "back", { step: "failed", error: "No more today." }), job("hat", "front", { aside: true })])
@@ -33,11 +37,52 @@ describe("what's being enhanced", () => {
     expect(enhancingNow("shirt", "front")).toEqual(NOT)
   })
 
+  test("one with no photo yet has its silhouette, whether or not it's being enhanced", () => {
+    putBare([{ item: "shirt", side: "front" }])
+    expect(enhancingNow("shirt", "front")).toEqual({ ...NOT, bare: true })
+    expect(isLoading(enhancingNow("shirt", "front"))).toBe(true)
+    putJobs([job("shirt", "front", { aside: true })])
+    expect(enhancingNow("shirt", "front")).toEqual({ ...NOT, aside: true, bare: true })
+    putJobs([job("shirt", "front")])
+    expect(enhancingNow("shirt", "front")).toEqual({ ...BUSY, bare: true })
+    // The cut-out's there, and the enhanced one isn't: it goes straight on.
+    putBare([])
+    expect(isLoading(enhancingNow("shirt", "front"))).toBe(true)
+    putJobs([])
+    expect(isLoading(enhancingNow("shirt", "front"))).toBe(false)
+  })
+
   test("is the same answer while nothing's changed", () => {
     putJobs([job("shirt", "front")])
     const before = enhancingNow("shirt", "front")
     putJobs([job("shirt", "front", { step: "made" }), job("jeans", "front")])
     expect(enhancingNow("shirt", "front")).toBe(before)
+  })
+})
+
+describe("what's being cut out", () => {
+  const one = (item: string, side: "front" | "back" = "front") => ({ item, side })
+
+  test("can be, once the server's said it knows how", () => {
+    putCutOuts(null)
+    expect(keepsTaken()).toBe(false)
+    putCutOuts([])
+    expect(keepsTaken()).toBe(true)
+  })
+
+  test("is waited for till the server hasn't it any more", async () => {
+    putCutOuts([])
+    const [shirt, back] = [whenCutOut("shirt", "front"), whenCutOut("shirt", "back")]
+    // Not there yet isn't done.
+    putCutOuts([])
+    expect(isAwaited("shirt", "front")).toBe(true)
+    putCutOuts([one("shirt"), one("shirt", "back")])
+    putCutOuts([one("shirt", "back")])
+    expect(await shirt).toBe(true)
+    expect(isAwaited("shirt", "front")).toBe(false)
+    expect(isAwaited("shirt", "back")).toBe(true)
+    couldntCutOut("shirt", "back")
+    expect(await back).toBe(false)
   })
 })
 

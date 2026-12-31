@@ -35,6 +35,7 @@ async function seed(t: T) {
     const shirtFront = await store(1)
     const shirtOriginal = await store(2)
     const shirtBack = await store(3)
+    const shirtTaken = await store(9, "image/jpeg")
     const pantsFront = await store(4, "image/jpeg")
     const scentFront = await store(5)
     const chartImage = await store(6, "image/jpeg")
@@ -43,7 +44,7 @@ async function seed(t: T) {
 
     const shirt = await ctx.db.insert("items", { owner: DEVICE,
       category: "SHIRTS", subcategory: "T-SHIRTS", code: "SH-01", name: "Navy tee",
-      frontImageId: shirtFront, frontEnhancedImageId: shirtFront, frontOriginalImageId: shirtOriginal,
+      frontImageId: shirtFront, frontEnhancedImageId: shirtFront, frontOriginalImageId: shirtOriginal, frontTakenImageId: shirtTaken,
       backImageId: shirtBack,
       colors: [{ hex: "#1f2a44", name: "Navy" }], primaryColor: { hex: "#1f2a44", name: "Navy" },
       complementaryColors: [{ hex: "#f5f5dc", name: "Beige", tier: "EXCELLENT" }],
@@ -129,6 +130,7 @@ async function snapshot(t: T) {
           frontEnhancedImageId: await fileOf(i.frontEnhancedImageId),
           backOriginalImageId: await fileOf(i.backOriginalImageId),
           backEnhancedImageId: await fileOf(i.backEnhancedImageId),
+          frontTakenImageId: await fileOf(i.frontTakenImageId),
           shownIsEnhanced: i.frontImageId !== undefined && i.frontImageId === i.frontEnhancedImageId,
         }))
       ),
@@ -208,14 +210,14 @@ describe("backup and restore", () => {
     const steps: string[] = []
     const { file, counts } = await createBackup(sourceFor(t), (p) => steps.push(p.step))
     expect(file.name).toMatch(/^wardrober-backup-\d{4}-\d{2}-\d{2}\.zip$/)
-    expect(counts).toEqual({ pieces: 5, outfits: 2, sizeCharts: 2, measurements: true, photos: 6 })
-    expect(describeCounts(counts)).toBe("5 PIECES · 2 OUTFITS · 2 SIZE CHARTS · MEASUREMENTS · 6 PHOTOS")
+    expect(counts).toEqual({ pieces: 5, outfits: 2, sizeCharts: 2, measurements: true, photos: 7 })
+    expect(describeCounts(counts)).toBe("5 PIECES · 2 OUTFITS · 2 SIZE CHARTS · MEASUREMENTS · 7 PHOTOS")
     expect(steps[0]).toBe("reading")
     expect(steps.at(-1)).toBe("packing")
 
     // The file itself: one backup.json and one entry per photo, each listed.
     const entries = await readZip(file)
-    expect([...entries.keys()].filter((n) => n.startsWith("photos/")).length).toBe(6)
+    expect([...entries.keys()].filter((n) => n.startsWith("photos/")).length).toBe(7)
     const manifest = JSON.parse(await (await entries.get("backup.json")!.read()).text())
     expect(manifest.app).toBe("wardrober")
     expect(manifest.missingPhotos).toHaveLength(1)
@@ -265,7 +267,7 @@ describe("backup and restore", () => {
     // the old photos and the hat added after the backup are gone.
     const stored = await t.run(async (ctx) => (await ctx.db.system.query("_storage").collect()).map((f) => f._id))
     expect(stored).toContain(orphan)
-    expect(stored.length).toBe(6 + 1)
+    expect(stored.length).toBe(7 + 1)
     expect(target.uploaded.every((id) => stored.includes(id as Id<"_storage">))).toBe(true)
 
     // The shown photo still is the cleaned-up one, sharing its file, as before.
@@ -298,7 +300,7 @@ describe("backup and restore", () => {
     const before = await snapshot(t)
     const target = targetFor(t)
     await expect(restoreBackup(opened, target)).rejects.toThrow()
-    expect(target.uploaded.length).toBe(6)
+    expect(target.uploaded.length).toBe(7)
     // Everything as it was, and the uploads gone again.
     expect(await snapshot(t)).toEqual(before)
   })
@@ -387,7 +389,7 @@ describe("backup and restore", () => {
     await seed(t)
     const counts = await t.query(api.backup.currentCounts, { device: DEVICE })
     expect(counts).toEqual([
-      { table: "items", count: 5, more: false, photos: 5 },
+      { table: "items", count: 5, more: false, photos: 6 },
       { table: "outfits", count: 2, more: false, photos: 0 },
       { table: "wears", count: 0, more: false, photos: 0 },
       { table: "collections", count: 1, more: false, photos: 0 },
@@ -442,6 +444,6 @@ describe("files that aren't good backups", () => {
       )
     )
     const opened = await openBackup(asFile(rezipped))
-    expect(opened.photos.size).toBe(6)
+    expect(opened.photos.size).toBe(7)
   })
 })

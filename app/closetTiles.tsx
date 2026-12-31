@@ -1,3 +1,4 @@
+import { useState } from "react"
 import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
@@ -7,7 +8,7 @@ import { useStill } from "@/components/SwipeTabs"
 import type { PendingUpload } from "./PendingUploadsContext"
 import { categoryDisplayName, getImageScale, skeletonShape } from "./closetCatalog"
 import { typeHeading } from "./closetSort"
-import { useEnhancing } from "./enhancing"
+import { isLoading, useEnhancing } from "./enhancing"
 import { smallBack, smallFront } from "./smallPhotos"
 import { pageOf } from "./address"
 
@@ -37,6 +38,7 @@ export const editPieceHref = (item: ClosetItem) => pageOf("item", item._id, { im
 export function ClosetTile({
   item,
   delayMs,
+  landed,
   menuOpen,
   onMenu,
   onShare,
@@ -46,6 +48,8 @@ export function ClosetTile({
   item: ClosetItem
   // When its entrance starts, so a grid's tiles arrive one after another.
   delayMs: number
+  // Its loading tile was here till now (PendingUploadsContext.tsx).
+  landed: boolean
   menuOpen: boolean
   onMenu: (open: boolean) => void
   onShare: () => void
@@ -57,8 +61,10 @@ export function ClosetTile({
   const itemHref = pageOf("item", item._id, { img: photoUrl ?? undefined })
   // Being enhanced, from its page: the loading tile's silhouette and sweeps
   // are here too meanwhile.
-  const enhancing = useEnhancing(item._id, backFirst ? "back" : "front").busy
-  const still = useStill()
+  const enhancing = isLoading(useEnhancing(item._id, backFirst ? "back" : "front"))
+  // Its silhouette goes straight on from the loading tile's, so it's one wait.
+  const [goesOn] = useState(landed && enhancing)
+  const still = useStill() || goesOn
   const menuItem =
     "block w-full px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
 
@@ -173,7 +179,8 @@ export function ClosetTile({
             </FlyingPhoto>
           ) : (
             <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden">
-              <span className="text-xs text-black/20 dark:text-white/20">{categoryDisplayName(item.category)}</span>
+              {!enhancing && <span className="text-xs text-black/20 dark:text-white/20">{categoryDisplayName(item.category)}</span>}
+              <EnhancingPhoto on={enhancing} category={item.category} subcategory={item.subcategory} scale={getImageScale(item.category, item.subcategory)} />
             </div>
           )}
         </Link>

@@ -156,7 +156,9 @@ Built with Next.js, Convex and the Anthropic API.
   says so, with REVERT to put back what was picked. ENHANCE PHOTOS turns the front photo, and the back one if there is
   one, into the product photo a store would show of that side: clothes laid
   flat and squared up, shoes side on, bags and hats upright, belts wound round
-  twice and stood on their edge. The original is kept: a piece's edit menu has
+  twice and stood on their edge. It's made from the photo as it was taken, not
+  the cut-out, which can have lost a pale sleeve or a drawstring. The original
+  is kept: a piece's edit menu has
   ENHANCED PHOTOS, a switch between the two, which the photos in the menu go
   by. Nothing's done till SAVE. Switched on for photos that haven't been, SAVE
   enhances them; switched off, it puts the originals back;
@@ -297,11 +299,15 @@ unrelated fragrances came back with identical notes. The fix was an explicit
 decline path plus web-search grounding, so the model returns nothing rather
 than something plausible and wrong.
 
-**Photo clean-up is Nano Banana 3.** ENHANCE PHOTOS sends the cut-out, on a
-plain backdrop picked for contrast, at up to 1024px, and asks for the product
-photo a store would show of that side, back at 1K (`convex/enhance.ts`); the
-browser cuts the result out again and keeps it only if it still looks like
-the same piece. It used to run on FLUX.2 [klein] 9B on Cloudflare's free
+**Photo clean-up is Nano Banana 3.** ENHANCE PHOTOS sends the photo as it was
+taken, at up to 2048px, and asks for the product photo a store would show of
+that side, on a plain backdrop, back at 1K (`convex/enhance.ts`); the browser
+cuts the result out and keeps it only if it came out cleanly
+(`cutOutCleanly` in `app/matte.ts`). It used to send the cut-out, so whatever
+background removal had taken off a piece was missing from its enhanced photo
+too. A piece from before photos were kept as they were taken only has its
+cut-out, so that's still what's sent for one, and what comes back is held up
+against it. It used to run on FLUX.2 [klein] 9B on Cloudflare's free
 allowance, which only took photos under 512px and ran four steps, so it gave
 back soft, partly made-up versions of the piece. Nano Banana 3 is paid (no
 free tier), drawn from the Gemini project's prepaid credit; when that's spent
@@ -310,11 +316,20 @@ the clean-up says so and the piece keeps its plain cut-out.
 **A photo's enhancing is kept by the server, not the page.** Each one is a row
 in `enhancements`, from when it's asked for till it's on the piece. The server
 asks Google itself, and waits out a busy moment of theirs, with or without a
-browser. Two small parts take one: putting the cut-out on its backdrop, and
-cutting out what comes back. Any browser with the closet open does them,
+browser. Cutting out what comes back takes one (and so does putting an older
+piece's cut-out on a backdrop to send). Any browser with the closet open does them,
 whichever page it's on; one that's closed or locked half way goes on when it's
 next open. After a week with none, it's dropped, and the piece keeps the photo
 it has.
+
+**A piece that's to be enhanced is saved before it's cut out.** It used to be
+cut out first and enhanced after, so it loaded twice. Now it's saved with only
+the photo as it was taken: Google starts on that at once, and the plain cut-out
+is made meanwhile by the browser that added it, or, if that's closed, by the
+next one to have the closet open (`convex/cutOuts.ts`, `app/cutOuts.ts`). Its
+loading silhouette stays till the photo it's to show is there. The photo as it
+was taken stays with the piece, for its owner alone: nothing that's shared,
+posted or in the demo has it.
 
 **Outfit pictures on the model are paused.** They weren't coming out
 consistently enough, so outfits are laid out flat instead, and nothing is
