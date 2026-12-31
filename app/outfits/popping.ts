@@ -14,8 +14,9 @@ const quiet = () => window.matchMedia("(prefers-reduced-motion: reduce)").matche
 // They keep time with the bar that shimmers where its name will be (LoadingBar,
 // ./OutfitParts.tsx; .animate-shimmer in app/globals.css): once round the
 // pieces for each time the light goes across it, with the first of them at its
-// biggest as the light's in the middle. This long, if there's no bar to go by.
-const SWEEP_MS = 2600
+// biggest as the light's in the middle. This long, which is how fast they both
+// go: a little faster than a closet tile's.
+export const SWEEP_MS = 2100
 const LEAD = 0.5 / 2.6
 // Each takes half of that, a softer, slower icon-pops: no jolt at either end of
 // it, nor as it turns. So one's always on its way up as another comes down.

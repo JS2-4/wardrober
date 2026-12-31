@@ -94,7 +94,7 @@ const TIPS: Record<TipsPage, string[]> = {
   closet: ["Add your first piece to start your closet."],
   outfits: ["Pick a top, bottoms, and shoes to build a look."],
   builder: [
-    "Pick a piece for each part by moving along its row, and tap it again to take it out. Tap a piece laid out, or the model, to jump to its part.",
+    "Pick a piece for each part by moving along its row, and tap it again to take it out. Tap a piece laid out to jump to its part.",
     "A shirt, pants and footwear make a full outfit. You can save it without any of them.",
     "SHUFFLE fills the rest at random. GUIDED SHUFFLE has AI pick for where you're going.",
     "SAVE OUTFIT (✓) lays its pieces out and rates it.",

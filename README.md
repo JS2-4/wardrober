@@ -242,7 +242,7 @@ Built with Next.js, Convex and the Anthropic API.
   smaller, short of ten or so of them. Nothing is generated for
   it, so it's there the moment the outfit's saved and always matches the
   pieces. Pictures of the outfit on the model are paused for now (Settings
-  says so under OUTFIT VIEW); see below.
+  says so under OUTFIT VIEW, and MODEL in the builder can't be pressed); see below.
 - **Small pictures in the grids.** A page of tiles doesn't download every
   piece's full photo (about 1MB) to show it the size of a stamp. Each photo has
   a small copy (about 30KB), and each outfit's laid-out pieces are one picture

@@ -50,7 +50,8 @@ import { pageOf } from "../../address"
 // right the outfit so far is laid out flat, as its card will show it, with
 // the piece of the row being picked given a bright aura; the model stands
 // small in the corner, lit the same way. A switch over it brings back the
-// big model instead (VIEW, kept in this browser). On a phone the outfit is
+// big model instead (VIEW, kept in this browser), but not for now: MODEL is
+// there and can't be pressed (MODEL_READY). On a phone the outfit is
 // laid flat on top too (or the model, by the same switch), with the model
 // small beside its caption, and one row at a time sits in a sheet below it,
 // with tabs to switch rows: its pieces in a strip, or, pulled up (or its tab
@@ -226,6 +227,9 @@ function todayHere(): string {
 // What the right of a wide screen shows: the outfit laid flat with the model
 // small in the corner, or the big model as it was. Kept in this browser.
 type BuilderView = "flatLay" | "model"
+// The big model's off for now, as in SETTINGS (OUTFIT VIEW,
+// components/SettingsModal.tsx). Whoever had it up has the flat lay meanwhile.
+const MODEL_READY: boolean = false
 const useBuilderView = storedSetting<BuilderView>("builderView", "flatLay", (stored) =>
   stored === "model" ? "model" : "flatLay"
 )
@@ -330,7 +334,8 @@ export default function NewOutfitPage() {
   const tagPieces = useDeviceAction(api.pieceTags.tagPieces)
   // Tagging the closet's untagged pieces: once a visit, when there are any.
   const taggingAsked = useRef(false)
-  const [view, setView] = useBuilderView()
+  const [viewKept, setView] = useBuilderView()
+  const view = MODEL_READY ? viewKept : "flatLay"
 
   const width = useSyncExternalStore(subscribeToResize, windowWidth, () => DESIGN_WIDTH)
   const height = useSyncExternalStore(subscribeToResize, windowHeight, () => DESIGN_HEIGHT)
@@ -843,11 +848,14 @@ export default function NewOutfitPage() {
           key={key}
           type="button"
           aria-pressed={view === key}
+          disabled={key === "model" && !MODEL_READY}
           onClick={() => setView(key)}
           className={`h-7 rounded-md px-3 text-[10px] tracking-[0.16em] transition-colors duration-150 ${
             view === key
               ? "bg-black text-white dark:bg-white dark:text-black"
-              : "text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white"
+              : key === "model" && !MODEL_READY
+                ? "text-black/35 disabled:cursor-not-allowed dark:text-white/35"
+                : "text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white"
           }`}
         >
           {words}
@@ -896,14 +904,15 @@ export default function NewOutfitPage() {
     window.addEventListener("pointercancel", cancel)
   }
 
-  // The model, small, to tap for the big one: beside the caption on a phone,
+  // The model, small, to tap for the big one (once it's back): beside the caption on a phone,
   // or in the corner of the outfit while the sheet's pulled up.
   const modelTile = (className: string) => (
     <button
       type="button"
+      disabled={!MODEL_READY}
       onClick={() => setView("model")}
-      aria-label="Show the model"
-      title="Show the model"
+      aria-label={MODEL_READY ? "Show the model" : undefined}
+      title={MODEL_READY ? "Show the model" : undefined}
       className={`flex shrink-0 items-center justify-center rounded-[10px] border border-black/10 bg-white p-1 dark:border-white/15 dark:bg-neutral-950 ${className}`}
     >
       <OutfitModel lit={litParts} worn={worn} label={modelLabel} className="h-full" />
