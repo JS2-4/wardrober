@@ -25,6 +25,7 @@ import {
   TrashIcon,
 } from "@/components/icons"
 import { ShareDialog } from "../ShareDialog"
+import { useFromCard, usePictureOf } from "../fromCard"
 import { useOutfitPictures } from "../../smallPhotos"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { pageOf, useWhich } from "../../address"
@@ -47,7 +48,11 @@ const iconButton =
 export default function OutfitDetailPage() {
   const router = useRouter()
   const id = useWhich("id") as Id<"outfits">
-  const outfit = useDeviceQuery(api.outfits.getOutfit, { id })
+  const asked = useDeviceQuery(api.outfits.getOutfit, { id })
+  // What its card had of it meanwhile, so its picture's here to fly to.
+  const onCard = useFromCard(id)
+  const outfit = asked === undefined ? onCard : asked
+  const picture = usePictureOf(id)
   useOutfitPictures(useMemo(() => (outfit ? [outfit] : undefined), [outfit]))
   // The rating runs on the server by itself, as soon as an outfit's saved or
   // its pieces are changed; this asks for it when it's otherwise due (a piece
@@ -104,11 +109,11 @@ export default function OutfitDetailPage() {
   }
 
   // Once a visit, whatever comes of it.
-  const asked = useRef(false)
+  const askedToRate = useRef(false)
   const due = outfit?.due === true
   useEffect(() => {
-    if (!due || asked.current) return
-    asked.current = true
+    if (!due || askedToRate.current) return
+    askedToRate.current = true
     requestAnalysis({ id }).catch((error) => console.error(error))
   }, [due, id, requestAnalysis])
 
@@ -274,7 +279,7 @@ export default function OutfitDetailPage() {
           screen. */}
       <div className="no-scrollbar flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         <section className="flex shrink-0 flex-col items-center px-5 pb-6 lg:no-scrollbar lg:w-[44%] lg:justify-center lg:overflow-y-auto lg:border-r lg:border-black/10 lg:px-10 lg:py-8 dark:lg:border-white/10">
-          <Viewer outfit={outfit} title={title} from={pageOf("outfit", id)} />
+          <Viewer outfit={outfit} title={title} from={pageOf("outfit", id)} flies={picture} />
         </section>
 
         <section className="flex flex-col gap-7 px-5 pb-32 lg:no-scrollbar lg:flex-1 lg:overflow-y-auto lg:px-14 lg:pt-10 lg:pb-14">

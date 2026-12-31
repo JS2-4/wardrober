@@ -3,7 +3,7 @@ import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
 import { EnhancingPhoto } from "@/components/EnhancingPhoto"
-import { dontWait, FlyingPhoto } from "@/components/FlyingPhoto"
+import { dontWait, FlyingPhoto, isHere } from "@/components/FlyingPhoto"
 import { useStill } from "@/components/SwipeTabs"
 import type { PendingUpload } from "./PendingUploadsContext"
 import { categoryDisplayName, getImageScale, skeletonShape } from "./closetCatalog"
@@ -64,7 +64,9 @@ export function ClosetTile({
   const enhancing = isLoading(useEnhancing(item._id, backFirst ? "back" : "front"))
   // Its silhouette goes straight on from the loading tile's, so it's one wait.
   const [goesOn] = useState(landed && enhancing)
-  const still = useStill() || goesOn
+  // Its photo's flying back from its page: it's just there, for it to land on.
+  const [landing] = useState(() => photoUrl !== null && isHere(item._id))
+  const still = useStill() || goesOn || landing
   const menuItem =
     "block w-full px-3 py-2 text-left text-xs tracking-widest text-black/70 hover:bg-black/5 hover:text-black dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"
 

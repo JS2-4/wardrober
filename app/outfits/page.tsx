@@ -22,9 +22,11 @@ import { ListControls } from "./ListControls"
 import { LoadingBar } from "./OutfitParts"
 import { OutfitOptions } from "./OutfitOptions"
 import { useDayAsked } from "./dayAsked"
+import { cardPicture, OUTFITS_TAB } from "./fromCard"
 import { WearCalendar } from "./WearCalendar"
 import { useOutfitPictures } from "../smallPhotos"
 import { edgeFade } from "@/components/EdgeFade"
+import { isHere } from "@/components/FlyingPhoto"
 import { FadesIn, showTab, SwipeTabs, useStill } from "@/components/SwipeTabs"
 import { Skeleton, SkeletonPage, SkeletonTile } from "@/components/Skeleton"
 import { useAsLeft } from "@/components/asLeft"
@@ -68,10 +70,13 @@ function EmptyTab({ title, hint }: { title: string; hint: string }) {
 // below. The ••• opens OUTFIT OPTIONS (./OutfitOptions.tsx) on a phone, and
 // on a wider screen this menu by it: EDIT OUTFIT, DUPLICATE, ADD TO
 // COLLECTION, DELETE OUTFIT.
+// Tapped, its picture flies to its page, and back (./fromCard.ts): a card
+// that one's flying back to is just there, for it to land on.
 // A <div> with Links inside rather than one Link, so the ••• and the heart
 // are buttons beside the links and not inside one.
 function OutfitCard({
   outfit,
+  tab,
   index,
   subtitle,
   menuOpen,
@@ -82,6 +87,8 @@ function OutfitCard({
   onRemoveFromCollection,
 }: {
   outfit: Outfit
+  // The one it's in.
+  tab: Tab
   index: number
   subtitle: string
   menuOpen: boolean
@@ -94,7 +101,9 @@ function OutfitCard({
 }) {
   const name = outfit.name ?? "Untitled outfit"
   const href = pageOf("outfit", outfit._id)
-  const still = useStill()
+  const picture = cardPicture(outfit._id, tab)
+  const [landing] = useState(() => isHere(picture))
+  const still = useStill() || landing
   // ?? []: for the moment between the site updating and the server
   // (convex/outfits.ts) sending each outfit's pieces with it.
   const pieces = outfit.pieces ?? []
@@ -190,8 +199,8 @@ function OutfitCard({
           className="tile-spotlight relative block aspect-[4/5] overflow-hidden rounded-lg bg-black/[0.02] dark:bg-white/[0.02]"
         >
           {pieces.some((piece) => piece.frontImageUrl) ? (
-            <div className="animate-fade-in absolute inset-[4%]">
-              <FlatLay pieces={pieces} picture={outfit.pictureUrl} label={name} />
+            <div className={`${landing ? "" : "animate-fade-in"} absolute inset-[4%]`}>
+              <FlatLay pieces={pieces} picture={outfit.pictureUrl} label={name} flies={picture} />
             </div>
           ) : (
             <div className="flex h-full items-center justify-center py-[5%] opacity-35 dark:invert">
@@ -330,7 +339,7 @@ export default function OutfitsPage() {
   const setInCollection = useDeviceMutation(api.collections.setInCollection)
   const today = useToday()
 
-  const [tab, setTab] = useAsLeft<Tab>("outfits tab", "ALL")
+  const [tab, setTab] = useAsLeft<Tab>(OUTFITS_TAB, "ALL")
   const row = useRef<HTMLElement>(null)
   const tabsRow = useCallback((nav: HTMLElement | null) => {
     row.current = nav
@@ -392,6 +401,7 @@ export default function OutfitsPage() {
   // collection too, so switching plays the cards' entrance again rather than
   // silently rearranging them.
   const grid = (
+    tab: Tab,
     list: Outfit[],
     subtitle: (outfit: Outfit) => string = pieces,
     { cols = "md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5", inCollection }: { cols?: string; inCollection?: Collection } = {}
@@ -401,6 +411,7 @@ export default function OutfitsPage() {
         <OutfitCard
           key={`${inCollection?._id ?? shownCollection ?? ""}-${sort}-${searched.trim()}-${outfit._id}`}
           outfit={outfit}
+          tab={tab}
           index={i}
           subtitle={subtitle(outfit)}
           menuOpen={menuFor === outfit._id}
@@ -431,11 +442,11 @@ export default function OutfitsPage() {
         .sort((a, b) => b.lastWornAt! - a.lastWornAt!)
       if (worn.length === 0) return <EmptyTab title="NOTHING WORN YET" hint="Press WORE IT TODAY on an outfit's page, and it'll show up here." />
       const found = foundOutfits(worn, search)
-      return found.length > 0 ? grid(found, (outfit) => `WORN ${wornWhen(outfit.lastWornAt!, today)}`) : nothingFound
+      return found.length > 0 ? grid(tab, found, (outfit) => `WORN ${wornWhen(outfit.lastWornAt!, today)}`) : nothingFound
     }
     if (tab === "CALENDAR") return <WearCalendar outfits={newestFirst} />
     const found = foundOutfits(sortOutfits(newestFirst, sort), search)
-    return found.length > 0 ? grid(found) : nothingFound
+    return found.length > 0 ? grid(tab, found) : nothingFound
   }
 
   // COLLECTIONS: a side tab for each collection (on a phone, a row of them
@@ -558,7 +569,7 @@ export default function OutfitsPage() {
                   </div>
                 </div>
                 {shown.length > 0 ? (
-                  grid(shown, pieces, { cols: "md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5", inCollection: mine })
+                  grid("COLLECTIONS", shown, pieces, { cols: "md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5", inCollection: mine })
                 ) : all.length > 0 ? (
                   nothingFound
                 ) : (

@@ -7,7 +7,7 @@ import { FlatLay } from "@/components/FlatLay"
 import { ChevronRightIcon } from "@/components/icons"
 import { edgeFade } from "@/components/EdgeFade"
 import { useAsLeft } from "@/components/asLeft"
-import { FlyingPhoto } from "@/components/FlyingPhoto"
+import { FlyingPhoto, isHere } from "@/components/FlyingPhoto"
 import { pieceHref } from "../pieceHref"
 import { smallFront } from "../smallPhotos"
 
@@ -80,19 +80,26 @@ export const label = "text-[11px] tracking-[0.2em] text-black/50 dark:text-white
 // page's own colours, like the closet's tiles. Each piece's picture opens
 // its page on a double-tap, unless `linked` is false (a shared outfit's page),
 // and it's on the same picture when that's gone back from.
+//
+// `flies`: what its picture's called on its card on the outfits page, which it
+// flies from and back to (./fromCard.ts). When it does, it's just here as the
+// page opens, and the rest of this comes in under it.
 export function Viewer({
   outfit,
   title,
   selfieUrl,
   linked = true,
   from,
+  flies,
 }: {
   outfit: OutfitView
   title: string
   selfieUrl?: string | null
   linked?: boolean
   from?: string
+  flies?: string
 }) {
+  const [landing] = useState(() => flies !== undefined && isHere(flies))
   const strip = useRef<HTMLDivElement>(null)
   const [slide, setSlide] = useAsLeft(`viewer ${from}`, 0)
   // Before it's drawn, so a piece's photo has its picture to fly back to.
@@ -119,7 +126,7 @@ export function Viewer({
   }
 
   return (
-    <div className="animate-fade-in-up flex w-full max-w-[520px] flex-col items-center gap-4">
+    <div className={`${landing ? "" : "animate-fade-in-up"} flex w-full max-w-[520px] flex-col items-center gap-4`}>
       <div
         ref={strip}
         onScroll={(e) => {
@@ -131,8 +138,14 @@ export function Viewer({
       >
         <div className="relative flex h-full w-full shrink-0 snap-center items-center justify-center">
           {outfit.pieces.some((piece) => piece.frontImageUrl) ? (
-            <div className="animate-fade-in absolute inset-[5%]">
-              <FlatLay pieces={outfit.pieces} picture={outfit.pictureUrl} label={`The pieces of ${title}, laid out`} />
+            <div className={`${landing ? "" : "animate-fade-in"} absolute inset-[5%]`}>
+              <FlatLay
+                pieces={outfit.pieces}
+                picture={outfit.pictureUrl}
+                label={`The pieces of ${title}, laid out`}
+                flies={flies}
+                onShow={slide === 0}
+              />
             </div>
           ) : (
             <span className="text-xs tracking-widest text-black/40 dark:text-white/40">NO PHOTOS YET</span>
@@ -159,7 +172,7 @@ export function Viewer({
       </div>
 
       {/* Which one's showing. */}
-      <div className="flex items-center gap-1.5" role="tablist" aria-label="Pictures">
+      <div className={`${landing ? "animate-fade-in-up" : ""} flex items-center gap-1.5`} role="tablist" aria-label="Pictures">
         {Array.from({ length: slides }, (_, i) => (
           <button
             key={i}
@@ -176,7 +189,10 @@ export function Viewer({
       </div>
 
       {/* The pieces: each shows its photo above. */}
-      <div ref={edgeFade} className="edge-fade no-scrollbar flex max-w-full gap-2.5 overflow-x-auto px-1 py-1 lg:flex-wrap lg:justify-center lg:gap-3 lg:overflow-visible">
+      <div
+        ref={edgeFade}
+        className={`${landing ? "animate-fade-in-up" : ""} edge-fade no-scrollbar flex max-w-full gap-2.5 overflow-x-auto px-1 py-1 lg:flex-wrap lg:justify-center lg:gap-3 lg:overflow-visible`}
+      >
         {outfit.pieces.map((piece, i) => (
           <button
             key={piece._id}

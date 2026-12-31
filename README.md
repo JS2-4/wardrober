@@ -659,7 +659,8 @@ After changing anything outside `convex/`, run `npm run iphone` again, then Run.
   app.
 - **A piece's photo flies to its page** (`components/FlyingPhoto.tsx`) from its
   closet tile, an outfit's pictures (double-tapped) or the pieces another goes
-  with, and back.
+  with, and back. So does an outfit's picture, from its card on the outfits
+  page (`app/outfits/fromCard.ts`).
 - **Signing in** opens over the app in Safari's own view, since Google won't in
   an app's page. It ends on `public/back-to-app.html`, on the site, which hands
   the app what it needs to finish (`contexts/iphoneSignIn.ts`). So that page has

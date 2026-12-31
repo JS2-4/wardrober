@@ -3,6 +3,7 @@
 import { useState, type MouseEvent, type ReactNode } from "react"
 import { arrangeFlatLay, pieceAt } from "@/app/outfits/flatLay"
 import { smallFront } from "@/app/smallPhotos"
+import { dontWait, FlyingPhoto, isHere } from "./FlyingPhoto"
 import { usePhotoBounds, usePhotoShapes } from "./photoBounds"
 
 // An outfit's picture for now: its pieces' own photos laid out flat, as if
@@ -27,6 +28,10 @@ import { usePhotoBounds, usePhotoShapes } from "./photoBounds"
 // `picture` is the same thing already drawn, as one picture (app/smallPhotos.ts),
 // and shown instead when there is one: one small download rather than one for
 // every piece.
+//
+// `flies`, on an outfit's card and its page: the board goes from the one to
+// the other as the page opens, and back (./FlyingPhoto.tsx). `onShow` is as
+// it is there.
 export type FlatLayInput = {
   _id: string
   frontImageUrl: string | null
@@ -45,6 +50,8 @@ export function FlatLay({
   lit,
   moving = false,
   onTap,
+  flies,
+  onShow,
 }: {
   pieces: FlatLayInput[]
   picture?: string | null
@@ -52,12 +59,15 @@ export function FlatLay({
   lit?: ReadonlySet<string> | null
   moving?: boolean
   onTap?: (id: string | null) => void
+  flies?: string
+  onShow?: boolean
 }) {
   // Laid out here, it stays that way while it's on the page: a picture made
   // of it meanwhile looks no different, and is there the next time.
   const [laidOut, setLaidOut] = useState(!picture)
   if (!picture && !laidOut) setLaidOut(true)
   const drawn = picture && !laidOut ? picture : null
+  const [landing] = useState(() => flies !== undefined && isHere(flies))
   const boundsOf = usePhotoBounds(
     drawn
       ? []
@@ -75,8 +85,8 @@ export function FlatLay({
   const shapeOf = usePhotoShapes(onTap && !drawn ? pieces.flatMap((piece) => photoOf(piece) ?? []) : [])
   if (drawn) {
     return (
-      <Board label={label}>
-        <Drawn key={drawn} url={drawn} />
+      <Board label={label} flies={flies} onShow={onShow}>
+        <Drawn key={drawn} url={drawn} there={landing} />
       </Board>
     )
   }
@@ -112,6 +122,8 @@ export function FlatLay({
   return (
     <Board
       label={label}
+      flies={flies}
+      onShow={onShow}
       onClick={onTap && ((event) => onTap(under(event)))}
       onMouseMove={onTap && ((event) => void (event.currentTarget.style.cursor = under(event) ? "pointer" : ""))}
     >
@@ -124,6 +136,7 @@ export function FlatLay({
             src={piece.url}
             alt=""
             draggable={false}
+            onLoad={flies === undefined ? undefined : dontWait}
             data-role={piece.role}
             className={`flat-lay-piece absolute object-contain transition-opacity duration-200 ${onTap ? "pointer-events-none select-none" : ""} ${
               piece.behind ? "flat-lay-behind" : ""
@@ -151,13 +164,25 @@ export function FlatLay({
 function Board({
   label,
   children,
+  flies,
+  onShow,
   ...pointer
 }: {
   label: string
   children: ReactNode
+  flies?: string
+  onShow?: boolean
   onClick?: (event: MouseEvent<HTMLElement>) => void
   onMouseMove?: (event: MouseEvent<HTMLElement>) => void
 }) {
+  /* isolate: its pieces are stacked among themselves, under anything
+     over it (the ••• on an outfit's card). Clipped: a photo with a
+     wide empty margin can reach past the edge. */
+  const board = (
+    <div className="relative isolate h-[min(100cqh,125cqw)] w-[min(100cqw,80cqh)] shrink-0 overflow-hidden" {...pointer}>
+      {children}
+    </div>
+  )
   return (
     // The layout's worked out for a 4:5 board, so it's drawn in one, as big
     // as fits and centred, whatever shape its box is: an outfit's page has
@@ -165,19 +190,20 @@ function Board({
     // pieces came out stretched.
     // Without a label, what's beside it already says what it is.
     <div role={label ? "img" : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true} className="flex h-full w-full items-center justify-center [container-type:size]">
-      {/* isolate: its pieces are stacked among themselves, under anything
-          over it (the ••• on an outfit's card). Clipped: a photo with a
-          wide empty margin can reach past the edge. */}
-      <div className="relative isolate h-[min(100cqh,125cqw)] w-[min(100cqw,80cqh)] shrink-0 overflow-hidden" {...pointer}>
-        {children}
-      </div>
+      {flies === undefined ? (
+        board
+      ) : (
+        <FlyingPhoto id={flies} onShow={onShow}>
+          {board}
+        </FlyingPhoto>
+      )}
     </div>
   )
 }
 
-/** The outfit already drawn, fading in once it's loaded, as its pieces do. */
-function Drawn({ url }: { url: string }) {
-  const [loaded, setLoaded] = useState(false)
+/** The outfit already drawn, fading in once it's loaded, as its pieces do. `there`: it's on the screen as it is. */
+function Drawn({ url, there }: { url: string; there: boolean }) {
+  const [loaded, setLoaded] = useState(there)
   return (
     <img
       // One that was loaded already may never say so again.

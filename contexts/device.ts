@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { useAction, useConvex, useMutation, useQueries, useQuery } from "convex/react"
 import { getFunctionName, makeFunctionReference, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "convex/server"
 
@@ -192,6 +192,26 @@ export function useDeviceQuery<Q extends Ref<"query">>(
   const ready = device !== null && args !== "skip"
   useKept(query, ready ? { ...args, device } : null)
   return useQuery(query as Ref<"query">, (ready ? { ...args, device } : "skip") as never)
+}
+
+/**
+ * What another page had of this as this one opened, if it had it: it isn't
+ * asked for, or kept up to date. For something to show until what this page
+ * asks for is here.
+ */
+export function useDeviceHas<Q extends Ref<"query">>(query: Q, ...[args]: ArgList<Q>): FunctionReturnType<Q> | undefined {
+  const device = useDevice()
+  const convex = useConvex()
+  const [had] = useState((): FunctionReturnType<Q> | undefined => {
+    if (device === null) return undefined
+    try {
+      return convex.watchQuery(query as Ref<"query">, { ...args, device } as never).localQueryResult()
+    } catch {
+      // It went wrong there.
+      return undefined
+    }
+  })
+  return had
 }
 
 /**
