@@ -10,7 +10,6 @@ import { useAsLeft } from "@/components/asLeft"
 import { FlyingPhoto, isHere } from "@/components/FlyingPhoto"
 import { pieceHref } from "../pieceHref"
 import { smallFront } from "../smallPhotos"
-import { SWEEP_MS } from "./popping"
 
 // The parts of an outfit's page that show it, shared by its own page
 // (app/outfits/[id]/page.web.tsx) and the page a shared link opens, read-only
@@ -287,15 +286,14 @@ function PieceSlide({ piece, linked, from, children }: { piece: PieceView; linke
 
 // A bar that shimmers in place of what's still being worked out while an
 // outfit's analysed (its name, description and rating), as a piece's
-// loading tile does in the closet (.animate-shimmer in app/globals.css), as
-// fast as its pieces pop (./popping.ts). Says so to a screen reader.
+// loading tile does in the closet (.animate-shimmer in app/globals.css).
+// Says so to a screen reader.
 export function LoadingBar({ className, label = "Analyzing" }: { className: string; label?: string }) {
   return (
     <span
       role={label ? "status" : undefined}
       aria-hidden={label ? undefined : true}
       className={`animate-shimmer block rounded-md bg-neutral-200 dark:bg-neutral-800 ${className}`}
-      style={{ animationDuration: `${SWEEP_MS}ms` }}
     >
       {label && <span className="sr-only">{label}</span>}
     </span>

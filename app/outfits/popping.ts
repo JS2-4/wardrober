@@ -14,15 +14,17 @@ const quiet = () => window.matchMedia("(prefers-reduced-motion: reduce)").matche
 // They keep time with the bar that shimmers where its name will be (LoadingBar,
 // ./OutfitParts.tsx; .animate-shimmer in app/globals.css): once round the
 // pieces for each time the light goes across it, with the first of them at its
-// biggest as the light's in the middle. This long, which is how fast they both
-// go: a little faster than a closet tile's.
-export const SWEEP_MS = 2100
-const LEAD = 0.5 / 2.6
+// biggest as the light's in the middle. This long, if there's no bar to go by.
+const SWEEP_MS = 2600
+const LEAD = 0.6 / 2.6
+// They go a little faster than the light does: round in this much of it, with a
+// breath before the next.
+const AROUND = 2.1 / 2.6
 // Each takes half of that, a softer, slower icon-pops: no jolt at either end of
 // it, nor as it turns. So one's always on its way up as another comes down.
 // As `scale`, which leaves alone how a piece is turned.
 const SOFT = "cubic-bezier(0.37, 0, 0.63, 1)"
-const POP = 0.5
+const POP = AROUND / 2
 const ROUND: Keyframe[] = [
   { scale: 1, easing: SOFT },
   { scale: 1.15, offset: 0.4 * POP, easing: SOFT },
@@ -69,7 +71,7 @@ export function usePopping(on: boolean, which: string) {
       first += Math.ceil((now - first) / long) * long
       if (first - now > SOON * long) first -= long
       for (const piece of pieces) {
-        const starts = first + (Number(piece.dataset.turn) / turns) * long
+        const starts = first + (Number(piece.dataset.turn) / turns) * AROUND * long
         const round = piece.animate(ROUND, { duration: long, iterations: Infinity })
         round.startTime = starts < now ? starts + long : starts
         rounds.push(round)
