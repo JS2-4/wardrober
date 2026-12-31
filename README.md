@@ -157,7 +157,8 @@ Built with Next.js, Convex and the Anthropic API.
   one, into the product photo a store would show of that side: clothes laid
   flat and squared up, shoes side on, bags and hats upright, belts wound round
   twice and stood on their edge. It's made from the photo as it was taken, not
-  the cut-out, which can have lost a pale sleeve or a drawstring. The original
+  the cut-out, which can have lost a pale sleeve or a drawstring, and the back
+  is made to match the front. The original
   is kept: a piece's edit menu has
   ENHANCED PHOTOS, a switch between the two, which the photos in the menu go
   by. Nothing's done till SAVE. Switched on for photos that haven't been, SAVE
@@ -307,7 +308,9 @@ cuts the result out and keeps it only if it came out cleanly
 background removal had taken off a piece was missing from its enhanced photo
 too. A piece from before photos were kept as they were taken only has its
 cut-out, so that's still what's sent for one, and what comes back is held up
-against it. It used to run on FLUX.2 [klein] 9B on Cloudflare's free
+against it. A back is made after its front and sent with it, to match its
+colour, material, shape and light, and takes only what's on the back from its
+own photo: made apart, they came back as two different pieces. It used to run on FLUX.2 [klein] 9B on Cloudflare's free
 allowance, which only took photos under 512px and ran four steps, so it gave
 back soft, partly made-up versions of the piece. Nano Banana 3 is paid (no
 free tier), drawn from the Gemini project's prepaid credit; when that's spent

@@ -130,7 +130,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             Google makes the AI behind Enhance Photos, which is on unless you switch it off when you add a photo, and which you
-            can switch on or off when you edit a piece. It&apos;s sent the photo as you took it, background included. If you
+            can switch on or off when you edit a piece. It&apos;s sent the photo as you took it, background included, and for
+            the back of a piece, the finished photo of its front too, so that the two match. If you
             added the piece before those were kept, it&apos;s sent the one with its background removed. Wardrober keeps what comes back only
             until the photo&apos;s finished, or for a week at most. Google says it doesn&apos;t use this to improve its products,
             and keeps it for a limited time only to catch misuse. (

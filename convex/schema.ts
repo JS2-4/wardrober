@@ -601,8 +601,9 @@ export default defineSchema({
 
   // Photos being enhanced, from being asked for till the new one's on the piece
   // (convex/enhancements.ts, which says what each `step` is). `of` is the plain
-  // cut-out it's made of, `input` what's sent to Google, and `raw` what came
-  // back, which are only there meanwhile. `aside`: it's to be kept but not
+  // photo it's made of, `input` what's sent to Google if that isn't it, and
+  // `raw` what came back, which are only there meanwhile. `waits`: it's a back,
+  // to be made once its front has been, so as to match it. `aside`: it's to be kept but not
   // shown, the switch having been turned off since. `by` and `since`: which
   // browser's doing its part. Not part of a backup.
   enhancements: defineTable({
@@ -615,6 +616,7 @@ export default defineSchema({
     backdrop: v.optional(v.union(v.literal("WHITE"), v.literal("GREY"))),
     shape: v.optional(v.object({ coverage: v.number(), aspect: v.number() })),
     raw: v.optional(v.id("_storage")),
+    waits: v.optional(v.boolean()),
     error: v.optional(v.string()),
     aside: v.optional(v.boolean()),
     by: v.optional(v.string()),

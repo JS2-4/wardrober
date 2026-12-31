@@ -162,35 +162,53 @@ function presentation(category: string, subcategory: string | undefined, side: P
 
 // Said of a photo as it was taken: which of what's in it is the piece, and
 // that all of it is, down to what a cut-out would lose.
-function outOfTheRoom(subject: string): string {
+function outOfTheRoom(subject: string, matching: boolean): string {
   const one = PLURAL_SUBJECTS.has(subject) ? "are" : "is"
   return [
-    `It's a photo someone took at home, so there may be a room, a bed, a floor, a hanger, a person or other clothes in it too. The ${subject} ${one} the main thing in it: show only that, and nothing of what's around it, behind it or worn with it.`,
+    `${matching ? "The first is" : "It's"} a photo someone took at home, so there may be a room, a bed, a floor, a hanger, a person or other clothes in it too. The ${subject} ${one} the main thing in it: show only that, and nothing of what's around it, behind it or worn with it.`,
     `Show the whole of it. Look closely for its small, thin and pale parts, such as drawstrings, cords, straps, laces, chains, cuffs, hems and fastenings, and for the parts close in colour to what's behind them: leave none of them out. Where some of it is folded under, covered or past the edge of the photo, finish it plainly to match the rest.`,
-    "Take out any tint the room's light gave it, so that white is white, and otherwise leave its colours as they are.",
+    // Its front has the colours already.
+    ...(matching ? [] : ["Take out any tint the room's light gave it, so that white is white, and otherwise leave its colours as they are."]),
+  ].join(" ")
+}
+
+// Said of a back that's shown with its finished front, which it's to look like
+// the other side of. Two photos of one piece seldom agree on its colour, or on
+// how it was lying, and made apart they came back as two different pieces.
+function likeItsFront(subject: string): string {
+  const its = PLURAL_SUBJECTS.has(subject) ? "their" : "its"
+  return [
+    `There are two pictures. The first is the photo of the back of the ${subject}, and is the one to turn into the product photo. The second is the finished product photo of the front of the very same ${subject}. The two are shown together, so the back has to look like the same ${subject}, photographed in the same session.`,
+    `Take from the second picture ${its} exact colours and shades, the material and ${its} texture, weight, softness and shine, any wash, fading or wear, ${its} outline, proportions, length and width, ${its} edges and trims as they'd be seen from behind, the colour of the stitching and hardware, the lighting, and how large the ${subject} appears in the frame. Wherever the two pictures disagree about any of these, go by the second.`,
+    `Take from the first picture what's on the back: ${its} prints, graphics, logos, text, seams, pockets and labels, or that it's plain. Never carry over anything that's only on the front, and never show the front.`,
   ].join(" ")
 }
 
 /**
  * What the model is told: to turn the photo of one side of a piece into the
  * product photo a store would show of that side. `backdrop` is what its
- * cut-out's been put on, or null for a photo as it was taken.
+ * cut-out's been put on, or null for a photo as it was taken. `matching`: it's
+ * a back, and is shown the finished front too.
  */
 export function buildPrompt(
   category: string,
   subcategory: string | undefined,
   backdrop: "WHITE" | "GREY" | null,
-  side: PhotoSide = "FRONT"
+  side: PhotoSide = "FRONT",
+  matching = false
 ): string {
   const subject = subjectOf(category, subcategory)
   return [
     `Turn this photo into the product photo an online store would show of the same ${subject} on its product page.`,
-    ...(backdrop ? [] : [outOfTheRoom(subject)]),
+    ...(matching ? [likeItsFront(subject)] : []),
+    ...(backdrop ? [] : [outOfTheRoom(subject, matching)]),
     presentation(category, subcategory, side),
     // Fidelity first and at length: the closet reads its colour names and
     // its outfit suggestions off this picture, and the photo is only useful
     // if it's still recognisably YOUR piece. It's only laid out differently.
-    `Keep every detail of the ${subject} exactly as in the photo, only arranged differently: the same colours, fabric and texture,`,
+    matching
+      ? `Keep every detail of the back of the ${subject} exactly as in the first picture, only arranged differently, in the second one's colours and material: the same`
+      : `Keep every detail of the ${subject} exactly as in the photo, only arranged differently: the same colours, fabric and texture,`,
     "prints, graphics, logos, text, labels, stitching, buttons, zips, pockets and proportions. Add nothing it doesn't have.",
     "Smooth out wrinkles and creases, remove lint, dust and stray threads,",
     "and light it with soft, even studio lighting.",
@@ -331,11 +349,12 @@ export function encodeBase64(bytes: Uint8Array): string {
 /**
  * What's sent: the instruction, then the photo, asking for a picture back at
  * the size and shape wanted. Without `imageConfig`, Google picks those; the
- * request is tried that way too if it ever turns the field down.
+ * request is tried that way too if it ever turns the field down. `images` are
+ * in the order the instruction speaks of them.
  */
-export function geminiRequest(prompt: string, image: Uint8Array, mimeType: string, aspectRatio: string, withImageConfig = true) {
+export function geminiRequest(prompt: string, images: Uint8Array[], aspectRatio: string, withImageConfig = true) {
   return {
-    contents: [{ role: "user", parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: encodeBase64(image) } }] }],
+    contents: [{ role: "user", parts: [{ text: prompt }, ...images.map((image) => ({ inline_data: { mime_type: imageType(image), data: encodeBase64(image) } }))] }],
     generationConfig: {
       responseModalities: ["TEXT", "IMAGE"],
       ...(withImageConfig ? { imageConfig: { aspectRatio, imageSize: IMAGE_SIZE } } : {}),
@@ -414,16 +433,18 @@ type Asked = { category: string; subcategory?: string; backdrop: "WHITE" | "GREY
 /**
  * Has Google make the product photo, and puts it in storage: `raw`. Or `why`
  * not, and whether they were only too `busy`, so it's worth asking again.
+ * `front` is a back's finished front, to match.
  */
-export async function makeProductPhoto(ctx: ActionCtx, photo: Uint8Array, { category, subcategory, backdrop, side }: Asked): Promise<{ raw: Id<"_storage"> } | { why: string; busy: boolean }> {
+export async function makeProductPhoto(ctx: ActionCtx, photo: Uint8Array, { category, subcategory, backdrop, side }: Asked, front?: Uint8Array | null): Promise<{ raw: Id<"_storage"> } | { why: string; busy: boolean }> {
   const key = process.env.GEMINI_API_KEY
   if (!key) return { why: NOT_SET_UP, busy: false }
-  const prompt = buildPrompt(category, subcategory, backdrop, side)
+  const prompt = buildPrompt(category, subcategory, backdrop, side, !!front)
+  const images = front ? [photo, front] : [photo]
   const ask = async (withImageConfig: boolean) => {
     const response = await fetch(GEMINI_URL, {
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
-      body: JSON.stringify(geminiRequest(prompt, photo, imageType(photo), aspectFor(category, subcategory), withImageConfig)),
+      body: JSON.stringify(geminiRequest(prompt, images, aspectFor(category, subcategory), withImageConfig)),
     })
     const text = await response.text()
     let reply: GeminiReply | null = null

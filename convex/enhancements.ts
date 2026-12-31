@@ -1,4 +1,4 @@
-import { internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server"
+import { internalAction, internalMutation, internalQuery, mutation, query, type ActionCtx, type MutationCtx } from "./_generated/server"
 import { internal } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
 import { ConvexError, v } from "convex/values"
@@ -23,6 +23,11 @@ import { claimUploads, deleteFiles, discard, originalOf, takenOf } from "./files
 //            taking out the background may have lost isn't.
 //   made     A browser cuts it out, and it goes on the piece (finish).
 //   failed   Why, for the piece's page to say till it's been seen (dismiss).
+//
+// A back is made after its front, and shown it, so that the two match: the
+// colour, the material, the shape (likeItsFront in convex/enhance.ts). It
+// waits, still `making`, till Google's done with the front, and goes without
+// if that didn't work. One asked for by itself has the front the piece has.
 //
 // Any browser with the closet open does the parts that take one, whichever
 // asked; the one that's at it says so first (claim), and if it goes, another
@@ -61,6 +66,15 @@ export async function forgetEnhancing(ctx: MutationCtx, item: Id<"items">, side?
     const job = await jobOf(ctx, item, one)
     if (job) await forget(ctx, job)
   }
+  if (side === "front") await frontIsDone(ctx, item)
+}
+
+/** Nothing more's coming of a front, or it's made: a back that was waiting for it is started on. */
+async function frontIsDone(ctx: MutationCtx, item: Id<"items">): Promise<void> {
+  const back = await jobOf(ctx, item, "back")
+  if (!back?.waits) return
+  await ctx.db.patch("enhancements", back._id, { waits: undefined })
+  await startMaking(ctx, back._id)
 }
 
 /** The switch turned on or off while a photo's being made: it's finished all the same, and shown or kept by. */
@@ -82,6 +96,13 @@ async function startMaking(ctx: MutationCtx, job: Id<"enhancements">): Promise<v
   await ctx.scheduler.runAfter(LOST_MS, internal.enhancements.lost, { job })
 }
 
+/** The same, once its front's made, for a back whose front is on its way. */
+async function makeInTurn(ctx: MutationCtx, item: Id<"items">, side: Side, job: Id<"enhancements">): Promise<void> {
+  const front = side === "back" ? await jobOf(ctx, item, "front") : null
+  if (front?.step === "asked" || front?.step === "making") await ctx.db.patch("enhancements", job, { waits: true })
+  else await startMaking(ctx, job)
+}
+
 /** Asks for these sides of a piece to be enhanced, in place of any that's under way. */
 export const ask = mutation({
   args: { device: v.string(), id: v.id("items"), sides: v.array(vSide) },
@@ -91,13 +112,16 @@ export const ask = mutation({
     const item = await ctx.db.get("items", args.id)
     if (!owns(item, owner)) throw new ConvexError("That piece isn't here any more")
     if (!(await mayUseAi(ctx, owner))) throw new ConvexError(AI_OFF)
-    for (const side of new Set(args.sides)) {
+    // The front first, for the back to wait for.
+    for (const side of (["front", "back"] as const).filter((side) => args.sides.includes(side))) {
       const of = sourceOf(item, side)
       if (!of) continue
-      await forgetEnhancing(ctx, item._id, side)
+      // A back that was waiting for the last one waits for this one.
+      const before = await jobOf(ctx, item._id, side)
+      if (before) await forget(ctx, before)
       const taken = of === takenOf(item, side)
       const job = await ctx.db.insert("enhancements", { owner, item: item._id, side, of, step: taken ? "making" : "asked", at: Date.now() })
-      if (taken) await startMaking(ctx, job)
+      if (taken) await makeInTurn(ctx, item._id, side, job)
       await ctx.scheduler.runAfter(KEPT_MS, internal.enhancements.expire, { job })
     }
     return null
@@ -195,7 +219,7 @@ export const send = mutation({
       by: undefined,
       since: undefined,
     })
-    await startMaking(ctx, job._id)
+    await makeInTurn(ctx, job.item, job.side, job._id)
     return true
   },
 })
@@ -208,9 +232,31 @@ export const toMake = internalQuery({
     if (!job || job.step !== "making" || !owns(item, job.owner)) return null
     // Without one that a browser sent, it's the photo as it was taken.
     const [input, backdrop] = job.input ? [job.input, job.backdrop ?? ("WHITE" as const)] : [job.of, null]
-    return { owner: job.owner, input, backdrop, side: job.side, category: item.category, subcategory: item.subcategory }
+    // For a back to match: Google's picture of the front, still on its
+    // backdrop, or the finished one, cut out of it.
+    const front = job.side === "back" ? await ctx.db.query("enhancements").withIndex("by_item", (q) => q.eq("item", job.item).eq("side", "front")).first() : null
+    const [frontMade, frontKept] = job.side === "back" ? [front?.raw ?? null, item.frontEnhancedImageId ?? null] : [null, null]
+    return { owner: job.owner, input, backdrop, side: job.side, category: item.category, subcategory: item.subcategory, frontMade, frontKept }
   },
 })
+
+/** A back's front, to be made to match, or null: it's made without, rather than not at all. */
+async function frontToMatch(ctx: ActionCtx, { frontMade, frontKept }: { frontMade: Id<"_storage"> | null; frontKept: Id<"_storage"> | null }): Promise<Uint8Array | null> {
+  try {
+    const made = frontMade && (await ctx.storage.get(frontMade))
+    if (made) return new Uint8Array(await made.arrayBuffer())
+    // It's been finished with since, or was a while ago.
+    const kept: Id<"_storage"> | null = frontKept && (await ctx.runAction(internal.frontPhoto.onBackdrop, { photo: frontKept }))
+    const file = kept && (await ctx.storage.get(kept))
+    if (!file) return null
+    const photo = new Uint8Array(await file.arrayBuffer())
+    await ctx.storage.delete(kept)
+    return photo
+  } catch (error) {
+    console.warn("A back's made without its front to match:", error)
+    return null
+  }
+}
 
 /** Google's part. A busy moment of theirs is waited out; anything else is why it failed. */
 export const make = internalAction({
@@ -229,7 +275,7 @@ export const make = internalAction({
       if (!size || size.width > most || size.height > most) throw new ConvexError("The photo couldn't be prepared")
       // One of this closet's photos for the day, however many tries it takes.
       if (tried === 0) await spendAi(ctx, job.owner, "enhance")
-      const made = await makeProductPhoto(ctx, photo, { ...job, side: job.side === "front" ? "FRONT" : "BACK" })
+      const made = await makeProductPhoto(ctx, photo, { ...job, side: job.side === "front" ? "FRONT" : "BACK" }, await frontToMatch(ctx, job))
       if ("raw" in made) await ctx.runMutation(internal.enhancements.made, { job: args.job, raw: made.raw })
       else if (made.busy && tried < AGAIN_MS.length) {
         await ctx.scheduler.runAfter(AGAIN_MS[tried], internal.enhancements.make, { job: args.job, tried: tried + 1 })
@@ -253,13 +299,15 @@ export const made = internalMutation({
     await deleteFiles(ctx, [job.input])
     await ctx.db.insert("fileOwners", { file: args.raw, owner: job.owner })
     await ctx.db.patch("enhancements", job._id, { step: "made", raw: args.raw, input: undefined })
+    if (job.side === "front") await frontIsDone(ctx, job.item)
     return null
   },
 })
 
 async function fail(ctx: MutationCtx, job: Doc<"enhancements">, why: string): Promise<void> {
   await deleteFiles(ctx, [job.input, job.raw])
-  await ctx.db.patch("enhancements", job._id, { step: "failed", error: clip(why, LONGEST_WHY), input: undefined, raw: undefined, by: undefined, since: undefined })
+  await ctx.db.patch("enhancements", job._id, { step: "failed", error: clip(why, LONGEST_WHY), input: undefined, raw: undefined, waits: undefined, by: undefined, since: undefined })
+  if (job.side === "front") await frontIsDone(ctx, job.item)
 }
 
 export const failed = internalMutation({
@@ -287,7 +335,9 @@ export const expire = internalMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const job = await ctx.db.get("enhancements", args.job)
-    if (job) await forget(ctx, job)
+    if (!job) return null
+    await forget(ctx, job)
+    if (job.side === "front") await frontIsDone(ctx, job.item)
     return null
   },
 })

@@ -90,6 +90,22 @@ describe("the prompt", () => {
     expect(buildPrompt("OUTERWEAR", "HOODIES", "WHITE")).not.toMatch(/at home|tint|#FFFFFF/)
   })
 
+  test("a back with its front is told which picture is which, and what to take from each", () => {
+    const prompt = buildPrompt("OUTERWEAR", "HOODIES", null, "BACK", true)
+    expect(prompt).toContain("The first is the photo of the back of the hoodie, and is the one to turn into the product photo.")
+    expect(prompt).toContain("The second is the finished product photo of the front of the very same hoodie.")
+    expect(prompt).toContain("Take from the second picture its exact colours and shades, the material and its texture")
+    expect(prompt).toContain("Wherever the two pictures disagree about any of these, go by the second.")
+    expect(prompt).toContain("never show the front")
+    expect(prompt).toContain("The first is a photo someone took at home")
+    expect(prompt).toContain("back side up, showing the back of the hoodie")
+    // Its colours aren't said to be the photo's as well.
+    expect(prompt).not.toMatch(/the same colours, fabric|tint the room/)
+    expect(buildPrompt("PANTS", "SHORTS", "WHITE", "BACK", true)).toContain("their exact colours and shades, the material and their texture")
+    // By itself, it's told of one picture.
+    expect(buildPrompt("OUTERWEAR", "HOODIES", null, "BACK")).not.toMatch(/two pictures|second/)
+  })
+
   test("asks for every detail of the piece as it is, and nothing else in frame", () => {
     for (const [category, subcategory] of [
       ["SHIRTS", "BUTTON UP"],

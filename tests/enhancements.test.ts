@@ -128,6 +128,7 @@ describe("one photo", () => {
     await send(t)
     await send(t)
     await make(t)
+    await make(t)
     const made = await jobs(t)
     expect(made.map((job) => job.step)).toEqual(["made", "made"])
     const next = await store(t)
@@ -234,5 +235,111 @@ describe("when it doesn't work", () => {
     await t.finishAllScheduledFunctions(vi.runAllTimers)
     expect(await t.run((ctx) => ctx.db.query("enhancements").collect())).toEqual([])
     expect(await files(t)).toEqual([front, back].sort())
+  })
+})
+
+describe("a back and its front", () => {
+  // What Google's sent for each, and a different picture back every time.
+  let sent: { text: string; images: string[] }[] = []
+  const shade = (n: number) => encodePng({ width: 8, height: 8, data: new Uint8Array(192).fill(n) })
+  const base64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64")
+  function pictures(status: (n: number) => number = () => 200) {
+    sent = []
+    process.env.GEMINI_API_KEY = "key"
+    vi.stubGlobal("fetch", async (_: unknown, init: { body: string }) => {
+      const [text, ...images] = JSON.parse(init.body).contents[0].parts
+      sent.push({ text: text.text, images: images.map((image: { inline_data: { data: string } }) => image.inline_data.data) })
+      const code = status(sent.length)
+      if (code !== 200) return new Response(JSON.stringify({ error: { message: "no" } }), { status: code })
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: base64(shade(sent.length * 10)) } }] } }] }))
+    })
+  }
+  const keep = (t: T, bytes: Uint8Array) => t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(bytes)], { type: "image/png" })))
+  async function piece() {
+    const t = convexTest(schema, modules)
+    await yesToAi(t)
+    const id = await t.mutation(api.items.createItem, { device: A, category: "OUTERWEAR", subcategory: "HOODIES", code: "HD-01", frontTakenImageId: await keep(t, shade(201)), backTakenImageId: await keep(t, shade(202)) })
+    return { t, id }
+  }
+  const steps = async (t: T) => Object.fromEntries((await jobs(t)).map((job) => [job.side, job.step]))
+  const finish = async (t: T, side: "front" | "back", photo: Id<"_storage">) => t.mutation(api.enhancements.finish, { device: A, job: (await jobs(t)).find((job) => job.side === side)!._id, photo })
+
+  test("the back's made once the front has been, and shown it", async () => {
+    pictures()
+    const { t, id } = await piece()
+    // Whichever way round they're asked for.
+    await ask(t, id, ["back", "front"])
+    expect(await steps(t)).toEqual({ front: "making", back: "making" })
+    await make(t)
+    expect(await steps(t)).toEqual({ front: "made", back: "making" })
+    expect(sent).toHaveLength(1)
+    expect(sent[0].images).toEqual([base64(shade(201))])
+    await make(t)
+    expect(await steps(t)).toEqual({ front: "made", back: "made" })
+    // Its own photo first, then the front, just as Google made it.
+    expect(sent[1].images).toEqual([base64(shade(202)), base64(shade(10))])
+    expect(sent[1].text).toContain("The second is the finished product photo of the front")
+    expect(sent[0].text).not.toContain("second")
+  })
+
+  test("asked for by itself later, it's shown the front the piece has, on a backdrop", async () => {
+    pictures()
+    const { t, id } = await piece()
+    await ask(t, id, ["front"])
+    await make(t)
+    // As a browser leaves it: cut out.
+    const rgba = Buffer.from(await (await import("node:fs/promises")).readFile("tests/fixtures/tee.png").catch(() => shade(90)))
+    await finish(t, "front", await keep(t, new Uint8Array(rgba)))
+    await ask(t, id, ["back"])
+    await make(t)
+    expect(sent[1].images).toHaveLength(2)
+    const { decodePng } = await import("../convex/lookImages")
+    const front = decodePng(new Uint8Array(Buffer.from(sent[1].images[1], "base64")))
+    expect(front.data.filter((_, i) => i % 4 === 3).every((alpha) => alpha === 255)).toBe(true)
+    // What that took isn't left lying about: two taken, the front, and Google's.
+    expect(await files(t)).toHaveLength(4)
+  })
+
+  test("with no front that's enhanced, or one that didn't work, it's made without", async () => {
+    pictures()
+    const alone = await piece()
+    await ask(alone.t, alone.id, ["back"])
+    await make(alone.t)
+    expect(sent.map(({ images }) => images.length)).toEqual([1])
+    pictures((n) => (n === 1 ? 400 : 200))
+    const { t, id } = await piece()
+    await ask(t, id, ["front", "back"])
+    await make(t)
+    expect(await steps(t)).toEqual({ front: "failed", back: "making" })
+    await make(t)
+    expect(await steps(t)).toEqual({ front: "failed", back: "made" })
+    expect(sent.map(({ images }) => images.length)).toEqual([1, 1])
+  })
+
+  test("done again together, the back waits for the new front rather than taking the last", async () => {
+    pictures()
+    const { t, id } = await piece()
+    await ask(t, id, ["front", "back"])
+    await ask(t, id, ["front"])
+    expect(sent).toHaveLength(0)
+    await make(t)
+    expect(await steps(t)).toEqual({ front: "made", back: "making" })
+    await make(t)
+    expect(sent.at(-1)!.images[1]).toBe(base64(shade((sent.length - 1) * 10)))
+    expect(await steps(t)).toEqual({ front: "made", back: "made" })
+  })
+
+  test("the front's photo changed while it's waiting, or the piece deleted, doesn't leave it waiting", async () => {
+    pictures()
+    const { t, id } = await piece()
+    await ask(t, id, ["front", "back"])
+    await t.mutation(api.items.updateItem, { device: A, id, category: "OUTERWEAR", subcategory: "HOODIES", frontTakenImageId: await keep(t, shade(203)) })
+    await make(t)
+    await make(t)
+    expect(await steps(t)).toEqual({ back: "made" })
+    await ask(t, id, ["front", "back"])
+    await t.mutation(api.items.deleteItem, { device: A, id })
+    await make(t)
+    expect(await t.run((ctx) => ctx.db.query("enhancements").collect())).toEqual([])
   })
 })

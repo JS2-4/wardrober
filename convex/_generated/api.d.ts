@@ -34,6 +34,7 @@ import type * as feed from "../feed.js";
 import type * as files from "../files.js";
 import type * as fitMath from "../fitMath.js";
 import type * as follows from "../follows.js";
+import type * as frontPhoto from "../frontPhoto.js";
 import type * as items from "../items.js";
 import type * as look from "../look.js";
 import type * as lookImages from "../lookImages.js";
@@ -98,6 +99,7 @@ declare const fullApi: ApiFromModules<{
   files: typeof files;
   fitMath: typeof fitMath;
   follows: typeof follows;
+  frontPhoto: typeof frontPhoto;
   items: typeof items;
   look: typeof look;
   lookImages: typeof lookImages;
