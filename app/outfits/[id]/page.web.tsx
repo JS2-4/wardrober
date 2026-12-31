@@ -279,7 +279,7 @@ export default function OutfitDetailPage() {
           screen. */}
       <div className="no-scrollbar flex flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
         <section className="flex shrink-0 flex-col items-center px-5 pb-6 lg:no-scrollbar lg:w-[44%] lg:justify-center lg:overflow-y-auto lg:border-r lg:border-black/10 lg:px-10 lg:py-8 dark:lg:border-white/10">
-          <Viewer outfit={outfit} title={title} from={pageOf("outfit", id)} flies={picture} />
+          <Viewer outfit={outfit} title={title} from={pageOf("outfit", id)} flies={picture} loading={analyzing} />
         </section>
 
         <section className="flex flex-col gap-7 px-5 pb-32 lg:no-scrollbar lg:flex-1 lg:overflow-y-auto lg:px-14 lg:pt-10 lg:pb-14">

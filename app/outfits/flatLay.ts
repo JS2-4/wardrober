@@ -90,6 +90,15 @@ export type Placed = {
 
 type Role = "hat" | "top" | "pants" | "shoes" | "layer" | "bag" | "small"
 
+// Down what's worn, then what's beside it.
+const IN_TURN: Role[] = ["hat", "top", "pants", "shoes", "layer", "bag", "small"]
+
+/** Which piece comes first, second and so on, for going through them one at a time. A pair of shoes is one. */
+export function turnsOf(placed: Pick<Placed, "id" | "role" | "top" | "left">[]): Map<string, number> {
+  const inTurn = [...placed].sort((a, b) => IN_TURN.indexOf(a.role) - IN_TURN.indexOf(b.role) || a.top - b.top || a.left - b.left)
+  return new Map([...new Set(inTurn.map(({ id }) => id))].map((id, turn) => [id, turn]))
+}
+
 const BOARD_W = 100
 const BOARD_H = 125
 // Room kept clear around the edge.

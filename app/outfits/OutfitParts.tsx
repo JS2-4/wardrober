@@ -84,6 +84,9 @@ export const label = "text-[11px] tracking-[0.2em] text-black/50 dark:text-white
 // `flies`: what its picture's called on its card on the outfits page, which it
 // flies from and back to (./fromCard.ts). When it does, it's just here as the
 // page opens, and the rest of this comes in under it.
+//
+// `loading`: it's still being named and rated, so its pieces pop
+// (./popping.ts).
 export function Viewer({
   outfit,
   title,
@@ -91,6 +94,7 @@ export function Viewer({
   linked = true,
   from,
   flies,
+  loading = false,
 }: {
   outfit: OutfitView
   title: string
@@ -98,6 +102,7 @@ export function Viewer({
   linked?: boolean
   from?: string
   flies?: string
+  loading?: boolean
 }) {
   const [landing] = useState(() => flies !== undefined && isHere(flies))
   const strip = useRef<HTMLDivElement>(null)
@@ -145,6 +150,7 @@ export function Viewer({
                 label={`The pieces of ${title}, laid out`}
                 flies={flies}
                 onShow={slide === 0}
+                loading={loading && slide === 0}
               />
             </div>
           ) : (

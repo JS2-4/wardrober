@@ -1,7 +1,8 @@
 "use client"
 
-import { useState, type MouseEvent, type ReactNode } from "react"
-import { arrangeFlatLay, pieceAt } from "@/app/outfits/flatLay"
+import { useState, type MouseEvent, type ReactNode, type Ref } from "react"
+import { arrangeFlatLay, pieceAt, turnsOf } from "@/app/outfits/flatLay"
+import { usePopping } from "@/app/outfits/popping"
 import { smallFront } from "@/app/smallPhotos"
 import { dontWait, FlyingPhoto, isHere } from "./FlyingPhoto"
 import { usePhotoBounds, usePhotoShapes } from "./photoBounds"
@@ -32,6 +33,10 @@ import { usePhotoBounds, usePhotoShapes } from "./photoBounds"
 // `flies`, on an outfit's card and its page: the board goes from the one to
 // the other as the page opens, and back (./FlyingPhoto.tsx). `onShow` is as
 // it is there.
+//
+// `loading`, while the outfit's still being named and rated: its pieces pop,
+// one after another (app/outfits/popping.ts), so it's them that are shown,
+// once they're here, rather than one picture of them all.
 export type FlatLayInput = {
   _id: string
   frontImageUrl: string | null
@@ -52,6 +57,7 @@ export function FlatLay({
   onTap,
   flies,
   onShow,
+  loading = false,
 }: {
   pieces: FlatLayInput[]
   picture?: string | null
@@ -61,21 +67,17 @@ export function FlatLay({
   onTap?: (id: string | null) => void
   flies?: string
   onShow?: boolean
+  loading?: boolean
 }) {
   // Laid out here, it stays that way while it's on the page: a picture made
   // of it meanwhile looks no different, and is there the next time.
   const [laidOut, setLaidOut] = useState(!picture)
-  if (!picture && !laidOut) setLaidOut(true)
-  const drawn = picture && !laidOut ? picture : null
   const [landing] = useState(() => flies !== undefined && isHere(flies))
-  const boundsOf = usePhotoBounds(
-    drawn
-      ? []
-      : pieces.flatMap((piece) => {
-          const url = smallFront(piece)
-          return url ? [url] : []
-        })
-  )
+  const urls = pieces.flatMap((piece) => smallFront(piece) ?? [])
+  const boundsOf = usePhotoBounds(picture && !laidOut && !loading ? [] : urls)
+  if (!laidOut && (!picture || (loading && urls.every((url) => boundsOf(url) !== undefined)))) setLaidOut(true)
+  const drawn = picture && !laidOut ? picture : null
+  const board = usePopping(loading && !drawn)
   // A small copy that's made while the photo itself is on show here takes
   // over once it's been measured too, so nothing blinks.
   const photoOf = (piece: FlatLayInput) =>
@@ -110,6 +112,7 @@ export function FlatLay({
   )
   if (placed.length === 0) return null
   const measured = placed.every((piece) => boundsOf(piece.url) !== undefined)
+  const turns = loading ? turnsOf(placed) : null
 
   // Each piece keyed by its id, and which of its copies it is (a pair of
   // shoes is one photo twice), so it keeps its element as the outfit
@@ -121,9 +124,11 @@ export function FlatLay({
   }
   return (
     <Board
+      ref={board}
       label={label}
       flies={flies}
       onShow={onShow}
+      roomy={loading}
       onClick={onTap && ((event) => onTap(under(event)))}
       onMouseMove={onTap && ((event) => void (event.currentTarget.style.cursor = under(event) ? "pointer" : ""))}
     >
@@ -138,6 +143,7 @@ export function FlatLay({
             draggable={false}
             onLoad={flies === undefined ? undefined : dontWait}
             data-role={piece.role}
+            data-turn={turns?.get(piece.id)}
             className={`flat-lay-piece absolute object-contain transition-opacity duration-200 ${onTap ? "pointer-events-none select-none" : ""} ${
               piece.behind ? "flat-lay-behind" : ""
             } ${moving ? "flat-lay-moving" : ""} ${lit?.has(piece.id) ? "flat-lay-lit" : ""} ${
@@ -162,16 +168,21 @@ export function FlatLay({
 }
 
 function Board({
+  ref,
   label,
   children,
   flies,
   onShow,
+  roomy = false,
   ...pointer
 }: {
+  ref?: Ref<HTMLDivElement>
   label: string
   children: ReactNode
   flies?: string
   onShow?: boolean
+  // Its pieces are popping, and may go a little past its edge as they do.
+  roomy?: boolean
   onClick?: (event: MouseEvent<HTMLElement>) => void
   onMouseMove?: (event: MouseEvent<HTMLElement>) => void
 }) {
@@ -179,7 +190,7 @@ function Board({
      over it (the ••• on an outfit's card). Clipped: a photo with a
      wide empty margin can reach past the edge. */
   const board = (
-    <div className="relative isolate h-[min(100cqh,125cqw)] w-[min(100cqw,80cqh)] shrink-0 overflow-hidden" {...pointer}>
+    <div ref={ref} className={`relative isolate h-[min(100cqh,125cqw)] w-[min(100cqw,80cqh)] shrink-0 ${roomy ? "" : "overflow-hidden"}`} {...pointer}>
       {children}
     </div>
   )

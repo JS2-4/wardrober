@@ -2,7 +2,7 @@
 // An outfit laid out flat (app/outfits/flatLay.ts): its pieces' photos placed
 // as if worn, the rest beside, all on the board.
 import { describe, expect, test } from "vitest"
-import { arrangeFlatLay, pieceAt, type FlatLayPiece, type Placed, type PhotoShape } from "../app/outfits/flatLay"
+import { arrangeFlatLay, pieceAt, turnsOf, type FlatLayPiece, type Placed, type PhotoShape } from "../app/outfits/flatLay"
 
 const piece = (id: string, slot: string, subcategory: string, category = ""): FlatLayPiece => ({
   id,
@@ -335,5 +335,23 @@ describe("which piece is tapped", () => {
     const pair = arrangeFlatLay([shoes])
     expect(pair).toHaveLength(2)
     for (const one of pair) expect(tap(pair, {}, ((one.left + one.width / 2) / 100) * 400, ((one.top + one.height / 2) / 100) * 500)).toBe("shoes")
+  })
+})
+
+describe("going through them one at a time", () => {
+  const order = (pieces: FlatLayPiece[]) => [...turnsOf(arrangeFlatLay(pieces))].sort((a, b) => a[1] - b[1])
+
+  test("down what's worn, then what's beside it", () => {
+    const [hat, bag] = [piece("hat", "ACCESSORY", "HATS", "ACCESSORIES"), piece("bag", "ACCESSORY", "BAGS", "ACCESSORIES")]
+    expect(order([bag, shoes, pants, hoodie, shirt, hat]).map(([id]) => id)).toEqual(["hat", "hoodie", "pants", "shoes", "shirt", "bag"])
+  })
+
+  test("a pair of shoes goes together, and none's left out", () => {
+    expect(order([shirt, pants, shoes])).toEqual([
+      ["shirt", 0],
+      ["pants", 1],
+      ["shoes", 2],
+    ])
+    expect(turnsOf([]).size).toBe(0)
   })
 })

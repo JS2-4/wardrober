@@ -23,6 +23,7 @@ import { LoadingBar } from "./OutfitParts"
 import { OutfitOptions } from "./OutfitOptions"
 import { useDayAsked } from "./dayAsked"
 import { cardPicture, OUTFITS_TAB } from "./fromCard"
+import { useComesInAgain } from "./popping"
 import { WearCalendar } from "./WearCalendar"
 import { useOutfitPictures } from "../smallPhotos"
 import { edgeFade } from "@/components/EdgeFade"
@@ -72,6 +73,8 @@ function EmptyTab({ title, hint }: { title: string; hint: string }) {
 // COLLECTION, DELETE OUTFIT.
 // Tapped, its picture flies to its page, and back (./fromCard.ts): a card
 // that one's flying back to is just there, for it to land on.
+// While its analysis is still going, a new outfit's pieces pop one after
+// another (./popping.ts), and then the card comes in again, with its name.
 // A <div> with Links inside rather than one Link, so the ••• and the heart
 // are buttons beside the links and not inside one.
 function OutfitCard({
@@ -104,6 +107,7 @@ function OutfitCard({
   const picture = cardPicture(outfit._id, tab)
   const [landing] = useState(() => isHere(picture))
   const still = useStill() || landing
+  const { card, stillLoading } = useComesInAgain(outfit.naming)
   // ?? []: for the moment between the site updating and the server
   // (convex/outfits.ts) sending each outfit's pieces with it.
   const pieces = outfit.pieces ?? []
@@ -112,6 +116,7 @@ function OutfitCard({
   return (
     <>
       <div
+        ref={card}
         /* z-35 while its menu is open: above the click catcher beside it,
            so the menu stays clickable, and under the dialogs. */
         className={`relative ${still ? "" : "animate-fade-in-up"} flex flex-col rounded-xl border border-black/10 bg-white p-2.5 transition-transform duration-150 hover:scale-[1.02] dark:border-white/10 dark:bg-[#0e0e0e] ${
@@ -200,7 +205,7 @@ function OutfitCard({
         >
           {pieces.some((piece) => piece.frontImageUrl) ? (
             <div className={`${landing ? "" : "animate-fade-in"} absolute inset-[4%]`}>
-              <FlatLay pieces={pieces} picture={outfit.pictureUrl} label={name} flies={picture} />
+              <FlatLay pieces={pieces} picture={outfit.pictureUrl} label={name} flies={picture} loading={stillLoading} />
             </div>
           ) : (
             <div className="flex h-full items-center justify-center py-[5%] opacity-35 dark:invert">
@@ -216,7 +221,7 @@ function OutfitCard({
           <Link href={href}>
             {/* While its analysis is still deciding the name, a shimmering
                 bar in its place, as the outfit's own page has. */}
-            {outfit.naming ? (
+            {stillLoading ? (
               <LoadingBar label="Naming it" className="my-[3px] h-[10px] w-28 sm:h-[11px] sm:w-32" />
             ) : (
               <p title={name} className="truncate text-[11.5px] leading-snug tracking-[0.06em] sm:text-[12.5px]">
