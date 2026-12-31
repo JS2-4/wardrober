@@ -3,47 +3,57 @@
 import { useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 
-// An outfit that's still being named and rated: its pieces pop, one after
-// another and round again, each as the app's icon does as it opens (icon-pops
-// in app/globals.css). Once it's known, its card comes in again with it.
+// An outfit that's still being named and rated: its pieces pop as the app's
+// icon does as it opens (icon-pops in app/globals.css), in a wave that goes
+// down them and round again. Once it's known, its card comes in again with it.
 // Neither for someone who's asked for less motion.
 
 const quiet = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-// icon-pops, as `scale`, which leaves alone how a piece is turned.
+// A softer, slower icon-pops, so that they run into one another: no jolt at
+// either end of it, nor as it turns. As `scale`, which leaves alone how a
+// piece is turned.
+const SOFT = "cubic-bezier(0.37, 0, 0.63, 1)"
 const POP: Keyframe[] = [
-  { scale: 1, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" },
-  { scale: 1.13, offset: 0.36, easing: "cubic-bezier(0.4, 0, 0.6, 1)" },
-  { scale: 0.97, offset: 0.74, easing: "ease-out" },
+  { scale: 1, easing: SOFT },
+  { scale: 1.1, offset: 0.4, easing: SOFT },
+  { scale: 0.985, offset: 0.76, easing: SOFT },
   { scale: 1 },
 ]
-const POP_MS = 380
-// The first, once the card or the page it's on is in; each of the rest as the
-// one before it is back; and round again after a moment.
-const FIRST_MS = 450
-const NEXT_MS = 290
-const AGAIN_MS = 800
+const POP_MS = 800
+// They go as a wave: each starts while the one before it is still on its way
+// up, and the first again as the last comes back down, so it never stops.
+const NEXT_MS = 160
+const ROUND_MS = 480
+// The first wave, as the card or the page it's on comes to rest.
+const FIRST_MS = 380
 
 /**
  * For the board they're laid out on (components/FlatLay.tsx), where each says
- * whose turn it goes in (data-turn). One that's popping as `on` ends finishes.
+ * whose turn it goes in (data-turn). As `on` ends, those that are on their way
+ * finish, and the rest don't start.
  */
 export function usePopping(on: boolean) {
   const board = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!on || quiet()) return
-    let turn = 0
-    const pop = () => {
+    let wave: { pop: Animation; starts: number }[] = []
+    const go = () => {
       // Looked for each time: they can change as it goes.
       const pieces = [...(board.current?.querySelectorAll<HTMLElement>("[data-turn]") ?? [])]
-      const turns = Math.max(0, ...pieces.map(({ dataset }) => Number(dataset.turn) + 1))
-      if (turn >= turns) turn = 0
-      for (const piece of pieces) if (Number(piece.dataset.turn) === turn) piece.animate(POP, POP_MS)
-      turn++
-      timer = window.setTimeout(pop, turn < turns ? NEXT_MS : AGAIN_MS)
+      const last = Math.max(0, ...pieces.map(({ dataset }) => Number(dataset.turn)))
+      wave = pieces.map((piece) => {
+        const starts = Number(piece.dataset.turn) * NEXT_MS
+        return { starts, pop: piece.animate(POP, { duration: POP_MS, delay: starts }) }
+      })
+      // With only a piece or two, once they're back.
+      timer = window.setTimeout(go, Math.max(POP_MS + 80, last * NEXT_MS + ROUND_MS))
     }
-    let timer = window.setTimeout(pop, FIRST_MS)
-    return () => window.clearTimeout(timer)
+    let timer = window.setTimeout(go, FIRST_MS)
+    return () => {
+      window.clearTimeout(timer)
+      for (const { pop, starts } of wave) if (Number(pop.currentTime ?? 0) <= starts) pop.cancel()
+    }
   }, [on])
   return board
 }
