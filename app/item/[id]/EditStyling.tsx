@@ -4,6 +4,7 @@ import type { Id } from "@/convex/_generated/dataModel"
 import type { WhenKey, WhenToApply } from "@/convex/scentWhen"
 import { useDeviceMutation } from "@/contexts/device"
 import { HelpNote } from "@/components/HelpNote"
+import { Foot } from "@/components/MenuFoot"
 import { Sheet } from "@/components/Sheet"
 import { problemText } from "@/components/problemText"
 import { WHEN_TO_APPLY_CATEGORIES } from "./fragrance"
@@ -48,29 +49,31 @@ export function EditStyling({ id, now, onClose }: { id: Id<"items">; now: WhenTo
             </div>
           ))}
           <HelpNote id="scentStyling">Analyzing it again replaces these.</HelpNote>
-          {problem && (
-            <p role="alert" className="sentence text-red-500 dark:text-red-400">
-              {problem}
-            </p>
-          )}
-          <button
-            type="button"
-            disabled={saving}
-            onClick={async () => {
-              setSaving(true)
-              setProblem(null)
-              try {
-                await save({ id, whenToApply: picks })
-                close()
-              } catch (error) {
-                setProblem(problemText(error))
-                setSaving(false)
-              }
-            }}
-            className="h-12 shrink-0 rounded-xl bg-black text-[12px] tracking-[0.2em] text-white transition-opacity hover:opacity-85 disabled:opacity-50 dark:bg-white dark:text-black"
-          >
-            {saving ? "SAVING…" : "SAVE"}
-          </button>
+          <Foot>
+            {problem && (
+              <p role="alert" className="sentence text-red-500 dark:text-red-400">
+                {problem}
+              </p>
+            )}
+            <button
+              type="button"
+              disabled={saving}
+              onClick={async () => {
+                setSaving(true)
+                setProblem(null)
+                try {
+                  await save({ id, whenToApply: picks })
+                  close()
+                } catch (error) {
+                  setProblem(problemText(error))
+                  setSaving(false)
+                }
+              }}
+              className="h-12 shrink-0 rounded-xl bg-black text-[12px] tracking-[0.2em] text-white transition-opacity hover:opacity-85 disabled:opacity-50 dark:bg-white dark:text-black"
+            >
+              {saving ? "SAVING…" : "SAVE"}
+            </button>
+          </Foot>
         </div>
       )}
     </Sheet>

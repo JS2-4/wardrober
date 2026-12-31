@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react"
 import { ChevronDownIcon, CloseIcon, SearchIcon, ShuffleIcon, SlidersIcon, TagIcon } from "@/components/icons"
+import { fadeWhenMoreBelow } from "@/components/EdgeFade"
 import { HelpNote } from "@/components/HelpNote"
 import { LONGEST_OCCASION, MOST_PICK_TAGS, tagsFrom } from "@/convex/stylist"
 import { Problem } from "../../profile/parts"
@@ -146,6 +147,7 @@ export function GuidedShufflePanel({
   const chosen = tagsFrom(tags)
   const full = chosen.length >= MOST_PICK_TAGS
   const ready = occasion.trim() !== "" || chosen.length > 0
+  const sides = place ? "px-6" : "px-5"
 
   return (
     <div className="animate-fade-in fixed inset-0 z-50 bg-black/30 lg:bg-black/20" onClick={onClose}>
@@ -158,15 +160,15 @@ export function GuidedShufflePanel({
         tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
         style={place ?? undefined}
-        className={`no-scrollbar absolute overflow-y-auto border-black/10 bg-white text-black shadow-lg outline-none dark:border-white/10 dark:bg-neutral-900 dark:text-white ${
+        className={`absolute flex flex-col overflow-hidden border-black/10 bg-white text-black shadow-lg outline-none dark:border-white/10 dark:bg-neutral-900 dark:text-white ${
           place
-            ? "animate-pop-in rounded-2xl border p-6"
-            : "sheet-up inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[20px] border-t px-5 pt-2.5"
+            ? "animate-pop-in rounded-2xl border pt-6"
+            : "sheet-up inset-x-0 bottom-0 max-h-[88dvh] rounded-t-[20px] border-t pt-2.5"
         }`}
       >
-        {!place && <span aria-hidden className="mx-auto mb-3 block h-1 w-10 rounded-full bg-black/15 dark:bg-white/20" />}
+        {!place && <span aria-hidden className="mx-auto mb-3 block h-1 w-10 shrink-0 rounded-full bg-black/15 dark:bg-white/20" />}
 
-        <div className="flex items-center justify-between gap-3">
+        <div className={`flex shrink-0 items-center justify-between gap-3 ${sides}`}>
           <h2 id="guided-shuffle-title" className="flex items-center gap-2.5 text-xs tracking-widest">
             <SlidersIcon className="h-[18px] w-[18px]" />
             GUIDED SHUFFLE
@@ -180,14 +182,17 @@ export function GuidedShufflePanel({
             <CloseIcon className="h-4 w-4" />
           </button>
         </div>
-        <HelpNote id="guidedShuffle" className="pt-1">AI picks an outfit from your closet. Pieces you picked yourself stay.</HelpNote>
 
         <form
           onSubmit={(event) => {
             event.preventDefault()
             if (ready && !picking) onPick()
           }}
+          className="flex min-h-0 flex-col"
         >
+          <div ref={fadeWhenMoreBelow} className={`fade-more no-scrollbar min-h-0 overflow-y-auto overscroll-contain pb-1 ${sides}`}>
+          <div>
+          <HelpNote id="guidedShuffle" className="pt-1">AI picks an outfit from your closet. Pieces you picked yourself stay.</HelpNote>
           <fieldset disabled={picking} className={`flex min-w-0 flex-col pt-5 transition-opacity duration-200 ${picking ? "opacity-50" : ""}`}>
             <label htmlFor="guided-occasion" className={`${heading} pb-2.5`}>
               OCCASION <span className={`ml-1 ${aside}`}>· TIME, PLACE, SEASON</span>
@@ -260,13 +265,12 @@ export function GuidedShufflePanel({
             </div>
           </fieldset>
 
-          {/* On a phone it stays at the foot of the sheet as the rest scrolls
-              under it, its two buttons sharing the width. */}
-          <div
-            className={`flex flex-col gap-3 pt-4 ${
-              place ? "" : "sticky bottom-0 -mx-5 bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] dark:bg-neutral-900"
-            }`}
-          >
+          </div>
+          </div>
+
+          {/* It stays at the foot of it as the rest scrolls, its two buttons
+              sharing the width. */}
+          <div className={`flex shrink-0 flex-col gap-3 pt-3 ${sides} ${place ? "pb-6" : "pb-[max(1.25rem,env(safe-area-inset-bottom))]"}`}>
             <Problem>{problem}</Problem>
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-2.5">
               <button

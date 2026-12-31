@@ -120,8 +120,15 @@ export function SmoothHeight({ children }: { children: ReactNode }) {
     if (!outside || !inside || typeof ResizeObserver === "undefined") return
     let height = inside.offsetHeight
     let gliding: Animation | null = null
+    let drawn = false
     const watch = new ResizeObserver(() => {
       const next = inside.offsetHeight
+      // It's told once straight away, before any of it's been seen.
+      if (!drawn) {
+        drawn = true
+        height = next
+        return
+      }
       if (next === height) return
       // From wherever it's got to, if it's gliding already.
       const now = gliding?.playState === "running" ? outside.offsetHeight : height

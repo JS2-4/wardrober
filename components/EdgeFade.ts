@@ -33,3 +33,25 @@ export function edgeFade(row: HTMLElement | null) {
     row.removeEventListener("scroll", update)
   }
 }
+
+// For a column that scrolls on its own: marks it data-more while there's
+// more of it below, which fades its foot (.fade-more in app/globals.css), so
+// a column cut off by the edge of the photo card, or by a menu's buttons,
+// reads as one that goes on.
+// A ref callback; React runs what it returns when the column goes.
+export function fadeWhenMoreBelow(column: HTMLElement | null) {
+  if (!column) return
+  const update = () =>
+    column.toggleAttribute("data-more", column.scrollTop + column.clientHeight < column.scrollHeight - 2)
+  // The column, and the one box holding everything in it, which grows with
+  // whatever's added or opened inside.
+  const resized = new ResizeObserver(update)
+  resized.observe(column)
+  if (column.firstElementChild) resized.observe(column.firstElementChild)
+  column.addEventListener("scroll", update, { passive: true })
+  update()
+  return () => {
+    resized.disconnect()
+    column.removeEventListener("scroll", update)
+  }
+}

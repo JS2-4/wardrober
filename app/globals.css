@@ -888,25 +888,22 @@ html {
     inset-inline: 0;
     bottom: 0;
     z-index: 50;
-    display: block;
+    /* What's in it scrolls, between its top and its button
+       (app/sizing/StatsPanel.tsx). */
+    display: flex;
+    flex-direction: column;
     max-height: 85vh;
-    overflow-y: auto;
+    overflow: hidden;
     border-radius: 1rem 1rem 0 0;
     background: #ffffff;
     box-shadow:
       0 10px 15px -3px rgb(0 0 0 / 0.1),
       0 4px 6px -4px rgb(0 0 0 / 0.1);
     animation: popIn 0.2s ease-out both;
-    -ms-overflow-style: none;
-    scrollbar-width: none;
   }
 
   .stats-dock.stats-dock-open:focus {
     outline: none;
-  }
-
-  .stats-dock.stats-dock-open::-webkit-scrollbar {
-    display: none;
   }
 
   .dark .stats-dock.stats-dock-open {

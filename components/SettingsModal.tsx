@@ -12,6 +12,8 @@ import { BackupControls } from "./BackupControls"
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./icons"
 import { useOnComputer } from "./PhoneQr"
 import { POLICIES } from "./policies"
+import { fadeWhenMoreBelow } from "./EdgeFade"
+import { FootPlace, useMenuFoot } from "./MenuFoot"
 import { SmoothHeight } from "./Popup"
 import {
   AccountSection,
@@ -146,6 +148,15 @@ function SettingsModal({
 
   const dialog = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  // EDIT PROFILE's SAVE stays under it.
+  const { place, foot, footed } = useMenuFoot("px-6 pt-3 pb-6")
+  const scrolls = useCallback(
+    (element: HTMLDivElement | null) => {
+      scroller.current = element
+      if (footed) return fadeWhenMoreBelow(element)
+    },
+    [footed]
+  )
   // Where the menu was, to go back to.
   const menuAt = useRef(0)
 
@@ -294,7 +305,8 @@ function SettingsModal({
             </h2>
           </div>
 
-          <div ref={scroller} data-moves={page ? "" : undefined} className="no-scrollbar min-h-0 overflow-x-hidden overflow-y-auto">
+          <FootPlace value={place}>
+          <div ref={scrolls} data-moves={page ? "" : undefined} className={`no-scrollbar min-h-0 overflow-x-hidden overflow-y-auto ${footed ? "fade-more" : ""}`}>
             <SmoothHeight>
               {!page && (
                 <div className={`flex flex-col gap-3 px-4 pb-5 ${comes}`}>
@@ -553,6 +565,8 @@ function SettingsModal({
               </div>
             </SmoothHeight>
           </div>
+          {foot}
+          </FootPlace>
         </div>
       </div>
     </div>

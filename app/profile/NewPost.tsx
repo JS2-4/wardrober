@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { api } from "@/convex/_generated/api"
@@ -9,6 +9,7 @@ import { LONGEST_PROFILE } from "@/convex/profileRules"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { storedSetting } from "@/contexts/storedSetting"
 import { HelpNote } from "@/components/HelpNote"
+import { Foot } from "@/components/MenuFoot"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { AddIcon, CalendarIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, HangerDrawing } from "@/components/icons"
@@ -58,6 +59,7 @@ export function NewPostSheet({ first, pick, onClose }: Posting & { onClose: () =
   const generateUploadUrl = useDeviceMutation(api.items.generateUploadUrl)
   const discardUploads = useDeviceMutation(api.backup.discardUploads)
   const { busy, problem, setProblem, attempt } = useAttempt()
+  const form = useId()
   const [kind, setKind] = useState<Kind>(first)
   const [choice, setChoice] = useState<Choice | null>(null)
   const [caption, setCaption] = useState("")
@@ -131,6 +133,7 @@ export function NewPostSheet({ first, pick, onClose }: Posting & { onClose: () =
       {(close) =>
         choice ? (
           <form
+            id={form}
             data-swipe
             onSubmit={async (event) => {
               event.preventDefault()
@@ -195,10 +198,12 @@ export function NewPostSheet({ first, pick, onClose }: Posting & { onClose: () =
               Shows its photos, name and brand{"outfitId" in choice.of ? ", its pieces and tags" : ""}. Never what it cost or how
               often it&apos;s worn.{selfie ? " Whoever can see your posts sees the selfie too." : ""}
             </HelpNote>
-            <Problem>{problem}</Problem>
-            <button type="submit" disabled={busy !== null} className={doneButton}>
-              {busy ? "POSTING…" : "POST"}
-            </button>
+            <Foot>
+              <Problem>{problem}</Problem>
+              <button type="submit" form={form} disabled={busy !== null} className={doneButton}>
+                {busy ? "POSTING…" : "POST"}
+              </button>
+            </Foot>
           </form>
         ) : (
           <div className="flex flex-col gap-4">

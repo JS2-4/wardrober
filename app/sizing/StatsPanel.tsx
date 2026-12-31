@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useDeviceMutation } from "@/contexts/device"
+import { fadeWhenMoreBelow } from "@/components/EdgeFade"
 import { HelpNote } from "@/components/HelpNote"
 import { api } from "@/convex/_generated/api"
 import type { Doc } from "@/convex/_generated/dataModel"
@@ -168,8 +169,9 @@ export function StatsPanel({
   const unitSuffix = imperial ? "IN" : "CM"
 
   return (
-    <div className="p-5 lg:rounded-lg lg:border lg:border-black/10 dark:lg:border-white/10">
-      <div className="mb-5 flex items-center justify-between">
+    // Its title and its button stay put as the rest scrolls between them.
+    <div className="flex min-h-0 flex-col lg:rounded-lg lg:border lg:border-black/10 dark:lg:border-white/10">
+      <div className="flex shrink-0 items-center justify-between px-5 pt-5 pb-3">
         <h2 className="text-xs tracking-widest">YOUR STATS</h2>
         <div className="flex overflow-hidden rounded-md border border-black/10 dark:border-white/10">
           {[
@@ -191,6 +193,7 @@ export function StatsPanel({
         </div>
       </div>
 
+      <div ref={fadeWhenMoreBelow} className="fade-more no-scrollbar min-h-0 overflow-y-auto overscroll-contain px-5 pt-2 pb-2">
       <div className="flex flex-col gap-4">
         <label className={FIELD_CLASS}>
           HEIGHT
@@ -318,6 +321,10 @@ export function StatsPanel({
           </div>
         </div>
 
+      </div>
+      </div>
+
+      <div className="flex shrink-0 flex-col gap-4 px-5 pt-2 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] lg:pb-5">
         {/* The only commit on this page. Nothing in this panel is written
             until it's pressed — not the measurements, not the fit preference —
             and pressing it is what moves every chart, because a chart's

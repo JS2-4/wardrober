@@ -14,6 +14,7 @@ import { ChevronLeftIcon } from "@/components/icons"
 import { GARMENT_OPTIONS, describeProfile, INPUT_CLASS, FIELD_CLASS } from "./shared"
 import { StatsPanel } from "./StatsPanel"
 import { ChartDetail, ChartSwitcher } from "./ChartDetail"
+import { fadeWhenMoreBelow } from "@/components/EdgeFade"
 import { HelpNote } from "@/components/HelpNote"
 import { Tips } from "@/components/Tips"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
@@ -377,7 +378,7 @@ export default function SizingPage() {
             everything on a phone down for no reason. Dissolving it hands its
             children to the column directly: hidden ones take no gap, and the
             summary card, when it shows, is spaced exactly as before. */}
-        <section className="no-scrollbar w-full shrink-0 max-lg:contents lg:w-80 lg:overflow-y-auto">
+        <section className="w-full shrink-0 max-lg:contents lg:flex lg:w-80 lg:flex-col">
           {profile === undefined ? (
             <div className="rounded-lg border border-black/10 p-5 dark:border-white/10">
               <h2 className="text-xs tracking-widest">YOUR STATS</h2>
@@ -397,7 +398,7 @@ export default function SizingPage() {
               <div
                 ref={statsDockRef}
                 tabIndex={-1}
-                className={`stats-dock${sheetOpen ? " stats-dock-open" : ""}`}
+                className={`stats-dock min-h-0 lg:flex lg:flex-col${sheetOpen ? " stats-dock-open" : ""}`}
                 role={sheetOpen ? "dialog" : undefined}
                 aria-modal={sheetOpen ? true : undefined}
                 aria-label={sheetOpen ? "YOUR STATS" : undefined}
@@ -501,14 +502,16 @@ export default function SizingPage() {
       {showAdd && (
         <div
           onClick={closeAdd}
-          className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 px-4"
+          className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/20 px-4 py-[max(1rem,env(safe-area-inset-top,0px))]"
         >
+          {/* Its × stays at the top and its two buttons at the bottom, as what's
+              between them scrolls on a short screen. */}
           <form
             onSubmit={handleAddChart}
             onClick={(event) => event.stopPropagation()}
-            className="animate-pop-in flex w-full max-w-md flex-col gap-4 rounded-lg bg-white p-6 shadow-lg dark:bg-neutral-900"
+            className="animate-pop-in flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-lg bg-white shadow-lg dark:bg-neutral-900"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex shrink-0 items-center justify-between px-6 pt-6 pb-3">
               <h2 className="text-xs tracking-widest">ADD SIZE CHART</h2>
               <button
                 type="button"
@@ -520,6 +523,8 @@ export default function SizingPage() {
               </button>
             </div>
 
+            <div ref={fadeWhenMoreBelow} className="fade-more no-scrollbar min-h-0 overflow-y-auto overscroll-contain px-6 pt-1 pb-2">
+            <div className="flex flex-col gap-4">
             <div
               onDragOver={(e) => {
                 e.preventDefault()
@@ -608,7 +613,10 @@ export default function SizingPage() {
               </label>
             </div>
 
-            <div className="flex gap-2">
+            </div>
+            </div>
+
+            <div className="flex shrink-0 gap-2 px-6 pt-2 pb-6">
               <button
                 type="submit"
                 disabled={!newFile || isUploading}

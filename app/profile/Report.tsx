@@ -1,10 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useId, useState } from "react"
 import Link from "next/link"
 import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { useDeviceMutation } from "@/contexts/device"
+import { Foot } from "@/components/MenuFoot"
 import { Sheet } from "@/components/Sheet"
 import { DrawnTick } from "@/components/Popup"
 import { doneButton, field, fieldName, note, Problem, useAttempt } from "./parts"
@@ -30,6 +31,7 @@ export function ReportSheet({ of, onClose }: { of: { post: Id<"posts"> } | { use
   const [reason, setReason] = useState<Reason | null>(null)
   const [more, setMore] = useState("")
   const [sent, setSent] = useState(false)
+  const form = useId()
   return (
     <Sheet title={"post" in of ? "REPORT POST" : "REPORT PROFILE"} onClose={onClose}>
       {(close) =>
@@ -43,6 +45,7 @@ export function ReportSheet({ of, onClose }: { of: { post: Id<"posts"> } | { use
           </div>
         ) : (
           <form
+            id={form}
             onSubmit={async (event) => {
               event.preventDefault()
               if (reason && (await attempt("send", () => send({ ...of, reason, note: more })))) setSent(true)
@@ -62,10 +65,12 @@ export function ReportSheet({ of, onClose }: { of: { post: Id<"posts"> } | { use
               <span className={fieldName}>ANYTHING ELSE</span>
               <textarea value={more} onChange={(event) => setMore(event.target.value)} maxLength={300} rows={3} placeholder="Optional" className={`${field} as-typed py-2.5`} />
             </label>
-            <Problem>{problem}</Problem>
-            <button type="submit" disabled={reason === null || busy !== null} className={doneButton}>
-              {busy ? "SENDING…" : "SEND REPORT"}
-            </button>
+            <Foot>
+              <Problem>{problem}</Problem>
+              <button type="submit" form={form} disabled={reason === null || busy !== null} className={doneButton}>
+                {busy ? "SENDING…" : "SEND REPORT"}
+              </button>
+            </Foot>
             <p className={note}>
               What isn&apos;t allowed is in the{" "}
               <Link href={besidePage("/terms")} target="_blank" className="underline underline-offset-4 hover:no-underline">

@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import Link from "next/link"
 import { api } from "@/convex/_generated/api"
 import { asUsername, LONGEST_PROFILE, USERNAME } from "@/convex/profileRules"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { CameraIcon } from "@/components/icons"
+import { Foot } from "@/components/MenuFoot"
 import { questionLine, QuestionPopup } from "@/components/QuestionPopup"
 import { bannerJpeg, squareJpeg, uploadImage } from "../photoPipeline"
 import { useObjectUrl } from "../useObjectUrl"
@@ -39,6 +40,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
   const remove = useDeviceMutation(api.profiles.remove)
   const generateUploadUrl = useDeviceMutation(api.items.generateUploadUrl)
   const { busy, problem, setProblem, attempt } = useAttempt()
+  const form = useId()
 
   const [username, setUsername] = useState(profile?.username ?? "")
   const [name, setName] = useState(profile?.name ?? "")
@@ -119,7 +121,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
   }
 
   return (
-    <form onSubmit={submit} className="in-capitals flex flex-col gap-6">
+    <form id={form} onSubmit={submit} className="in-capitals flex flex-col gap-6">
       {profile?.bannerUrl !== undefined && (
         <BannerField
           url={banner === undefined ? profile.bannerUrl : chosenBanner}
@@ -253,10 +255,12 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
       {profile && <Blocked />}
 
       <div className="flex flex-col gap-3">
-        <Problem>{problem}</Problem>
-        <button type="submit" disabled={busy !== null || !real || free === false} className={doneButton}>
-          {busy === "save" ? "SAVING…" : profile ? "SAVE" : "MAKE MY PROFILE"}
-        </button>
+        <Foot>
+          <Problem>{problem}</Problem>
+          <button type="submit" form={form} disabled={busy !== null || !real || free === false} className={doneButton}>
+            {busy === "save" ? "SAVING…" : profile ? "SAVE" : "MAKE MY PROFILE"}
+          </button>
+        </Foot>
         {!profile && (
           <p className={`${note} text-center`}>
             By making a profile, you agree to the{" "}

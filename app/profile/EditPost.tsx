@@ -1,9 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useId, useState } from "react"
 import { api } from "@/convex/_generated/api"
 import { LONGEST_PROFILE } from "@/convex/profileRules"
 import { useDeviceMutation } from "@/contexts/device"
+import { Foot } from "@/components/MenuFoot"
 import type { Post } from "./Post"
 import { BackButton } from "./PostOptions"
 import { doneButton, field, fieldName, Problem, Reacting, useAttempt } from "./parts"
@@ -13,12 +14,14 @@ import { doneButton, field, fieldName, Problem, Reacting, useAttempt } from "./p
 export function EditPost({ post, onBack, onSaved }: { post: Post; onBack: () => void; onSaved: () => void }) {
   const edit = useDeviceMutation(api.posts.edit)
   const { busy, problem, attempt } = useAttempt()
+  const form = useId()
   const [caption, setCaption] = useState(post.caption ?? "")
   const [canLike, setCanLike] = useState(post.likes !== null)
   const [canRate, setCanRate] = useState(post.stars !== null)
   const changed = caption.trim() !== (post.caption ?? "") || canLike !== (post.likes !== null) || canRate !== (post.stars !== null)
   return (
     <form
+      id={form}
       data-swipe
       onSubmit={async (event) => {
         event.preventDefault()
@@ -48,10 +51,12 @@ export function EditPost({ post, onBack, onSaved }: { post: Post; onBack: () => 
           ratings={post.stars?.raters ?? 0}
         />
       </div>
-      <Problem>{problem}</Problem>
-      <button type="submit" disabled={busy !== null} className={doneButton}>
-        {busy ? "SAVING…" : "SAVE"}
-      </button>
+      <Foot>
+        <Problem>{problem}</Problem>
+        <button type="submit" form={form} disabled={busy !== null} className={doneButton}>
+          {busy ? "SAVING…" : "SAVE"}
+        </button>
+      </Foot>
     </form>
   )
 }

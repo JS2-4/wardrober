@@ -39,7 +39,7 @@ import { FirstLookLine } from "./FirstLookLine"
 import { backToPosting } from "./profile/postAsked"
 import { useSmallCopies } from "./smallPhotos"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
-import { edgeFade } from "@/components/EdgeFade"
+import { edgeFade, fadeWhenMoreBelow } from "@/components/EdgeFade"
 import { showTab, SwipeTabs } from "@/components/SwipeTabs"
 import { SkeletonPage, SkeletonTile } from "@/components/Skeleton"
 import { useAsLeft } from "@/components/asLeft"
@@ -1528,10 +1528,11 @@ function HomePageContent() {
           aria-modal="true"
           aria-labelledby="add-item-title"
           style={addSheetDrag.style}
-          className={`${photoTutorial ? "hidden" : "flex"} ${addSheetClass(showAddForm)}`}
+          className={`${photoTutorial ? "hidden" : "flex"} ${addSheetClass(showAddForm)} gap-0! overflow-hidden! p-0!`}
         >
-          {/* The top, which a phone's sheet is dragged down by. */}
-          <div {...addSheetDrag.handle} className="-mx-5 -mt-2.5 flex touch-none flex-col gap-3 px-5 pt-2.5 select-none sm:m-0 sm:touch-auto sm:p-0 sm:select-auto">
+          {/* The top, which a phone's sheet is dragged down by. It and the ×
+              stay there, and ADD ITEM along the bottom, as the rest scrolls. */}
+          <div {...addSheetDrag.handle} className="flex shrink-0 touch-none flex-col gap-3 px-5 pt-2.5 pb-3 select-none sm:touch-auto sm:px-8 sm:pt-8 sm:select-auto">
             <SheetGrabber />
             <div className="relative flex min-h-9 items-center justify-center">
               <h2 id="add-item-title" className="text-sm tracking-[0.2em]">
@@ -1548,6 +1549,8 @@ function HomePageContent() {
             </div>
           </div>
 
+          <div ref={fadeWhenMoreBelow} className="fade-more no-scrollbar min-h-0 overflow-y-auto overscroll-contain px-5 pt-2 pb-2.5 sm:px-8 sm:pt-3">
+          <div className="flex flex-col gap-5 sm:gap-6">
           {/* What the piece is; tapping it opens the picker below. It starts
               on the tab you're on with the type you last added there (see
               openAddForm), and AI checks the photo against it (see
@@ -1813,19 +1816,24 @@ function HomePageContent() {
             </div>
           </div>
 
+          </div>
+          </div>
+
           {/* Grey until there's something to save: a photo, or at least a
               name. */}
-          <button
-            type="submit"
-            disabled={!canSaveNewItem || isSubmitting || checkingBeforeSave}
-            className={`min-h-12 rounded-xl text-xs tracking-[0.2em] transition-colors duration-150 ${
-              canSaveNewItem
-                ? "bg-black text-white disabled:opacity-60 dark:bg-neutral-200 dark:text-black"
-                : "bg-[#8c8c8c] text-white dark:bg-[#7a7a7a] dark:text-black"
-            }`}
-          >
-            {isSubmitting ? "UPLOADING..." : checkingBeforeSave ? "CHECKING…" : "ADD ITEM"}
-          </button>
+          <div className="flex shrink-0 flex-col px-5 pt-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:px-8 sm:pt-3.5 sm:pb-8">
+            <button
+              type="submit"
+              disabled={!canSaveNewItem || isSubmitting || checkingBeforeSave}
+              className={`min-h-12 rounded-xl text-xs tracking-[0.2em] transition-colors duration-150 ${
+                canSaveNewItem
+                  ? "bg-black text-white disabled:opacity-60 dark:bg-neutral-200 dark:text-black"
+                  : "bg-[#8c8c8c] text-white dark:bg-[#7a7a7a] dark:text-black"
+              }`}
+            >
+              {isSubmitting ? "UPLOADING..." : checkingBeforeSave ? "CHECKING…" : "ADD ITEM"}
+            </button>
+          </div>
         </form>
       </div>
 

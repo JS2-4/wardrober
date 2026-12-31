@@ -461,9 +461,10 @@ function DaySheet({
         aria-labelledby="calendar-day-title"
         onClick={(event) => event.stopPropagation()}
         style={drag.style}
-        className={`flex ${sheetCardClass(open)}`}
+        className={`flex overflow-hidden! p-0! ${sheetCardClass(open)}`}
       >
-        <div {...drag.handle} className="-mx-5 -mt-2.5 flex touch-none flex-col gap-4 px-5 pt-2.5 pb-4 select-none sm:m-0 sm:touch-auto sm:p-0 sm:pb-4 sm:select-auto">
+        {/* It and its × stay at the top as the day's outfits scroll. */}
+        <div {...drag.handle} className="flex shrink-0 touch-none flex-col gap-4 px-5 pt-2.5 pb-4 select-none sm:touch-auto sm:px-7 sm:pt-7 sm:select-auto">
           <SheetGrabber />
           <div className="flex items-start justify-between gap-4">
             <div className="flex min-w-0 flex-col gap-1.5 pt-1">
@@ -486,6 +487,7 @@ function DaySheet({
           </div>
         </div>
 
+        <div className="no-scrollbar flex min-h-0 flex-col overflow-y-auto overscroll-contain px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:px-7 sm:pb-7">
         {/* Behind each ADD SELFIE: the camera or your photos, as the phone
             offers. Emptied after each pick, so the same photo counts again. */}
         <input
@@ -640,6 +642,7 @@ function DaySheet({
               ADD AN OUTFIT
             </button>
           ))}
+        </div>
       </div>
 
       {/* A selfie, big, with the way to take it off. */}
