@@ -77,7 +77,7 @@ export function FlatLay({
   const boundsOf = usePhotoBounds(picture && !laidOut && !loading ? [] : urls)
   if (!laidOut && (!picture || (loading && urls.every((url) => boundsOf(url) !== undefined)))) setLaidOut(true)
   const drawn = picture && !laidOut ? picture : null
-  const board = usePopping(loading && !drawn)
+  const board = usePopping(loading && !drawn, pieces.map((piece) => piece._id).join(" "))
   // A small copy that's made while the photo itself is on show here takes
   // over once it's been measured too, so nothing blinks.
   const photoOf = (piece: FlatLayInput) =>

@@ -662,8 +662,9 @@ After changing anything outside `convex/`, run `npm run iphone` again, then Run.
   with, and back. So does an outfit's picture, from its card on the outfits
   page (`app/outfits/fromCard.ts`).
 - **A new outfit's pieces pop** in a wave, each as the app's icon does,
-  while it's being named and rated, on its card and its page. Then its card
-  comes in again, with its name (`app/outfits/popping.ts`).
+  while it's being named and rated, on its card and its page, in time with the
+  bar where its name will be. Then its card comes in again, with its name
+  (`app/outfits/popping.ts`).
 - **Signing in** opens over the app in Safari's own view, since Google won't in
   an app's page. It ends on `public/back-to-app.html`, on the site, which hands
   the app what it needs to finish (`contexts/iphoneSignIn.ts`). So that page has

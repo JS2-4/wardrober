@@ -5,56 +5,88 @@ import { flushSync } from "react-dom"
 
 // An outfit that's still being named and rated: its pieces pop as the app's
 // icon does as it opens (icon-pops in app/globals.css), in a wave that goes
-// down them and round again. Once it's known, its card comes in again with it.
+// down them and round again, in time with the bar where its name will be. Once
+// it's known, its card comes in again with it.
 // Neither for someone who's asked for less motion.
 
 const quiet = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-// A softer, slower icon-pops, so that they run into one another: no jolt at
-// either end of it, nor as it turns. As `scale`, which leaves alone how a
-// piece is turned.
+// They keep time with the bar that shimmers where its name will be (LoadingBar,
+// ./OutfitParts.tsx; .animate-shimmer in app/globals.css): once round the
+// pieces for each time the light goes across it, with the first of them at its
+// biggest as the light's in the middle. This long, if there's no bar to go by.
+const SWEEP_MS = 2600
+const LEAD = 0.5 / 2.6
+// Each takes half of that, a softer, slower icon-pops: no jolt at either end of
+// it, nor as it turns. So one's always on its way up as another comes down.
+// As `scale`, which leaves alone how a piece is turned.
 const SOFT = "cubic-bezier(0.37, 0, 0.63, 1)"
-const POP: Keyframe[] = [
+const POP = 0.5
+const ROUND: Keyframe[] = [
   { scale: 1, easing: SOFT },
-  { scale: 1.1, offset: 0.4, easing: SOFT },
-  { scale: 0.985, offset: 0.76, easing: SOFT },
+  { scale: 1.15, offset: 0.4 * POP, easing: SOFT },
+  { scale: 0.98, offset: 0.76 * POP, easing: SOFT },
+  { scale: 1, offset: POP },
   { scale: 1 },
 ]
-const POP_MS = 800
-// They go as a wave: each starts while the one before it is still on its way
-// up, and the first again as the last comes back down, so it never stops.
-const NEXT_MS = 160
-const ROUND_MS = 480
-// The first wave, as the card or the page it's on comes to rest.
-const FIRST_MS = 380
+// The longest it's worth waiting for the first of them to start.
+const SOON = 0.3
+
+/** The light going across the bar that's nearest. */
+function sweepBy(board: HTMLElement): Animation | null {
+  for (let around: HTMLElement | null = board; around; around = around.parentElement) {
+    // Those that are only on another width of screen have none.
+    for (const bar of around.querySelectorAll(".animate-shimmer")) {
+      const sweep = bar.getAnimations()[0]
+      if (sweep) return sweep
+    }
+  }
+  return null
+}
 
 /**
  * For the board they're laid out on (components/FlatLay.tsx), where each says
- * whose turn it goes in (data-turn). As `on` ends, those that are on their way
- * finish, and the rest don't start.
+ * whose turn it goes in (data-turn); `which` is what's on it. As `on` ends,
+ * one that's on its way finishes, and none starts.
  */
-export function usePopping(on: boolean) {
+export function usePopping(on: boolean, which: string) {
   const board = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!on || quiet()) return
-    let wave: { pop: Animation; starts: number }[] = []
-    const go = () => {
-      // Looked for each time: they can change as it goes.
-      const pieces = [...(board.current?.querySelectorAll<HTMLElement>("[data-turn]") ?? [])]
-      const last = Math.max(0, ...pieces.map(({ dataset }) => Number(dataset.turn)))
-      wave = pieces.map((piece) => {
-        const starts = Number(piece.dataset.turn) * NEXT_MS
-        return { starts, pop: piece.animate(POP, { duration: POP_MS, delay: starts }) }
-      })
-      // With only a piece or two, once they're back.
-      timer = window.setTimeout(go, Math.max(POP_MS + 80, last * NEXT_MS + ROUND_MS))
+    if (!on || quiet() || !board.current) return
+    const around = board.current
+    const rounds: Animation[] = []
+    let over = false
+    const go = (sweep: Animation | null) => {
+      if (over) return
+      const pieces = [...around.querySelectorAll<HTMLElement>("[data-turn]")]
+      const turns = Math.max(0, ...pieces.map(({ dataset }) => Number(dataset.turn))) + 1
+      const now = Number(document.timeline.currentTime ?? 0)
+      const long = Number(sweep?.effect?.getComputedTiming().duration ?? SWEEP_MS)
+      // When the first of them next starts; or if that's a while, when it last
+      // did, for the rest to join in where they'd be.
+      let first = Number(sweep?.startTime ?? now) + LEAD * long
+      first += Math.ceil((now - first) / long) * long
+      if (first - now > SOON * long) first -= long
+      for (const piece of pieces) {
+        const starts = first + (Number(piece.dataset.turn) / turns) * long
+        const round = piece.animate(ROUND, { duration: long, iterations: Infinity })
+        round.startTime = starts < now ? starts + long : starts
+        rounds.push(round)
+      }
     }
-    let timer = window.setTimeout(go, FIRST_MS)
+    // The bar's put up with them, and hasn't a time until it's drawn.
+    const sweep = sweepBy(around)
+    if (sweep) sweep.ready.then(go, () => go(null))
+    else go(null)
     return () => {
-      window.clearTimeout(timer)
-      for (const { pop, starts } of wave) if (Number(pop.currentTime ?? 0) <= starts) pop.cancel()
+      over = true
+      for (const round of rounds) {
+        const { progress, currentIteration } = round.effect!.getComputedTiming()
+        if (progress == null || currentIteration == null || progress >= POP) round.cancel()
+        else round.effect!.updateTiming({ iterations: currentIteration + 1 })
+      }
     }
-  }, [on])
+  }, [on, which])
   return board
 }
 
