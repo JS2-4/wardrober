@@ -1,19 +1,22 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
-import { arrangeFlatLay } from "@/app/outfits/flatLay"
+import { useState, type MouseEvent, type ReactNode } from "react"
+import { arrangeFlatLay, pieceAt } from "@/app/outfits/flatLay"
 import { smallFront } from "@/app/smallPhotos"
-import { usePhotoBounds } from "./photoBounds"
+import { usePhotoBounds, usePhotoShapes } from "./photoBounds"
 
 // An outfit's picture for now: its pieces' own photos laid out flat, as if
 // worn (app/outfits/flatLay.ts arranges them). It fills its box, which is
 // 4:5 wherever it's used, on whatever's behind it, light or dark. null when
 // none of the pieces has a photo, so the caller can show something else.
 //
-// The outfit builder's live preview adds two things: `lit`, the pieces of
-// the row being picked, which get a bright aura, and `moving`, which glides
+// The outfit builder's live preview adds three things: `lit`, the pieces of
+// the row being picked, which get a bright aura; `moving`, which glides
 // each piece to its new place when the outfit changes (a hoodie added puts
-// it on top and the shirt beside) and fades a new piece in.
+// it on top and the shirt beside) and fades a new piece in; and `onTap`,
+// which piece was tapped, or null for the board around them. Each piece has a
+// row (or a tab) beside it too, so that's for the pointer only, as on the
+// model (./OutfitModel.tsx).
 //
 // Each piece is sized by the garment in its photo, measured in the browser
 // (./photoBounds.ts), since photos aren't all framed alike. Where one goes
@@ -41,12 +44,14 @@ export function FlatLay({
   label,
   lit,
   moving = false,
+  onTap,
 }: {
   pieces: FlatLayInput[]
   picture?: string | null
   label: string
   lit?: ReadonlySet<string> | null
   moving?: boolean
+  onTap?: (id: string | null) => void
 }) {
   // Laid out here, it stays that way while it's on the page: a picture made
   // of it meanwhile looks no different, and is there the next time.
@@ -67,6 +72,7 @@ export function FlatLay({
     piece.frontSmallUrl && piece.frontImageUrl && !boundsOf(piece.frontSmallUrl) && boundsOf(piece.frontImageUrl)
       ? piece.frontImageUrl
       : smallFront(piece)
+  const shapeOf = usePhotoShapes(onTap && !drawn ? pieces.flatMap((piece) => photoOf(piece) ?? []) : [])
   if (drawn) {
     return (
       <Board label={label}>
@@ -99,8 +105,16 @@ export function FlatLay({
   // shoes is one photo twice), so it keeps its element as the outfit
   // changes around it, and can glide from where it was.
   const copies = new Map<string, number>()
+  const under = (event: MouseEvent<HTMLElement>) => {
+    const board = event.currentTarget.getBoundingClientRect()
+    return pieceAt(placed, shapeOf, event.clientX - board.left, event.clientY - board.top, board)
+  }
   return (
-    <Board label={label}>
+    <Board
+      label={label}
+      onClick={onTap && ((event) => onTap(under(event)))}
+      onMouseMove={onTap && ((event) => void (event.currentTarget.style.cursor = under(event) ? "pointer" : ""))}
+    >
       {placed.map((piece) => {
         const copy = copies.get(piece.id) ?? 0
         copies.set(piece.id, copy + 1)
@@ -111,7 +125,7 @@ export function FlatLay({
             alt=""
             draggable={false}
             data-role={piece.role}
-            className={`flat-lay-piece absolute object-contain transition-opacity duration-200 ${
+            className={`flat-lay-piece absolute object-contain transition-opacity duration-200 ${onTap ? "pointer-events-none select-none" : ""} ${
               piece.behind ? "flat-lay-behind" : ""
             } ${moving ? "flat-lay-moving" : ""} ${lit?.has(piece.id) ? "flat-lay-lit" : ""} ${
               (moving ? boundsOf(piece.url) !== undefined : measured) ? "" : "opacity-0"
@@ -134,7 +148,16 @@ export function FlatLay({
   )
 }
 
-function Board({ label, children }: { label: string; children: ReactNode }) {
+function Board({
+  label,
+  children,
+  ...pointer
+}: {
+  label: string
+  children: ReactNode
+  onClick?: (event: MouseEvent<HTMLElement>) => void
+  onMouseMove?: (event: MouseEvent<HTMLElement>) => void
+}) {
   return (
     // The layout's worked out for a 4:5 board, so it's drawn in one, as big
     // as fits and centred, whatever shape its box is: an outfit's page has
@@ -145,7 +168,9 @@ function Board({ label, children }: { label: string; children: ReactNode }) {
       {/* isolate: its pieces are stacked among themselves, under anything
           over it (the ••• on an outfit's card). Clipped: a photo with a
           wide empty margin can reach past the edge. */}
-      <div className="relative isolate h-[min(100cqh,125cqw)] w-[min(100cqw,80cqh)] shrink-0 overflow-hidden">{children}</div>
+      <div className="relative isolate h-[min(100cqh,125cqw)] w-[min(100cqw,80cqh)] shrink-0 overflow-hidden" {...pointer}>
+        {children}
+      </div>
     </div>
   )
 }

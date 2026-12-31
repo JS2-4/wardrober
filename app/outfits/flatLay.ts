@@ -532,3 +532,48 @@ export function arrangeFlatLay(pieces: FlatLayPiece[]): Placed[] {
   })
   return placed.map((piece) => ({ ...piece, ...percent(piece), ...(piece.image ? { image: percent(piece.image) } : {}) }))
 }
+
+/** How see-through a photo is all over, read off a small copy of it (components/photoBounds.ts), for what's tapped. */
+export type PhotoShape = { width: number; height: number; alpha: Uint8Array }
+
+// How far off a piece a tap still means it, in pixels, nearest first: a chain
+// is thinner than a finger.
+const REACHES = [0, 8, 16, 24]
+const AROUND = Array.from({ length: 12 }, (_, i) => [Math.cos((i * Math.PI) / 6), Math.sin((i * Math.PI) / 6)])
+
+/**
+ * The piece under a point of the board, or a finger's width from it: the one
+ * on top there, by the garment itself and not its photo's empty corners,
+ * which lie over whatever's beside it. null where there isn't one.
+ */
+export function pieceAt(placed: Placed[], shapeOf: (url: string) => PhotoShape | null | undefined, x: number, y: number, board: { width: number; height: number }): string | null {
+  const topFirst = placed.map((piece, i) => ({ piece, i })).sort((a, b) => b.piece.z - a.piece.z || b.i - a.i)
+  for (const reach of REACHES) {
+    for (const { piece } of topFirst) {
+      const spots = reach === 0 ? [[0, 0]] : AROUND
+      if (spots.some(([dx, dy]) => covers(piece, shapeOf(piece.url), x + dx * reach, y + dy * reach, board))) return piece.id
+    }
+  }
+  return null
+}
+
+// As components/FlatLay.tsx draws it, backwards: where on the photo a point
+// of the board is, and whether there's anything of the garment there.
+function covers(piece: Placed, shape: PhotoShape | null | undefined, x: number, y: number, board: { width: number; height: number }): boolean {
+  const drawn = shape && piece.image ? piece.image : piece
+  const [w, h] = [(drawn.width / 100) * board.width, (drawn.height / 100) * board.height]
+  const [middleX, middleY] = [(drawn.left / 100) * board.width + w / 2, (drawn.top / 100) * board.height + h / 2]
+  const turned = (-piece.rotate * Math.PI) / 180
+  const [dx, dy] = [x - middleX, y - middleY]
+  const across = (dx * Math.cos(turned) - dy * Math.sin(turned)) * (piece.flip ? -1 : 1) + w / 2
+  const down = dx * Math.sin(turned) + dy * Math.cos(turned) + h / 2
+  // One that couldn't be read is taken for its box.
+  if (!shape) return across >= 0 && across < w && down >= 0 && down < h
+  // Fitted into its box, unless its garment's been measured: then it's the
+  // whole photo, at its own shape.
+  const fit = Math.min(w / shape.width, h / shape.height)
+  const [atX, atY] = piece.position.split(" ").map((part) => parseFloat(part) / 100)
+  const photoX = Math.floor((across - (piece.image ? 0.5 : atX) * (w - shape.width * fit)) / fit)
+  const photoY = Math.floor((down - (piece.image ? 0.5 : atY) * (h - shape.height * fit)) / fit)
+  return photoX >= 0 && photoX < shape.width && photoY >= 0 && photoY < shape.height && shape.alpha[photoY * shape.width + photoX] > SOLID
+}

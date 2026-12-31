@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useSyncExternalStore } from "react"
-import { BOUNDS_READ_AT, boundsIn, type PhotoBounds } from "@/app/outfits/flatLay"
+import { BOUNDS_READ_AT, boundsIn, type PhotoBounds, type PhotoShape } from "@/app/outfits/flatLay"
 
 // Where the garment is in each photo a flat lay shows (app/outfits/flatLay.ts
 // sizes pieces by it), measured here in the browser: the box round the
@@ -52,7 +52,8 @@ function keepSoon() {
   }, 800)
 }
 
-async function measure(url: string): Promise<PhotoBounds | null> {
+/** A photo's pixels, in a small copy of it, and its own width over its height. null if it can't be read. */
+async function read(url: string): Promise<{ data: Uint8ClampedArray; width: number; height: number; aspect: number } | null> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 8000)
   try {
@@ -70,7 +71,7 @@ async function measure(url: string): Promise<PhotoBounds | null> {
     context.drawImage(photo, 0, 0, width, height)
     photo.close()
     const { data } = context.getImageData(0, 0, width, height)
-    return boundsIn(data, width, height, aspect)
+    return { data, width, height, aspect }
   } catch {
     return null
   } finally {
@@ -81,7 +82,8 @@ async function measure(url: string): Promise<PhotoBounds | null> {
 function ask(url: string) {
   if (known.has(url) || asked.has(url)) return
   asked.add(url)
-  void measure(url).then((bounds) => {
+  void read(url).then((photo) => {
+    const bounds = photo && boundsIn(photo.data, photo.width, photo.height, photo.aspect)
     known.set(url, bounds)
     version++
     for (const watcher of watchers) watcher()
@@ -111,3 +113,24 @@ export function usePhotoBounds(urls: string[]): (url: string) => PhotoBounds | n
   }, [key])
   return (url) => (seen === -1 ? undefined : known.get(url))
 }
+
+// The outline of each photo that can be tapped (pieceAt, app/outfits/flatLay.ts),
+// kept for the visit. null: it can't be read; missing: not yet.
+const shapes = new Map<string, PhotoShape | null>()
+const shapesAsked = new Set<string>()
+
+/** Reads the outlines of these photos, for a tap to be told by. What it gives says what's known when it's asked. */
+export function usePhotoShapes(urls: string[]): (url: string) => PhotoShape | null | undefined {
+  const key = urls.join("\n")
+  useEffect(() => {
+    for (const url of key.split("\n")) {
+      if (!url || shapesAsked.has(url)) continue
+      shapesAsked.add(url)
+      void read(url).then((photo) => {
+        shapes.set(url, photo && { width: photo.width, height: photo.height, alpha: Uint8Array.from({ length: photo.width * photo.height }, (_, i) => photo.data[i * 4 + 3]) })
+      })
+    }
+  }, [key])
+  return shapeOf
+}
+const shapeOf = (url: string) => shapes.get(url)

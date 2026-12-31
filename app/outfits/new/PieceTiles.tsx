@@ -17,6 +17,8 @@ export type TileRow = {
   // the "nothing".
   kinds: string[]
   isPicked: (index: number) => boolean
+  // The one to have in view: what's picked, or was tapped last.
+  at: number
   onTap: (index: number) => void
   // When the closet has nothing for this row.
   emptyNote?: string
@@ -121,19 +123,19 @@ export function PieceStrip({ row, className = "" }: { row: TileRow; className?: 
     strip.current = box
     return edgeFade(box)
   }, [])
-  const pickedAt = row.entries.findIndex((_, index) => row.isPicked(index))
+  const { at } = row
 
   // The picked tile into view, when the row or its pick changes. Only the
-  // strip scrolls, never the page.
+  // strip scrolls, never the page; and not back to NONE, when one's taken out.
   useEffect(() => {
     const box = strip.current
-    const tile = box?.querySelector<HTMLElement>("[data-picked]")
+    const tile = at > 0 ? box?.children[at] : null
     if (!box || !tile) return
     const outer = box.getBoundingClientRect()
     const inner = tile.getBoundingClientRect()
     const by = inner.left < outer.left ? inner.left - outer.left - 16 : inner.right > outer.right - 40 ? inner.right - outer.right + 56 : 0
     if (by) box.scrollBy({ left: by, behavior: "smooth" })
-  }, [pickedAt])
+  }, [at])
 
   return (
     <div

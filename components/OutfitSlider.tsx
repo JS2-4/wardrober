@@ -12,7 +12,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 // swipe, the arrows (if shown), or the left/right keys: the row is one radio
 // group, so Tab lands on the picked piece and the arrow keys move the pick.
 //
-// The first entry is usually "nothing": empty space you can still pick.
+// The first entry is usually "nothing": empty space you can still pick. The
+// picked piece, clicked, can be taken out where it is (`out`): it stays in the
+// frame, with a + on it, to be put back.
 //
 // A row can take several pieces instead (`multi`, the accessories). Then the
 // frame is only where you are in the row, and every way of moving along it
@@ -102,14 +104,17 @@ export function OutfitSlider({
   emptyNote,
   tileClassName = "bg-neutral-100 dark:bg-neutral-900",
   className = "",
+  out = false,
   multi,
 }: {
   entries: SliderEntry[]
   // Which entry is picked: the one in the frame.
   index: number
   onPick: (index: number) => void
-  // Clicking the piece that's already picked.
+  // Clicking the piece that's already picked, or, taken out, in the frame.
   onPickedClick?: () => void
+  // The piece in the frame isn't in the outfit: it's been taken out.
+  out?: boolean
   // Several pieces, rather than one (see the top of this file): which are
   // in, and putting one in or taking it out. index and onPick are then just
   // where the frame is.
@@ -298,7 +303,7 @@ export function OutfitSlider({
           const framed = i === index
           // In the outfit: the one in the frame, or, taking several, each
           // one that's ticked.
-          const checked = multi ? multi.isChecked(i) : framed
+          const checked = multi ? multi.isChecked(i) : framed && !out
           return (
             <button
               key={entry.key}
@@ -355,8 +360,8 @@ export function OutfitSlider({
                 </span>
               )}
               {/* Taking several: a tick on each piece that's in, and a + on
-                  the one in the frame while it isn't. */}
-              {multi && !entry.empty && (
+                  the one in the frame while it isn't. Taking one, only the +. */}
+              {(multi || (framed && out)) && !entry.empty && (
                 <span
                   aria-hidden
                   className={`pointer-events-none absolute right-[7%] top-[7%] flex aspect-square w-[19%] items-center justify-center rounded-full border transition-[opacity,background-color,border-color,color] duration-200 ${

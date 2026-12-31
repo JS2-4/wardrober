@@ -191,8 +191,11 @@ Built with Next.js, Convex and the Anthropic API.
   slider (two outerwear layers, long sleeve, T-shirt or button up, pants,
   footwear, hat, accessories),
   and the part you're picking lights up on a line drawing of the model; click
-  a part of the drawing to go to its slider. Parts you've picked something
-  for show a shade lighter than the rest. A slider's pieces go by type, then
+  a part of the drawing, or a piece where the outfit's laid flat, to go to its
+  slider (`pieceAt` in `app/outfits/flatLay.ts` goes by the garment, not its
+  photo's empty corners). Parts you've picked something
+  for show a shade lighter than the rest. A picked piece, tapped again, is
+  taken out. A slider's pieces go by type, then
   the most worn first, and among those worn as much, the newest (`mostWornFirst`
   in `app/closetSort.ts`). Every slider takes one piece but
   ACCESSORIES, which takes several of everything but hats, though only one

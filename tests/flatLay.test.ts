@@ -2,7 +2,7 @@
 // An outfit laid out flat (app/outfits/flatLay.ts): its pieces' photos placed
 // as if worn, the rest beside, all on the board.
 import { describe, expect, test } from "vitest"
-import { arrangeFlatLay, type FlatLayPiece } from "../app/outfits/flatLay"
+import { arrangeFlatLay, pieceAt, type FlatLayPiece, type Placed, type PhotoShape } from "../app/outfits/flatLay"
 
 const piece = (id: string, slot: string, subcategory: string, category = ""): FlatLayPiece => ({
   id,
@@ -272,5 +272,68 @@ describe("laying an outfit out flat", () => {
     expect(b.image!.width).toBeCloseTo(Math.min(b.width, b.height * 1.25), 5)
     // Unmeasured, it's fitted into the box as before.
     expect(byId(arrangeFlatLay([shirt, pants, jacket])).jacket.image).toBeUndefined()
+  })
+})
+
+describe("which piece is tapped", () => {
+  const BOARD = { width: 400, height: 500 }
+  const placed = (id: string, more: Partial<Placed> = {}): Placed => ({ id, url: id, role: "top", left: 0, top: 0, width: 50, height: 40, z: 1, rotate: 0, position: "50% 50%", flip: false, ...more })
+  // A photo that's the garment only where it says, and see-through elsewhere.
+  const shape = (width: number, height: number, solid: (x: number, y: number) => boolean): PhotoShape => ({
+    width,
+    height,
+    alpha: Uint8Array.from({ length: width * height }, (_, i) => (solid(i % width, Math.floor(i / width)) ? 255 : 0)),
+  })
+  const tap = (pieces: Placed[], shapes: Record<string, PhotoShape | null>, x: number, y: number) => pieceAt(pieces, (url) => shapes[url], x, y, BOARD)
+
+  test("is the one on top there, and none where there's none", () => {
+    const pieces = [placed("jacket", { z: 3 }), placed("shirt", { left: 25, z: 1 })]
+    const shapes = { jacket: shape(100, 100, () => true), shirt: shape(100, 100, () => true) }
+    expect(tap(pieces, shapes, 150, 100)).toBe("jacket")
+    expect(tap(pieces, shapes, 250, 100)).toBe("shirt")
+    expect(tap(pieces, shapes, 390, 490)).toBeNull()
+  })
+
+  test("goes by the garment, not the empty corner of a photo lying over it", () => {
+    const pieces = [placed("jacket", { z: 3 }), placed("shirt", { z: 1 })]
+    // The jacket's only the left half of its photo.
+    const shapes = { jacket: shape(100, 100, (x) => x < 50), shirt: shape(100, 100, () => true) }
+    expect(tap(pieces, shapes, 60, 100)).toBe("jacket")
+    expect(tap(pieces, shapes, 150, 100)).toBe("shirt")
+    // Mirrored, it's the right half.
+    const turned = [placed("jacket", { z: 3, flip: true }), pieces[1]]
+    expect(tap(turned, shapes, 60, 100)).toBe("shirt")
+    expect(tap(turned, shapes, 150, 100)).toBe("jacket")
+  })
+
+  test("a thin one can be missed by a finger's width, but not over another", () => {
+    const chain = placed("chain", { z: 5, left: 60, width: 20, height: 40 })
+    const shapes = { chain: shape(100, 100, (x) => x >= 48 && x < 52), shirt: shape(100, 100, () => true) }
+    // It's at 280, two pixels or so wide.
+    expect(tap([chain], shapes, 280, 100)).toBe("chain")
+    expect(tap([chain], shapes, 294, 100)).toBe("chain")
+    expect(tap([chain], shapes, 330, 100)).toBeNull()
+    expect(tap([chain, placed("shirt", { left: 60, width: 40 })], shapes, 294, 100)).toBe("shirt")
+  })
+
+  test("where a photo's fitted in its box, or drawn whole, and turned", () => {
+    const wide = { bag: shape(200, 100, () => true) }
+    // 200 x 200 on the board, the photo 200 x 100 along its bottom.
+    const bag = placed("bag", { position: "50% 100%" })
+    expect(tap([bag], wide, 100, 150)).toBe("bag")
+    expect(tap([bag], wide, 100, 50)).toBeNull()
+    expect(tap([{ ...bag, image: { left: 0, top: 0, width: 50, height: 20 } }], wide, 100, 50)).toBe("bag")
+    // On its end, a quarter turn about its middle.
+    const strap = { bag: shape(200, 200, (_, y) => y >= 90 && y < 110) }
+    expect(tap([placed("bag")], strap, 20, 100)).toBe("bag")
+    expect(tap([placed("bag", { rotate: 90 })], strap, 20, 100)).toBeNull()
+    expect(tap([placed("bag", { rotate: 90 })], strap, 100, 20)).toBe("bag")
+  })
+
+  test("one whose photo can't be read is taken for its box, and two of a pair are the one", () => {
+    expect(tap([placed("hat")], { hat: null }, 100, 100)).toBe("hat")
+    const pair = arrangeFlatLay([shoes])
+    expect(pair).toHaveLength(2)
+    for (const one of pair) expect(tap(pair, {}, ((one.left + one.width / 2) / 100) * 400, ((one.top + one.height / 2) / 100) * 500)).toBe("shoes")
   })
 })

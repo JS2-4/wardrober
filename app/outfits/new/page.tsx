@@ -286,6 +286,9 @@ export default function NewOutfitPage() {
   // Picks made here. A row missing from it hasn't been touched, and starts
   // on nothing, or on the piece this page was opened with.
   const [picks, setPicks] = useState<Partial<Record<Slot, Id<"items"> | null>>>({})
+  // The piece taken out of a row, by a press on it: a wide screen's slider
+  // stays on it, to be put back.
+  const [takenOut, setTakenOut] = useState<Partial<Record<Slot, Id<"items">>>>({})
   // The accessories picked, in the order they were. undefined until the row
   // is touched, like a row missing from picks.
   const [accessoryPicks, setAccessoryPicks] = useState<Id<"items">[] | undefined>(undefined)
@@ -293,7 +296,7 @@ export default function NewOutfitPage() {
   // moves, for the piece this page was opened with, or "nothing".
   const [accessoryFrame, setAccessoryFrame] = useState<number | undefined>(undefined)
   // The row being picked, lit on the model. null shows the whole outfit
-  // (click the big piece of the lit row to get there); undefined until
+  // (click the board around the laid-out pieces to get there); undefined until
   // anything's clicked, for the row of the piece it was opened with, or the
   // first row.
   const [chosenLit, setLit] = useState<RowKey | null | undefined>(undefined)
@@ -488,6 +491,7 @@ export default function NewOutfitPage() {
         kinds,
         // Pieces deleted from the end of the row leave it on the last one.
         index: Math.min(accessoryFrame ?? opened, choices.length),
+        out: false,
         pieceName: accessories.length === 0 ? "Nothing picked" : only ? (only.name ?? only.code) : `${accessories.length} pieces`,
         swatch: only ? swatchOf(only) : null,
         pick: (index: number) => setAccessoryFrame(index),
@@ -516,11 +520,16 @@ export default function NewOutfitPage() {
       }
     }
     const piece = picked(row.key as Slot)
+    const last = piece?._id ?? takenOut[row.key as Slot]
+    const index = last ? 1 + choices.findIndex((item) => item._id === last) : 0
     return {
       row,
       entries,
       kinds,
-      index: piece ? 1 + choices.findIndex((item) => item._id === piece._id) : 0,
+      // The piece that's picked, or was till it was taken out. 0 if that's
+      // been deleted since, as its place is -1.
+      index,
+      out: piece === null && index > 0,
       pieceName: piece ? (piece.name ?? piece.code) : "Nothing picked",
       swatch: piece ? swatchOf(piece) : null,
       pick: (index: number) =>
@@ -531,6 +540,7 @@ export default function NewOutfitPage() {
 
   function choose(key: RowKey, pick: (index: number) => void, index: number) {
     pick(index)
+    setTakenOut((current) => ({ ...current, [key]: undefined }))
     // A pick of your own, which shuffling leaves alone from now on. In
     // ACCESSORIES this only moves along the row; its ticks are the picks.
     if (!ROWS.find((row) => row.key === key)?.multi) setShuffled((rows) => rows.filter((other) => other !== key))
@@ -557,6 +567,7 @@ export default function NewOutfitPage() {
   // Puts what either picked in its rows.
   function putIn(fill: RowKey[], picks_: Partial<Record<Slot, Id<"items"> | null>>, accessories_: Id<"items">[] | undefined) {
     setPicks((current) => ({ ...current, ...picks_ }))
+    setTakenOut({})
     if (accessories_) {
       setAccessoryPicks(accessories_)
       const choices = choicesOf(ROWS.find((row) => row.key === "accessories")!, items ?? [])
@@ -618,12 +629,26 @@ export default function NewOutfitPage() {
     setGuidedOpen(false)
   }
 
-  // The big piece of a row: lights the row up, or, if it's lit already,
-  // shows the whole outfit. A piece a shuffle put there becomes yours, which
-  // the next shuffle keeps.
-  function toggleLit(key: RowKey) {
-    setLit(lit === key ? null : key)
-    setShuffled((rows) => rows.filter((other) => other !== key))
+  // The piece that's picked, pressed in its row: it's taken out, as an
+  // accessory is, or, taken out, put back. A row with nothing in it is lit.
+  function pressPicked({ row, index, out, pick }: (typeof rows)[number]) {
+    if (row.multi) return
+    const slot = row.key as Slot
+    const piece = picked(slot)
+    if (piece) {
+      choose(slot, pick, 0)
+      setTakenOut((current) => ({ ...current, [slot]: piece._id }))
+    } else if (out && index > 0) choose(slot, pick, index)
+    else setLit(slot)
+  }
+
+  // A piece pressed where it's laid out: its row's brought up, on that piece.
+  // Pressing the board around them shows the whole outfit.
+  function bringUp(id: string | null) {
+    const piece = layPieces.find((one) => one._id === id)
+    if (!piece) return setLit(null)
+    if (piece.row === "accessories") setAccessoryFrame(rows.find(({ row }) => row.multi)!.entries.findIndex((entry) => entry.key === id))
+    setLit(piece.row)
   }
 
   const litRow = rows.find((entry) => entry.row.key === lit) ?? null
@@ -832,17 +857,17 @@ export default function NewOutfitPage() {
   )
 
   // The phone's sheet: the lit row's pieces as tiles. A tap picks one (in
-  // ACCESSORIES, ticks it); the picked one tapped again is yours, as on a
-  // wide screen (see toggleLit), and the next shuffle keeps it.
+  // ACCESSORIES, ticks it), and the picked one tapped again is taken out.
   const sheetTiles: TileRow = {
     entries: sheet.entries,
     kinds: sheet.kinds,
-    isPicked: (index) => (sheet.multi ? sheet.multi.isChecked(index) : index === sheet.index),
+    at: sheet.out ? 0 : sheet.index,
+    isPicked: (index) => (sheet.multi ? sheet.multi.isChecked(index) : index === (sheet.out ? 0 : sheet.index)),
     onTap: (index) => {
       if (sheet.multi) {
         sheet.pick(index)
         sheet.multi.onToggle(index)
-      } else if (index === sheet.index) setShuffled((rows) => rows.filter((other) => other !== sheet.row.key))
+      } else if (index > 0 && index === sheet.index) pressPicked(sheet)
       else choose(sheet.row.key, sheet.pick, index)
     },
     emptyNote: items === undefined ? undefined : sheet.row.emptyNote,
@@ -894,6 +919,8 @@ export default function NewOutfitPage() {
         label={wornCount === 1 ? "The outfit so far: 1 piece, laid out" : `The outfit so far: ${wornCount} pieces, laid out`}
         lit={litPieces}
         moving
+        // The board around them does nothing here: a phone always has a row up.
+        onTap={(id) => id && bringUp(id)}
       />
     </div>
   ) : wornCount === 0 ? (
@@ -986,7 +1013,8 @@ export default function NewOutfitPage() {
             className="no-scrollbar flex min-h-0 shrink-0 flex-col overflow-y-auto pb-12 [mask-image:linear-gradient(to_bottom,black_calc(100%_-_48px),transparent)]"
             style={{ width: px(780), maxWidth: "62%", gap: px(10), paddingRight: px(6) }}
           >
-            {rows.map(({ row, entries, index, pick, multi }, order) => {
+            {rows.map((entry, order) => {
+              const { row, entries, index, out, pick, multi } = entry
               const on = lit === row.key
               return (
                 <div
@@ -1014,7 +1042,8 @@ export default function NewOutfitPage() {
                     entries={entries}
                     index={index}
                     onPick={(next) => choose(row.key, pick, next)}
-                    onPickedClick={() => toggleLit(row.key)}
+                    onPickedClick={() => pressPicked(entry)}
+                    out={out}
                     multi={multi}
                     size={px(120)}
                     label={rowLabel(row)}
@@ -1049,6 +1078,7 @@ export default function NewOutfitPage() {
                       label={wornCount === 1 ? "The outfit so far: 1 piece, laid out" : `The outfit so far: ${wornCount} pieces, laid out`}
                       lit={litPieces}
                       moving
+                      onTap={bringUp}
                     />
                   ) : (
                     <p className="absolute inset-0 flex items-center justify-center px-10 sentence text-center text-black/45 dark:text-white/45">
