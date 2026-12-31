@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type MouseEvent, type ReactNode, type Ref } from "react"
+import { useEffect, useState, type MouseEvent, type ReactNode, type Ref } from "react"
 import { arrangeFlatLay, pieceAt, turnsOf } from "@/app/outfits/flatLay"
 import { usePopping } from "@/app/outfits/popping"
 import { smallFront } from "@/app/smallPhotos"
@@ -71,11 +71,27 @@ export function FlatLay({
 }) {
   // Laid out here, it stays that way while it's on the page: a picture made
   // of it meanwhile looks no different, and is there the next time.
-  const [laidOut, setLaidOut] = useState(!picture)
   const [landing] = useState(() => flies !== undefined && isHere(flies))
+  // Flying here from where it's laid out, it is here too: a picture made since
+  // hasn't been downloaded yet.
+  const [laidOut, setLaidOut] = useState(() => !picture || (landing && (loading || !shown.has(picture))))
   const urls = pieces.flatMap((piece) => smallFront(piece) ?? [])
   const boundsOf = usePhotoBounds(picture && !laidOut && !loading ? [] : urls)
-  if (!laidOut && (!picture || (loading && urls.every((url) => boundsOf(url) !== undefined)))) setLaidOut(true)
+  if (!picture && !laidOut) setLaidOut(true)
+  // To pop, they take the picture's place once they're all here to.
+  const which = urls.join("\n")
+  const taking = !laidOut && loading && urls.every((url) => boundsOf(url) !== undefined)
+  useEffect(() => {
+    if (!taking) return
+    let over = false
+    const photos = which.split("\n").map((url) => Object.assign(new Image(), { src: url }))
+    void Promise.allSettled(photos.map((photo) => photo.decode())).then(() => {
+      if (!over) setLaidOut(true)
+    })
+    return () => {
+      over = true
+    }
+  }, [taking, which])
   const drawn = picture && !laidOut ? picture : null
   const board = usePopping(loading && !drawn, pieces.map((piece) => piece._id).join(" "))
   // A small copy that's made while the photo itself is on show here takes
@@ -141,6 +157,7 @@ export function FlatLay({
             src={piece.url}
             alt=""
             draggable={false}
+            decoding={loading ? "sync" : undefined}
             onLoad={flies === undefined ? undefined : dontWait}
             data-role={piece.role}
             data-turn={turns?.get(piece.id)}
@@ -212,19 +229,26 @@ function Board({
   )
 }
 
+// The pictures there have been on a page this visit.
+const shown = new Set<string>()
+
 /** The outfit already drawn, fading in once it's loaded, as its pieces do. `there`: it's on the screen as it is. */
 function Drawn({ url, there }: { url: string; there: boolean }) {
   const [loaded, setLoaded] = useState(there)
+  const here = () => {
+    shown.add(url)
+    setLoaded(true)
+  }
   return (
     <img
       // One that was loaded already may never say so again.
       ref={(image) => {
-        if (image?.complete && !loaded) setLoaded(true)
+        if (image?.complete && !loaded) here()
       }}
       src={url}
       alt=""
       draggable={false}
-      onLoad={() => setLoaded(true)}
+      onLoad={here}
       className={`flat-lay-piece absolute inset-0 h-full w-full object-contain transition-opacity duration-200 ${loaded ? "" : "opacity-0"}`}
     />
   )
