@@ -719,6 +719,8 @@ export default defineSchema({
     name: v.optional(v.string()),
     bio: v.optional(v.string()),
     pictureId: v.optional(v.id("_storage")),
+    // The wide photo across the top of it.
+    bannerId: v.optional(v.id("_storage")),
     isPrivate: v.boolean(),
     showCalendar: v.boolean(),
     // SHOW MY FIT PICTURES, only ever on with the calendar. Unset is off.

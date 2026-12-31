@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import localFont from "next/font/local"
 import { createPortal } from "react-dom"
 import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
@@ -10,11 +11,12 @@ import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { useAsLeft } from "@/components/asLeft"
 import { FadesIn, SwipeTabs, useStill } from "@/components/SwipeTabs"
-import { CalendarIcon, ChevronRightIcon, GridIcon, LockIcon, LookbookDrawing, MoreIcon, ShareIcon } from "@/components/icons"
+import { CalendarIcon, CameraIcon, ChevronRightIcon, GridIcon, LockIcon, LookbookDrawing, MoreIcon, PencilIcon, ShareIcon } from "@/components/icons"
 import { useDayAsked } from "../outfits/dayAsked"
 import { dayOf, WearCalendar } from "../outfits/WearCalendar"
 import { loadAhead } from "../loadAhead"
 import { smallFront } from "../smallPhotos"
+import { BannerPhoto } from "./Banner"
 import { FollowerCalendar } from "./FollowerCalendar"
 import { DayLook } from "./DayLook"
 import { NewPostSheet } from "./NewPost"
@@ -29,10 +31,12 @@ import { ShareProfileSheet } from "./ShareProfile"
 import { Avatar, doneButton, note, Problem, softButton, tapRoom, useAttempt } from "./parts"
 import { ReportSheet } from "./Report"
 
-// A profile (convex/profiles.ts): who it is, what can be done, and under
-// that, two tabs, swiped between: the grid of what's posted, and the calendar.
-// Your own (app/profile/page.tsx) has EDIT PROFILE; anyone else's
-// (app/u/[username]/page.web.tsx) has FOLLOW; both have a button to share it.
+// A profile (convex/profiles.ts): its banner, with who it is along the foot of
+// it and what can be done in its corner, and under that, two tabs, swiped
+// between: the grid of what's posted, and the calendar. Your own
+// (app/profile/page.tsx) has a pencil, for EDIT PROFILE; anyone else's
+// (app/u/[username]/page.web.tsx) has FOLLOW under its banner; both have a
+// button to share it.
 // What each person can see is the server's to say, and this only shows what
 // it's given.
 
@@ -45,8 +49,26 @@ const POSTS: Tab[] = ["posts"]
 // Posts shown at first, and how many more each SHOW MORE brings.
 const PAGE = 30
 
-// How far in from the sides everything on the page is.
+// How far in from the sides everything on the page is, but for the banner,
+// which goes a little past it.
 export const gutter = "px-6 sm:px-8"
+
+// What a name's set in on the banner: Anton (fonts/OFL.txt), tall and heavy.
+// It has no other weights, and a name it hasn't the letters for is as bold as
+// the phone's own font goes.
+const nameFont = localFont({
+  src: "./fonts/Anton.woff2",
+  weight: "100 900",
+  display: "swap",
+  fallback: ["Impact", "Haettenschweiler", "Arial Narrow", "system-ui", "sans-serif"],
+})
+// Smaller as it's longer, so that all of it's there.
+const nameSize = (name: string) => {
+  const { length } = Array.from(name)
+  if (length <= 12) return "text-[38px] sm:text-[56px]"
+  if (length <= 15) return "text-[32px] sm:text-[48px]"
+  return length <= 24 ? "text-[25px] sm:text-[40px]" : "text-[20px] sm:text-[32px]"
+}
 
 export function ProfileView({
   username,
@@ -93,35 +115,12 @@ export function ProfileView({
     // Swiped right on the calendar, someone else's goes to their posts, and only
     // from the screen's edge back to the page before.
     <div data-swipe-edge={!own && shownTab === "calendar" ? "" : undefined} className="mx-auto w-full max-w-[820px]">
-      <div className={`flex flex-col pt-6 sm:pt-9 ${gutter}`}>
-        <div className="flex items-center gap-5 sm:gap-7">
-          <button type="button" disabled={!own} onClick={() => setSheet("edit")} aria-label="Change your photo" aria-hidden={!own} className="shrink-0">
-            <Avatar username={profile.username} url={profile.pictureUrl} className="h-[70px] w-[70px] text-[27px] sm:h-24 sm:w-24 sm:text-[38px]" />
-          </button>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h2 className="as-typed truncate text-[22px] leading-snug sm:text-[27px]">{profile.name ?? profile.username}</h2>
-            <p className="flex min-w-0 items-center gap-1.5 text-[14.5px] text-black/55 sm:text-[16px] dark:text-white/60">
-              {profile.isPrivate && <LockIcon className="h-4 w-4 shrink-0 text-black dark:text-white" />}
-              <span className="as-typed truncate">@{profile.username}</span>
-              {profile.isPrivate && <span className="sr-only">(private)</span>}
-            </p>
-          </div>
-        </div>
+      <Top profile={profile} onOpen={setSheet} />
+      <div className={`flex flex-col ${gutter}`}>
         {profile.bio && (
-          <p className="as-typed pt-3.5 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] sm:pt-4 sm:text-[15.5px]">{profile.bio}</p>
+          <p className="as-typed pt-4 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] sm:pt-5 sm:text-[15.5px]">{profile.bio}</p>
         )}
-        {/* Who follows whom is in PEOPLE, on the feed. The count's missing from
-            a server that's yet to have it. */}
-        <p className="flex flex-wrap items-center gap-x-1.5 pt-3 text-[12px] tracking-[0.08em] text-black/55 tabular-nums dark:text-white/60">
-          <span>OUTFITS POSTED: {profile.outfitsPosted?.toLocaleString() ?? ""}</span>
-          {profile.followsYou && (
-            <>
-              <span aria-hidden>·</span>
-              <span className="as-typed text-[13px] text-black dark:text-white">Follows You</span>
-            </>
-          )}
-        </p>
-        {own ? <OwnButtons onOpen={setSheet} /> : <TheirButtons profile={profile} onOpen={setSheet} />}
+        {own ? <Waiting onOpen={setSheet} /> : <FollowButton profile={profile} onOpen={setSheet} />}
       </div>
 
       <div className={`pt-3 sm:pt-6 ${gutter}`}>
@@ -213,48 +212,128 @@ function TabButton({ on, label, onClick, children }: { on: boolean; label: strin
   )
 }
 
-// The page's one button, and beside it the way to share it.
+/**
+ * The banner, or the quiet ground where one would be: its name, who it is and
+ * its picture along the foot of it, and what can be done in its corner.
+ */
+function Top({ profile, onOpen }: { profile: Profile; onOpen: (sheet: SheetName) => void }) {
+  const { username, bannerUrl, outfitsPosted: posted } = profile
+  const own = profile.you
+  const name = profile.name ?? username
+  const edit = () => onOpen("edit")
+  // Over a photo, which can be any colour, or on the page's own.
+  const tone = bannerUrl
+    ? "bg-black/40 text-white backdrop-blur-sm hover:bg-black/60"
+    : "bg-black/[0.06] hover:bg-black/[0.11] dark:bg-white/[0.12] dark:hover:bg-white/[0.18]"
+  const corner = `${tapRoom} flex h-9 w-9 items-center justify-center rounded-full transition-colors ${tone}`
+  // A dot before each but the first on its line, where it's out of sight.
+  const item = "relative flex min-w-0 items-baseline gap-1 pl-[20px] before:absolute before:left-[8px] before:content-['•']"
+  return (
+    <div className="px-4 pt-5 sm:px-8 sm:pt-8">
+      <div
+        className={`relative flex aspect-[2/1] w-full flex-col justify-end sm:aspect-[5/2] ${
+          bannerUrl ? "" : "tile-spotlight bg-linear-to-t from-black/0 to-black/[0.045] dark:from-white/0 dark:to-white/[0.07]"
+        }`}
+      >
+        {bannerUrl && <BannerPhoto key={bannerUrl} url={bannerUrl} />}
+        {/* All of it's a way to change it, as well as the pencil. */}
+        {own && <button type="button" tabIndex={-1} aria-hidden onClick={edit} className="absolute inset-0" />}
+
+        {/* Missing from a server that's yet to have banners. */}
+        {own && bannerUrl === null && (
+          <button
+            type="button"
+            onClick={edit}
+            className="absolute top-3 left-3 flex h-9 items-center gap-2 rounded-full bg-black/[0.06] px-3.5 text-[10px] tracking-[0.14em] transition-colors after:absolute after:inset-x-0 after:-inset-y-1 hover:bg-black/[0.11] sm:top-4 sm:left-4 dark:bg-white/[0.12] dark:hover:bg-white/[0.18]"
+          >
+            <CameraIcon className="h-4 w-4" />
+            ADD A BANNER
+          </button>
+        )}
+        <div className="absolute top-3 right-3 flex gap-2.5 sm:top-4 sm:right-4">
+          {own && (
+            <button type="button" onClick={edit} aria-label="Edit profile" title="EDIT PROFILE" className={corner}>
+              <PencilIcon className="h-[18px] w-[18px]" />
+            </button>
+          )}
+          <button type="button" onClick={() => onOpen("share")} aria-label="Share profile" title="SHARE PROFILE" className={corner}>
+            <ShareIcon className="h-[18px] w-[18px]" />
+          </button>
+          {!own && profile.canFollow && (
+            <button type="button" onClick={() => onOpen("more")} aria-label="More" className={corner}>
+              <MoreIcon className="h-[18px] w-[18px]" />
+            </button>
+          )}
+        </div>
+
+        <div className="pointer-events-none relative flex items-end justify-between gap-3 px-3.5 pb-3 sm:gap-7 sm:px-7 sm:pb-6">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5 pb-0.5 sm:gap-2.5">
+            <h2
+              className={`-mb-[0.2em] line-clamp-3 py-[0.2em] leading-[1.06] font-bold tracking-[0.02em] uppercase [font-synthesis:none] [overflow-wrap:anywhere] ${nameSize(name)}`}
+              style={{ fontFamily: nameFont.style.fontFamily }}
+            >
+              {name}
+            </h2>
+            {/* Who follows whom is in PEOPLE, on the feed. The count's missing
+                from a server that's yet to have it. */}
+            <div className="overflow-hidden">
+              <p className="-ml-[20px] flex flex-wrap items-baseline gap-y-0.5 text-[14.5px] sm:text-[16px]">
+                <span className={`${item} text-black/70 dark:text-white/70`}>
+                  {profile.isPrivate && <LockIcon className="h-4 w-4 shrink-0 self-center text-black dark:text-white" />}
+                  <span className="as-typed truncate">@{username}</span>
+                  {profile.isPrivate && <span className="sr-only">(private)</span>}
+                </span>
+                {posted !== undefined && (
+                  <span className={`${item} text-[11.5px] tracking-[0.08em] whitespace-nowrap tabular-nums sm:text-[13px]`}>
+                    {`${posted.toLocaleString().padStart(2, "0")} ${posted === 1 ? "OUTFIT" : "OUTFITS"} POSTED`}
+                  </span>
+                )}
+                {profile.followsYou && <span className={`${item} as-typed text-[13px] whitespace-nowrap`}>Follows You</span>}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={!own}
+            onClick={edit}
+            aria-label="Change your photo"
+            aria-hidden={!own}
+            className="pointer-events-auto shrink-0 rounded-full"
+          >
+            <Avatar username={username} url={profile.pictureUrl} className="h-[70px] w-[70px] text-[27px] sm:h-24 sm:w-24 sm:text-[38px]" />
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// FOLLOW, on someone else's, and what it is once they are.
 const mainButton =
   `${tapRoom} flex h-10 min-w-[146px] items-center justify-center rounded-[11px] border px-5 text-[12px] tracking-[0.14em] whitespace-nowrap transition-colors disabled:opacity-40`
 const outlinedButton = `${mainButton} border-black hover:bg-black hover:text-white dark:border-white dark:hover:bg-white dark:hover:text-black`
 const solidButton = `${mainButton} border-black bg-black text-white hover:opacity-85 dark:border-white dark:bg-white dark:text-black`
-const squareButton =
-  `${tapRoom} flex h-10 w-11 items-center justify-center rounded-[11px] bg-black/[0.06] transition-colors hover:bg-black/[0.11] dark:bg-white/[0.12] dark:hover:bg-white/[0.18]`
 
-const ShareButton = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" onClick={onClick} aria-label="Share profile" className={squareButton}>
-    <ShareIcon className="h-5 w-5" />
-  </button>
-)
-
-function OwnButtons({ onOpen }: { onOpen: (sheet: SheetName) => void }) {
+/** Who's asked to follow you, if anyone has. */
+function Waiting({ onOpen }: { onOpen: (sheet: SheetName) => void }) {
   const waiting = useDeviceQuery(api.follows.waiting) ?? 0
+  if (waiting === 0) return null
   return (
-    <>
-      <div className="flex gap-4 pt-4 sm:pt-5">
-        <button type="button" onClick={() => onOpen("edit")} className={outlinedButton}>
-          EDIT PROFILE
-        </button>
-        <ShareButton onClick={() => onOpen("share")} />
-      </div>
-      {waiting > 0 && (
-        <button
-          type="button"
-          onClick={() => onOpen("requests")}
-          className="mt-4 flex min-h-11 items-center justify-between rounded-[10px] border border-black/15 px-4 text-[11px] tracking-[0.14em] transition-colors hover:border-black/40 sm:max-w-[520px] dark:border-white/20 dark:hover:border-white/45"
-        >
-          <span className="flex items-center gap-2.5">
-            <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-black dark:bg-white" />
-            {waiting === 1 ? "1 FOLLOW REQUEST" : `${waiting} FOLLOW REQUESTS`}
-          </span>
-          <ChevronRightIcon className="h-4 w-4 text-black/50 dark:text-white/50" />
-        </button>
-      )}
-    </>
+    <button
+      type="button"
+      onClick={() => onOpen("requests")}
+      className="mt-4 flex min-h-11 items-center justify-between rounded-[10px] border border-black/15 px-4 text-[11px] tracking-[0.14em] transition-colors hover:border-black/40 sm:max-w-[520px] dark:border-white/20 dark:hover:border-white/45"
+    >
+      <span className="flex items-center gap-2.5">
+        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-black dark:bg-white" />
+        {waiting === 1 ? "1 FOLLOW REQUEST" : `${waiting} FOLLOW REQUESTS`}
+      </span>
+      <ChevronRightIcon className="h-4 w-4 text-black/50 dark:text-white/50" />
+    </button>
   )
 }
 
-function TheirButtons({ profile, onOpen }: { profile: Profile; onOpen: (sheet: SheetName) => void }) {
+function FollowButton({ profile, onOpen }: { profile: Profile; onOpen: (sheet: SheetName) => void }) {
   const follow = useDeviceMutation(api.follows.follow)
   const unfollow = useDeviceMutation(api.follows.unfollow)
   const unblock = useDeviceMutation(api.follows.unblock)
@@ -274,7 +353,7 @@ function TheirButtons({ profile, onOpen }: { profile: Profile; onOpen: (sheet: S
           }
   return (
     <>
-      <div className="flex gap-4 pt-4 sm:pt-5">
+      <div className="flex pt-4 sm:pt-5">
         <button
           type="button"
           disabled={busy !== null}
@@ -284,14 +363,6 @@ function TheirButtons({ profile, onOpen }: { profile: Profile; onOpen: (sheet: S
         >
           {main.label}
         </button>
-        <span className="flex gap-2.5">
-          <ShareButton onClick={() => onOpen("share")} />
-          {canFollow && (
-            <button type="button" onClick={() => onOpen("more")} aria-label="More" className={squareButton}>
-              <MoreIcon className="h-5 w-5" />
-            </button>
-          )}
-        </span>
       </div>
       <Problem>{problem}</Problem>
     </>
@@ -530,16 +601,14 @@ function MoreSheet({ profile, onReport, onClose }: { profile: Profile; onReport:
 
 export function LoadingProfile() {
   return (
-    <SkeletonPage label="Loading the profile" className={`mx-auto flex w-full max-w-[820px] flex-col gap-4 pt-6 sm:pt-9 ${gutter}`}>
-      <div className="flex items-center gap-5 sm:gap-7">
-        <Skeleton className="h-[70px] w-[70px] shrink-0 rounded-full sm:h-24 sm:w-24" />
-        <div className="flex flex-1 flex-col gap-3">
-          <Skeleton className="h-3 w-24 rounded-full" />
-          <Skeleton className="h-2.5 w-28 rounded-full" />
+    <SkeletonPage label="Loading the profile" className="mx-auto w-full max-w-[820px] px-4 pt-5 sm:px-8 sm:pt-8">
+      <div className="flex aspect-[2/1] w-full items-end justify-between gap-4 bg-black/[0.02] px-3.5 pb-3 sm:aspect-[5/2] sm:px-7 sm:pb-6 dark:bg-white/[0.025]">
+        <div className="flex flex-col gap-3.5 pb-1.5">
+          <Skeleton className="h-8 w-32 rounded-md sm:h-12 sm:w-48" />
+          <Skeleton className="h-2.5 w-44 rounded-full" />
         </div>
+        <Skeleton className="h-[70px] w-[70px] shrink-0 rounded-full sm:h-24 sm:w-24" />
       </div>
-      <Skeleton className="h-2.5 w-44 rounded-full" />
-      <Skeleton className="h-10 w-[146px] rounded-[11px]" />
     </SkeletonPage>
   )
 }

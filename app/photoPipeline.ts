@@ -118,21 +118,34 @@ const toBlob = (canvas: HTMLCanvasElement, type: "image/jpeg" | "image/png", qua
     )
   )
 
-/** The middle of a photo as a square JPEG: a profile's picture, shown in a circle. */
-export async function squareJpeg(file: Blob, side = 512): Promise<Blob> {
+/**
+ * As much of a photo as there is in a shape (its width over its height), as a
+ * JPEG no wider than `most`. `at` is which part, along whichever way there's
+ * more of it than that: 0 its top or left, 1 its bottom or right.
+ */
+async function croppedJpeg(file: Blob, shape: number, most: number, at: number): Promise<Blob> {
   const bitmap = await createImageBitmap(file)
-  const across = Math.min(bitmap.width, bitmap.height)
+  const width = Math.min(bitmap.width, bitmap.height * shape)
+  const height = width / shape
   const canvas = document.createElement("canvas")
-  canvas.width = canvas.height = Math.max(1, Math.min(side, across))
+  canvas.width = Math.max(1, Math.round(Math.min(most, width)))
+  canvas.height = Math.max(1, Math.round(canvas.width / shape))
   const context = canvas.getContext("2d")
   if (!context) throw new Error("This browser can't draw the photo")
   context.fillStyle = "#ffffff"
   context.fillRect(0, 0, canvas.width, canvas.height)
-  const [left, top] = [(bitmap.width - across) / 2, (bitmap.height - across) / 2]
-  context.drawImage(bitmap, left, top, across, across, 0, 0, canvas.width, canvas.height)
+  context.drawImage(bitmap, (bitmap.width - width) * at, (bitmap.height - height) * at, width, height, 0, 0, canvas.width, canvas.height)
   bitmap.close()
   return await toBlob(canvas, "image/jpeg")
 }
+
+/** The middle of a photo as a square JPEG: a profile's picture, shown in a circle. */
+export const squareJpeg = (file: Blob): Promise<Blob> => croppedJpeg(file, 1, 512, 0.5)
+
+/** A profile's banner is twice as wide as it's tall. */
+export const BANNER_SHAPE = 2
+/** The part of a photo that was picked for it (app/profile/Banner.tsx), as a JPEG. */
+export const bannerJpeg = (file: Blob, at: number): Promise<Blob> => croppedJpeg(file, BANNER_SHAPE, 1500, at)
 
 // The AI clean-up (ENHANCE PHOTOS), on Nano Banana 3 (convex/enhance.ts).
 // false hides its switches and buttons and enhances no new photo; photos

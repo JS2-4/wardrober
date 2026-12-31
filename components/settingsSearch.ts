@@ -57,7 +57,7 @@ type Setting = FoundSetting & {
 }
 
 const SETTINGS: Setting[] = [
-  { name: "EDIT PROFILE", page: "profile", words: "photo picture avatar username handle display name bio", when: (have) => have.profile },
+  { name: "EDIT PROFILE", page: "profile", words: "photo picture avatar banner cover header username handle display name bio", when: (have) => have.profile },
   { name: "PRIVATE PROFILE", page: "profile", words: "privacy public followers approve", when: (have) => have.profile },
   { name: "SHOW MY CALENDAR", page: "profile", words: "worn outfits followers privacy hide", when: (have) => have.profile },
   { name: "SHOW MY FIT PICTURES", page: "profile", at: "SHOW MY CALENDAR", words: "selfies photos calendar followers privacy hide", when: (have) => have.profile },

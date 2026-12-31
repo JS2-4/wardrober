@@ -78,7 +78,16 @@ function Report({ one }: { one: Reported }) {
           {post.caption && <p className="as-typed text-[14px] whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
         </div>
       ) : (
-        (one.name || one.bio) && <p className="as-typed text-[14px] whitespace-pre-line [overflow-wrap:anywhere]">{[one.name, one.bio].filter(Boolean).join("\n")}</p>
+        <>
+          {one.bannerUrl && (
+            <a href={one.bannerUrl} target="_blank" rel="noopener noreferrer" aria-label="Its banner, full size">
+              <img src={one.bannerUrl} alt="" className="aspect-[2/1] w-full rounded-lg object-cover" />
+            </a>
+          )}
+          {(one.name || one.bio) && (
+            <p className="as-typed text-[14px] whitespace-pre-line [overflow-wrap:anywhere]">{[one.name, one.bio].filter(Boolean).join("\n")}</p>
+          )}
+        </>
       )}
       <ul className="flex flex-col gap-1.5 border-t border-black/10 pt-3 dark:border-white/10">
         {one.said.map(({ reason, note: more, at }, i) => (

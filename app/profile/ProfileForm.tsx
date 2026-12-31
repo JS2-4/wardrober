@@ -7,21 +7,25 @@ import { asUsername, LONGEST_PROFILE, USERNAME } from "@/convex/profileRules"
 import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { CameraIcon } from "@/components/icons"
 import { questionLine, QuestionPopup } from "@/components/QuestionPopup"
-import { squareJpeg, uploadImage } from "../photoPipeline"
+import { bannerJpeg, squareJpeg, uploadImage } from "../photoPipeline"
 import { useObjectUrl } from "../useObjectUrl"
+import { BannerField, type NewBanner } from "./Banner"
 import { PersonRow } from "./People"
 import { Avatar, doneButton, field, fieldName, note, Problem, quietButton, Setting, softButton, useAttempt } from "./parts"
 
 // MAKE A PROFILE, and EDIT PROFILE, which is the same form with what's there
 // filled in, who's blocked, and DELETE PROFILE (convex/profiles.ts). The
-// picture's cropped square and shrunk here, which also leaves behind what the
-// camera wrote into it, and is only sent once the rest is saved.
+// picture's cropped square and shrunk here, and the banner (./Banner.tsx) to its
+// own shape, which also leaves behind what the camera wrote into them, and
+// they're only sent once the rest is saved.
 
 export type OwnProfile = {
   username: string
   name: string | null
   bio: string | null
   pictureUrl: string | null
+  // Missing from a server that's yet to have banners.
+  bannerUrl?: string | null
   isPrivate: boolean
   showCalendar: boolean
   showFitPics: boolean
@@ -31,6 +35,7 @@ export type OwnProfile = {
 export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfile | null; onDone: () => void; onDeleted?: () => void }) {
   const save = useDeviceMutation(api.profiles.save)
   const setPicture = useDeviceMutation(api.profiles.setPicture)
+  const setBanner = useDeviceMutation(api.profiles.setBanner)
   const remove = useDeviceMutation(api.profiles.remove)
   const generateUploadUrl = useDeviceMutation(api.items.generateUploadUrl)
   const { busy, problem, setProblem, attempt } = useAttempt()
@@ -51,6 +56,9 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
   const chosen = useObjectUrl(picture ?? null)
   const shown = picture === undefined ? (profile?.pictureUrl ?? null) : chosen
   const photoInput = useRef<HTMLInputElement>(null)
+  // The same for the banner, which one that's just being made is given later.
+  const [banner, setNewBanner] = useState<NewBanner | null | undefined>(undefined)
+  const chosenBanner = useObjectUrl(banner?.file ?? null)
 
   // Whether the username can be had, asked once typing stops.
   const real = USERNAME.test(username)
@@ -82,19 +90,45 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
     }
   }
 
+  async function chooseBanner(file: File) {
+    setProblem(null)
+    try {
+      // Only to see that it opens.
+      ;(await createImageBitmap(file)).close()
+      setNewBanner({ file, at: 0.5 })
+    } catch (error) {
+      console.error(error)
+      setProblem("This browser can't open that picture. Try a JPEG or a PNG.")
+    }
+  }
+
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     const done = await attempt("save", async () => {
       await save({ username, name, bio, isPrivate, showCalendar, showFitPics: showCalendar && showFitPics, suggest })
-      if (picture === undefined) return
-      const refused = await setPicture({ picture: picture && (await uploadImage(generateUploadUrl, picture)) })
-      if (refused) throw new Error(refused)
+      if (picture !== undefined) {
+        const refused = await setPicture({ picture: picture && (await uploadImage(generateUploadUrl, picture)) })
+        if (refused) throw new Error(refused)
+      }
+      if (banner !== undefined) {
+        const refused = await setBanner({ banner: banner && (await uploadImage(generateUploadUrl, await bannerJpeg(banner.file, banner.at))) })
+        if (refused) throw new Error(refused)
+      }
     })
     if (done) onDone()
   }
 
   return (
     <form onSubmit={submit} className="in-capitals flex flex-col gap-6">
+      {profile?.bannerUrl !== undefined && (
+        <BannerField
+          url={banner === undefined ? profile.bannerUrl : chosenBanner}
+          chosen={banner ?? null}
+          onChoose={(file) => void chooseBanner(file)}
+          onMove={(at) => banner && setNewBanner({ ...banner, at })}
+          onRemove={() => setNewBanner(null)}
+        />
+      )}
       <div className="flex items-center gap-5">
         <Avatar username={username || "?"} url={shown} className="h-[76px] w-[76px] text-[28px]" />
         <div className="flex flex-wrap gap-2">
@@ -163,7 +197,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
       <div className="flex flex-col gap-5 border-t border-black/10 pt-6 dark:border-white/10">
         <Setting label="PRIVATE PROFILE" checked={isPrivate} onChange={() => setSwitching(true)} help="private">
           {isPrivate
-            ? "Only followers you approve see your posts. Anyone can see your username, name, photo, bio and counts."
+            ? "Only followers you approve see your posts. Anyone can see your username, name, photo, banner, bio and counts."
             : "Anyone can see your posts, and follow you without asking."}
         </Setting>
         <Setting label="SHOW MY CALENDAR" checked={showCalendar} help="calendar" onChange={(next) => {

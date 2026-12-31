@@ -80,7 +80,7 @@ export default function PrivacyPage() {
             in the days after.
           </li>
           <li>
-            Your profile, if you make one: its username, name, bio and photo, what you post and any selfie you add to
+            Your profile, if you make one: its username, name, bio, photo and banner, what you post and any selfie you add to
             it, who follows you, who you follow, who you&apos;ve blocked, the likes and stars you give to posts, and your
             notifications.
           </li>
@@ -167,7 +167,7 @@ export default function PrivacyPage() {
         <p>You don&apos;t have a profile unless you make one. If you do:</p>
         <List>
           <li>
-            Anyone can see its username, name, photo and bio, how many outfits it&apos;s posted, and how many followers and people
+            Anyone can see its username, name, photo, banner and bio, how many outfits it&apos;s posted, and how many followers and people
             followed it has.
           </li>
           <li>Anyone with a profile of their own can find it by searching for its username or name, private or not.</li>

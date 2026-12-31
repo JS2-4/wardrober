@@ -49,8 +49,8 @@ Built with Next.js, Convex and the Anthropic API.
   name, brand and type, and what it cost only with INCLUDE PRICE in its SHARE
   window, with stars that only its closet sees (`convex/pieceShare.ts`).
 - **Profiles.** PROFILE makes a page of your own (`/u/username`) to post
-  pieces and outfits to, with a photo, a bio, a grid of what you've posted, and
-  your calendar. NEW POST can make a new outfit or piece first and come back
+  pieces and outfits to, with a banner across its top, a photo, a bio, a grid
+  of what you've posted, and your calendar. NEW POST can make a new outfit or piece first and come back
   with it. An outfit's post can have a selfie in it, taken as it's posted, for
   whoever sees the post, and marks it worn on the calendar on the day picked,
   with a copy of the selfie, unless that's switched off. Each post can take likes, 1 to 5 stars,

@@ -117,6 +117,7 @@ export const open = query({
           name: profile.name ?? null,
           bio: profile.bio ?? null,
           pictureUrl: await url(profile.pictureId),
+          bannerUrl: await url(profile.bannerId),
           post: post && {
             name: (await postShown(ctx, post.owner, post._id))?.name ?? null,
             // Every photo it shows, since it could be any of them.

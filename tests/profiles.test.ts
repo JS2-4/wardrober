@@ -469,6 +469,45 @@ describe("making one", () => {
     expect((await view(t, ANN, "ann"))!.pictureUrl).toBeNull()
   })
 
+  test("a banner's the same, and kept apart from the picture", async () => {
+    const { t } = await town()
+    const upload = (type = "image/jpeg", bytes = 900) => t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(bytes)], { type })))
+    const setBanner = (device: string, banner: Id<"_storage"> | null) => t.mutation(api.profiles.setBanner, { device, banner })
+    const files = () => t.run(async (ctx) => (await ctx.db.system.query("_storage").collect()).map((file) => file._id as string))
+    expect((await view(t, ANN, "ann"))!.bannerUrl).toBeNull()
+    const picture = await upload("image/jpeg", 800)
+    await t.mutation(api.profiles.setPicture, { device: ANN, picture })
+    const first = await upload()
+    expect(await setBanner(ANN, first)).toBeNull()
+    // Whoever's looking, as her picture is, private or not; and EDIT PROFILE has it.
+    for (const device of [ANN, STRANGER]) {
+      const seen = (await view(t, device, "ann"))!
+      expect(seen.bannerUrl).toContain("http")
+      expect(seen.bannerUrl).not.toBe(seen.pictureUrl)
+    }
+    expect((await t.query(api.profiles.mine, { device: ANN }))!.bannerUrl).toContain("http")
+    const second = await upload()
+    expect(await setBanner(ANN, second)).toBeNull()
+    expect(await files()).not.toContain(first)
+    expect(await files()).toContain(picture)
+    expect(await setBanner(BEN, second)).toMatch(/can't be used/)
+    expect(await setBanner(ANN, picture)).toMatch(/can't be used/)
+    for (const bad of [await upload("image/svg+xml"), await upload("image/jpeg", 1024 * 1024 + 1)]) {
+      expect(await setBanner(ANN, bad)).toMatch(/can't be used/)
+      expect(await files()).not.toContain(bad)
+    }
+    expect(await setBanner(STRANGER, await upload())).toMatch(/profile first/)
+    expect(await setBanner(ANN, null)).toBeNull()
+    expect(await view(t, ANN, "ann")).toMatchObject({ bannerUrl: null, pictureUrl: expect.stringContaining("http") })
+    expect(await files()).not.toContain(second)
+    // And both go with the profile.
+    const last = await upload()
+    await setBanner(ANN, last)
+    await t.mutation(api.profiles.remove, { device: ANN })
+    expect(await files()).not.toContain(last)
+    expect(await files()).not.toContain(picture)
+  })
+
   test("DELETE PROFILE takes everything of it, and nothing of the closet", async () => {
     const { t } = await town({ isPrivate: false })
     await follow(t, BEN, "ann")

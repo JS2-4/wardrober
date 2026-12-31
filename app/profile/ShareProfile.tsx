@@ -30,7 +30,7 @@ export function ShareProfileSheet({ username, isPrivate, own, onClose }: { usern
         <HelpNote id="shareProfile">
           {own
             ? isPrivate
-              ? "Your profile is private, so this link shows your name, photo and bio. Only followers you approve see your posts."
+              ? "Your profile is private, so this link shows your name, photo, banner and bio. Only followers you approve see your posts."
               : "Anyone with this link can see your posts."
             : "The link shows each person only what they can see of this profile."}
         </HelpNote>

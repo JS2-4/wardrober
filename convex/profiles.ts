@@ -21,7 +21,7 @@ import { internal } from "./_generated/api"
 // it (convex/posts.ts), and who can see it is decided in one place, seenBy
 // below, which every query about someone's profile goes through:
 //
-//   anyone               its username, name, bio, picture and counts, of its
+//   anyone               its username, name, bio, picture, banner and counts, of its
 //                        outfits posted and its people (with a profile of
 //                        their own, by searching for it too)
 //   anyone, if public    its posts, and who it follows and is followed by
@@ -40,7 +40,8 @@ import { internal } from "./_generated/api"
 // known to each other by username.
 
 export const MOST_FOLLOWERS = 2000
-// A profile's picture: the browser sends a 512px square (app/photoPipeline.ts).
+// A profile's picture, and its banner: the browser sends a 512px square, and
+// one 1500px across (app/photoPipeline.ts).
 const PICTURE_BYTES = 1024 * 1024
 const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"]
 
@@ -149,6 +150,7 @@ export async function cardOf(ctx: Ctx, profile: Doc<"profiles">) {
 async function headerOf(ctx: Ctx, profile: Doc<"profiles">) {
   return {
     ...(await cardOf(ctx, profile)),
+    bannerUrl: profile.bannerId ? await ctx.storage.getUrl(profile.bannerId) : null,
     bio: profile.bio ?? null,
     isPrivate: profile.isPrivate,
     followers: profile.followers,
@@ -158,6 +160,7 @@ async function headerOf(ctx: Ctx, profile: Doc<"profiles">) {
 
 const header = {
   ...vCard.fields,
+  bannerUrl: v.union(v.string(), v.null()),
   bio: v.union(v.string(), v.null()),
   isPrivate: v.boolean(),
   followers: v.number(),
@@ -340,31 +343,41 @@ export async function setFollow(
 }
 
 /**
- * The profile's picture (`picture` uploaded with items.generateUploadUrl), in
- * place of any there was; null takes it off. One that can't be used is
- * deleted, and why is returned rather than thrown, as setWearSelfie does
- * (convex/wears.ts). Null when it's on (or off).
+ * Puts one of a profile's two photos on it (`photo` uploaded with
+ * items.generateUploadUrl), in place of any there was; null takes it off. One
+ * that can't be used is deleted, and why is returned rather than thrown, as
+ * setWearSelfie does (convex/wears.ts). Null when it's on (or off).
  */
+async function putPhoto(ctx: MutationCtx, device: string, as: "pictureId" | "bannerId", photo: Id<"_storage"> | null): Promise<string | null> {
+  const owner = ownerOf(device)
+  const profile = await profileOf(ctx, owner)
+  const file = photo ? await freshUpload(ctx, photo) : null
+  if (photo) {
+    const good = file !== null && PICTURE_TYPES.includes(file.contentType ?? "") && file.size <= PICTURE_BYTES
+    if (!profile || !good) {
+      if (file) await deleteFiles(ctx, [photo])
+      return profile ? "That photo can't be used" : NO_PROFILE
+    }
+    await claimUploads(ctx, owner, [photo])
+  }
+  if (!profile) return NO_PROFILE
+  await deleteFiles(ctx, [profile[as]])
+  await ctx.db.patch("profiles", profile._id, { [as]: photo ?? undefined })
+  return null
+}
+
+/** The profile's picture, in a circle beside its name. */
 export const setPicture = mutation({
   args: { device: v.string(), picture: v.union(v.id("_storage"), v.null()) },
   returns: v.union(v.string(), v.null()),
-  handler: async (ctx, args) => {
-    const owner = ownerOf(args.device)
-    const profile = await profileOf(ctx, owner)
-    const file = args.picture ? await freshUpload(ctx, args.picture) : null
-    if (args.picture) {
-      const good = file !== null && PICTURE_TYPES.includes(file.contentType ?? "") && file.size <= PICTURE_BYTES
-      if (!profile || !good) {
-        if (file) await deleteFiles(ctx, [args.picture])
-        return profile ? "That photo can't be used" : NO_PROFILE
-      }
-      await claimUploads(ctx, owner, [args.picture])
-    }
-    if (!profile) return NO_PROFILE
-    await deleteFiles(ctx, [profile.pictureId])
-    await ctx.db.patch("profiles", profile._id, { pictureId: args.picture ?? undefined })
-    return null
-  },
+  handler: async (ctx, args) => await putPhoto(ctx, args.device, "pictureId", args.picture),
+})
+
+/** The profile's banner, across the top of it. */
+export const setBanner = mutation({
+  args: { device: v.string(), banner: v.union(v.id("_storage"), v.null()) },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, args) => await putPhoto(ctx, args.device, "bannerId", args.banner),
 })
 
 /**
@@ -382,7 +395,7 @@ export const remove = mutation({
 })
 
 /**
- * A profile goes, with its picture, what's posted on it, who it follows and
+ * A profile goes, with its picture and banner, what's posted on it, who it follows and
  * is followed by, and the likes and stars it's given.
  */
 export async function removeProfile(ctx: MutationCtx, profile: Doc<"profiles">): Promise<void> {
@@ -417,7 +430,7 @@ export async function removeProfile(ctx: MutationCtx, profile: Doc<"profiles">):
     await ctx.db.patch("profiles", them._id, { [field]: Math.max(0, them[field] - 1) })
   }
   await settleReports(ctx, { profile: profile._id }, "gone")
-  await deleteFiles(ctx, [profile.pictureId])
+  await deleteFiles(ctx, [profile.pictureId, profile.bannerId])
   await ctx.db.delete("profiles", profile._id)
 }
 
