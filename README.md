@@ -134,7 +134,7 @@ Built with Next.js, Convex and the Anthropic API.
   there's something new: a request to follow you (answered there), a yes to
   yours, a new follower, a like, a rating. A rating's never says whose it is.
 - **Getting around on a phone.** A glass bar floats over the bottom of the
-  page with OUTFITS, WARDROBE, FEED and PROFILE, and a + that adds whatever the
+  page with WARDROBE, OUTFITS, FEED and PROFILE, and a + that adds whatever the
   section's made of: a piece, an outfit or a post. The app opens on WARDROBE
   until you've saved an outfit, and on OUTFITS from then on
   (`components/OpensOn.tsx`). ANALYTICS is the chart at

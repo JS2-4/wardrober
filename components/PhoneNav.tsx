@@ -9,10 +9,10 @@ import { useSmallBar } from "./useSmallBar"
 import { FeedIcon, PersonIcon } from "./icons"
 
 // On a phone, the way between the app's sections: a pill of glass floating
-// over the bottom of the page, with OUTFITS (a shirt) and WARDROBE (a hanger),
-// the add button in the middle, then FEED and PROFILE, in place of the slide-out menu
-// (MenuPanel), which wider screens keep. ANALYTICS is at the top of WARDROBE,
-// SETTINGS at the top of PROFILE, and SIZING HELP in SETTINGS.
+// over the bottom of the page, with WARDROBE (a hanger) and OUTFITS (a shirt),
+// the add button in the middle, then FEED and PROFILE, in place of the
+// slide-out menu (MenuPanel), which wider screens keep. ANALYTICS is at the top
+// of WARDROBE, SETTINGS at the top of PROFILE, and SIZING HELP in SETTINGS.
 //
 // Icons only: each one's name is for a screen reader. The page you're on (the
 // one that leads to it, for a page that isn't one of the four: WARDROBE for
@@ -57,15 +57,8 @@ const icon = (paths: React.ReactNode) => (
 // `at`: which of the bar's five places it has. The add button has the third.
 const PAGES: { page: NavPage; at: number; href: string; label: string; icon: React.ReactNode }[] = [
   {
-    page: "outfits",
-    at: 0,
-    href: "/outfits",
-    label: "OUTFITS",
-    icon: icon(<path d="M8.5 4.5 4.6 6.3 2.6 10.2l2.9 1.6 1.5-1.4V20h10v-9.6l1.5 1.4 2.9-1.6-2-3.9-3.9-1.8c-.6 1.2-1.9 2-3.5 2s-2.9-.8-3.5-2z" />),
-  },
-  {
     page: "wardrobe",
-    at: 1,
+    at: 0,
     href: "/",
     label: "WARDROBE",
     icon: icon(
@@ -74,6 +67,13 @@ const PAGES: { page: NavPage; at: number; href: string; label: string; icon: Rea
         <path d="M12 11.7 21 17.6c.9.6.5 2-.6 2H3.6c-1.1 0-1.5-1.4-.6-2z" />
       </>
     ),
+  },
+  {
+    page: "outfits",
+    at: 1,
+    href: "/outfits",
+    label: "OUTFITS",
+    icon: icon(<path d="M8.5 4.5 4.6 6.3 2.6 10.2l2.9 1.6 1.5-1.4V20h10v-9.6l1.5 1.4 2.9-1.6-2-3.9-3.9-1.8c-.6 1.2-1.9 2-3.5 2s-2.9-.8-3.5-2z" />),
   },
   { page: "feed", at: 3, href: "/feed", label: "FEED", icon: <FeedIcon className="h-6 w-6" /> },
   { page: "profile", at: 4, href: "/profile", label: "PROFILE", icon: <PersonIcon className="h-6 w-6" /> },
