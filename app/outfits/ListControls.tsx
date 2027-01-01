@@ -19,7 +19,7 @@ export function ListControls({
   sort?: { options: readonly { key: OutfitSort; label: string }[]; at: OutfitSort; onPick: (key: OutfitSort) => void }
 }) {
   return (
-    <div className="flex shrink-0 items-center justify-between gap-8 px-5 pt-3 pb-1.5 sm:px-8 sm:pt-4">
+    <div className="flex shrink-0 items-center justify-between gap-8 px-5 pb-[10.5px] sm:px-8 sm:pb-1.5">
       <label
         className={`group relative flex h-9 min-w-0 flex-1 cursor-text items-center gap-2.5 transition-colors duration-200 focus-within:text-black sm:max-w-[320px] dark:focus-within:text-white ${
           search ? "text-black dark:text-white" : "text-black/60 hover:text-black dark:text-white/60 dark:hover:text-white"

@@ -630,16 +630,16 @@ export default function OutfitsPage() {
         // Until they're here: the tabs' row, and quiet cards where the
         // outfits will be.
         <SkeletonPage label="Loading outfits" className="flex min-h-0 flex-1 flex-col">
-          <div className="mx-5 flex shrink-0 gap-6 border-b border-black/10 pt-1 pb-[19px] sm:mx-8 sm:justify-center sm:gap-16 sm:pt-4 dark:border-white/10">
+          <div className="mx-5 flex shrink-0 gap-6 pt-1 pb-[17px] sm:mx-8 sm:justify-center sm:gap-16 sm:pt-4 sm:pb-[22px]">
             {["w-24", "w-20", "w-24"].map((width, i) => (
               <Skeleton key={i} className={`h-2.5 rounded-full ${width}`} />
             ))}
           </div>
-          <div className="flex shrink-0 justify-between px-5 pt-[25px] pb-[18px] sm:px-8 sm:pt-[29px]">
+          <div className="flex shrink-0 justify-between px-5 pt-3 pb-6 sm:px-8 sm:pb-5">
             <Skeleton className="h-2.5 w-20 rounded-full" />
             <Skeleton className="h-2.5 w-20 rounded-full" />
           </div>
-          <div className="overflow-hidden px-5 pt-3 sm:px-8 sm:pt-4">
+          <div className="overflow-hidden px-5 pt-4 sm:px-8">
             <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
               {Array.from({ length: 10 }, (_, i) => (
                 <SkeletonTile key={i} aspect="aspect-[4/5]" lines={2} />
@@ -657,14 +657,13 @@ export default function OutfitsPage() {
               and like them, the one shown is underlined just under its name.
               Close enough together on a phone that the next one shows at the
               screen's edge, which fades while there's more
-              (components/EdgeFade.ts); the rule under them is the wrapper's,
-              so it doesn't fade, and they scroll out to the screen's edges
-              past it, as the closet's categories do. */}
-          <div className="mx-5 shrink-0 border-b border-black/10 sm:mx-8 dark:border-white/10">
+              (components/EdgeFade.ts). No rule under them, and on a phone
+              SEARCH and SORT BY are just where the closet's FILTER and
+              SORT BY are, so going between the two nothing at the top moves. */}
           <nav
             ref={tabsRow}
             aria-label="Outfits"
-            className="edge-fade no-scrollbar -mx-5 flex justify-start gap-6 overflow-x-auto overflow-y-hidden px-5 sm:mx-0 sm:justify-center sm:gap-16 sm:px-0"
+            className="edge-fade no-scrollbar flex shrink-0 justify-start gap-6 overflow-x-auto overflow-y-hidden px-5 sm:mx-8 sm:justify-center sm:gap-16 sm:px-0"
           >
             {TABS.map(({ key, label }) => (
               <button
@@ -673,7 +672,7 @@ export default function OutfitsPage() {
                 data-tab={key}
                 onClick={() => setTab(key)}
                 aria-pressed={tab === key}
-                className={`shrink-0 whitespace-nowrap pb-4 text-xs tracking-widest transition-colors duration-200 sm:pt-3 ${
+                className={`shrink-0 whitespace-nowrap pb-[10.5px] text-xs tracking-widest transition-colors duration-200 sm:pt-3 sm:pb-4 ${
                   tab === key
                     ? "font-medium text-black dark:text-white"
                     : "text-black/30 hover:text-black/60 dark:text-white/30 dark:hover:text-white/60"
@@ -690,7 +689,6 @@ export default function OutfitsPage() {
               </button>
             ))}
           </nav>
-          </div>
 
           {/* What's on the one that's open, swiped left and right to the ones
               beside it. */}
@@ -716,7 +714,7 @@ export default function OutfitsPage() {
                     />
                   )}
                   <div
-                    className={`no-scrollbar flex-1 overflow-y-auto px-5 sm:px-8 ${key === "CALENDAR" ? "pt-6 sm:pt-8" : "pt-3 sm:pt-4"} ${clearsPhoneNav}`}
+                    className={`no-scrollbar flex-1 overflow-y-auto px-5 sm:px-8 ${key === "CALENDAR" ? "pt-3 sm:pt-4" : "pt-4"} ${clearsPhoneNav}`}
                   >
                     <FadesIn>{content(key)}</FadesIn>
                   </div>
