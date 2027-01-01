@@ -59,6 +59,9 @@ export function storedSetting<T extends string | boolean>(
   return Object.assign(useSetting, { read })
 }
 
+/** Kept while the closet here has an outfit of its own (components/OpensOn.tsx), so let go of with the closet (./device.ts). */
+export const OPENS_ON_OUTFITS = "opensOnOutfits"
+
 const subscribeToNothing = () => () => {}
 
 /**

@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useLayoutEffect, useRef, useState } from "react"
 import { FloatingAddButton } from "./FloatingAddButton"
 import { useGlassBar } from "./glassBar"
+import { isGoingOn } from "./OpensOn"
 import { useSmallBar } from "./useSmallBar"
 import { FeedIcon, PersonIcon } from "./icons"
 
@@ -84,7 +85,8 @@ const SLIDE = { duration: 380, easing: "cubic-bezier(0.32, 0.72, 0, 1)" }
 
 // Where on the screen the small pill was last seen. Each page draws a bar of
 // its own, so a new page's starts from there and carries on to its place,
-// part-way through a slide or not. Not on the first page of a visit.
+// part-way through a slide or not. Not on the first page of a visit, or the one
+// the app opens on by way of it (./OpensOn.tsx).
 let lastSeen: number | null = null
 // And how big the bar was, for the same: tapped while it's small, it's still
 // growing back when the new page comes.
@@ -155,7 +157,7 @@ export function PhoneNav({
     }
     return () => {
       // Nowhere, on a screen too wide for the bar.
-      if (drawn.offsetWidth > 0) lastSeen = drawn.getBoundingClientRect().left
+      if (drawn.offsetWidth > 0 && !isGoingOn()) lastSeen = drawn.getBoundingClientRect().left
       lastSize = parseFloat(getComputedStyle(whole).scale) || 1
     }
   }, [])

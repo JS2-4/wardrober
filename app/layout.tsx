@@ -9,6 +9,7 @@ import { SwipeBack } from "@/components/SwipeBack";
 import { DemoModePrompt } from "@/components/DemoModePrompt";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { KeepClosetPrompt } from "@/components/KeepClosetPrompt"
+import { OpensOn } from "@/components/OpensOn";
 import { AccountSync } from "@/components/AccountSync";
 import { AiPermission } from "@/components/AiPermission";
 import { Enhancements } from "@/components/Enhancements";
@@ -111,6 +112,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 pending/skeleton-tile state survives navigating away from the
                 grid page and back — see PendingUploadsContext.tsx. */}
             <PendingUploadsProvider>{children}</PendingUploadsProvider>
+            {/* On to OUTFITS as the app's opened, once there are any. */}
+            <OpensOn />
             {/* Swiping right to go back, on a phone. */}
             <SwipeBack />
             {/* DEMO MODE's way out, on whichever page the app opens on,

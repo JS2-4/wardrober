@@ -16,10 +16,10 @@ import { useSplashGone } from "./SplashScreen"
 // KEEP YOUR WARDROBE: signing in, asked once there's something to lose. A
 // closet opens by a key only its browser has (convex/device.ts), so until it's
 // on an account, clearing that browser or losing the phone loses it. It's
-// asked on the closet's own page, after the first piece of someone's own is
-// saved rather than while it's being added, since signing in leaves the page.
-// NOT NOW puts it off for two weeks, then it's asked once more and never
-// again: SETTINGS says NOT SIGNED IN from there on.
+// asked on a page the app opens on (./OpensOn.tsx), after the first piece of
+// someone's own is saved rather than while it's being added, since signing in
+// leaves the page. NOT NOW puts it off for two weeks, then it's asked once
+// more and never again: SETTINGS says NOT SIGNED IN from there on.
 
 const AGAIN_MS = 14 * 24 * 60 * 60 * 1000
 const MOST_TIMES = 2
@@ -29,6 +29,8 @@ const read = (asked: string) => {
   const [times, at] = asked.split("@").map(Number)
   return { times: times || 0, at: at || 0 }
 }
+
+const ASKED_ON = ["/", "/outfits"]
 
 // Nothing else has to have been going on for this long.
 const QUIET_MS = 3000
@@ -55,7 +57,7 @@ export function KeepClosetPrompt() {
 
   const { times, at } = read(asked)
   const due = times === 0 || (times < MOST_TIMES && now - at > AGAIN_MS)
-  const may = hydrated && SERVICES.length > 0 && pathname === "/" && splashGone && demoDone && !speaking && account === null && due && !open
+  const may = hydrated && SERVICES.length > 0 && ASKED_ON.includes(pathname) && splashGone && demoDone && !speaking && account === null && due && !open
   const mode = useDeviceQuery(api.examples.demoMode, may ? {} : "skip")
   // On an account already, though this browser's signed out of it.
   const other = useDeviceQuery(api.accounts.accountFor, may ? {} : "skip")
@@ -75,7 +77,7 @@ export function KeepClosetPrompt() {
   }, [ready, times, setAsked])
 
   // Gone somewhere else, or signed in after all.
-  const showing = open && pathname === "/" && account === null
+  const showing = open && ASKED_ON.includes(pathname) && account === null
   useEffect(() => {
     if (showing) card.current?.focus({ preventScroll: true })
   }, [showing])

@@ -24,7 +24,8 @@ import { IPHONE_APP } from "@/app/address"
 // It stays at least LEAST_MS from when the page started loading, so it
 // doesn't just flicker, and goes once the page has loaded and the icon's been
 // back at its size for REST_MS, or after MOST_MS whatever's still loading, fading out over
-// FADE_MS.
+// FADE_MS. And not while the app's still on its way to the page it opens on
+// (components/OpensOn.tsx).
 const LEAST_MS = 930
 const REST_MS = 150
 const MOST_MS = 2000
@@ -56,6 +57,17 @@ export function useSplashGone(): boolean {
   )
 }
 
+// Up until it starts to fade, and what it's being kept up for, if anything.
+let up = true
+let keptFor: Promise<void> | null = null
+
+/** Keeps it up until then, so that something's done by the time it goes. False if it's going already. */
+export function keepSplash(until: Promise<void>): boolean {
+  if (!up) return false
+  keptFor = until
+  return true
+}
+
 export function SplashScreen() {
   const [phase, setPhase] = useState<"shown" | "fading" | "gone">("shown")
   const icon = useRef<HTMLImageElement>(null)
@@ -64,6 +76,7 @@ export function SplashScreen() {
     const timers: number[] = []
     const later = (ms: number, then: () => void) => timers.push(window.setTimeout(then, ms))
     if (document.documentElement.classList.contains("no-splash")) {
+      up = false
       later(0, () => {
         setPhase("gone")
         markGone()
@@ -74,6 +87,7 @@ export function SplashScreen() {
     const fade = () => {
       if (fading) return
       fading = true
+      up = false
       setPhase("fading")
       later(FADE_MS, () => {
         setPhase("gone")
@@ -99,8 +113,8 @@ export function SplashScreen() {
       if (leaving) return
       leaving = true
       later(Math.max(0, LEAST_MS - performance.now()), () => {
-        void rested.then(fade)
-        later(START_MS + POP_MS, fade)
+        const seen = Promise.race([rested, new Promise<void>((resolve) => later(START_MS + POP_MS, resolve))])
+        void seen.then(() => keptFor).then(fade)
       })
     }
     if (document.readyState === "complete") leave()

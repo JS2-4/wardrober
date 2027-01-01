@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { useAction, useConvex, useMutation, useQueries, useQuery } from "convex/react"
 import { getFunctionName, makeFunctionReference, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "convex/server"
+import { OPENS_ON_OUTFITS } from "./storedSetting"
 
 // This browser's private key. Every Convex call carries it, and the server
 // only ever shows a browser the closet that goes with its key, so each device
@@ -84,6 +85,7 @@ export function useDevice(): string | null {
 export function switchDevice(key: string): void {
   if (!KEY_FORMAT.test(key)) throw new Error("Not a recovery code")
   localStorage.setItem(STORAGE_KEY, key)
+  localStorage.removeItem(OPENS_ON_OUTFITS)
   current = key
   window.dispatchEvent(new Event(SWITCHED))
 }

@@ -28,6 +28,7 @@ import { WearCalendar } from "./WearCalendar"
 import { useOutfitPictures } from "../smallPhotos"
 import { edgeFade } from "@/components/EdgeFade"
 import { isHere } from "@/components/FlyingPhoto"
+import { useNoteOutfits } from "@/components/OpensOn"
 import { FadesIn, showTab, SwipeTabs, useStill } from "@/components/SwipeTabs"
 import { Skeleton, SkeletonPage, SkeletonTile } from "@/components/Skeleton"
 import { useAsLeft } from "@/components/asLeft"
@@ -336,6 +337,7 @@ function EmptyOutfits({ closetEmpty }: { closetEmpty: boolean }) {
 export default function OutfitsPage() {
   const outfits = useDeviceQuery(api.outfits.getAllOutfits)
   useOutfitPictures(outfits)
+  useNoteOutfits(outfits)
   // Only read when there are no outfits, for what the empty page says.
   const closetPieces = useDeviceQuery(api.items.getAllItems, outfits?.length === 0 ? {} : "skip")
   const deleteOutfit = useDeviceMutation(api.outfits.deleteOutfit)
