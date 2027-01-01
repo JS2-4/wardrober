@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, type RefObject } from "react"
 import { IPHONE_APP } from "@/app/address"
+import { isClosing } from "./CloseDown"
 
 // The bar along the bottom (PhoneNav) in Apple's Liquid Glass, which only the
 // iPhone app can draw, and only from iOS 26 (GlassBar in
@@ -74,7 +75,8 @@ const unseen = (yes: boolean) => document.documentElement.classList.toggle("glas
 function look() {
   if (failed || between !== undefined) return
   const dark = document.documentElement.classList.contains("dark")
-  const shown = bar !== null && !covered(bar)
+  // Nor over a page that's still on its way down, off this one.
+  const shown = bar !== null && !isClosing() && !covered(bar)
   // Back once the shade has gone, not over it as it goes.
   if (shown && under && clearing === undefined) {
     clearing = setTimeout(() => {

@@ -185,14 +185,14 @@ public class GlassBarPlugin: CAPPlugin, CAPBridgedPlugin {
 
 /// The bar along the bottom in Liquid Glass: Apple's own, since only that has
 /// the lens that lifts under your thumb and slides from one place to the next.
-/// In it is what's in the pages' (components/PhoneNav.tsx): WARDROBE and
-/// OUTFITS, the add button in the middle, then FEED and PROFILE, icons only.
+/// In it is what's in the pages' (components/PhoneNav.tsx): OUTFITS and
+/// WARDROBE, the add button in the middle, then FEED and PROFILE, icons only.
 ///
 /// The pages' own is still there under it, unseen, and does the work: a tap
 /// here is passed on to it, and it's what VoiceOver reads.
 @available(iOS 26.0, *)
 final class GlassBar: UITabBar, UITabBarDelegate {
-    private static let icons = ["NavWardrobe", "NavOutfits", "NavAdd", "NavFeed", "NavProfile"]
+    private static let icons = ["NavOutfits", "NavWardrobe", "NavAdd", "NavFeed", "NavProfile"]
     private static let addPlace = 2
 
     private let onTap: (Int) -> Void

@@ -134,7 +134,7 @@ Built with Next.js, Convex and the Anthropic API.
   there's something new: a request to follow you (answered there), a yes to
   yours, a new follower, a like, a rating. A rating's never says whose it is.
 - **Getting around on a phone.** A glass bar floats over the bottom of the
-  page with WARDROBE, OUTFITS, FEED and PROFILE, and a + that adds whatever the
+  page with OUTFITS, WARDROBE, FEED and PROFILE, and a + that adds whatever the
   section's made of: a piece, an outfit or a post. ANALYTICS is the chart at
   the top of WARDROBE. It's 15% smaller while you scroll down, and its own
   size again as you scroll up or press it (`components/useSmallBar.ts`).
@@ -662,9 +662,8 @@ After changing anything outside `convex/`, run `npm run iphone` again, then Run.
   with, and back. So does an outfit's picture, from its card on the outfits
   page (`app/outfits/fromCard.ts`).
 - **A new outfit's pieces pop** in a wave, each as the app's icon does,
-  while it's being named and rated, on its card and its page, in time with the
-  bar where its name will be. Then its card comes in again, with its name
-  (`app/outfits/popping.ts`).
+  while it's being named and rated, on its card and its page. Then its card
+  comes in again, with its name (`app/outfits/popping.ts`).
 - **Signing in** opens over the app in Safari's own view, since Google won't in
   an app's page. It ends on `public/back-to-app.html`, on the site, which hands
   the app what it needs to finish (`contexts/iphoneSignIn.ts`). So that page has

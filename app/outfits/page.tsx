@@ -201,10 +201,11 @@ function OutfitCard({
             photo of any of them, the builder's drawing, faint. */}
         <Link
           href={href}
-          className="tile-spotlight relative block aspect-[4/5] overflow-hidden rounded-lg bg-black/[0.02] dark:bg-white/[0.02]"
+          // While they pop, a piece can go a little past its edge.
+          className={`tile-spotlight relative block aspect-[4/5] rounded-lg bg-black/[0.02] dark:bg-white/[0.02] ${stillLoading ? "" : "overflow-hidden"}`}
         >
           {pieces.some((piece) => piece.frontImageUrl) ? (
-            <div className={`${landing ? "" : "animate-fade-in"} absolute inset-[4%]`}>
+            <div className={`${landing ? "" : "animate-fade-in"} absolute inset-[2%]`}>
               <FlatLay pieces={pieces} picture={outfit.pictureUrl} label={name} flies={picture} loading={stillLoading} />
             </div>
           ) : (

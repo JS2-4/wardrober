@@ -288,6 +288,39 @@ html {
 ::view-transition-old(.flying-photo):only-child {
   display: none;
 }
+/* The outfit builder, closed (components/CloseDown.tsx): down and away, as a
+   sheet goes, off the page under it, which is there from the start. On a wider
+   screen it fades, as a card does. */
+@keyframes pageCloses {
+  to {
+    transform: translateY(100%);
+    border-radius: 28px 28px 0 0;
+  }
+}
+@keyframes pageFades {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+::view-transition-old(.page-closes):only-child {
+  box-shadow:
+    0 -1px 0 rgba(128, 128, 128, 0.25),
+    0 -12px 40px rgba(0, 0, 0, 0.3);
+  animation: pageCloses 360ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+@media (min-width: 640px) {
+  ::view-transition-old(.page-closes):only-child {
+    box-shadow: none;
+    animation: pageFades 220ms ease-out both;
+  }
+}
+.page-closing::view-transition-old(root) {
+  display: none;
+}
+.page-closing::view-transition-new(root) {
+  animation: none;
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

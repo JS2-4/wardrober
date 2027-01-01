@@ -4,6 +4,7 @@ import { Component, Suspense } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { IPHONE_APP } from "@/app/address"
 import { isGoingBack, isPassing, sayGoingBack, sayPassing } from "./asLeft"
+import { isClosing } from "./CloseDown"
 import { letPhotosFly } from "./FlyingPhoto"
 import { EDGE, isSideways } from "./sideways"
 
@@ -222,7 +223,7 @@ class Swipes extends Component<Props> {
     if (this.finish) this.finish()
     else {
       this.drop()
-      if (back) this.putBack()
+      if (back) this.putBack(isClosing())
     }
     this.readySoon()
   }
@@ -242,11 +243,13 @@ class Swipes extends Component<Props> {
   /**
    * Goes down a page that's been gone back to with a button to where it was
    * left. Straight away, for a piece's photo to fly back to its tile there,
-   * and again as the rest of the page comes in, if it's still to.
+   * and again as the rest of the page comes in, if it's still to. Or just has
+   * it there, wherever it was left, for one that's closing over it
+   * (./CloseDown.tsx).
    */
-  private putBack() {
-    const place = this.places.get(this.here)
-    if (!place || (place.top <= 0 && !place.scrolled.some(({ top }) => top > 0))) return
+  private putBack(closing: boolean) {
+    const place = this.places.get(this.here) ?? (closing ? { size: 0, top: 0, scrolled: [] } : undefined)
+    if (!place || (!closing && place.top <= 0 && !place.scrolled.some(({ top }) => top > 0))) return
     const { here } = this
     const started = performance.now()
     let settled = started

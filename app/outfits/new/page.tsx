@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react"
+import { CloseDown, useCloseDown } from "@/components/CloseDown"
 import { edgeFade } from "@/components/EdgeFade"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -283,6 +284,8 @@ function listWords(words: string[]): string {
 
 export default function NewOutfitPage() {
   const router = useRouter()
+  // Its × and SAVE close it, down off the page it was opened from.
+  const { closing, close } = useCloseDown()
   const items = useDeviceQuery(api.items.getAllItems)
   const createOutfit = useDeviceMutation(api.outfits.createOutfit)
   const updateOutfit = useDeviceMutation(api.outfits.updateOutfit)
@@ -742,15 +745,19 @@ export default function NewOutfitPage() {
       if (editId) {
         // Back to the outfit, which is rated and drawn again.
         await updateOutfit({ id: editId, ...pieces })
+        close()
         router.push(pageOf("outfit", editId))
       } else if (fromId) {
         // The copy's own page.
-        router.push(pageOf("outfit", await createOutfit(pieces)))
+        const made = await createOutfit(pieces)
+        close()
+        router.push(pageOf("outfit", made))
       } else {
         const made = await createOutfit({
           ...pieces,
           ...(forDay && { wornOn: { day: forDay.day, tzOffset: new Date().getTimezoneOffset() } }),
         })
+        close()
         router.push(forDay ? forDay.back : toPost ? toPost(made) : "/outfits")
       }
     } catch (error) {
@@ -955,6 +962,7 @@ export default function NewOutfitPage() {
   )
 
   return (
+    <CloseDown closing={closing}>
     <main
       // Only from the edge, or a slip of the thumb could lose the outfit.
       data-swipe-edge
@@ -969,6 +977,7 @@ export default function NewOutfitPage() {
           <Link
             href={fromId ? pageOf("outfit", fromId) : (forDay?.back ?? toPost?.() ?? "/outfits")}
             data-back
+            onNavigate={close}
             aria-label="Close"
             className="z-10 flex h-11 w-11 items-center justify-center text-3xl leading-none text-black/70 hover:text-black lg:-ml-3 dark:text-white/70 dark:hover:text-white"
           >
@@ -1294,5 +1303,6 @@ export default function NewOutfitPage() {
       {/* This page's small tutorial (components/Tips.tsx). */}
       <Tips page="builder" />
     </main>
+    </CloseDown>
   )
 }
