@@ -29,7 +29,7 @@ export default function SomeonesProfilePage() {
 
   return (
     <main className="flex h-dvh flex-col bg-white text-black dark:bg-neutral-950 dark:text-white">
-      <header className="mx-6 grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-b border-black/10 sm:mx-8 sm:h-[72px] dark:border-white/10">
+      <header className="mx-6 grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 sm:mx-8 sm:h-[72px]">
         <div className="flex items-center">
           {member === false || profile === null ? (
             <Link href="/" className="text-[10px] tracking-[0.2em] sm:text-xs sm:tracking-[0.3em]">

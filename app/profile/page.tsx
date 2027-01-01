@@ -51,7 +51,8 @@ export default function ProfilePage() {
 
   return (
     <main className="flex h-dvh flex-col bg-white text-black dark:bg-neutral-950 dark:text-white">
-      <header className="mx-6 grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-black/10 sm:mx-8 sm:h-[72px] dark:border-white/10">
+      {/* No line under it: the banner starts right where it ends. */}
+      <header className="mx-6 grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center sm:mx-8 sm:h-[72px]">
         <div className="flex items-center">
           {/* On a phone, the bar along the bottom (PhoneNav) is the way
               between sections instead, and this is SETTINGS, which the menu
@@ -71,8 +72,7 @@ export default function ProfilePage() {
         </div>
         <h1 className="text-center text-sm tracking-[0.2em] sm:text-xs">PROFILE</h1>
         <div className="flex items-center justify-end">
-          {/* As far from the edge as every other page's: this header's line
-              stops short of it, so the header does too. */}
+          {/* As far from the edge as every other page's. */}
           <NotificationBell className="-mr-3.5 sm:mr-3" />
           {mine && (
             <div className="hidden sm:block">

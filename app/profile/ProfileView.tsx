@@ -229,7 +229,7 @@ function Top({ profile, onOpen }: { profile: Profile; onOpen: (sheet: SheetName)
   // A dot before each but the first on its line, where it's out of sight.
   const item = "relative flex min-w-0 items-baseline gap-1 pl-[20px] before:absolute before:left-[8px] before:content-['•']"
   return (
-    <div className="px-4 pt-5 sm:px-8 sm:pt-8">
+    <div className="px-4 sm:px-8">
       <div
         className={`relative flex aspect-[2/1] w-full flex-col justify-end sm:aspect-[5/2] ${
           bannerUrl ? "" : "tile-spotlight bg-linear-to-t from-black/0 to-black/[0.045] dark:from-white/0 dark:to-white/[0.07]"
@@ -601,7 +601,7 @@ function MoreSheet({ profile, onReport, onClose }: { profile: Profile; onReport:
 
 export function LoadingProfile() {
   return (
-    <SkeletonPage label="Loading the profile" className="mx-auto w-full max-w-[820px] px-4 pt-5 sm:px-8 sm:pt-8">
+    <SkeletonPage label="Loading the profile" className="mx-auto w-full max-w-[820px] px-4 sm:px-8">
       <div className="flex aspect-[2/1] w-full items-end justify-between gap-4 bg-black/[0.02] px-3.5 pb-3 sm:aspect-[5/2] sm:px-7 sm:pb-6 dark:bg-white/[0.025]">
         <div className="flex flex-col gap-3.5 pb-1.5">
           <Skeleton className="h-8 w-32 rounded-md sm:h-12 sm:w-48" />
