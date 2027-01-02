@@ -17,6 +17,8 @@ const QUALITY = 0.93
 const CARD = { width: 328, in: 24, corner: 26, side: 18, top: 16, foot: 74 }
 // Under a picture with no selfie, for the mark and the name.
 const FOOT = 128
+// How strong those and the day are: a little less than the clothes.
+const FAINT = 0.85
 
 type Ink = { dark: boolean; paper: string; ground: string; text: string; line: string }
 const inkOf = (dark: boolean): Ink =>
@@ -71,6 +73,7 @@ function brightness(pixels: Uint8ClampedArray): number {
 /** The day it was worn, from the left, spaced out as the name is: a letter at a time, since not every phone can be asked to. */
 function drawDay(context: CanvasRenderingContext2D, said: string, { x, y, color, onPhoto = false }: { x: number; y: number; color: string; onPhoto?: boolean }) {
   context.save()
+  context.globalAlpha = FAINT
   context.font = FACE()
   context.textBaseline = "alphabetic"
   context.fillStyle = color
@@ -110,7 +113,7 @@ export async function makePostPicture(post: Post, { dark, day }: { dark: boolean
   // Under a picture with no selfie: with a day, one at either side.
   const drawFoot = () => {
     const y = TALL - FOOT / 2 - 4
-    drawWatermark(context, day ? { x: WIDE - 56, y, tall: 24, color: ink.text, from: "right" } : { x: WIDE / 2, y, tall: 26, color: ink.text })
+    drawWatermark(context, { y, color: ink.text, alpha: FAINT, ...(day ? { x: WIDE - 56, tall: 24, from: "right" } : { x: WIDE / 2, tall: 26 }) })
     if (day) drawDay(context, day, { x: 56, y, color: ink.text })
   }
 
@@ -135,7 +138,7 @@ export async function makePostPicture(post: Post, { dark, day }: { dark: boolean
       context.stroke()
       drawClothes(context, clothes, { x: card.x + CARD.side, y: card.y + CARD.top, ...laid }, ink, CARD.width / 115)
       const line = card.y + height - CARD.foot / 2 - 2
-      drawWatermark(context, { x: card.x + CARD.width / 2, y: line, tall: 18, color: ink.text })
+      drawWatermark(context, { x: card.x + CARD.width / 2, y: line, tall: 18, color: ink.text, alpha: FAINT })
       if (day) drawDay(context, day, { x: 44, y: line, color: "#FFFFFF", onPhoto: true })
       selfie.close()
     } else {

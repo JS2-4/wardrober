@@ -13,7 +13,7 @@ const NAME = {
 }
 
 /** Draws them side by side, their middle at `x`, `y`, or, from the `right`, their end. `tall` is how tall the name's letters are. */
-export function drawWatermark(context: CanvasRenderingContext2D, { x, y, tall, color, from = "middle" }: { x: number; y: number; tall: number; color: string; from?: "middle" | "right" }) {
+export function drawWatermark(context: CanvasRenderingContext2D, { x, y, tall, color, alpha = 1, from = "middle" }: { x: number; y: number; tall: number; color: string; alpha?: number; from?: "middle" | "right" }) {
   const mark = tall * 1.9
   const gap = tall * 0.72
   const [markWide, nameWide] = [(MARK.width * mark) / 100, (NAME.width * tall) / 100]
@@ -24,6 +24,7 @@ export function drawWatermark(context: CanvasRenderingContext2D, { x, y, tall, c
     [NAME, tall, left + markWide + gap],
   ] as const) {
     context.save()
+    context.globalAlpha = alpha
     context.translate(at, y - size / 2)
     context.scale(size / 100, size / 100)
     context.fill(new Path2D(shape.path))
