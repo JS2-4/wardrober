@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs"
 import { convexTest } from "convex-test"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
-import { leftOutText, pieceLabel } from "../convex/analyzeOutfit"
+import { leftOutText, pieceLabel, readName } from "../convex/analyzeOutfit"
 import schema from "../convex/schema"
 import { api, internal } from "../convex/_generated/api"
 import type { Id } from "../convex/_generated/dataModel"
@@ -248,9 +248,15 @@ describe("rating an outfit", () => {
   // last one repeating).
   let requests: { model: string; temperature?: number; texts: string[]; images: number }[] = []
   let replies: unknown[] = []
+  // And those for only its name, which goes by itself ahead of the rating.
+  // Without an answer to give, it doesn't work out.
+  let nameRequests: { max_tokens: number; thinking?: unknown; texts: string[]; images: number }[] = []
+  let names: (string | Response)[] = []
   afterEach(() => {
     requests = []
     replies = []
+    nameRequests = []
+    names = []
   })
 
   // Weighted 25/20/20/15/10/5/5: (175 + 160 + 140 + 105 + 80 + 35 + 35) / 100
@@ -297,6 +303,16 @@ describe("rating an outfit", () => {
       }
       const body = JSON.parse(String(init?.body))
       const content = body.messages[0].content as { type: string; text?: string }[]
+      if (content.at(-1)?.text?.includes("Give it a name")) {
+        nameRequests.push({
+          max_tokens: body.max_tokens,
+          thinking: body.thinking,
+          texts: content.filter((part) => part.type === "text").map((part) => part.text!),
+          images: content.filter((part) => part.type === "image").length,
+        })
+        const name = names.shift() ?? new Response("{}", { status: 500 })
+        return name instanceof Response ? name : new Response(JSON.stringify({ content: [{ type: "text", text: name }] }))
+      }
       requests.push({
         model: body.model,
         temperature: body.temperature,
@@ -355,6 +371,77 @@ describe("rating an outfit", () => {
     await runScheduled(t)
     const [named] = await t.query(api.outfits.getAllOutfits, { device: A })
     expect(named).toMatchObject({ naming: false, name: "Layered Grey" })
+  })
+
+  // Its state as its rating's asked for, by when it's been named.
+  async function asItsRated(t: T, id: Id<"outfits">) {
+    const fetching = globalThis.fetch
+    let seen: { page: unknown; card: unknown } | null = null
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(init?.body ?? "").includes("OUTFIT RATING") && !seen) {
+        for (let i = 0; i < 50 && !(await t.query(api.outfits.getOutfit, { device: A, id }))?.namedEarly; i++) await Promise.resolve()
+        const page = await t.query(api.outfits.getOutfit, { device: A, id })
+        seen = { page, card: (await t.query(api.outfits.getAllOutfits, { device: A })).find((one) => one._id === id) }
+      }
+      return await fetching(input, init)
+    })
+    await runScheduled(t)
+    return seen!
+  }
+
+  test("its name's there ahead of the rest, and stays when the rating has another", async () => {
+    answer()
+    names = ["\u201cSlow Grey Sunday\u201d\n"]
+    const t = await yesToAi(convexTest(schema, modules))
+    const c = await closet(t)
+    const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
+    const { page, card } = await asItsRated(t, id)
+    expect(page).toMatchObject({ analyzing: true, namedEarly: true, name: "Slow Grey Sunday" })
+    expect(card).toMatchObject({ analyzing: true, naming: false, name: "Slow Grey Sunday" })
+    const rated = await t.query(api.outfits.getOutfit, { device: A, id })
+    expect(rated).toMatchObject({ analyzing: false, rating: 7.3, name: "Slow Grey Sunday", description: "A relaxed layered look." })
+    expect(rated?.namedEarly).toBeUndefined()
+    expect([requests.length, nameRequests.length]).toEqual([1, 1])
+  })
+
+  test("asked for with little to go by: small photos, if any, and no thinking first", async () => {
+    answer()
+    names = ["Slow Grey Sunday"]
+    const t = await yesToAi(convexTest(schema, modules))
+    await layeredOutfit(t)
+    expect(nameRequests[0]).toMatchObject({ max_tokens: 200, thinking: { type: "between_tools" }, images: 0 })
+    expect(nameRequests[0].texts[0]).toBe("One piece is the shirt, the base layer worn under the outerwear: long sleeve.")
+  })
+
+  test("a model that won't be told how to think is asked without", async () => {
+    answer()
+    names = [new Response("{}", { status: 400 }), "Slow Grey Sunday"]
+    const t = await yesToAi(convexTest(schema, modules))
+    const id = await layeredOutfit(t)
+    expect(nameRequests.map(({ thinking }) => thinking)).toEqual([{ type: "between_tools" }, undefined])
+    expect((await t.query(api.outfits.getOutfit, { device: A, id }))?.name).toBe("Slow Grey Sunday")
+  })
+
+  test("changed pieces are named afresh, and a name that comes to nothing waits for the rating's", async () => {
+    answer()
+    names = ["Slow Grey Sunday"]
+    const t = await yesToAi(convexTest(schema, modules))
+    const c = await closet(t)
+    const id = await t.mutation(api.outfits.createOutfit, { device: A, ...basics(c), accessoryIds: [] })
+    await runScheduled(t)
+    names = ["Here are a few ideas for what you could call this outfit:\n1. Slow Sunday"]
+    await t.mutation(api.outfits.updateOutfit, { device: A, id, ...basics(c), hoodieId: c.hoodie, accessoryIds: [] })
+    const [card] = await t.query(api.outfits.getAllOutfits, { device: A })
+    expect(card).toMatchObject({ naming: true })
+    await runScheduled(t)
+    expect(await t.query(api.outfits.getOutfit, { device: A, id })).toMatchObject({ name: "Layered Grey", analyzing: false })
+  })
+
+  test("only a name is taken for one", () => {
+    expect(readName("  **Slow Grey Sunday.**\n")).toBe("Slow Grey Sunday")
+    expect(readName("Dad's Day Off")).toBe("Dad's Day Off")
+    expect(readName("")).toBeNull()
+    expect(readName("I can't name this outfit without seeing the pieces")).toBeNull()
   })
 
   test("one whose analysis couldn't name it isn't still being named", async () => {

@@ -69,7 +69,7 @@ const MADE_AGAIN: Record<string, readonly string[]> = {
   // that isn't backed up (convex/deleted.ts).
   items: ["frontSmallId", "frontSmallOf", "backSmallId", "backSmallOf", "deletedAt"],
   // And when it was last rated, which goes with the job (jobFields).
-  outfits: ["pictureId", "pictureOf", "analysisAskedAt", "deletedAt"],
+  outfits: ["pictureId", "pictureOf", "analysisAskedAt", "namedEarly", "deletedAt"],
 }
 function withoutMade<D extends object>(table: string, doc: D): D {
   const rest = { ...doc } as Record<string, unknown>

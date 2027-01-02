@@ -2,6 +2,11 @@
 // (app/page.tsx) and the item page's edit menu (app/item/[id]/page.tsx). Both
 // used to carry their own copy of the worker plumbing, kept in sync by hand.
 //
+// It starts on a photo as soon as it's picked (useHeadStart), since that's a
+// few seconds of work and there's a name and a type to fill in meanwhile: by
+// the time it's saved, most of the wait is over. One that's taken out of the
+// form again is let go of.
+//
 // A photo goes through, in order:
 //
 //   1. app/photoProcessing.worker.ts — background removal, the free colour
@@ -25,8 +30,9 @@
 // — not set up, the day's photos used up (convex/aiBudget.ts), a picture that won't cut out
 // — and when it does, the piece simply keeps its plain cut-out.
 
+import { useEffect } from "react"
 import { ConvexError } from "convex/values"
-import type { Id } from "@/convex/_generated/dataModel"
+import type { Id } from "../convex/_generated/dataModel"
 import { type Backdrop, TAKEN_MAX_SIDE } from "./photoMath"
 
 // Where the background-removal model's files are served from. Self-hosted in
@@ -42,22 +48,103 @@ type WorkerReply = { blob?: Blob; shape?: Shape; clean?: boolean; aiInput?: AiIn
 // is still processing, which the pendingUploads list explicitly supports —
 // can never cross-talk with each other's postMessage responses. Worker
 // start-up cost is negligible next to the model inference it's about to run.
-function runPhotoTask(message: Record<string, unknown>): Promise<WorkerReply> {
+function runPhotoTask(message: Record<string, unknown>, notWanted?: AbortSignal): Promise<WorkerReply> {
   return new Promise((resolve, reject) => {
+    if (notWanted?.aborted) return reject(new NotWanted())
     const worker = new Worker(new URL("./photoProcessing.worker.ts", import.meta.url), {
       type: "module",
     })
+    const stop = (why: Error) => {
+      worker.terminate()
+      clearTimeout(lost)
+      reject(why)
+    }
+    const lost = setTimeout(() => stop(new Error("It took too long")), LOST_MS)
+    notWanted?.addEventListener("abort", () => stop(new NotWanted()), { once: true })
     worker.onmessage = (event: MessageEvent<WorkerReply>) => {
       worker.terminate()
+      clearTimeout(lost)
       if (event.data?.error) reject(new Error(event.data.error))
       else resolve(event.data)
     }
-    worker.onerror = (event: ErrorEvent) => {
-      worker.terminate()
-      reject(event.error ?? new Error(event.message))
-    }
+    worker.onerror = (event: ErrorEvent) => stop(event.error ?? new Error(event.message))
     worker.postMessage(message)
   })
+}
+
+// A phone can stop a page's work without saying so. One that takes longer than
+// this has been lost, and mustn't hold up the rest.
+const LOST_MS = 150_000
+class NotWanted extends Error {}
+
+// What takes the cut-out model is done one at a time, whoever asks: a phone
+// hasn't the memory for two of it, and they'd each take twice as long. What's
+// been saved goes ahead of what's only been picked.
+const line: { saved: () => boolean; start: () => Promise<void> }[] = []
+let working = false
+function inTurn<T>(saved: () => boolean, work: () => Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    line.push({ saved, start: () => work().then(resolve, reject) })
+    nextInLine()
+  })
+}
+function nextInLine() {
+  if (working || line.length === 0) return
+  const [next] = line.splice(Math.max(0, line.findIndex(({ saved }) => saved())), 1)
+  working = true
+  void next.start().finally(() => {
+    working = false
+    nextInLine()
+  })
+}
+
+// Photos being cut out, or that have been and aren't saved yet, by the photo.
+type CutOut = { saved: boolean; stop: () => void; picture: Promise<Blob> }
+const cutOuts = new WeakMap<Blob, CutOut>()
+
+function cutOutOf(file: Blob): CutOut {
+  const known = cutOuts.get(file)
+  if (known) return known
+  const notWanted = new AbortController()
+  const one = { saved: false, stop: () => notWanted.abort() } as CutOut
+  one.picture = inTurn(
+    () => one.saved,
+    async () => {
+      const { blob } = await runPhotoTask({ task: "cut", file, publicPath: bgRemovalPath() }, notWanted.signal)
+      if (!blob) throw new Error("Photo processing returned nothing")
+      return blob
+    }
+  )
+  cutOuts.set(file, one)
+  // If it didn't work out, whoever asks next has it tried again.
+  one.picture.catch(() => cutOuts.get(file) === one && cutOuts.delete(file))
+  return one
+}
+
+/** It's being saved: cut out for that, ahead of any that aren't, and not let go of with the form. */
+export function keepCutOut(file: Blob | null) {
+  const one = file && cutOuts.get(file)
+  if (one) one.saved = true
+}
+
+/** Starts on one that's only been picked. */
+export const startCutOut = (file: Blob) => void cutOutOf(file)
+
+/** It isn't wanted after all, unless it's been saved. */
+export function dropCutOut(file: Blob) {
+  const one = cutOuts.get(file)
+  if (!one || one.saved) return
+  cutOuts.delete(file)
+  one.stop()
+}
+
+/** Starts on a photo while it's still in a form, and lets go of it if it's taken out or changed without being saved. */
+export function useHeadStart(file: File | null) {
+  useEffect(() => {
+    if (!file) return
+    startCutOut(file)
+    return () => dropCutOut(file)
+  }, [file])
 }
 
 // Only ever read inside a function: this module is imported by pages that
@@ -205,9 +292,13 @@ export class CantUse extends Error {}
 
 /** Cuts out a new photo and uploads it. */
 export async function cutOutPhoto(file: Blob, { category, subcategory, generateUploadUrl }: { category: string; subcategory?: string; generateUploadUrl: GenerateUploadUrl }): Promise<Id<"_storage">> {
-  const { blob } = await runPhotoTask({ task: "process", file, publicPath: bgRemovalPath(), category, subcategory })
+  const one = cutOutOf(file)
+  one.saved = true
+  const { blob } = await runPhotoTask({ task: "process", file, cutout: await one.picture, category, subcategory })
   if (!blob) throw new Error("Photo processing returned nothing")
-  return await uploadImage(generateUploadUrl, blob)
+  const photo = await uploadImage(generateUploadUrl, blob)
+  cutOuts.delete(file)
+  return photo
 }
 
 export async function photoAt(url: string): Promise<Blob> {
@@ -229,7 +320,11 @@ export async function photoForAi(url: string): Promise<AiInput & { shape: Shape 
  * like a piece: the one it's `original` of, if it was made from a cut-out.
  */
 export async function finishedPhoto(url: string, original: Shape | null, { category, subcategory }: { category: string; subcategory?: string }): Promise<Blob> {
-  const finished = await runPhotoTask({ task: "finish", file: await photoAt(url), publicPath: bgRemovalPath(), category, subcategory })
+  const file = await photoAt(url)
+  const finished = await inTurn(
+    () => true,
+    () => runPhotoTask({ task: "finish", file, publicPath: bgRemovalPath(), category, subcategory })
+  )
   if (!finished.blob || !finished.shape) throw new Error("The cleaned-up photo couldn't be processed")
   if (original ? !plausibleCutout(original, finished.shape, subcategory) : finished.clean === false) {
     throw new CantUse("The cleaned-up photo didn't cut out cleanly, so the original was kept")

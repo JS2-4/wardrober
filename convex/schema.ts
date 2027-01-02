@@ -344,6 +344,9 @@ export default defineSchema({
     analysisError: v.optional(v.string()),
     // When that was, so only an outfit asked about lately is checked on.
     analysisAskedAt: v.optional(v.number()),
+    // It has its name already, though the rest of its rating is still to come
+    // (nameIt in convex/analyzeOutfit.ts).
+    namedEarly: v.optional(v.boolean()),
     // A piece of it has left the closet since it was rated: it's rated again
     // when its page is next opened (outfits.getOutfit's `due`).
     needsAnalysis: v.optional(v.boolean()),

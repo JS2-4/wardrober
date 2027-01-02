@@ -12,8 +12,14 @@ import { OUTFIT_OCCASIONS, OUTFIT_SEASONS, OUTFIT_TAGS } from "./outfitTags"
 // is where a bigger model earns its keep, and outfits are rated far less often
 // than pieces are analyzed. So this uses Sonnet, not the Haiku that reads a
 // single piece (convex/analyze.ts): $2 / $10 per million tokens in and out
-// against Haiku 4.5's $1 / $5, so a few cents an outfit.
+// against Haiku 4.5's $1 / $5, so a few cents an outfit. Its name by itself
+// (nameIt) is under half a cent of that.
 const MODEL = "claude-sonnet-5-5"
+
+// The most of an answer there's room for. What the model thinks to itself
+// before it answers counts too, and an answer that's cut off is asked for all
+// over again.
+const MAX_TOKENS = 8000
 
 // Tries at a reply that checks out (see readReply) before giving up.
 const MAX_ATTEMPTS = 3
@@ -455,41 +461,72 @@ export const analyzeOutfit = internalAction({
   },
 })
 
-async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
-  const outfit = await ctx.runQuery(internal.outfits.forAI, { id })
-  // Deleted since it was saved: nothing to rate, and nothing to say.
-  if (!outfit) return
-  if (outfit.pieces.length === 0) {
-    throw new Error("This outfit has no pieces to analyze")
-  }
+async function photoOf(url: string) {
+  const response = await fetch(url)
+  const contentType = response.headers.get("content-type") || "image/png"
+  return { type: "image", source: { type: "base64", media_type: contentType, data: Buffer.from(await response.arrayBuffer()).toString("base64") } }
+}
 
-  const apiKey = process.env.ANTHROPIC_API_KEY
-  if (!apiKey) {
-    throw new Error(
-      "ANTHROPIC_API_KEY is not set. Run: npx convex env set ANTHROPIC_API_KEY sk-ant-..."
+const NAME_IT = `These are the pieces of one outfit. Give it a name: short and catchy, 2-4 words, in title case, for the look as a whole rather than a list of what's in it.
+
+Respond with ONLY the name: no quotation marks, no punctuation after it, and no other text.`
+const NAMED_WITHIN_MS = 20_000
+
+/** The name in a reply, or null if it isn't one. */
+export function readName(reply: string): string | null {
+  const name = reply.trim().replace(/^["'\u201c\u2018*]+|["'\u201d\u2019*.]+$/g, "").trim()
+  const words = name.split(/\s+/).length
+  return name && !name.includes("\n") && name.length <= 60 && words <= 6 ? name : null
+}
+
+// Its name, which is all its card on the outfits page waits for, asked for on
+// its own beside the rating: that weighs up every piece and writes a page, and
+// this is a few words, so it's here in a fraction of the time. It goes by the
+// pieces' small photos (app/smallPhotos.ts), and by what they're known to be.
+// If it doesn't work out, the name comes with the rating.
+async function nameIt(ctx: ActionCtx, apiKey: string, id: Id<"outfits">, outfit: { of: string; pieces: (AiPiece & { frontSmallUrl: string | null })[] }): Promise<void> {
+  try {
+    const seen = outfit.pieces.filter((piece) => !isFragrance(piece))
+    if (seen.length === 0) return
+    const content = await Promise.all(
+      seen.map(async (piece) => {
+        const label = { type: "text", text: pieceLabel(piece, outfit.pieces) }
+        return piece.frontSmallUrl ? [await photoOf(piece.frontSmallUrl), label] : [{ ...label, text: label.text.replace("The image above is", "One piece is") }]
+      })
     )
+    const ask = (how: object) =>
+      fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: MODEL, ...how, messages: [{ role: "user", content: [...content.flat(), { type: "text", text: NAME_IT }] }] }),
+        signal: AbortSignal.timeout(NAMED_WITHIN_MS),
+      })
+    // Straight to the answer: this model's way of saying not to think about it
+    // first. Others refuse it (HTTP 400), and are asked as they come.
+    let response = await ask({ max_tokens: 200, thinking: { type: "between_tools" } })
+    if (response.status === 400) response = await ask({ max_tokens: 2000 })
+    if (!response.ok) throw await claudeFailure(response)
+    const data = await response.json()
+    const blocks: { type?: unknown; text?: unknown }[] = Array.isArray(data?.content) ? data.content : []
+    const name = readName(blocks.map((block) => (block.type === "text" && typeof block.text === "string" ? block.text : "")).join(""))
+    if (name) await ctx.runMutation(internal.outfits.saveEarlyName, { id, of: outfit.of, name })
+  } catch (error) {
+    console.warn("The outfit's name will come with its rating:", error)
   }
-  // One of the outfit's device's AI uses for the day (convex/aiBudget.ts).
-  await spendAi(ctx, outfit.owner, "claude")
+}
 
+// What there is to say of it, and its scores.
+async function readIt(apiKey: string, pieces: (AiPiece & { frontImageUrl: string | null })[]): Promise<Reading> {
   // Each piece's photo, with what it is in the outfit (its layer, and what
   // its analysis says of it). A fragrance is its scent, in words: its
   // bottle isn't sent, since its look has nothing to do with the outfit.
-  const photos: unknown[] = []
-  for (const piece of outfit.pieces) {
-    if (isFragrance(piece) || !piece.frontImageUrl) continue
-    const imageResponse = await fetch(piece.frontImageUrl)
-    const contentType = imageResponse.headers.get("content-type") || "image/png"
-    const buffer = await imageResponse.arrayBuffer()
-    photos.push({
-      type: "image",
-      source: { type: "base64", media_type: contentType, data: Buffer.from(buffer).toString("base64") },
-    })
-    photos.push({ type: "text", text: pieceLabel(piece, outfit.pieces) })
-  }
-  const fragrances = outfit.pieces.filter(isFragrance)
+  const shown = pieces.filter((piece) => !isFragrance(piece) && piece.frontImageUrl)
+  const photos: unknown[] = (
+    await Promise.all(shown.map(async (piece) => [await photoOf(piece.frontImageUrl!), { type: "text", text: pieceLabel(piece, pieces) }]))
+  ).flat()
+  const fragrances = pieces.filter(isFragrance)
   for (const fragrance of fragrances) photos.push({ type: "text", text: fragranceText(fragrance) })
-  const leftOut = leftOutText(outfit.pieces)
+  const leftOut = leftOutText(pieces)
   if (leftOut) photos.push({ type: "text", text: leftOut })
 
   let reading: Reading | null = null
@@ -505,7 +542,7 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
       },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 3000,
+        max_tokens: MAX_TOKENS,
         // No `temperature`: this model refuses it ("`temperature` is
         // deprecated for this model", HTTP 400). What keeps one outfit's
         // ratings close from one try to the next is the guide above —
@@ -546,7 +583,29 @@ async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
   if (!reading) {
     throw new Error(`Couldn't rate this outfit after ${MAX_ATTEMPTS} tries (${lastProblems}). Try again.`)
   }
+  return reading
+}
 
+async function rate(ctx: ActionCtx, id: Id<"outfits">): Promise<void> {
+  const outfit = await ctx.runQuery(internal.outfits.forAI, { id })
+  // Deleted since it was saved: nothing to rate, and nothing to say.
+  if (!outfit) return
+  if (outfit.pieces.length === 0) {
+    throw new Error("This outfit has no pieces to analyze")
+  }
+
+  const apiKey = process.env.ANTHROPIC_API_KEY
+  if (!apiKey) {
+    throw new Error(
+      "ANTHROPIC_API_KEY is not set. Run: npx convex env set ANTHROPIC_API_KEY sk-ant-..."
+    )
+  }
+  // One of the outfit's device's AI uses for the day (convex/aiBudget.ts).
+  await spendAi(ctx, outfit.owner, "claude")
+
+  // The name's saved as soon as it's here, and the two never out of order.
+  const naming = nameIt(ctx, apiKey, id, outfit)
+  const reading = await readIt(apiKey, outfit.pieces).finally(() => naming)
   const { criteria, criteriaNotes, ...rest } = reading
   await ctx.runMutation(internal.outfits.saveOutfitAnalysis, {
     id,

@@ -232,7 +232,9 @@ Built with Next.js, Convex and the Anthropic API.
   from them in code, and the page's COHESION, SILHOUETTE and STYLE each
   gather some of them. Each piece is judged by its layer and what it adds
   to the whole; a fragrance by its scent, never its bottle, and never in the
-  score. It's rated again by itself whenever a piece is added, removed or
+  score. Its name is asked for by itself at the same moment, which takes a
+  fraction of the time (and under half a cent), so its card doesn't wait for
+  the rating. It's rated again by itself whenever a piece is added, removed or
   swapped, with the same loading bars as a new outfit; one that lost a
   deleted piece is, the next time it's opened. Its picture, on its card and its page, is
   its pieces' own photos laid out flat the way resale apps show outfits:
@@ -564,6 +566,10 @@ someone has already copied. `npm audit` says when a package needs updating for
 a security fix, and Next.js's are worth taking promptly.
 
 ### Background-removal model
+
+A photo starts being cut out the moment it's picked, while the rest of the form
+is filled in, one photo at a time (`useHeadStart` in `app/photoPipeline.ts`): it
+takes around ten seconds, and nearly all of that is the model.
 
 Photos are cut out in the browser by `@imgly/background-removal`, using about
 100MB of model files that the app serves itself from `public/bg-removal/` (see

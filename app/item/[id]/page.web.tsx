@@ -9,7 +9,7 @@ import { DeletePopup } from "@/components/DeletePopup"
 import { useAiAction, useAskForAi } from "@/components/AiPermission"
 import { api } from "@/convex/_generated/api"
 import { Id } from "@/convex/_generated/dataModel"
-import { asTaken, cutOutPhoto, ENHANCE_ENABLED, uploadImage } from "../../photoPipeline"
+import { asTaken, cutOutPhoto, ENHANCE_ENABLED, keepCutOut, uploadImage, useHeadStart } from "../../photoPipeline"
 import { keepFile, keepsTaken, whenCutOut } from "../../cutOuts"
 import { type Enhancing, holdPhoto, isLoading, useEnhancing } from "../../enhancing"
 import { useObjectUrl } from "../../useObjectUrl"
@@ -303,6 +303,8 @@ function ItemDetailPageContent({
   // Previews of photos picked in the edit menu, before they're uploaded.
   const editFrontPreviewUrl = useObjectUrl(editFrontImageFile)
   const editBackPreviewUrl = useObjectUrl(editBackImageFile)
+  useHeadStart(editFrontImageFile)
+  useHeadStart(editBackImageFile)
   const [editMaterialHint, setEditMaterialHint] = useState("")
   const [editSilhouetteHint, setEditSilhouetteHint] = useState("")
   const [editItemValue, setEditItemValue] = useState("")
@@ -695,6 +697,8 @@ function ItemDetailPageContent({
         : { top, middle, base }
 
     setIsSavingEdit(true)
+    keepCutOut(editFrontImageFile)
+    keepCutOut(editBackImageFile)
     try {
       // What becomes of each photo, by the switch. Those to be enhanced have
       // to be all right with AI first.

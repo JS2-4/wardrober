@@ -54,7 +54,7 @@ type SampleTable = (typeof TABLES)[number]
 // owner's room in them.
 const LEFT_OUT: Record<SampleTable, Set<string>> = {
   items: new Set(["timesWorn", "example", "itemValue", "size", "condition", "shareToken", "sharePrice", "outOfSeason", "demoWears", "frontTakenImageId", "backTakenImageId", "uncut"]),
-  outfits: new Set(["lastWornAt", "previousWornAt", "timesWorn", "lookError", "lookFailedAt", "analysisError", "analysisAskedAt", "needsAnalysis", "shareToken"]),
+  outfits: new Set(["lastWornAt", "previousWornAt", "timesWorn", "lookError", "lookFailedAt", "analysisError", "analysisAskedAt", "namedEarly", "needsAnalysis", "shareToken"]),
 }
 
 /**

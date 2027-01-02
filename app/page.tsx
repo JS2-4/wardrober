@@ -19,7 +19,7 @@ import { NotificationBell } from "@/components/NotificationBell"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { CameraIcon, ChartIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, PencilIcon } from "@/components/icons"
 import { usePendingUploads } from "./PendingUploadsContext"
-import { asTaken, cutOutPhoto, ENHANCE_ENABLED, smallJpeg, uploadImage } from "./photoPipeline"
+import { asTaken, cutOutPhoto, ENHANCE_ENABLED, keepCutOut, smallJpeg, uploadImage, useHeadStart } from "./photoPipeline"
 import { keepFile, keepsTaken, whenCutOut } from "./cutOuts"
 import { EnhancesLeft } from "@/components/EnhancesLeft"
 import { PriceInfo } from "@/components/InfoNote"
@@ -126,6 +126,8 @@ function HomePageContent() {
   // Previews of the photos picked, before they're uploaded.
   const frontPreviewUrl = useObjectUrl(frontImageFile)
   const backPreviewUrl = useObjectUrl(backImageFile)
+  useHeadStart(frontImageFile)
+  useHeadStart(backImageFile)
   // The Add Item modal's category/type picker (the pill in its header) and
   // its ADDITIONAL DETAILS section, each folded away until asked for.
   const [addPickerOpen, setAddPickerOpen] = useState(false)
@@ -795,6 +797,8 @@ function HomePageContent() {
     const nameForUpload = (nameGiven ?? newItemName).trim() || null
     const frontFile = frontImageFile
     const backFile = backImageFile
+    keepCutOut(frontFile)
+    keepCutOut(backFile)
     const materialForUpload = materialHint || undefined
     const silhouetteForUpload = silhouetteHint || undefined
     const itemValueForUpload = priceText(itemValue) || undefined

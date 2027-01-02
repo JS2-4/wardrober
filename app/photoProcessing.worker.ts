@@ -23,11 +23,14 @@
 // — all available in a worker's global scope, so no code here needs any
 // window/document-only API.
 //
-// Three jobs come through here (see app/photoPipeline.ts for the callers):
+// Four jobs come through here (see app/photoPipeline.ts for the callers):
 //
-//   process  a new photo: cut-out, gaps put back, free colour clean-up,
-//            resize, edges, crop —
-//            and, when the AI clean-up is on, the small copy it's sent
+//   cut      a new photo: cut-out and resize, which is nearly all of the
+//            wait, and the same whatever kind of piece it's of, so it can
+//            start before anyone's said
+//   process  and what comes after, which isn't: gaps put back, free colour
+//            clean-up, edges, crop — and, when the AI clean-up is on, the
+//            small copy it's sent
 //   finish   the AI's cleaned-up picture: cut out and framed like any other
 //   prepare  an already-saved cut-out, turned into that small copy, for
 //            cleaning up a piece from before its photos were kept as taken
@@ -301,7 +304,8 @@ async function makeAiInput(cutout: Blob): Promise<{ blob: Blob; backdrop: Backdr
 // category and subcategory say what kind of piece it is, for how readily a
 // gap inside it is put back (gapRuleFor in ./matte).
 type Request =
-  | { task?: "process"; file: Blob; publicPath: string; prepareAiInput?: boolean; category?: string; subcategory?: string }
+  | { task: "cut"; file: Blob; publicPath: string }
+  | { task: "process"; file: Blob; cutout: Blob; prepareAiInput?: boolean; category?: string; subcategory?: string }
   | { task: "finish"; file: Blob; publicPath: string; category?: string; subcategory?: string }
   | { task: "prepare"; file: Blob }
 
@@ -338,14 +342,18 @@ self.onmessage = async (event: MessageEvent) => {
       return
     }
 
+    if (request.task === "cut") {
+      const removedBgBlob = await removeBackground(await readable(request.file), {
+        publicPath: request.publicPath,
+        output: { format: "image/png" },
+      })
+      self.postMessage({ blob: await resizeImage(removedBgBlob) })
+      return
+    }
+
     const photo = await readable(request.file)
     const original = await surroundings(photo)
-    const removedBgBlob = await removeBackground(photo, {
-      publicPath: request.publicPath,
-      output: { format: "image/png" },
-    })
-    const resizedBlob = await resizeImage(removedBgBlob)
-    const repairedBlob = await repairGaps(resizedBlob, photo, request)
+    const repairedBlob = await repairGaps(request.cutout, photo, request)
     const cleanedBlob = await colourCleanup(repairedBlob, original)
     const edgedBlob = await cleanEdges(cleanedBlob)
     const finalBlob = await cropToContent(edgedBlob)

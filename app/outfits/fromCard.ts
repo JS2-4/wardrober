@@ -29,5 +29,5 @@ export function usePictureOf(id: string): string {
 /** The outfit as its card had it, if the outfits page has just been open, until it's asked for by itself. */
 export function useFromCard(id: Id<"outfits">) {
   const outfit = useDeviceHas(api.outfits.getAllOutfits)?.find((one) => one._id === id)
-  return outfit && { ...outfit, analyzing: outfit.naming, due: false }
+  return outfit && { ...outfit, analyzing: outfit.analyzing ?? outfit.naming, due: false }
 }

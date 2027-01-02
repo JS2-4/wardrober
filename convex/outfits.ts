@@ -78,7 +78,13 @@ async function startAnalysis(ctx: MutationCtx, id: Id<"outfits">) {
   const owner = (await ctx.db.get("outfits", id))?.owner
   if (!owner || !(await mayUseAi(ctx, owner))) return void (await ctx.db.patch("outfits", id, { analysisError: undefined }))
   const job = await ctx.scheduler.runAfter(0, internal.analyzeOutfit.analyzeOutfit, { id })
-  await ctx.db.patch("outfits", id, { analysisJob: job, analysisError: undefined, analysisAskedAt: Date.now(), needsAnalysis: undefined })
+  await ctx.db.patch("outfits", id, {
+    analysisJob: job,
+    analysisError: undefined,
+    analysisAskedAt: Date.now(),
+    namedEarly: undefined,
+    needsAnalysis: undefined,
+  })
 }
 
 // The longest a rating's worth asking after: it's given up on well inside
@@ -143,15 +149,18 @@ export const getAllOutfits = query({
         // worn as: what its card lays out (components/FlatLay.tsx).
         const { pieces, examples } = await readPieces(ctx, owner, outfit, read)
         const photoOf = (slot: string) => pieces.find((piece) => piece.slot === slot)?.frontImageUrl ?? null
+        // Only asked of those with no name or asked about lately, which are few.
+        const analyzing =
+          (!outfit.name || (outfit.analysisAskedAt ?? 0) > Date.now() - RATING_TAKES_MS) && (await running(ctx, outfit.analysisJob))
         return {
           ...outfit,
           pieces,
+          analyzing,
           // An outfit whose analysis is still going is being named, whether
-          // it's new or its pieces have changed: its card shows that rather
-          // than a name it may not keep. Only asked of those with no name or
-          // asked about lately, which are few.
-          naming:
-            (!outfit.name || (outfit.analysisAskedAt ?? 0) > Date.now() - RATING_TAKES_MS) && (await running(ctx, outfit.analysisJob)),
+          // it's new or its pieces have changed, until it's said what its name
+          // is, which comes before the rest: its card shows that rather than a
+          // name it may not keep.
+          naming: analyzing && !outfit.namedEarly,
           shirtImageUrl: photoOf("SHIRT"),
           pantsImageUrl: photoOf("PANTS"),
           shoesImageUrl: photoOf("FOOTWEAR"),
@@ -978,6 +987,18 @@ export const analysisFailed = internalMutation({
   },
 })
 
+// Its name, ahead of the rest (nameIt in convex/analyzeOutfit.ts). `of` is
+// what was named (madeOf).
+export const saveEarlyName = internalMutation({
+  args: { id: v.id("outfits"), of: v.string(), name: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const outfit = await ctx.db.get(args.id)
+    if (outfit && madeOf(outfit) === args.of) await ctx.db.patch("outfits", args.id, { name: args.name, namedEarly: true })
+    return null
+  },
+})
+
 export const saveOutfitAnalysis = internalMutation({
   args: {
     id: v.id("outfits"),
@@ -1014,6 +1035,9 @@ export const saveOutfitAnalysis = internalMutation({
     if (!outfit || (of !== undefined && of !== madeOf(outfit))) return null
     await ctx.db.patch("outfits", id, {
       ...analysis,
+      // The name it's had since a moment after it was saved stays.
+      ...(outfit.namedEarly && outfit.name ? { name: outfit.name } : {}),
+      namedEarly: undefined,
       // A fragrance is weighed into whenToWear now; an older rating's note
       // on it goes.
       fragranceNote: undefined,
