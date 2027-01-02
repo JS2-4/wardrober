@@ -43,9 +43,10 @@ function picturesOf(post: FeedPost, away?: boolean): ReactNode[] {
   return post.selfieUrl ? [<SelfieCover key="selfie" url={post.selfieUrl} pieces={post.pieces} picture={post.pictureUrl} away={away} />, laid] : [laid]
 }
 
-function ByLine({ post: { by, createdAt }, now, onAbout }: Pick<About, "post" | "now" | "onAbout">) {
+/** `close`: nearer its picture, side by side. */
+function ByLine({ post: { by, createdAt }, now, onAbout, close = false }: Pick<About, "post" | "now" | "onAbout"> & { close?: boolean }) {
   return (
-    <div className="flex items-center gap-2 pb-2">
+    <div className={`flex items-center gap-2 ${close ? "pb-0.5" : "pb-2"}`}>
       <Link href={profileHref(by.username)} className="flex min-h-11 min-w-0 items-center gap-2.5">
         <Avatar username={by.username} url={by.pictureUrl} className="h-8 w-8 text-[13px]" />
         <span className="as-typed truncate text-[15.5px]">{by.username}</span>
@@ -131,7 +132,7 @@ export function SideCard({ post, now, canReact, onNeedProfile, onShare, onAbout,
   })
   return (
     <article aria-label={`${title}, from ${post.by.username}`} className="flex w-[var(--card)] flex-col">
-      <ByLine post={post} now={now} onAbout={onAbout} />
+      <ByLine post={post} now={now} onAbout={onAbout} close />
       <div className="tile-spotlight relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.03]">
         <button
           type="button"

@@ -15,7 +15,7 @@ import { left } from "./left"
 // bottom, a third taller than it's wide and more, but never the whole width of
 // the page, so there's always some of the next one. On a screen that's too
 // short for that, the page scrolls down to the rest of it.
-const room = "[--card:clamp(216px,min(66vw,calc((100dvh-env(safe-area-inset-top,0px)-max(10px,calc(env(safe-area-inset-bottom,0px)-14px))-414px)*0.6667)),360px)]"
+const room = "[--card:clamp(216px,min(66vw,calc((100dvh-env(safe-area-inset-top,0px)-max(10px,calc(env(safe-area-inset-bottom,0px)-14px))-408px)*0.6667)),360px)]"
 // The first is level with the week over it.
 const strip = `${room} no-scrollbar flex snap-x snap-mandatory gap-3.5 overflow-x-auto overflow-y-hidden px-[max(1.25rem,calc(50%-260px))] scroll-px-[max(1.25rem,calc(50%-260px))] pt-3`
 
@@ -86,7 +86,7 @@ export function Across<T extends { _id: string }>({
             </div>
           </li>
         ))}
-        <li className="flex w-[calc(var(--card)*0.7)] shrink-0 snap-start items-center justify-center pt-[52px]">
+        <li className="flex w-[calc(var(--card)*0.7)] shrink-0 snap-start items-center justify-center pt-[46px]">
           <div ref={end} />
           {more ? (
             <span role="status">
@@ -111,8 +111,8 @@ export function Across<T extends { _id: string }>({
 export const LoadingAcross = () => (
   <SkeletonPage label="Loading your feed" className={`${strip} overflow-hidden`}>
     {[0, 1, 2].map((i) => (
-      <span key={i} className="rise-in flex w-[var(--card)] shrink-0 flex-col gap-3" style={{ animationDelay: `${180 + i * 90}ms` }}>
-        <span className="flex h-10 items-center gap-2.5">
+      <span key={i} className="rise-in flex w-[var(--card)] shrink-0 flex-col gap-1" style={{ animationDelay: `${180 + i * 90}ms` }}>
+        <span className="flex h-[42px] items-center gap-2.5">
           <Skeleton className="h-8 w-8 rounded-full" />
           <Skeleton className="h-2.5 w-24 rounded-full" />
         </span>
