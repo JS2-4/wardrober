@@ -10,7 +10,7 @@ import { categoryDisplayName, PieceRow, Viewer } from "../outfits/OutfitParts"
 import { smallBack, smallFront } from "../smallPhotos"
 import { closePost } from "./openPost"
 import { sidesOf, useStrip } from "./Pictures"
-import { Reactions } from "./Reactions"
+import { Reactions, ShareButton } from "./Reactions"
 import { quietButton } from "./parts"
 import { ReportSheet } from "./Report"
 import { SharePostSheet } from "./ShareProfile"
@@ -147,11 +147,14 @@ export function PostSheet({
           </div>
         )}
         <div className="flex flex-col gap-2.5">
-          <h3 className="text-[18px] leading-snug tracking-[0.1em] uppercase [overflow-wrap:anywhere]">{title}</h3>
+          <div className="flex items-start justify-between gap-3">
+            <h3 className="min-w-0 text-[18px] leading-snug tracking-[0.1em] uppercase [overflow-wrap:anywhere]">{title}</h3>
+            {by && <ShareButton onShare={() => setSharing(true)} className="-my-2.5 -mr-2.5" />}
+          </div>
           <p className="text-[11px] tracking-[0.15em] text-black/60 uppercase dark:text-white/60">{postKind(post)}</p>
           {post.kind === "OUTFIT" && <TagPills tags={post.tags} />}
           {post.caption && <p className="as-typed pt-1 text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
-          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} onShare={by && (() => setSharing(true))} explain="pb-1" />
+          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} explain="pb-1" />
           <time dateTime={new Date(post.createdAt).toISOString()} className="text-[12px] text-black/55 dark:text-white/50">
             {new Date(post.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
           </time>

@@ -13,7 +13,8 @@ import { Problem, useAttempt } from "./parts"
 // at once, and goes back if it doesn't go through; tapping the star you gave
 // takes it back. The closet itself sees what the post's been given instead,
 // if that's nothing yet too, and its likes say who they're from (./Likes.tsx).
-// Furthest right, sharing it, where it can be (./ShareProfile.tsx).
+// Furthest right, on a profile, sharing it (./ShareProfile.tsx). On the feed
+// that's beside its name.
 export function Reactions({
   post,
   canReact,
@@ -41,19 +42,6 @@ export function Reactions({
   const { likes, stars } = post
 
   if (!likes && !stars && !onShare) return null
-  // Its picture, not the room round it for a finger, comes to the edge.
-  const share = (out: string, size: string) =>
-    onShare && (
-      <button
-        type="button"
-        onClick={() => onShare(post)}
-        aria-haspopup="dialog"
-        aria-label="Share post"
-        className={`${out} flex h-11 w-11 shrink-0 items-center justify-center transition-transform active:scale-95`}
-      >
-        <ShareIcon className={size} />
-      </button>
-    )
 
   if (post.source) {
     const rated = stars !== null && stars.average !== null
@@ -80,7 +68,7 @@ export function Reactions({
               {rated ? `${stars.average!.toFixed(1)} from ${stars.raters === 1 ? "1 rating" : `${stars.raters} ratings`}` : "0 ratings"}
             </span>
           )}
-          {share("-mr-3", "h-5 w-5")}
+          {onShare && <ShareButton onShare={() => onShare(post)} className="-mr-3" size="h-5 w-5" />}
         </span>
       </div>
     )
@@ -142,7 +130,7 @@ export function Reactions({
               ))}
             </div>
           )}
-          {share("-mr-[5px]", "h-6 w-6")}
+          {onShare && <ShareButton onShare={() => onShare(post)} className="-mr-[5px]" />}
         </div>
       </div>
       {explain && stars && (
@@ -154,3 +142,16 @@ export function Reactions({
     </div>
   )
 }
+
+/** Its picture, not the room round it for a finger, is what comes to the edge. */
+export const ShareButton = ({ onShare, className, size = "h-6 w-6" }: { onShare: () => void; className: string; size?: string }) => (
+  <button
+    type="button"
+    onClick={onShare}
+    aria-haspopup="dialog"
+    aria-label="Share post"
+    className={`${className} flex h-11 w-11 shrink-0 items-center justify-center transition-transform active:scale-95`}
+  >
+    <ShareIcon className={size} />
+  </button>
+)

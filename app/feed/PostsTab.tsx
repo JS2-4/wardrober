@@ -19,7 +19,7 @@ import { Dots, sidesOf, useStrip } from "../profile/Pictures"
 import { PostSheet, postKind, postTitle, TilePicture, useShownPost } from "../profile/Post"
 import { ReportSheet } from "../profile/Report"
 import { Avatar, doneButton, note } from "../profile/parts"
-import { Reactions } from "../profile/Reactions"
+import { Reactions, ShareButton } from "../profile/Reactions"
 import { SharePostSheet } from "../profile/ShareProfile"
 import { agoOf } from "./ago"
 import { left, PAGE, useLastShown } from "./left"
@@ -283,15 +283,19 @@ function PostCard({
       </div>
 
       <div className="flex flex-col">
-        <h2>
-          <button type="button" onClick={show} className="block w-full pt-3 text-left">
-            <span className="line-clamp-2 text-[14px] leading-snug tracking-[0.12em] uppercase [overflow-wrap:anywhere]">{title}</span>
-            <span className="block pt-1 text-[10.5px] tracking-[0.14em] text-black/60 uppercase dark:text-white/60">{postKind(post)}</span>
-          </button>
-        </h2>
+        <div className="flex items-start gap-2">
+          <h2 className="min-w-0 flex-1">
+            <button type="button" onClick={show} className="block w-full pt-3 text-left">
+              <span className="line-clamp-2 text-[14px] leading-snug tracking-[0.12em] uppercase [overflow-wrap:anywhere]">{title}</span>
+              <span className="block pt-1 text-[10.5px] tracking-[0.14em] text-black/60 uppercase dark:text-white/60">{postKind(post)}</span>
+            </button>
+          </h2>
+          {/* As tall as it is, it's level with the name's first line. */}
+          <ShareButton onShare={onShare} className="-mr-2.5" />
+        </div>
         {post.caption && <p className="as-typed line-clamp-3 pt-2 text-[14px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
         <div className="pt-1.5">
-          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} onShare={onShare} />
+          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} />
         </div>
       </div>
     </article>
