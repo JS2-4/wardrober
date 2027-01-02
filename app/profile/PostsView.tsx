@@ -16,6 +16,7 @@ import { Dots, Photo, sidesOf, useStrip } from "./Pictures"
 import { Avatar } from "./parts"
 import { Reactions } from "./Reactions"
 import { ReportSheet } from "./Report"
+import { useSwipeAway } from "./swipeAway"
 
 // A profile's posts, one after another, from a tap on one of its grid: over
 // the whole page, at the one that was tapped, with the newer ones over it and
@@ -23,9 +24,10 @@ import { ReportSheet } from "./Report"
 // people make of it, its caption, and how long ago it was.
 //
 // Its picture flies here from its tile, and the one you've got to flies back
-// to its own, which the grid's gone down to meanwhile. ‹, ESC, swiping back
-// and the browser's back button all leave it, and which post it's at is in
-// the address (./openPost.ts).
+// to its own, which the grid's gone down to meanwhile; or swiped back, the
+// whole page shrinks into it (./swipeAway.ts). ‹, ESC and the browser's back
+// button leave it too, and which post it's at is in the address
+// (./openPost.ts).
 
 const FLY_MS = 380
 const LEAVE_MS = 320
@@ -128,6 +130,7 @@ export function PostsView({
 }) {
   const [first] = useState(opensAt)
   const view = useRef<HTMLDivElement>(null)
+  const shade = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -161,8 +164,6 @@ export function PostsView({
     // Gone already, with the post it was of.
     if (!mine || leaving.current) return
     leaving.current = true
-    // Swiped away already.
-    if (mine.style.transform) return closePost()
     const id = at.current?.id ?? first
     const [tile, picture] = [tileOf(id), cardIn(list.current, id)?.querySelector<HTMLElement>("[data-pictures]")]
     mine.style.pointerEvents = "none"
@@ -181,6 +182,19 @@ export function PostsView({
       closePost()
     })
   }, [first])
+
+  useSwipeAway(view, shade, {
+    home: () => {
+      const id = at.current?.id ?? first
+      const [tile, picture] = [tileOf(id), cardIn(list.current, id)?.querySelector<HTMLElement>("[data-pictures]") ?? null]
+      if (tile) goToTile(tile)
+      return { tile, picture, slide: Number(picture?.dataset.pictures ?? 0) }
+    },
+    leaving: () => {
+      leaving.current = true
+    },
+    gone: closePost,
+  })
 
   // Nothing under it is for a keyboard or a screen reader, till it's gone.
   useEffect(() => {
@@ -242,9 +256,13 @@ export function PostsView({
   }, [more, ready, posts?.length])
 
   return (
+    <>
+    {/* Over the profile while it's swiped away, and under the bar along the
+        bottom. */}
+    <div ref={shade} aria-hidden className="pointer-events-none fixed inset-0 z-[29] bg-black/25 opacity-0 dark:bg-black/40" />
     <div
       ref={view}
-      data-swipe
+      data-swipe="own"
       role="region"
       aria-label={`Posts from ${whose.username}`}
       tabIndex={-1}
@@ -307,6 +325,7 @@ export function PostsView({
       {reporting && <ReportSheet of={{ post: reporting._id }} onClose={() => setReporting(null)} />}
       {liked && <LikesSheet post={posts?.find((post) => post._id === liked._id) ?? liked} onClose={() => setLiked(null)} />}
     </div>
+    </>
   )
 }
 
@@ -458,6 +477,8 @@ function Pictures({ post, full }: { post: Post; full: boolean }) {
       <div data-pictures={at} className="relative aspect-[4/5] w-full overflow-hidden bg-[#F3F3F3] sm:rounded-xl dark:bg-[#191919]">
         <div
           {...strip}
+          // At the first, a swipe the other way is back to the profile.
+          data-swipes={at === 0 ? "left" : undefined}
         >
           {slides.map(({ key, says, picture }, index) => (
             <div key={key} data-shown={index === at ? "" : undefined} aria-hidden={index !== at} aria-label={says} className="relative h-full w-full shrink-0 snap-center snap-always overflow-hidden">

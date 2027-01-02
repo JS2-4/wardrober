@@ -6,6 +6,7 @@ import { IPHONE_APP } from "@/app/address"
 import { isGoingBack, isPassing, sayGoingBack, sayPassing } from "./asLeft"
 import { isClosing } from "./CloseDown"
 import { letPhotosFly } from "./FlyingPhoto"
+import { SWIPE } from "./ownSwipe"
 import { EDGE, isSideways } from "./sideways"
 
 // Swiping right to go back, as an iPhone's own apps do: the page follows the
@@ -26,7 +27,9 @@ import { EDGE, isSideways } from "./sideways"
 //
 // How a page says what it has:
 //   data-back    its back button; without one, it's the browser's back
-//   data-swipe   something over a page that's gone back from by itself
+//   data-swipe   something over a page that's gone back from by itself; "own",
+//                if it moves in a way of its own (./ownSwipe.ts), as a post
+//                does, back into its place in the grid
 //   data-moves   what of that follows the finger, if not all of it
 //   data-stays   what of a page keeps its place on the screen as the page goes
 //   data-kept    a popup that's open still when its page is gone back to
@@ -72,6 +75,8 @@ type Way = {
   page: boolean
   // Whether it's the whole of what's over the page that goes.
   whole: boolean
+  // Whether it sees to how it moves itself.
+  own?: boolean
   // How far it has to go. Measured once, not as it moves.
   width: number
   stays?: Staying[]
@@ -89,7 +94,7 @@ type Under = { name: string | null; element: HTMLElement; shade: HTMLElement; le
 type Place = { size: number; top: number; scrolled: { at: number; top: number; left: number; className: string; nth: number }[] }
 type Left = Place & { copy: HTMLElement }
 
-type Swipe = { x: number; y: number; way: Way; readied: boolean; going: boolean; dx: number; past: { x: number; at: number }[] }
+type Swipe = { x: number; y: number; way: Way; readied: boolean; going: boolean; dx: number; dy: number; past: { x: number; at: number }[] }
 
 /** A page's address, as far as which page it is goes. */
 const nameOf = (url: URL) => {
@@ -296,7 +301,7 @@ class Swipes extends Component<Props> {
     const button = over.querySelector<HTMLElement>("[data-back]")
     if (!button || !isShown(over)) return null
     const moves = over.querySelector<HTMLElement>("[data-moves]") ?? over
-    return { moves, go: () => button.click(), to: null, page: false, whole: moves === over, width: moves.offsetWidth }
+    return { moves, go: () => button.click(), to: null, page: false, whole: moves === over, own: over.dataset.swipe === "own", width: moves.offsetWidth }
   }
 
   private wayOffPage(main: HTMLElement, whateversOver = false): Way | null {
@@ -333,7 +338,7 @@ class Swipes extends Component<Props> {
     const fromEdge = x <= EDGE
     const edgeAlone = way.moves.matches("[data-swipe-edge]") || way.moves.querySelector("[data-swipe-edge]") !== null
     if (!fromEdge && (edgeAlone || isSideways(event.target, way.moves))) return
-    this.swipe = { x, y, way, readied: false, going: false, dx: 0, past: [{ x, at: event.timeStamp }] }
+    this.swipe = { x, y, way, readied: false, going: false, dx: 0, dy: 0, past: [{ x, at: event.timeStamp }] }
   }
 
   private onMove = (event: TouchEvent) => {
@@ -343,6 +348,9 @@ class Swipes extends Component<Props> {
     const [dx, dy] = [x - swipe.x, Math.abs(y - swipe.y)]
     if (!swipe.going) {
       if (event.touches.length > 1 || dy > SLOP || dx < -SLOP) return this.forget()
+      // The first of a row of pictures, which is only swiped the other way: an
+      // iPhone would take hold of the row before it's known to be this.
+      if (swipe.way.own && dx >= 2 && dx > dy * 1.5 && event.cancelable) event.preventDefault()
       // On its way to being one, so it's ready by the time it is.
       if (!swipe.readied && dx > 1 && dx > dy) {
         swipe.readied = true
@@ -354,15 +362,18 @@ class Swipes extends Component<Props> {
       swipe.going = true
       // From here, so it doesn't jump by how far it took to be sure.
       swipe.x = x
+      swipe.y = y
       this.begin(swipe.way)
+      if (swipe.way.own) this.say(swipe.way, SWIPE.begins, { x, y })
     }
     if (event.cancelable) event.preventDefault()
     swipe.dx = Math.max(0, x - swipe.x)
+    swipe.dy = y - swipe.y
     swipe.past = [...swipe.past.filter(({ at }) => event.timeStamp - at < 90), { x, at: event.timeStamp }]
     // Once each time the screen's drawn, however often the finger's heard from.
     this.drawing ||= requestAnimationFrame(() => {
       this.drawing = 0
-      if (this.swipe?.going) this.place(this.swipe.way, this.swipe.dx)
+      if (this.swipe?.going) this.place(this.swipe.way, this.swipe.dx, this.swipe.dy)
     })
   }
 
@@ -379,14 +390,14 @@ class Swipes extends Component<Props> {
     const first = swipe.past[0]
     const last = swipe.past.at(-1)!
     const speed = event.timeStamp - last.at > 60 ? 0 : (last.x - first.x) / Math.max(1, last.at - first.at)
-    this.settle(swipe.way, swipe.dx > swipe.way.width * FAR ? speed > -FAST : speed > FAST && swipe.dx > 20, swipe.dx, speed)
+    this.settle(swipe.way, swipe.dx > swipe.way.width * FAR ? speed > -FAST : speed > FAST && swipe.dx > 20, swipe.dx, speed, swipe.dy)
   }
 
   private onCancel = () => {
     const swipe = this.swipe
     if (!swipe?.going) return this.forget()
     this.swipe = null
-    this.settle(swipe.way, false, swipe.dx, 0)
+    this.settle(swipe.way, false, swipe.dx, 0, swipe.dy)
   }
 
   /** Has what's to move drawn by itself, so that moving it is only moving it. */
@@ -470,7 +481,12 @@ class Swipes extends Component<Props> {
     shade.style.opacity = String(SHADE * (1 - part))
   }
 
-  private place(way: Way, dx: number) {
+  private say(way: Way, what: string, detail: object) {
+    way.moves.dispatchEvent(new CustomEvent(what, { detail }))
+  }
+
+  private place(way: Way, dx: number, dy = 0) {
+    if (way.own) return this.say(way, SWIPE.moves, { dx, dy })
     const part = Math.min(1, dx / way.width)
     way.moves.style.transform = `translate3d(${dx}px, 0, 0)`
     if (!way.page) {
@@ -481,10 +497,11 @@ class Swipes extends Component<Props> {
     if (this.under) this.slide(this.under, part, way.width)
   }
 
-  private settle(way: Way, goes: boolean, dx: number, speed: number) {
+  private settle(way: Way, goes: boolean, dx: number, speed: number, dy: number) {
     cancelAnimationFrame(this.drawing)
     this.drawing = 0
-    this.place(way, dx)
+    this.place(way, dx, dy)
+    if (way.own) return this.say(way, SWIPE.ends, { goes })
     const rest = goes ? way.width - dx : dx
     // It carries on at the speed the finger had, and slows to its place.
     const pace = Math.max(0, goes ? speed : -speed)
