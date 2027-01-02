@@ -5,6 +5,7 @@ import { storedSetting } from "@/contexts/storedSetting"
 import { useSplashGone } from "./SplashScreen"
 import { useDemoPromptDone, welcomedThisVisit } from "./DemoModePrompt"
 import { useAccountSpeaking } from "./AccountSync"
+import { HoldButton } from "./HoldButton"
 import { Popup, PopupItems, usePopupExit } from "./Popup"
 import { OpenOutside, WhyOutside } from "./OpenOutside"
 import { Step } from "./Step"
@@ -15,7 +16,8 @@ import { IPHONE_APP } from "@/app/address"
 // its own icon it fills the screen like an app (app/manifest.ts). So on a
 // phone, in the browser, the app says how, after the splash screen and the
 // DEMO MODE question (components/DemoModePrompt.tsx), once a visit until GOT
-// IT. Tapping outside it, or ESC, puts it off until the next visit. Never
+// IT, which is held for a second (./HoldButton.tsx). Tapping outside it does
+// nothing; ESC puts it off until the next visit. Never
 // when it's already been opened from the home screen.
 //
 // An iPhone in Safari has the steps beside a recording of them
@@ -195,7 +197,7 @@ export function InstallPrompt() {
 
   if (inApp) {
     return (
-      <Popup labelledBy="outside-title" describedBy="outside-detail" leaving={leaving} onDismiss={() => leave(() => setOpen(false))} cardRef={focusOn} scrolls>
+      <Popup labelledBy="outside-title" describedBy="outside-detail" leaving={leaving} cardRef={focusOn} scrolls>
         <PopupItems>
           <div className="flex flex-col gap-2">
             <h2 id="outside-title" className="text-xs tracking-widest">
@@ -204,20 +206,16 @@ export function InstallPrompt() {
             <WhyOutside id="outside-detail" />
           </div>
           <OpenOutside className="min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 dark:bg-neutral-200 dark:text-black">OPEN</OpenOutside>
-          <button
-            type="button"
-            onClick={gotIt}
-            className="-mt-3 min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 dark:border-white/10 dark:hover:border-white/30"
-          >
+          <HoldButton look="outline" onHeld={gotIt} className="-mt-3 min-h-11 rounded-lg text-xs tracking-widest">
             GOT IT
-          </button>
+          </HoldButton>
         </PopupItems>
       </Popup>
     )
   }
 
   return (
-    <Popup labelledBy="install-title" describedBy="install-detail" leaving={leaving} onDismiss={() => leave(() => setOpen(false))} scrolls>
+    <Popup labelledBy="install-title" describedBy="install-detail" leaving={leaving} scrolls>
       <PopupItems>
         <div className="flex flex-col gap-2">
           <h2 id="install-title" className="text-xs tracking-widest">
@@ -257,18 +255,9 @@ export function InstallPrompt() {
               INSTALL
             </button>
           )}
-          <button
-            type="button"
-            autoFocus={!oneTap}
-            onClick={gotIt}
-            className={
-              oneTap
-                ? "min-h-11 rounded-lg border border-black/10 text-xs tracking-widest transition-colors hover:border-black/30 dark:border-white/10 dark:hover:border-white/30"
-                : "min-h-11 rounded-lg bg-black text-xs tracking-widest text-white transition-opacity hover:opacity-85 dark:bg-neutral-200 dark:text-black"
-            }
-          >
+          <HoldButton look={oneTap ? "outline" : "solid"} autoFocus={!oneTap} onHeld={gotIt} className="min-h-11 rounded-lg text-xs tracking-widest">
             GOT IT
-          </button>
+          </HoldButton>
         </div>
       </PopupItems>
     </Popup>

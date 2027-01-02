@@ -10,7 +10,7 @@ import { List, MySite, Out, PolicyPage, Section } from "@/components/PolicyPage"
 // the wardrobe, a piece, outfits, the builder, the feed, a profile,
 // analytics, sizing help and settings, light and dark, phone and computer.
 
-const UPDATED = "December 30, 2026"
+const UPDATED = "January 2, 2027"
 
 export const metadata: Metadata = {
   title: "Accessibility statement · Wardrober",
@@ -42,6 +42,10 @@ export default function AccessibilityPage() {
           <li>With Reduce Motion on, on your phone or computer, things stop sliding and pulsing.</li>
           <li>Pages fit a small screen without scrolling sideways, and a photo of a piece can be zoomed in on.</li>
           <li>There&apos;s a dark mode, in Settings → Appearance.</li>
+          <li>
+            The buttons that put a tutorial away are held for a second. With a keyboard, hold Enter or the space bar. Settings →
+            Tutorials turns them all off at once.
+          </li>
         </List>
       </Section>
 

@@ -1,6 +1,7 @@
 "use client"
 
 import { useId } from "react"
+import { HoldButton } from "@/components/HoldButton"
 import { CameraIcon } from "@/components/icons"
 import { addSheetClass, SheetGrabber, useSheetDrag } from "./addItemParts"
 
@@ -9,7 +10,8 @@ import { addSheetClass, SheetGrabber, useSheetDrag } from "./addItemParts"
 // back on: how to photograph a piece, under an
 // animation of a phone photographing one piece after another. ADD FIRST
 // PHOTO goes on to the camera or the photo library, as the phone offers,
-// and then the form with that photo in it; SKIP goes straight to the form.
+// and then the form with that photo in it; SKIP, held for a second,
+// goes straight to the form.
 // It follows SETTINGS → TUTORIALS like the other tips (components/Tips.tsx).
 // The closet page decides when it shows (app/page.tsx); this draws it, in the
 // same box as the form it stands in for.
@@ -126,13 +128,9 @@ export function FirstPhotoTutorial({
           <CameraIcon className="h-[17px] w-[17px]" />
           {first ? "ADD FIRST PHOTO" : "ADD A PHOTO"}
         </button>
-        <button
-          type="button"
-          onClick={onSkip}
-          className="h-11 rounded-lg border border-black/10 text-xs tracking-[0.22em] transition-colors hover:border-black/30 dark:border-white/10 dark:hover:border-white/30"
-        >
+        <HoldButton look="outline" onHeld={onSkip} className="h-11 rounded-lg text-xs tracking-[0.22em]">
           SKIP
-        </button>
+        </HoldButton>
       </div>
     </div>
   )

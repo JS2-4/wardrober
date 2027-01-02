@@ -5,13 +5,14 @@ import { useDeviceMutation, useDeviceQuery } from "@/contexts/device"
 import { api } from "@/convex/_generated/api"
 import { storedSetting, useHydrated } from "@/contexts/storedSetting"
 import { useAiOff } from "./AiPermission"
+import { HoldButton } from "./HoldButton"
 import { tipsLeft, type Guide, type NoteId, type TipsPage } from "./tipsLeft"
 
 // The small tutorial each page opens with: a card in the corner with a tip,
 // or a few, in capitals. GOT IT puts away this page's card; DON'T SHOW
 // TUTORIALS puts them all away for good, until SETTINGS → TUTORIALS brings
 // them back. Both are kept in this browser, so a new device starts with them
-// showing. On the closet, with example pieces in it, the card also offers to
+// showing. Each is held for a second (./HoldButton.tsx). On the closet, with example pieces in it, the card also offers to
 // remove them.
 //
 // The small notes under things (./HelpNote.tsx) and the photo guide
@@ -209,16 +210,12 @@ export function Tips({ page }: { page: TipsPage }) {
       )}
 
       <div className="flex items-center justify-between gap-3">
-        <button type="button" onClick={() => turn(false)} className={link}>
+        <HoldButton look="text" onHeld={() => turn(false)} className="-my-3 py-3 text-[10px] tracking-widest">
           DON&apos;T SHOW TUTORIALS
-        </button>
-        <button
-          type="button"
-          onClick={() => putPageAway(page)}
-          className="rounded-lg bg-black px-4 py-2 text-[10px] tracking-widest text-white dark:bg-neutral-200 dark:text-black"
-        >
+        </HoldButton>
+        <HoldButton look="solid" onHeld={() => putPageAway(page)} className="rounded-lg px-4 py-2 text-[10px] tracking-widest">
           GOT IT
-        </button>
+        </HoldButton>
       </div>
     </aside>
   )

@@ -21,7 +21,11 @@ Built with Next.js, Convex and the Anthropic API.
   things says what they do, each until it's put away (GOT IT, HIDE). Once
   they all have been, SETTINGS → TUTORIALS goes off by itself; switched back
   on, they're all there again, the photo guide in ADD ITEM included
-  (`components/tipsLeft.ts` has the list, for adding one).
+  (`components/tipsLeft.ts` has the list, for adding one). What puts a card, the
+  guide or a how-to away is held for a second, filling as it is, so nobody taps
+  through them unread (`components/HoldButton.tsx`). A few seconds into someone's
+  first piece loading, KEEP ADDING says they can add more meanwhile
+  (`app/AddMoreTip.tsx`).
 - **Demo mode.** While a closet is only example pieces, the app says so as
   soon as it opens, after the splash screen, once a visit: START MY WARDROBE,
   which clears the example pieces and the outfits made with them, or EXPLORE

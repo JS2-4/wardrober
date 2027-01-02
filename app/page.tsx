@@ -33,6 +33,7 @@ import { byType, inTab, sortOptions, useSortMode } from "./closetSort"
 import { priceText, typedPrice } from "./price"
 import { addSheetClass, detailField, Optional, PhotoTile, SheetGrabber, SwitchRow, useSheetDrag } from "./addItemParts"
 import { Tips, useTips } from "@/components/Tips"
+import { AddMoreTip, type First } from "./AddMoreTip"
 import { FirstPhotoTutorial } from "./FirstPhotoTutorial"
 import { hasOwnPiece } from "./firstPiece"
 import { firstLook, suggestedCategory } from "./firstLook"
@@ -400,6 +401,8 @@ function HomePageContent() {
   useEffect(() => {
     if (ownPiece && guide === "") guideShown(true)
   })
+  // The first piece of their own, as it's on its way in (./AddMoreTip.tsx).
+  const [firstOfAll, setFirstOfAll] = useState<First | null>(null)
   const pastPhotos = () => {
     setPastPhotoTutorial(true)
     if (guide === "again") guideShown(ownPiece)
@@ -853,6 +856,7 @@ function HomePageContent() {
     // The skeleton tile is only added here, after the modal has actually
     // closed — so it appears as part of the freshly-refreshed grid instead
     // of sneaking into view while the popup is still open.
+    setFirstOfAll(items !== undefined && !ownPiece ? { localId } : null)
     addPendingUpload({
       localId,
       category: categoryForUpload,
@@ -939,6 +943,7 @@ function HomePageContent() {
       // just-created row from the real grid (visibleItems above) so only
       // this skeleton tile shows for it.
       attachItemId(localId, newItemId)
+      setFirstOfAll((first) => (first?.localId === localId ? { localId, itemId: newItemId } : first))
       const cutOut = cutOutAfter ? whenCutOut(newItemId, frontFile ? "front" : "back") : Promise.resolve(true)
 
       // Enhancing them goes on by itself, whatever's on the screen
@@ -1488,6 +1493,8 @@ function HomePageContent() {
       )}
 
       <PhoneNav current="wardrobe" add={{ label: "ADD ITEM", onClick: () => openAddForm() }} />
+
+      <AddMoreTip first={firstOfAll} onAdd={() => openAddForm()} />
 
       {/* ADD ITEM. On a phone, a sheet that rises from the bottom edge, with
           a grabber to drag it back down by; on a wider screen, a card in the

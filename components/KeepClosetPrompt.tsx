@@ -36,8 +36,8 @@ const ASKED_ON = ["/", "/outfits"]
 const QUIET_MS = 3000
 const LOOK_EVERY_MS = 500
 
-// Something's open, being typed in, or nobody's looking.
-function busy(): boolean {
+/** Something's open, being typed in, or nobody's looking. */
+export function isBusy(): boolean {
   if (document.hidden || document.activeElement?.matches("input, textarea, select")) return true
   return [...document.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some((dialog) => !dialog.closest("[inert]") && dialog.getClientRects().length > 0)
 }
@@ -67,7 +67,7 @@ export function KeepClosetPrompt() {
     if (!ready) return
     let quiet = 0
     const timer = window.setInterval(() => {
-      quiet = busy() ? 0 : quiet + LOOK_EVERY_MS
+      quiet = isBusy() ? 0 : quiet + LOOK_EVERY_MS
       if (quiet < QUIET_MS) return
       window.clearInterval(timer)
       setAsked(`${times + 1}@${Date.now()}`)
