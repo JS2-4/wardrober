@@ -48,7 +48,10 @@ beforeEach(async () => {
       }
     }
   )
-  vi.stubGlobal("fetch", async (url: string) => (String(url).startsWith("upload") ? Response.json({ storageId: "saved" }) : new Response(new Blob(["made"]))))
+  // Here at once. A real Response is read in its own time, which on a busy
+  // computer can be after these have looked.
+  const made = new Blob(["made"])
+  vi.stubGlobal("fetch", async () => ({ ok: true, status: 200, json: async () => ({ storageId: "saved" }), blob: async () => made }))
 })
 afterEach(() => {
   vi.useRealTimers()

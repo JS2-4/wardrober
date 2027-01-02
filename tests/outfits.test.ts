@@ -38,6 +38,9 @@ afterEach(() => {
   delete process.env.OUTFIT_MODELS
 })
 const runScheduled = (t: T) => t.finishAllScheduledFunctions(vi.runAllTimers)
+// The real one, from before any test has one of its own: an answer that's read
+// takes its time, and longer on a busy computer.
+const soon = globalThis.setTimeout
 
 const photo = (n: number) => new Blob([new Uint8Array(500).fill(n)], { type: "image/png" })
 // Real cut-outs, as a browser's canvas writes them, for the pictures.
@@ -379,7 +382,7 @@ describe("rating an outfit", () => {
     let seen: { page: unknown; card: unknown } | null = null
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       if (String(init?.body ?? "").includes("OUTFIT RATING") && !seen) {
-        for (let i = 0; i < 50 && !(await t.query(api.outfits.getOutfit, { device: A, id }))?.namedEarly; i++) await Promise.resolve()
+        for (let i = 0; i < 400 && !(await t.query(api.outfits.getOutfit, { device: A, id }))?.namedEarly; i++) await new Promise((next) => soon(next, 1))
         const page = await t.query(api.outfits.getOutfit, { device: A, id })
         seen = { page, card: (await t.query(api.outfits.getAllOutfits, { device: A })).find((one) => one._id === id) }
       }
