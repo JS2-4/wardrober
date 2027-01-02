@@ -61,7 +61,7 @@ describe("the sample closet", () => {
     expect(await t.mutation(internal.sample.publish, { code: codeOf(A) })).toEqual({
       pieces: 3,
       outfits: 1,
-      sinceLast: { added: ["White Tee", "PT-01", "SN-01"], removed: [], newPhotos: [] },
+      sinceLast: { added: ["White Tee", "PT-01", "SN-01"], removed: [], newPhotos: [], newNames: [] },
     })
     expect(await t.query(api.sample.sampleInfo, { device: B })).toEqual({ pieces: 3, outfits: 1 })
     // The sample is nobody's closet.
@@ -167,7 +167,7 @@ describe("the sample closet", () => {
     expect(await t.mutation(internal.sample.publish, { code: codeOf(A) })).toEqual({
       pieces: 2,
       outfits: 1,
-      sinceLast: { added: [], removed: ["PT-01"], newPhotos: [] },
+      sinceLast: { added: [], removed: ["PT-01"], newPhotos: [], newNames: [] },
     })
     expect(await t.query(api.sample.sampleInfo, { device: C })).toEqual({ pieces: 2, outfits: 1 })
     await t.mutation(api.sample.loadSample, { device: C })
@@ -189,7 +189,7 @@ describe("publishing the sample again", () => {
     const photo = await file(t, 20)
     await t.run((ctx) => ctx.db.patch("items", a.shirt as Id<"items">, { frontImageId: photo }))
     const { sinceLast } = await t.mutation(internal.sample.publish, { code: codeOf(A) })
-    expect(sinceLast).toEqual({ added: [], removed: [], newPhotos: ["White Tee"] })
+    expect(sinceLast).toEqual({ added: [], removed: [], newPhotos: ["White Tee"], newNames: [] })
     const teePhoto = async (device: string) =>
       (await t.query(api.items.getAllItems, { device })).find((piece) => piece.name === "White Tee")?.frontImageId
     await t.mutation(api.sample.loadSample, { device: C })
@@ -199,7 +199,7 @@ describe("publishing the sample again", () => {
     expect(await teePhoto(B)).toBe(photo)
     // Nothing's changed since.
     const again = await t.mutation(internal.sample.publish, { code: codeOf(A) })
-    expect(again.sinceLast).toEqual({ added: [], removed: [], newPhotos: [] })
+    expect(again.sinceLast).toEqual({ added: [], removed: [], newPhotos: [], newNames: [] })
   })
 
   test("says what changed right with two pieces of the same code", async () => {
@@ -209,13 +209,13 @@ describe("publishing the sample again", () => {
     const gray = await insert("Gray", 1)
     await insert("Blue", 2)
     await t.mutation(internal.sample.publish, { code: codeOf(A) })
-    expect((await t.mutation(internal.sample.publish, { code: codeOf(A) })).sinceLast).toEqual({ added: [], removed: [], newPhotos: [] })
+    expect((await t.mutation(internal.sample.publish, { code: codeOf(A) })).sinceLast).toEqual({ added: [], removed: [], newPhotos: [], newNames: [] })
     await insert("Green", 3)
-    expect((await t.mutation(internal.sample.publish, { code: codeOf(A), dryRun: true })).sinceLast).toEqual({ added: ["Green"], removed: [], newPhotos: [] })
-    expect((await t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["blue", "green"], dryRun: true })).sinceLast).toEqual({ added: [], removed: ["Blue"], newPhotos: [] })
+    expect((await t.mutation(internal.sample.publish, { code: codeOf(A), dryRun: true })).sinceLast).toEqual({ added: ["Green"], removed: [], newPhotos: [], newNames: [] })
+    expect((await t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["blue", "green"], dryRun: true })).sinceLast).toEqual({ added: [], removed: ["Blue"], newPhotos: [], newNames: [] })
     const photo = await file(t, 4)
     await t.run((ctx) => ctx.db.patch("items", gray as Id<"items">, { frontImageId: photo }))
-    expect((await t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["green"] })).sinceLast).toEqual({ added: [], removed: [], newPhotos: ["Gray"] })
+    expect((await t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["green"] })).sinceLast).toEqual({ added: [], removed: [], newPhotos: ["Gray"], newNames: [] })
   })
 
   test("turns down the code of a browser that's showing the demo, which would only publish it again", async () => {
@@ -254,7 +254,7 @@ describe("publishing the sample without some pieces", () => {
       outfits: 1,
       leftOut: ["SHMG Zip Hoodie", "Dove Body Spray"],
       outfitsLeftOut: 1,
-      sinceLast: { added: ["White Tee", "PT-01", "SN-01"], removed: [], newPhotos: [] },
+      sinceLast: { added: ["White Tee", "PT-01", "SN-01"], removed: [], newPhotos: [], newNames: [] },
     })
     await t.mutation(api.sample.loadSample, { device: B })
     const pieces = await t.query(api.items.getAllItems, { device: B })
@@ -310,15 +310,105 @@ describe("publishing the sample without some pieces", () => {
       outfits: 1,
       leftOut: ["SHMG Zip Hoodie"],
       outfitsLeftOut: 1,
-      sinceLast: { added: [], removed: ["SHMG Zip Hoodie"], newPhotos: [] },
+      sinceLast: { added: [], removed: ["SHMG Zip Hoodie"], newPhotos: [], newNames: [] },
       wouldPublish: ["White Tee", "PT-01", "SN-01", "Dove Body Spray"],
       withoutSmallPictures: { pieces: 4, outfits: 1 },
     })
     // The last sample is as it was.
     expect(await t.query(api.sample.sampleInfo, { device: B })).toEqual({ pieces: 5, outfits: 2 })
-    await expect(
-      t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["nylon"], dryRun: true })
-    ).rejects.toThrow('Checked, nothing changed: no piece is named "nylon"')
+    // A name it can't find is said with the rest, so the right one can be read off it.
+    expect(await t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["nylon", "dove deodorant"], dryRun: true })).toMatchObject({
+      pieces: 5,
+      leftOut: [],
+      notFound: ['"nylon"', '"dove deodorant" (closest: "Dove Body Spray")'],
+    })
+    await expect(t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["white", "pt", "sn", "shmg", "dove"], dryRun: true })).rejects.toThrow("leave nothing in the demo")
+  })
+})
+
+describe("updating the sample", () => {
+  // A's closet, published without one of its two HD-04s and a hat; then the
+  // pieces get new names and photos, and there's another shirt and outfit.
+  async function since(t: T) {
+    const a = await closet(t)
+    const insert = async (createdAt: number, fields: Record<string, unknown>, photo: number) =>
+      t.run(async (ctx) => ctx.db.insert("items", { owner: A, createdAt, ...fields, frontImageId: await ctx.storage.store(new Blob([new Uint8Array(64).fill(photo)], { type: "image/png" })) } as never)) as Promise<Id<"items">>
+    const outfit = (createdAt: number, name: string, hoodieId: Id<"items">, shirtId = a.shirt as Id<"items">) =>
+      t.run((ctx) => ctx.db.insert("outfits", { owner: A, hoodieId, shirtId, pantsId: a.pants, shoesId: a.shoes, accessoryIds: [], createdAt, name } as never))
+    const gray = await insert(10, { category: "OUTERWEAR", subcategory: "HOODIES", code: "HD-04", name: "Gray Hoodie" }, 11)
+    const secret = await insert(11, { category: "OUTERWEAR", subcategory: "HOODIES", code: "HD-04", name: "Secret Hoodie" }, 12)
+    await insert(12, { category: "ACCESSORIES", subcategory: "HATS", code: "AC-01", name: "Secret Hat" }, 13)
+    const bomber = await insert(13, { category: "OUTERWEAR", subcategory: "JACKETS", code: "JK-01", name: "No-Seam Bomber" }, 14)
+    await outfit(20, "Gray Day", gray)
+    await outfit(21, "Bomber Day", bomber)
+    await outfit(22, "Secret Day", secret)
+    await t.mutation(internal.sample.publish, { code: codeOf(A), leaveOut: ["secret"] })
+    const enhanced = await file(t, 30)
+    await t.run(async (ctx) => {
+      await ctx.db.patch("items", gray, { name: "Heather Zip Hoodie", frontImageId: enhanced })
+      await ctx.db.patch("items", bomber, { name: "Black Nylon Jacket" })
+    })
+    const tee = await insert(30, { category: "SHIRTS", subcategory: "T-SHIRTS", code: "SH-02", name: "New Tee" }, 15)
+    await outfit(31, "New Day", gray, tee)
+    await outfit(32, "Same Pieces Again", gray)
+    return { enhanced }
+  }
+  const demo = async (t: T) => {
+    await t.mutation(api.sample.loadSample, { device: B })
+    const pieces = await t.query(api.items.getAllItems, { device: B })
+    return { pieces, names: pieces.map((piece) => piece.name ?? piece.code).sort(), outfits: (await t.query(api.outfits.getAllOutfits, { device: B })).map((outfit) => outfit.name).sort() }
+  }
+
+  test("has the same pieces as they are now, and nothing that was left out or added since", async () => {
+    const t = convexTest(schema, modules)
+    const { enhanced } = await since(t)
+    const check = await t.mutation(internal.sample.publish, { code: codeOf(A), update: true, dryRun: true })
+    expect(check).toMatchObject({
+      pieces: 5,
+      outfits: 3,
+      notInDemo: { pieces: ["Secret Hoodie", "Secret Hat", "New Tee"], outfits: 3 },
+      sinceLast: { added: [], removed: [], newPhotos: ["Heather Zip Hoodie"], newNames: ["Gray Hoodie → Heather Zip Hoodie", "No-Seam Bomber → Black Nylon Jacket"] },
+      wouldPublish: ["White Tee", "PT-01", "SN-01", "Gray Hoodie → Heather Zip Hoodie", "No-Seam Bomber → Black Nylon Jacket"],
+    })
+    const { pieces: many, notInDemo, sinceLast } = check
+    expect(await t.mutation(internal.sample.publish, { code: codeOf(A), update: true })).toEqual({ pieces: many, outfits: 3, notInDemo, sinceLast })
+    const { pieces, names, outfits } = await demo(t)
+    expect(names).toEqual(["Black Nylon Jacket", "Heather Zip Hoodie", "PT-01", "SN-01", "White Tee"])
+    expect(outfits).toEqual(["Bomber Day", "Easy Sunday", "Gray Day"])
+    expect(pieces.find((piece) => piece.name === "Heather Zip Hoodie")!.frontImageId).toBe(enhanced)
+    // And once more, with nothing to change.
+    expect((await t.mutation(internal.sample.publish, { code: codeOf(A), update: true })).sinceLast).toEqual({ added: [], removed: [], newPhotos: [], newNames: [] })
+  })
+
+  test("leaves more out, by the name the demo has for it or the closet does", async () => {
+    for (const name of ["no-seam bomber", "nylon jacket"]) {
+      const t = convexTest(schema, modules)
+      await since(t)
+      expect(await t.mutation(internal.sample.publish, { code: codeOf(A), update: true, leaveOut: [name, "HD-04"] })).toMatchObject({
+        pieces: 3,
+        outfits: 1,
+        // One HD-04 was never in it, and the other goes.
+        leftOut: ["Gray Hoodie → Heather Zip Hoodie", "Secret Hoodie", "No-Seam Bomber → Black Nylon Jacket"],
+        outfitsLeftOut: 2,
+        notInDemo: { pieces: ["Secret Hat", "New Tee"] },
+        sinceLast: { added: [], removed: ["Gray Hoodie", "No-Seam Bomber"] },
+      })
+      expect((await demo(t)).names).toEqual(["PT-01", "SN-01", "White Tee"])
+    }
+  })
+
+  test("without it, everything that isn't named goes in, and is said to be new", async () => {
+    const t = convexTest(schema, modules)
+    await since(t)
+    const check = await t.mutation(internal.sample.publish, { code: codeOf(A), dryRun: true })
+    expect(check.sinceLast.added).toEqual(["Secret Hoodie", "Secret Hat", "New Tee"])
+    expect(check.notInDemo).toBeUndefined()
+  })
+
+  test("takes a sample to update", async () => {
+    const t = convexTest(schema, modules)
+    await closet(t)
+    await expect(t.mutation(internal.sample.publish, { code: codeOf(A), update: true, dryRun: true })).rejects.toThrow("there's no demo to update yet")
   })
 })
 

@@ -494,8 +494,11 @@ key.
   outfits made with them stay out too, the reply lists what was left out, and
   a name that matches nothing publishes nothing and says which pieces come
   closest. Add `"dryRun": true` to see what it would publish and leave out
-  without changing anything. Either way `sinceLast` says what's new, gone or
-  has another photo since the last one. The code has to be from where you see
+  without changing anything. Each time goes by what's named that time. To bring
+  the demo up to date instead, add `"update": true`: it's the pieces and outfits
+  it has already, with their photos and names as they are now, and nothing that
+  was left out of it or added since (`notInDemo`). Either way `sinceLast` says
+  what's new, gone, renamed or has another photo since the last one. The code has to be from where you see
   your own pieces: a browser showing the demo has a code too, and that one's
   turned down. A browser that already has the demo keeps its copy until
   SETTINGS → APPEARANCE → START THE DEMO OVER. What you paid, label sizes, condition and
