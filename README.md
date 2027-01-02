@@ -61,6 +61,8 @@ Built with Next.js, Convex and the Anthropic API.
   profile's over and under it, to scroll through (`app/profile/PostsView.tsx`).
   Swiped back, the page shrinks into its place in the grid
   (`app/profile/swipeAway.ts`).
+  Each has a share button: the profile's link, opened at that post, for
+  whoever can see the profile (`app/profile/ShareProfile.tsx`).
   It starts private: people ask to follow it, and only those
   you accept see the posts; switching PRIVATE PROFILE either way first says
   what that changes. SHOW MY CALENDAR lets followers see the outfits

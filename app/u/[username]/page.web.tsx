@@ -24,7 +24,8 @@ export default function SomeonesProfilePage() {
   const [posting, setPosting] = usePosting()
 
   useEffect(() => {
-    if (you) router.replace("/profile")
+    // At the same post, from the link to one of your own.
+    if (you) router.replace(`/profile${window.location.hash}`)
   }, [you, router])
 
   return (

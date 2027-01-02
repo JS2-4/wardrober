@@ -33,6 +33,7 @@ export const NOTES = {
   suggest: { in: "EDIT PROFILE" },
   ownCalendar: { in: "PROFILE" },
   shareProfile: { in: "SHARE PROFILE" },
+  sharePost: { in: "SHARE POST" },
   sharePiece: { in: "SHARE PIECE", all: true },
   shareOutfit: { in: "SHARE OUTFIT", all: true },
   typeHeadings: { in: "APPEARANCE", all: true },

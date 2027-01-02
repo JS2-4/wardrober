@@ -146,6 +146,7 @@ export function ProfileView({
             <Posts
               username={profile.username}
               pictureUrl={profile.pictureUrl}
+              isPrivate={profile.isPrivate}
               own={own}
               canReact={profile.canFollow}
               covered={sheet !== null}
@@ -373,6 +374,7 @@ function FollowButton({ profile, onOpen }: { profile: Profile; onOpen: (sheet: S
 function Posts({
   username,
   pictureUrl,
+  isPrivate,
   own,
   canReact,
   covered,
@@ -381,6 +383,7 @@ function Posts({
 }: {
   username: string
   pictureUrl: string | null
+  isPrivate: boolean
   own: boolean
   canReact: boolean
   covered: boolean
@@ -467,7 +470,7 @@ function Posts({
         page &&
         createPortal(
           <PostsView
-            whose={{ username, pictureUrl }}
+            whose={{ username, pictureUrl, isPrivate }}
             opensAt={open._id}
             posts={posts}
             more={posts.length < total}

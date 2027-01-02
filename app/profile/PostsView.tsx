@@ -16,6 +16,7 @@ import { Dots, Photo, sidesOf, useStrip } from "./Pictures"
 import { Avatar } from "./parts"
 import { Reactions } from "./Reactions"
 import { ReportSheet } from "./Report"
+import { SharePostSheet } from "./ShareProfile"
 import { useSwipeAway } from "./swipeAway"
 
 // A profile's posts, one after another, from a tap on one of its grid: over
@@ -104,7 +105,7 @@ function enter(mine: HTMLElement, tile: HTMLElement | null, there: HTMLElement |
   })
 }
 
-type Whose = { username: string; pictureUrl: string | null }
+type Whose = { username: string; pictureUrl: string | null; isPrivate: boolean }
 
 export function PostsView({
   whose,
@@ -142,6 +143,7 @@ export function PostsView({
   const [options, setOptions] = useState<Post | null>(null)
   const [reporting, setReporting] = useState<Post | null>(null)
   const [liked, setLiked] = useState<Post | null>(null)
+  const [sharing, setSharing] = useState<Post | null>(null)
   const ready = posts?.some((post) => post._id === first) === true
 
   // It opens at its post, and stays at whichever it's got to when newer ones
@@ -209,7 +211,7 @@ export function PostsView({
     }
   }, [])
 
-  const busy = covered || options !== null || reporting !== null || liked !== null
+  const busy = covered || options !== null || reporting !== null || liked !== null || sharing !== null
   useEffect(() => {
     if (busy) return
     const onKey = (event: KeyboardEvent) => {
@@ -293,7 +295,7 @@ export function PostsView({
               <ul ref={list}>
                 {posts.map((post) => (
                   <li key={post._id} data-post={post._id} className="pb-7">
-                    <PostCard post={post} whose={whose} here={here === post._id} explain={first === post._id} canReact={canReact} onNeedProfile={onNeedProfile} onLikes={setLiked} onOptions={post.source ? setOptions : setReporting} />
+                    <PostCard post={post} whose={whose} here={here === post._id} explain={first === post._id} canReact={canReact} onNeedProfile={onNeedProfile} onLikes={setLiked} onShare={setSharing} onOptions={post.source ? setOptions : setReporting} />
                   </li>
                 ))}
               </ul>
@@ -324,6 +326,7 @@ export function PostsView({
       )}
       {reporting && <ReportSheet of={{ post: reporting._id }} onClose={() => setReporting(null)} />}
       {liked && <LikesSheet post={posts?.find((post) => post._id === liked._id) ?? liked} onClose={() => setLiked(null)} />}
+      {sharing && <SharePostSheet post={sharing} username={whose.username} isPrivate={whose.isPrivate} onClose={() => setSharing(null)} />}
     </div>
     </>
   )
@@ -337,6 +340,7 @@ const PostCard = memo(function PostCard({
   canReact,
   onNeedProfile,
   onLikes,
+  onShare,
   onOptions,
 }: {
   post: Post
@@ -347,6 +351,7 @@ const PostCard = memo(function PostCard({
   canReact: boolean
   onNeedProfile: () => void
   onLikes: (post: Post) => void
+  onShare: (post: Post) => void
   onOptions: (post: Post) => void
 }) {
   const title = post.name ?? (post.kind === "PIECE" ? post.code : null)
@@ -372,7 +377,7 @@ const PostCard = memo(function PostCard({
       <Pictures post={post} full={here} />
 
       <div className="flex flex-col gap-1.5 px-4 sm:px-0">
-        <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} onLikes={onLikes} explain={explain} />
+        <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} onLikes={onLikes} onShare={onShare} explain={explain} />
         {title && <h3 className="text-[13.5px] leading-snug tracking-[0.12em] uppercase [overflow-wrap:anywhere]">{title}</h3>}
         {post.caption && (
           <p className="as-typed text-[14.5px] leading-[1.4] whitespace-pre-line [overflow-wrap:anywhere]">

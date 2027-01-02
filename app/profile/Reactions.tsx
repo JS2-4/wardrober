@@ -4,7 +4,7 @@ import { useState } from "react"
 import { api } from "@/convex/_generated/api"
 import { useDeviceMutation } from "@/contexts/device"
 import { HelpNote } from "@/components/HelpNote"
-import { HeartIcon, StarIcon } from "@/components/icons"
+import { HeartIcon, ShareIcon, StarIcon } from "@/components/icons"
 import type { Post } from "./Post"
 import { Problem, useAttempt } from "./parts"
 
@@ -13,11 +13,13 @@ import { Problem, useAttempt } from "./parts"
 // at once, and goes back if it doesn't go through; tapping the star you gave
 // takes it back. The closet itself sees what the post's been given instead,
 // if that's nothing yet too, and its likes say who they're from (./Likes.tsx).
+// Furthest right, sharing it, where it can be (./ShareProfile.tsx).
 export function Reactions({
   post,
   canReact,
   onNeedProfile,
   onLikes,
+  onShare,
   explain = false,
 }: {
   post: Post
@@ -26,6 +28,7 @@ export function Reactions({
   onNeedProfile: () => void
   /** On a post of your own: to see who likes it. */
   onLikes?: (post: Post) => void
+  onShare?: (post: Post) => void
   /** Says who sees a rating, where there's room to. */
   explain?: boolean
 }) {
@@ -37,7 +40,20 @@ export function Reactions({
   const [rating, setRating] = useState<{ stars: number | null } | null>(null)
   const { likes, stars } = post
 
-  if (!likes && !stars) return null
+  if (!likes && !stars && !onShare) return null
+  // Its picture, not the room round it for a finger, comes to the edge.
+  const share = (out: string, size: string) =>
+    onShare && (
+      <button
+        type="button"
+        onClick={() => onShare(post)}
+        aria-haspopup="dialog"
+        aria-label="Share post"
+        className={`${out} flex h-11 w-11 shrink-0 items-center justify-center transition-transform active:scale-95`}
+      >
+        <ShareIcon className={size} />
+      </button>
+    )
 
   if (post.source) {
     const rated = stars !== null && stars.average !== null
@@ -57,12 +73,15 @@ export function Reactions({
         ) : (
           <span />
         )}
-        {stars && (
-          <span className="flex items-center gap-2">
-            <StarIcon filled={rated} className="h-5 w-5" />
-            {rated ? `${stars.average!.toFixed(1)} from ${stars.raters === 1 ? "1 rating" : `${stars.raters} ratings`}` : "0 ratings"}
-          </span>
-        )}
+        <span className="flex items-center gap-3">
+          {stars && (
+            <span className="flex items-center gap-2">
+              <StarIcon filled={rated} className="h-5 w-5" />
+              {rated ? `${stars.average!.toFixed(1)} from ${stars.raters === 1 ? "1 rating" : `${stars.raters} ratings`}` : "0 ratings"}
+            </span>
+          )}
+          {share("-mr-3", "h-5 w-5")}
+        </span>
       </div>
     )
   }
@@ -102,26 +121,29 @@ export function Reactions({
         ) : (
           <span />
         )}
-        {stars && (
-          <div role="group" aria-label={`Rate this ${post.kind === "OUTFIT" ? "look" : "piece"}`} className="flex">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <button
-                key={n}
-                type="button"
-                aria-pressed={given === n}
-                aria-label={n === 1 ? "1 star" : `${n} stars`}
-                title={given === n ? "Tap again to take it back" : undefined}
-                onClick={() => tapStar(n)}
-                className="flex h-11 w-[34px] items-center justify-center transition-transform active:scale-90"
-              >
-                <StarIcon
-                  filled={n <= (given ?? 0)}
-                  className={`h-6 w-6 transition-colors ${n <= (given ?? 0) ? "text-black dark:text-white" : "text-black/45 dark:text-white/45"}`}
-                />
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="flex items-center gap-1">
+          {stars && (
+            <div role="group" aria-label={`Rate this ${post.kind === "OUTFIT" ? "look" : "piece"}`} className="flex">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={given === n}
+                  aria-label={n === 1 ? "1 star" : `${n} stars`}
+                  title={given === n ? "Tap again to take it back" : undefined}
+                  onClick={() => tapStar(n)}
+                  className="flex h-11 w-[34px] items-center justify-center transition-transform active:scale-90"
+                >
+                  <StarIcon
+                    filled={n <= (given ?? 0)}
+                    className={`h-6 w-6 transition-colors ${n <= (given ?? 0) ? "text-black dark:text-white" : "text-black/45 dark:text-white/45"}`}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+          {share("-mr-[5px]", "h-6 w-6")}
+        </div>
       </div>
       {explain && stars && (
         <HelpNote id="ratings" className="pt-0.5 pb-1">
