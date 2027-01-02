@@ -3,7 +3,7 @@ import { forOthers, usernameRefused, wordRefused } from "../convex/wordFilter"
 
 // Offensive words, on purpose: what's refused, and what has to get through.
 
-describe("what's refused in a name, a bio or a caption", () => {
+describe("what's refused in a name or a caption", () => {
   test.each([
     "what the fuck",
     "FUCKING cold today",

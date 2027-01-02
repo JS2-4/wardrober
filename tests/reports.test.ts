@@ -13,7 +13,7 @@ type T = ReturnType<typeof convexTest>
 
 async function person(t: T, device: string, username: string, isPrivate = false) {
   await t.run(async (ctx) => void (await ctx.db.insert("users", { service: "google", closet: device, createdAt: 1 })))
-  await t.mutation(api.profiles.save, { device, username, name: "", bio: "", isPrivate, showCalendar: false })
+  await t.mutation(api.profiles.save, { device, username, name: "", isPrivate, showCalendar: false })
 }
 async function town(annPrivate = false) {
   const t = convexTest(schema, modules)
@@ -126,7 +126,7 @@ describe("what a moderator does about it", () => {
 
   test("it can't be asked for from a browser, and can be taken away", async () => {
     const { t } = await town()
-    await t.mutation(api.profiles.save, { device: BEN, username: "ben", name: "", bio: "", isPrivate: false, showCalendar: false, moderator: true } as never).catch(() => {})
+    await t.mutation(api.profiles.save, { device: BEN, username: "ben", name: "", isPrivate: false, showCalendar: false, moderator: true } as never).catch(() => {})
     expect(await open(t, BEN)).toBeNull()
     await t.mutation(internal.reports.setModerator, { username: "joe", on: false })
     expect(await open(t)).toBeNull()

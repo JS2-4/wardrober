@@ -1,5 +1,5 @@
-// Words that can't be in what other people read here: usernames, names, bios
-// and captions, which are refused (convex/profiles.ts, convex/posts.ts), and
+// Words that can't be in what other people read here: usernames, names and
+// captions, which are refused (convex/profiles.ts, convex/posts.ts), and
 // slurs in what's written about shared clothes, which others aren't shown
 // (forOthers).
 //
@@ -119,7 +119,7 @@ function found(text: string, rules: Rules): string | null {
   return null
 }
 
-/** The first word in a name, a bio or a caption that can't be there, or null. */
+/** The first word in a name or a caption that can't be there, or null. */
 export const wordRefused = (text: string): string | null => found(text, ANY)
 
 /** What to say about it. */

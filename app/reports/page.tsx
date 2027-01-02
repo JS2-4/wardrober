@@ -84,9 +84,7 @@ function Report({ one }: { one: Reported }) {
               <img src={one.bannerUrl} alt="" className="aspect-[2/1] w-full rounded-lg object-cover" />
             </a>
           )}
-          {(one.name || one.bio) && (
-            <p className="as-typed text-[14px] whitespace-pre-line [overflow-wrap:anywhere]">{[one.name, one.bio].filter(Boolean).join("\n")}</p>
-          )}
+          {one.name && <p className="as-typed text-[14px] [overflow-wrap:anywhere]">{one.name}</p>}
         </>
       )}
       <ul className="flex flex-col gap-1.5 border-t border-black/10 pt-3 dark:border-white/10">

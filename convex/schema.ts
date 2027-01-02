@@ -720,6 +720,8 @@ export default defineSchema({
     owner: v.string(),
     username: v.string(),
     name: v.optional(v.string()),
+    // Not asked for or shown to anyone now: LOG STREAK is where it was. What
+    // had been written is still here.
     bio: v.optional(v.string()),
     pictureId: v.optional(v.id("_storage")),
     // The wide photo across the top of it.

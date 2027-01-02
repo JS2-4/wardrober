@@ -1,6 +1,6 @@
 import { v } from "convex/values"
 
-// What a profile's username, name and bio, and a post's caption, can be: for
+// What a profile's username and name, and a post's caption, can be: for
 // the server (convex/profiles.ts, convex/posts.ts) and the forms that ask.
 
 /**
@@ -15,8 +15,7 @@ export const USERNAME = /^(?!\.)(?!.*\.\.)(?!.*\.$)[a-z0-9._]{3,20}$/
 export const USERNAME_RULE = "A username is 3 to 20 letters, numbers, dots or underscores"
 
 /** The longest each is kept, in characters. */
-export const LONGEST_PROFILE = { username: 20, name: 40, bio: 150, caption: 300 } as const
-export const BIO_LINES = 5
+export const LONGEST_PROFILE = { username: 20, name: 40, caption: 300 } as const
 export const CAPTION_LINES = 8
 
 /** What's typed for a username, as one: "@Joseph S0n" is "josephs0n". */

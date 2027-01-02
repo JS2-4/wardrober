@@ -64,6 +64,35 @@ export function dayOf(at: number, tzOffset: number): string {
   return new Date(at - tzOffset * 60_000).toISOString().slice(0, 10)
 }
 
+/** The day before one. */
+const dayBefore = (day: string): string => new Date(Date.parse(`${day}T00:00:00Z`) - 24 * HOUR).toISOString().slice(0, 10)
+
+/**
+ * LOG STREAK, on a profile: how many days in a row have an outfit on them,
+ * shared or not, up to the last one that does; and that one. null before
+ * there's any.
+ */
+export async function streakOf(ctx: QueryCtx, owner: string): Promise<{ days: number; last: string } | null> {
+  const wears = ctx.db
+    .query("wears")
+    .withIndex("by_owner", (q) => q.eq("owner", owner))
+    .order("desc")
+  const days: string[] = []
+  for await (const { day } of wears) {
+    const after = days.at(-1)
+    if (day === after) continue
+    if (after && day !== dayBefore(after)) break
+    days.push(day)
+  }
+  return days.length > 0 ? { days: days.length, last: days[0] } : null
+}
+
+/**
+ * Whether a streak whose last day is this one is still going: it has till the
+ * end of the day after. That's over everywhere once it is 12 hours behind UTC.
+ */
+export const stillGoing = (last: string): boolean => last >= dayBefore(dayOf(Date.now(), 12 * 60))
+
 function checkOffset(tzOffset: number) {
   if (!Number.isInteger(tzOffset) || Math.abs(tzOffset) > 14 * 60) throw new ConvexError("That isn't a time zone")
 }

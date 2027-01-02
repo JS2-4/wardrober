@@ -49,12 +49,15 @@ Built with Next.js, Convex and the Anthropic API.
   name, brand and type, and what it cost only with INCLUDE PRICE in its SHARE
   window, with stars that only its closet sees (`convex/pieceShare.ts`).
 - **Profiles.** PROFILE makes a page of your own (`/u/username`) to post
-  pieces and outfits to, with a banner across its top, a photo, a bio, a grid
-  of what you've posted, and your calendar. NEW POST can make a new outfit or piece first and come back
-  with it. An outfit's post can have a selfie in it, taken as it's posted, for
-  whoever sees the post, and marks it worn on the calendar on the day picked,
-  with a copy of the selfie, unless that's switched off. Each post can take likes, 1 to 5 stars,
-  both or neither, chosen as it's posted: everyone sees the likes, and only
+  pieces and outfits to, with a banner across its top, a photo, a grid of
+  what you've posted, and your calendar. LOG STREAK is how many days in a row
+  you've logged an outfit, shared or not, which anyone can see: a day missed
+  ends it, and today isn't missed until it's over (`convex/wears.ts`).
+  NEW POST can make a new outfit or piece first and come back with it. An
+  outfit's post can have a selfie in it, taken as it's posted, for whoever sees
+  the post, and marks it worn on the calendar on the day picked, with a copy of
+  the selfie, unless that's switched off. Each post can take likes, 1 to 5
+  stars, both or neither, chosen as it's posted: everyone sees the likes, and only
   you the stars. EDIT POST, in its •••, changes its caption and which of the
   two it takes; what it's been given already is kept, out of sight, while
   they're off. A tap on a post in the grid opens it with the rest of that
@@ -113,7 +116,7 @@ Built with Next.js, Convex and the Anthropic API.
   they keep it, or take the post or the whole profile down
   (`convex/reports.ts`). Make your own profile one, once, with
   `npm run live -- run reports:setModerator '{"username": "yours"}'`.
-- **Offensive words.** A username, name, bio or caption with one in it is
+- **Offensive words.** A username, name or caption with one in it is
   refused, and others aren't shown a slur in a piece's or an outfit's name, its
   brand or its tags (`convex/wordFilter.ts`). The list's short, so that brands
   and garments get through. If it stops one it shouldn't, add it to `FINE`

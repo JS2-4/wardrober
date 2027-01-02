@@ -115,7 +115,6 @@ export const open = query({
           id: _id,
           username: profile.username,
           name: profile.name ?? null,
-          bio: profile.bio ?? null,
           pictureUrl: await url(profile.pictureId),
           bannerUrl: await url(profile.bannerId),
           post: post && {

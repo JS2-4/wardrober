@@ -22,9 +22,9 @@ const photo = (seed = 1) => new Blob([new Uint8Array(400).fill(seed)], { type: "
 const account = (t: T, closet: string) =>
   t.run(async (ctx) => void (await ctx.db.insert("users", { service: "google", closet, createdAt: 1 })))
 
-type Fields = { username: string; name: string; bio: string; isPrivate: boolean; showCalendar: boolean; showFitPics?: boolean }
+type Fields = { username: string; name: string; bio?: string; isPrivate: boolean; showCalendar: boolean; showFitPics?: boolean }
 const save = (t: T, device: string, username: string, more: Partial<Fields> = {}) =>
-  t.mutation(api.profiles.save, { device, username, name: "", bio: "", isPrivate: true, showCalendar: false, ...more })
+  t.mutation(api.profiles.save, { device, username, name: "", isPrivate: true, showCalendar: false, ...more })
 
 async function person(t: T, device: string, username: string, more: Partial<Fields> = {}) {
   await account(t, device)
@@ -67,7 +67,7 @@ const counts = async (t: T, device: string, username: string) => {
 /** ANN, private, with a shirt and an outfit posted; BEN and CAT with profiles. */
 async function town(more: Partial<Fields> = {}) {
   const t = convexTest(schema, modules)
-  await person(t, ANN, "ann", { name: "Ann", bio: "Hi", ...more })
+  await person(t, ANN, "ann", { name: "Ann", ...more })
   await person(t, BEN, "ben")
   await person(t, CAT, "cat")
   const ann = await closet(t, ANN)
@@ -86,7 +86,7 @@ describe("a private profile", () => {
     const { t } = await town()
     for (const device of [BEN, STRANGER]) {
       expect(await view(t, device, "ann")).toMatchObject({
-        username: "ann", name: "Ann", bio: "Hi", isPrivate: true, you: false, relation: "none", canSee: false, canSeeCalendar: false,
+        username: "ann", name: "Ann", streak: 2, isPrivate: true, you: false, relation: "none", canSee: false, canSeeCalendar: false,
       })
       expect(await list(t, device, "ann")).toBeNull()
       expect(await month(t, device, "ann")).toBeNull()
@@ -431,15 +431,27 @@ describe("making one", () => {
 
   test("what's typed is kept short, and to what can be seen", async () => {
     const { t } = await town()
-    await save(t, ANN, "ann", { name: "  Ann\u202Eevil \n B  " + "x".repeat(100), bio: "one\n\n\n two\u200b \nthree\nfour\nfive\nsix\nseven" + "👕".repeat(300) })
+    await save(t, ANN, "ann", { name: "  Ann\u202Eevil \n B  " + "x".repeat(100) })
     const seen = (await view(t, ANN, "ann"))!
     expect(seen.name!.startsWith("Annevil B xxx")).toBe(true)
     expect(Array.from(seen.name!)).toHaveLength(40)
-    expect(seen.bio!.split("\n").slice(0, 5)).toEqual(["one", "two", "three", "four", expect.stringMatching(/^five six seven👕/)])
-    expect(Array.from(seen.bio!)).toHaveLength(150)
-    expect(seen.bio!.endsWith("👕")).toBe(true)
-    await save(t, ANN, "ann", { name: " \u200b ", bio: "\n\n" })
-    expect(await view(t, ANN, "ann")).toMatchObject({ name: null, bio: null })
+    await save(t, ANN, "ann", { name: " \u200b " })
+    expect(await view(t, ANN, "ann")).toMatchObject({ name: null })
+  })
+
+  test("there are no bios: one sent isn't kept, and one from before isn't shown", async () => {
+    const { t } = await town()
+    const kept = () => t.run(async (ctx) => (await ctx.db.query("profiles").collect()).find((one) => one.username === "ann")!.bio ?? null)
+    await save(t, ANN, "ann", { bio: "New" })
+    expect(await kept()).toBeNull()
+    await t.run(async (ctx) => {
+      const ann = (await ctx.db.query("profiles").collect()).find((one) => one.username === "ann")!
+      await ctx.db.patch("profiles", ann._id, { bio: "Old" })
+    })
+    await save(t, ANN, "ann", { bio: "New" })
+    expect(await kept()).toBe("Old")
+    for (const device of [ANN, BEN]) expect(JSON.stringify(await view(t, device, "ann"))).not.toMatch(/Old|bio/)
+    expect(JSON.stringify(await t.query(api.profiles.mine, { device: ANN }))).not.toMatch(/Old|bio/)
   })
 
   test("a picture is a new, small photo of her own, and the last one goes", async () => {
@@ -885,5 +897,71 @@ describe("the closet's other machinery", () => {
     expect((await list(t, ANN, "ann"))!.posts[1]).toMatchObject({ likes: { count: 0 }, stars: { raters: 0 } })
     // The profile itself isn't touched.
     expect((await view(t, STRANGER, "ann"))!.name).toBe("Ann")
+  })
+})
+
+describe("LOG STREAK", () => {
+  const before = (days: number) => new Date(Date.parse(`${TODAY}T00:00:00Z`) - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  const log = (t: T, id: Id<"outfits">, ...days: string[]) =>
+    Promise.all(days.map((day) => t.mutation(api.wears.logWearOn, { device: ANN, id, day, tzOffset: 0 })))
+  const streak = async (t: T, device = BEN) => (await view(t, device, "ann"))!.streak
+
+  test("is the days in a row with an outfit on them, one however many it has", async () => {
+    const { t, ann } = await town()
+    expect(await streak(t)).toBe(2) // today and yesterday (closet)
+    await log(t, ann.outfit, before(1), before(2), before(4), before(5))
+    expect(await streak(t)).toBe(3)
+    // The gap's filled, and it all joins up.
+    await log(t, ann.other, before(3))
+    expect(await streak(t)).toBe(6)
+    await t.mutation(api.wears.unlogWearOn, { device: ANN, id: ann.other, day: before(3), tzOffset: 0 })
+    expect(await streak(t)).toBe(3)
+  })
+
+  test("goes over the ends of months and years", async () => {
+    vi.setSystemTime(new Date("2028-03-02T12:00:00Z"))
+    const { t, ann } = await town()
+    await log(t, ann.outfit, "2028-03-02", "2028-03-01", "2028-02-29", "2028-02-28")
+    expect(await streak(t)).toBe(4)
+    vi.setSystemTime(new Date("2029-01-01T12:00:00Z"))
+    await log(t, ann.outfit, "2029-01-01", "2028-12-31", "2028-12-30")
+    expect(await streak(t)).toBe(3)
+  })
+
+  test("has till the end of the next day, wherever that is, and only she's told when its last was", async () => {
+    const { t } = await town()
+    for (const [now, days] of [
+      ["2026-12-11T12:00:00Z", 2],
+      // The 11th isn't over everywhere till noon on the 12th, UTC.
+      ["2026-12-12T11:59:00Z", 2],
+      ["2026-12-12T12:01:00Z", 0],
+      ["2027-06-01T12:00:00Z", 0],
+    ] as const) {
+      vi.setSystemTime(new Date(now))
+      for (const device of [BEN, STRANGER]) {
+        const seen = (await view(t, device, "ann"))!
+        expect(seen.streak, now).toBe(days)
+        expect(JSON.stringify(seen)).not.toMatch(/streakDay|2026-/)
+      }
+      expect(await view(t, ANN, "ann"), now).toMatchObject({ streak: days, streakDay: TODAY })
+    }
+  })
+
+  test("counts what isn't shared, and is the same for everyone, but whoever's blocked", async () => {
+    const { t, ann } = await town()
+    for (const [id, day] of [[ann.outfit, TODAY], [ann.other, before(1)]] as const) {
+      await t.mutation(api.wears.setWearShared, { device: ANN, id, day, shared: false })
+    }
+    for (const device of [ANN, BEN, STRANGER]) expect(await streak(t, device)).toBe(2)
+    await t.mutation(api.follows.block, { device: ANN, username: "ben" })
+    expect(await view(t, BEN, "ann")).toBeNull()
+  })
+
+  test("is none before anything's logged, and another closet's never counts", async () => {
+    const { t } = await town()
+    expect(await view(t, ANN, "ben")).toMatchObject({ streak: 0 })
+    const own = (await view(t, BEN, "ben"))!
+    expect(own.streak).toBe(0)
+    expect(own.streakDay).toBeUndefined()
   })
 })

@@ -13,6 +13,7 @@ import { useAsLeft } from "@/components/asLeft"
 import { FadesIn, SwipeTabs, useStill } from "@/components/SwipeTabs"
 import { CalendarIcon, CameraIcon, ChevronRightIcon, GridIcon, LockIcon, LookbookDrawing, MoreIcon, PencilIcon, ShareIcon } from "@/components/icons"
 import { forgetDay, useDayAsked, useMonthAsked } from "../outfits/dayAsked"
+import { dayOf } from "../outfits/days"
 import { thisMonth, useMonth, type MonthOn } from "../outfits/Month"
 import { usePicturesAhead } from "../outfits/Months"
 import { WearCalendar } from "../outfits/WearCalendar"
@@ -132,9 +133,7 @@ export function ProfileView({
     <div data-swipe-edge={!own && shownTab === "calendar" ? "" : undefined} className="mx-auto w-full max-w-[820px]">
       <Top profile={profile} onOpen={setSheet} />
       <div className={`flex flex-col ${gutter}`}>
-        {profile.bio && (
-          <p className="as-typed pt-4 text-[14.5px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] sm:pt-5 sm:text-[15.5px]">{profile.bio}</p>
-        )}
+        <LogStreak profile={profile} />
         {own ? <Waiting onOpen={setSheet} /> : <FollowButton profile={profile} onOpen={setSheet} />}
       </div>
 
@@ -321,6 +320,24 @@ function Top({ profile, onOpen }: { profile: Profile; onOpen: (sheet: SheetName)
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * How many days in a row have had an outfit logged, whoever can see those
+ * (convex/wears.ts). Today's still to come until it's over.
+ */
+function LogStreak({ profile: { streak, streakDay, you } }: { profile: Profile }) {
+  const now = new Date()
+  const yesterday = dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))
+  const days = you && (streakDay ?? "") < yesterday ? 0 : streak
+  // Missing from a server that's yet to have it. None is only said to yourself.
+  if (streak === undefined || (days === 0 && !you)) return null
+  return (
+    <p className="flex items-baseline gap-2.5 pt-4 text-[11.5px] tracking-[0.08em] tabular-nums sm:pt-5 sm:text-[13px]">
+      <span className="text-black/60 dark:text-white/60">LOG STREAK</span>
+      {`${days.toLocaleString()} ${days === 1 ? "DAY" : "DAYS"}`}
+    </p>
   )
 }
 

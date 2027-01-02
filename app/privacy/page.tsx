@@ -27,7 +27,7 @@ import { SERVICE_NAMES, SIGN_IN, type Service } from "@/convex/signInServices"
 // Not on it, since it's off: outfits pictured on the model, which would send
 // Cloudflare the pieces' photos (modelsOn in convex/outfits.ts).
 
-const UPDATED = "December 31, 2026"
+const UPDATED = "January 2, 2027"
 
 export const metadata: Metadata = {
   title: "Privacy policy · Wardrober",
@@ -80,9 +80,9 @@ export default function PrivacyPage() {
             in the days after.
           </li>
           <li>
-            Your profile, if you make one: its username, name, bio, photo and banner, what you post and any selfie you add to
-            it, who follows you, who you follow, who you&apos;ve blocked, the likes and stars you give to posts, and your
-            notifications.
+            Your profile, if you make one: its username, name, photo and banner, what you post and any selfie you add to it, who
+            follows you, who you follow, who you&apos;ve blocked, the likes and stars you give to posts, and your notifications.
+            Profiles used to have a bio: if you wrote one, it&apos;s still kept, but nobody&apos;s shown it.
           </li>
           {service && (
             <li>
@@ -167,8 +167,8 @@ export default function PrivacyPage() {
         <p>You don&apos;t have a profile unless you make one. If you do:</p>
         <List>
           <li>
-            Anyone can see its username, name, photo, banner and bio, how many outfits it&apos;s posted, and how many followers and people
-            followed it has.
+            Anyone can see its username, name, photo and banner, how many outfits it&apos;s posted, how many followers and people
+            followed it has, and its log streak: how many days in a row you&apos;ve logged an outfit, whether or not you share them.
           </li>
           <li>Anyone with a profile of their own can find it by searching for its username or name, private or not.</li>
           <li>

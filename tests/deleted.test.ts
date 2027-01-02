@@ -131,7 +131,7 @@ describe("a deleted piece", () => {
     await t.mutation(api.pieceShare.sharePiece, { device: ANN, id: tee, token, showPrice: true } as never)
     await t.mutation(api.pieceShare.ratePiece, { device: BEN, token, stars: 5 })
     await t.run(async (ctx) => void (await ctx.db.insert("users", { service: "google", closet: ANN, createdAt: 1 })))
-    await t.mutation(api.profiles.save, { device: ANN, username: "ann", name: "", bio: "", isPrivate: false, showCalendar: true })
+    await t.mutation(api.profiles.save, { device: ANN, username: "ann", name: "", isPrivate: false, showCalendar: true })
     await t.mutation(api.posts.add, { device: ANN, itemId: tee, caption: "", canLike: true, canRate: true })
     expect((await t.query(api.posts.list, { device: BEN, username: "ann", limit: 9 }))).not.toBeNull()
 

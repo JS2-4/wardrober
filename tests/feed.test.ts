@@ -27,7 +27,7 @@ const later = (minutes = 1) => vi.advanceTimersByTime(minutes * 60_000)
 
 async function person(t: T, device: string, username: string, name = "", isPrivate = false) {
   await t.run(async (ctx) => void (await ctx.db.insert("users", { service: "google", closet: device, createdAt: 1 })))
-  await t.mutation(api.profiles.save, { device, username, name, bio: "", isPrivate, showCalendar: false })
+  await t.mutation(api.profiles.save, { device, username, name, isPrivate, showCalendar: false })
 }
 const photo = (t: T) => t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(300).fill(7)], { type: "image/png" })))
 
@@ -238,7 +238,7 @@ describe("suggestions", () => {
   test("never anyone who's switched off SUGGEST MY PROFILE, though a search still finds them", async () => {
     const t = await town()
     const save = (more: { isPrivate?: boolean; suggest?: boolean }) =>
-      t.mutation(api.profiles.save, { device: DEE, username: "dee.k", name: "Dee Marlow", bio: "", isPrivate: false, showCalendar: false, ...more })
+      t.mutation(api.profiles.save, { device: DEE, username: "dee.k", name: "Dee Marlow", isPrivate: false, showCalendar: false, ...more })
     expect(await t.query(api.profiles.mine, { device: DEE })).toMatchObject({ suggest: true })
     await follow(t, DEE, "ben")
     await follow(t, CAT, "dee.k")

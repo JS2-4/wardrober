@@ -6,10 +6,10 @@ import { tidy } from "./clip"
 import { ownerOf } from "./device"
 import { settleReports } from "./reportsSettle"
 import { claimUploads, deleteFiles, freshUpload } from "./files"
-import { BIO_LINES, LONGEST_PROFILE, RESERVED, USERNAME, USERNAME_RULE, vCard } from "./profileRules"
+import { LONGEST_PROFILE, RESERVED, USERNAME, USERNAME_RULE, vCard } from "./profileRules"
 import { notAllowed, usernameRefused, wordRefused } from "./wordFilter"
 import { SIGN_IN } from "./signInServices"
-import { DAY, MOST_A_DAY } from "./wears"
+import { DAY, MOST_A_DAY, stillGoing, streakOf } from "./wears"
 import { outfitShown, pictureUrlOf, piecesOf, piecesShown } from "./outfits"
 import { drop } from "./posts"
 import { followNotices } from "./notices"
@@ -21,9 +21,9 @@ import { internal } from "./_generated/api"
 // it (convex/posts.ts), and who can see it is decided in one place, seenBy
 // below, which every query about someone's profile goes through:
 //
-//   anyone               its username, name, bio, picture, banner and counts, of its
-//                        outfits posted and its people (with a profile of
-//                        their own, by searching for it too)
+//   anyone               its username, name, picture, banner, LOG STREAK and
+//                        counts, of its outfits posted and its people (with a
+//                        profile of their own, by searching for it too)
 //   anyone, if public    its posts, and who it follows and is followed by
 //   approved followers   the same when it's private, as every new one is
 //   approved followers   the days on its calendar, if SHOW MY CALENDAR is on,
@@ -151,7 +151,6 @@ async function headerOf(ctx: Ctx, profile: Doc<"profiles">) {
   return {
     ...(await cardOf(ctx, profile)),
     bannerUrl: profile.bannerId ? await ctx.storage.getUrl(profile.bannerId) : null,
-    bio: profile.bio ?? null,
     isPrivate: profile.isPrivate,
     followers: profile.followers,
     following: profile.following,
@@ -161,7 +160,6 @@ async function headerOf(ctx: Ctx, profile: Doc<"profiles">) {
 const header = {
   ...vCard.fields,
   bannerUrl: v.union(v.string(), v.null()),
-  bio: v.union(v.string(), v.null()),
   isPrivate: v.boolean(),
   followers: v.number(),
   following: v.number(),
@@ -193,6 +191,10 @@ export const view = query({
       ...header,
       // OUTFITS POSTED: how many, whoever's asking.
       outfitsPosted: v.number(),
+      // LOG STREAK (convex/wears.ts), in days, and 0 once it's over. Only the
+      // closet itself is told its last day, to know by its own clock.
+      streak: v.number(),
+      streakDay: v.optional(v.string()),
       you: v.boolean(),
       // Whether they've a profile to follow it with.
       canFollow: v.boolean(),
@@ -212,9 +214,12 @@ export const view = query({
       .query("posts")
       .withIndex("by_owner", (q) => q.eq("owner", profile.owner))
       .collect()
+    const streak = await streakOf(ctx, profile.owner)
     return {
       ...(await headerOf(ctx, profile)),
       outfitsPosted: posts.filter((post) => post.outfitId !== undefined).length,
+      streak: streak && stillGoing(streak.last) ? streak.days : 0,
+      ...(you && streak && { streakDay: streak.last }),
       you,
       canFollow: viewer !== null,
       relation,
@@ -248,7 +253,8 @@ export const save = mutation({
     device: v.string(),
     username: v.string(),
     name: v.string(),
-    bio: v.string(),
+    // From an app that's yet to be without it: there are no bios now.
+    bio: v.optional(v.string()),
     isPrivate: v.boolean(),
     showCalendar: v.boolean(),
     // Whether the calendar shows its selfies too. Left as it is when not
@@ -265,14 +271,11 @@ export const save = mutation({
     if (!USERNAME.test(username)) throw new ConvexError(USERNAME_RULE)
     const profile = await profileOf(ctx, owner)
     if (!(await isFree(ctx, username, profile))) throw new ConvexError("That username is taken or not allowed")
-    for (const [field, typed] of [["name", args.name], ["bio", args.bio]]) {
-      const refused = wordRefused(typed)
-      if (refused) throw new ConvexError(notAllowed(field, refused))
-    }
+    const refused = wordRefused(args.name)
+    if (refused) throw new ConvexError(notAllowed("name", refused))
     const fields = {
       username,
       name: tidy(args.name, LONGEST_PROFILE.name),
-      bio: tidy(args.bio, LONGEST_PROFILE.bio, BIO_LINES),
       isPrivate: args.isPrivate,
       showCalendar: args.showCalendar,
       ...(!args.showCalendar ? { showFitPics: false } : args.showFitPics !== undefined && { showFitPics: args.showFitPics }),

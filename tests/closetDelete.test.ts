@@ -49,7 +49,7 @@ async function full(t: T, owner: string, username: string) {
     return { shirt, outfit }
   })
   await t.run(async (ctx) => void (await ctx.db.insert("users", { service: "google", closet: owner, createdAt: 1 })))
-  await t.mutation(api.profiles.save, { device: owner, username, name: "", bio: "", isPrivate: false, showCalendar: true })
+  await t.mutation(api.profiles.save, { device: owner, username, name: "", isPrivate: false, showCalendar: true })
   await t.mutation(api.posts.add, { device: owner, itemId: ids.shirt, caption: "", canLike: true, canRate: true })
   await t.run(async (ctx) => {
     for (const user of await ctx.db.query("users").collect()) await ctx.db.delete(user._id)

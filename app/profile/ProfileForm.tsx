@@ -23,7 +23,6 @@ import { Avatar, doneButton, field, fieldName, note, Problem, quietButton, Setti
 export type OwnProfile = {
   username: string
   name: string | null
-  bio: string | null
   pictureUrl: string | null
   // Missing from a server that's yet to have banners.
   bannerUrl?: string | null
@@ -44,7 +43,6 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
 
   const [username, setUsername] = useState(profile?.username ?? "")
   const [name, setName] = useState(profile?.name ?? "")
-  const [bio, setBio] = useState(profile?.bio ?? "")
   const [isPrivate, setIsPrivate] = useState(profile?.isPrivate ?? true)
   // PRIVATE PROFILE pressed, and not yet said yes to.
   const [switching, setSwitching] = useState(false)
@@ -107,7 +105,8 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     const done = await attempt("save", async () => {
-      await save({ username, name, bio, isPrivate, showCalendar, showFitPics: showCalendar && showFitPics, suggest })
+      // `bio`: for a server that's yet to be without them.
+      await save({ username, name, bio: "", isPrivate, showCalendar, showFitPics: showCalendar && showFitPics, suggest })
       if (picture !== undefined) {
         const refused = await setPicture({ picture: picture && (await uploadImage(generateUploadUrl, picture)) })
         if (refused) throw new Error(refused)
@@ -179,27 +178,11 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
         <span className={fieldName}>NAME</span>
         <input value={name} onChange={(event) => setName(event.target.value)} maxLength={LONGEST_PROFILE.name} placeholder="OPTIONAL" className={`${field} h-11`} />
       </label>
-      <label className="flex flex-col gap-2">
-        <span className="flex items-baseline justify-between">
-          <span className={fieldName}>BIO</span>
-          <span className="text-[10px] tabular-nums text-black/55 dark:text-white/50">
-            {bio.length}/{LONGEST_PROFILE.bio}
-          </span>
-        </span>
-        <textarea
-          value={bio}
-          onChange={(event) => setBio(event.target.value)}
-          maxLength={LONGEST_PROFILE.bio}
-          rows={3}
-          placeholder="OPTIONAL"
-          className={`${field} resize-none py-2.5 leading-relaxed`}
-        />
-      </label>
 
       <div className="flex flex-col gap-5 border-t border-black/10 pt-6 dark:border-white/10">
         <Setting label="PRIVATE PROFILE" checked={isPrivate} onChange={() => setSwitching(true)} help="private">
           {isPrivate
-            ? "Only followers you approve see your posts. Anyone can see your username, name, photo, banner, bio and counts."
+            ? "Only followers you approve see your posts. Anyone can see your username, name, photo, banner, log streak and counts."
             : "Anyone can see your posts, and follow you without asking."}
         </Setting>
         <Setting label="SHOW MY CALENDAR" checked={showCalendar} help="calendar" onChange={(next) => {

@@ -104,7 +104,7 @@ describe("a day's AI", () => {
     expect(await t.query(api.aiBudget.enhancesLeft, { device: V })).toBeNull()
     expect(await t.query(api.aiBudget.enhancesLeft, { device: W })).toBe(AI_DAILY.enhance.device)
     // Saving the profile doesn't change it, nor does it say so to anyone.
-    await t.mutation(api.profiles.save, { device: V, username: "vee", name: "V", bio: "", isPrivate: false, showCalendar: false })
+    await t.mutation(api.profiles.save, { device: V, username: "vee", name: "V", isPrivate: false, showCalendar: false })
     expect(await t.query(api.aiBudget.enhancesLeft, { device: V })).toBeNull()
     expect(JSON.stringify([await t.query(api.profiles.mine, { device: V }), await t.query(api.profiles.view, { device: W, username: "vee" })])).not.toContain("noAiLimit")
     await t.mutation(internal.aiBudget.setNoLimit, { username: "vee", on: false })

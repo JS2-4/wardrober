@@ -20,7 +20,7 @@ test("finds a setting by its name, however it's typed", () => {
 
 test("finds one by another name, the old ones too", () => {
   expect(names("light")).toContain("DARK MODE")
-  expect(names("bio")).toEqual(["EDIT PROFILE"])
+  expect(names("avatar")).toEqual(["EDIT PROFILE"])
   expect(names("export")).toEqual(["BACKUP"])
   expect(names("undelete")).toEqual(["RECENTLY DELETED"])
   expect(names("type headings")).toEqual(["GROUP BY TYPE"])
@@ -52,7 +52,7 @@ test("only finds what's there for them", () => {
   expect(names("demo")).toEqual([])
   expect(names("demo", visitor)).toEqual(["START THE DEMO OVER", "REMOVE EXAMPLE PIECES"])
   expect(names("delete my closet", visitor)).toEqual([])
-  expect(names("bio", visitor)).toEqual(["MAKE A PROFILE"])
+  expect(names("username", visitor)).toEqual(["MAKE A PROFILE"])
   expect(names("qr")).toEqual([])
   expect(names("qr", visitor)).toEqual(["OPEN ON YOUR PHONE"])
 })

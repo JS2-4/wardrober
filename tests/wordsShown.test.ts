@@ -11,7 +11,7 @@ const modules = import.meta.glob("../convex/**/*.*s")
 const [ANN, BEN] = ["1", "2"].map((letter) => letter.repeat(25))
 type T = ReturnType<typeof convexTest>
 const save = (t: T, device: string, username: string, more = {}) =>
-  t.mutation(api.profiles.save, { device, username, name: "", bio: "", isPrivate: false, showCalendar: false, ...more })
+  t.mutation(api.profiles.save, { device, username, name: "", isPrivate: false, showCalendar: false, ...more })
 
 async function town() {
   const t = convexTest(schema, modules)
@@ -25,15 +25,15 @@ const piece = (t: T, more = {}) =>
 const post = (t: T, of: object, caption = "") => t.mutation(api.posts.add, { device: ANN, caption, canLike: true, canRate: true, ...of } as never)
 
 describe("a profile", () => {
-  test("can't have one in its username, name or bio, and says where", async () => {
+  test("can't have one in its username or name, and says where", async () => {
     const t = await town()
     expect(await t.query(api.profiles.usernameFree, { device: ANN, username: "sh1t.fits" })).toBe(false)
     expect(await t.query(api.profiles.usernameFree, { device: ANN, username: "dickies.fan" })).toBe(true)
     await expect(save(t, ANN, "fu.ck")).rejects.toThrow("not allowed")
     await expect(save(t, ANN, "ann", { name: "Ann Bitch" })).rejects.toThrow('Your name has "bitch" in it')
-    await expect(save(t, ANN, "ann", { bio: "hi\nk y s" })).rejects.toThrow('Your bio has "kys" in it')
+    await expect(save(t, ANN, "ann", { name: "hi k y s" })).rejects.toThrow('Your name has "kys" in it')
     expect(await t.run((ctx) => ctx.db.query("profiles").collect())).toEqual([])
-    await save(t, ANN, "ann", { name: "Dick Smith", bio: "Negro on negro. Fucking Awesome collector" })
+    await save(t, ANN, "ann", { name: "Dick Smith, Fucking Awesome fan" })
     // A profile that has one from before keeps it until it's next saved.
     await t.run(async (ctx) => void (await ctx.db.patch("profiles", (await ctx.db.query("profiles").first())!._id, { username: "shit" })))
     await expect(save(t, ANN, "shit")).rejects.toThrow("not allowed")

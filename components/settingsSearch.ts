@@ -57,14 +57,14 @@ type Setting = FoundSetting & {
 }
 
 const SETTINGS: Setting[] = [
-  { name: "EDIT PROFILE", page: "profile", words: "photo picture avatar banner cover header username handle display name bio", when: (have) => have.profile },
+  { name: "EDIT PROFILE", page: "profile", words: "photo picture avatar banner cover header username handle display name", when: (have) => have.profile },
   { name: "PRIVATE PROFILE", page: "profile", words: "privacy public followers approve", when: (have) => have.profile },
   { name: "SHOW MY CALENDAR", page: "profile", words: "worn outfits followers privacy hide", when: (have) => have.profile },
   { name: "SHOW MY FIT PICTURES", page: "profile", at: "SHOW MY CALENDAR", words: "selfies photos calendar followers privacy hide", when: (have) => have.profile },
   { name: "SUGGEST MY PROFILE", page: "profile", words: "suggested discover people privacy hide", when: (have) => have.profile },
   { name: "BLOCKED", page: "profile", words: "block unblock people", when: (have) => have.profile },
   { name: "DELETE PROFILE", page: "profile", words: "remove posts followers", when: (have) => have.profile },
-  { name: "MAKE A PROFILE", page: "profile", words: "create username photo bio", when: (have) => !have.profile },
+  { name: "MAKE A PROFILE", page: "profile", words: "create username photo", when: (have) => !have.profile },
   { name: "SIGN IN", page: "account", words: "log login google apple email", when: (have) => have.signIn && !have.account },
   { name: "SIGN OUT", page: "account", words: "log logout google apple email", when: (have) => have.account },
   { name: "REMOVE ACCOUNT", page: "account", words: "delete google apple email disconnect", when: (have) => have.account },
