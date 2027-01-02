@@ -159,7 +159,8 @@ Built with Next.js, Convex and the Anthropic API.
   section's made of: a piece, an outfit or a post. The app opens on WARDROBE
   until you've saved an outfit, and on OUTFITS from then on
   (`components/OpensOn.tsx`). ANALYTICS is the chart at
-  the top of WARDROBE. It's 15% smaller while you scroll down, and its own
+  the top of OUTFITS and WARDROBE, and goes back to whichever it was opened
+  from. The bar's 15% smaller while you scroll down, and its own
   size again as you scroll up or press it (`components/useSmallBar.ts`).
   Within a section, swiping left or right goes to the next of its tabs: the
   closet's categories, the outfits' four, POSTS and PEOPLE, a profile's posts

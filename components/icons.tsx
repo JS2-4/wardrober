@@ -200,7 +200,7 @@ export const FeedIcon = (p: IconProps) => (
   </Svg>
 )
 
-// ANALYTICS, at the top of WARDROBE.
+// ANALYTICS (components/AnalyticsButton.tsx).
 export const ChartIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M6 20v-5M12 20V10M18 20V5" />

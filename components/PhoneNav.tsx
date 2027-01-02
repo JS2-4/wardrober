@@ -12,11 +12,12 @@ import { FeedIcon, PersonIcon } from "./icons"
 // over the bottom of the page, with OUTFITS (a shirt) and WARDROBE (a hanger),
 // the add button in the middle, then FEED and PROFILE, in place of the
 // slide-out menu (MenuPanel), which wider screens keep. ANALYTICS is at the top
-// of WARDROBE, SETTINGS at the top of PROFILE, and SIZING HELP in SETTINGS.
+// of WARDROBE and OUTFITS, SETTINGS at the top of PROFILE, and SIZING HELP in
+// SETTINGS.
 //
 // Icons only: each one's name is for a screen reader. The page you're on (the
-// one that leads to it, for a page that isn't one of the four: WARDROBE for
-// ANALYTICS) has a smaller pill behind its icon, which slides to the next one
+// one that leads to it, for a page that isn't one of the four: WARDROBE or
+// OUTFITS for ANALYTICS) has a smaller pill behind its icon, which slides to the next one
 // as you tap it, and the whole bar gives a little with it, all of a piece:
 // nothing in it moves against the rest. The add button
 // (FloatingAddButton) is ADD ITEM on WARDROBE, NEW OUTFIT on OUTFITS and NEW

@@ -8,6 +8,7 @@ import { api } from "@/convex/_generated/api"
 import { DeletePopup } from "@/components/DeletePopup"
 import MenuPanel from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
+import { AnalyticsButton } from "@/components/AnalyticsButton"
 import { NotificationBell } from "@/components/NotificationBell"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { OutfitModel } from "@/components/OutfitModel"
@@ -610,6 +611,7 @@ export default function OutfitsPage() {
           <div className="hidden sm:block">
             <MenuPanel />
           </div>
+          <AnalyticsButton on="outfits" />
         </div>
         <h1 className="text-center text-sm tracking-[0.2em] sm:text-xs">OUTFITS</h1>
 

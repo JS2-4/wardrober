@@ -8,6 +8,7 @@ import { ConvexError } from "convex/values"
 import { api } from "@/convex/_generated/api"
 import { OUTFIT_OCCASIONS } from "@/convex/outfitTags"
 import { MenuPanel } from "@/components/MenuPanel"
+import { openedFrom } from "@/components/AnalyticsButton"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
 import { Tips } from "@/components/Tips"
 import { useDeviceMutation, useDeviceQuery, useDeviceResult } from "@/contexts/device"
@@ -72,6 +73,7 @@ export default function AnalyticsPage() {
   const [rateError, setRateError] = useState<string | null>(null)
   const [showPrices, setShowPrices] = useState(false)
   const [allPrices, setAllPrices] = useState(false)
+  const [ofOutfits] = useState(() => openedFrom() === "outfits")
 
   // A piece opened here comes back here: its link carries this page's
   // address, naming the card it was in and MOST WORN's tab, ALL TIME or SHOW
@@ -163,12 +165,12 @@ export default function AnalyticsPage() {
           move between them; on a phone, the 60px every page's is. */}
       <header className="sticky top-[env(safe-area-inset-top,0px)] z-30 flex h-[60px] items-center sm:h-[72px] justify-between border-b border-black/10 bg-white px-5 sm:px-8 dark:border-white/10 dark:bg-neutral-950">
         {/* On a phone, the bar along the bottom (PhoneNav) is the way
-            between sections instead, and this is back to WARDROBE, whose
-            header leads here. */}
+            between sections instead, and this is back to WARDROBE or
+            OUTFITS, whichever's header led here. */}
         <div className="hidden sm:block">
           <MenuPanel />
         </div>
-        <Link href="/" data-back aria-label="Back to Wardrobe" className="-ml-2.5 flex h-11 w-11 items-center justify-center sm:hidden">
+        <Link href={ofOutfits ? "/outfits" : "/"} data-back aria-label={ofOutfits ? "Back to Outfits" : "Back to Wardrobe"} className="-ml-2.5 flex h-11 w-11 items-center justify-center sm:hidden">
           <ChevronLeftIcon className="h-6 w-6" />
         </Link>
         <h1 className="pointer-events-none absolute inset-x-0 text-center text-sm tracking-[0.2em] sm:text-xs sm:tracking-widest">ANALYTICS</h1>
@@ -431,8 +433,12 @@ export default function AnalyticsPage() {
       {showUse && use && <UtilizationSheet use={use} onClose={() => setShowUse(false)} />}
       {showPrices && <PricesDialog pieces={pieces} symbol={cost.symbol} onClose={() => setShowPrices(false)} />}
 
-      {/* It's opened from WARDROBE, so that's the page it counts as. */}
-      <PhoneNav current="wardrobe" add={{ label: "ADD ITEM", href: "/?add=1" }} />
+      {/* It counts as the page it was opened from. */}
+      {ofOutfits ? (
+        <PhoneNav current="outfits" add={{ label: "NEW OUTFIT", href: "/outfits/new" }} />
+      ) : (
+        <PhoneNav current="wardrobe" add={{ label: "ADD ITEM", href: "/?add=1" }} />
+      )}
 
       {/* This page's small tutorial (components/Tips.tsx). */}
       <Tips page="analytics" />

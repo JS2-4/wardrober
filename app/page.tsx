@@ -15,9 +15,10 @@ import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
 import { MenuPanel } from "@/components/MenuPanel"
 import { HeaderActionButton, PlusIcon } from "@/components/HeaderActionButton"
+import { AnalyticsButton } from "@/components/AnalyticsButton"
 import { NotificationBell } from "@/components/NotificationBell"
 import { clearsPhoneNav, PhoneNav } from "@/components/PhoneNav"
-import { CameraIcon, ChartIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, PencilIcon } from "@/components/icons"
+import { CameraIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, CloseIcon, PencilIcon } from "@/components/icons"
 import { usePendingUploads } from "./PendingUploadsContext"
 import { asTaken, cutOutPhoto, ENHANCE_ENABLED, keepCutOut, smallJpeg, uploadImage, useHeadStart } from "./photoPipeline"
 import { keepFile, keepsTaken, whenCutOut } from "./cutOuts"
@@ -1231,9 +1232,7 @@ function HomePageContent() {
           <div className="hidden sm:block">
             <MenuPanel />
           </div>
-          <Link href="/analytics" aria-label="Analytics" className="-ml-2.5 flex h-11 w-11 items-center justify-center sm:hidden">
-            <ChartIcon className="h-[22px] w-[22px]" />
-          </Link>
+          <AnalyticsButton on="wardrobe" />
 
           {/* The page has no title on desktop — the category tabs say where
               you are. A phone shows one row at a time, so it needs one. */}

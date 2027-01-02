@@ -133,7 +133,6 @@ export function ProfileView({
     <div data-swipe-edge={!own && shownTab === "calendar" ? "" : undefined} className="mx-auto w-full max-w-[820px]">
       <Top profile={profile} onOpen={setSheet} />
       <div className={`flex flex-col ${gutter}`}>
-        <LogStreak profile={profile} />
         {own ? <Waiting onOpen={setSheet} /> : <FollowButton profile={profile} onOpen={setSheet} />}
       </div>
 
@@ -235,6 +234,7 @@ function Top({ profile, onOpen }: { profile: Profile; onOpen: (sheet: SheetName)
   const { username, bannerUrl, outfitsPosted: posted } = profile
   const own = profile.you
   const name = profile.name ?? username
+  const streak = streakNow(profile)
   const edit = () => onOpen("edit")
   // Over a photo, which can be any colour, or on the page's own.
   const tone = bannerUrl
@@ -243,6 +243,9 @@ function Top({ profile, onOpen }: { profile: Profile; onOpen: (sheet: SheetName)
   const corner = `${tapRoom} flex h-9 w-9 items-center justify-center rounded-full transition-colors ${tone}`
   // A dot before each but the first on its line, where it's out of sight.
   const item = "relative flex min-w-0 items-baseline gap-1 pl-[20px] before:absolute before:left-[8px] before:content-['•']"
+  const small = `${item} text-[11.5px] tracking-[0.08em] whitespace-nowrap tabular-nums sm:text-[13px]`
+  const line = "-ml-[20px] flex flex-wrap items-baseline gap-y-0.5"
+  const followsYou = profile.followsYou && <span className={small}>Follows you</span>
   return (
     <div className="px-4 sm:px-8">
       <div
@@ -281,7 +284,8 @@ function Top({ profile, onOpen }: { profile: Profile; onOpen: (sheet: SheetName)
           )}
         </div>
 
-        <div className="pointer-events-none relative flex items-end justify-between gap-3 px-3.5 pb-3 sm:gap-7 sm:px-7 sm:pb-6">
+        {/* Under what's in its corners, however much of it there is. */}
+        <div className="pointer-events-none relative flex items-end justify-between gap-3 px-3.5 pt-14 pb-3 sm:gap-7 sm:px-7 sm:pt-16 sm:pb-6">
           <div className="flex min-w-0 flex-1 flex-col gap-1.5 pb-0.5 sm:gap-2.5">
             <h2
               className={`-mb-[0.2em] line-clamp-3 py-[0.2em] leading-[1.06] font-bold tracking-[0.02em] uppercase [font-synthesis:none] [overflow-wrap:anywhere] ${nameSize(name)}`}
@@ -291,20 +295,27 @@ function Top({ profile, onOpen }: { profile: Profile; onOpen: (sheet: SheetName)
             </h2>
             {/* Who follows whom is in PEOPLE, on the feed. The count's missing
                 from a server that's yet to have it. */}
-            <div className="overflow-hidden">
-              <p className="-ml-[20px] flex flex-wrap items-baseline gap-y-0.5 text-[14.5px] sm:text-[16px]">
+            <div className="flex flex-col gap-0.5 overflow-hidden sm:gap-1">
+              <p className={`${line} text-[14.5px] sm:text-[16px]`}>
                 <span className={`${item} text-black/70 dark:text-white/70`}>
                   {profile.isPrivate && <LockIcon className="h-4 w-4 shrink-0 self-center text-black dark:text-white" />}
                   <span className="as-typed truncate">@{username}</span>
                   {profile.isPrivate && <span className="sr-only">(private)</span>}
                 </span>
                 {posted !== undefined && (
-                  <span className={`${item} text-[11.5px] tracking-[0.08em] whitespace-nowrap tabular-nums sm:text-[13px]`}>
-                    {`${posted.toLocaleString().padStart(2, "0")} ${posted === 1 ? "OUTFIT" : "OUTFITS"} POSTED`}
-                  </span>
+                  <span className={small}>{`${posted.toLocaleString().padStart(2, "0")} ${posted === 1 ? "OUTFIT" : "OUTFITS"} POSTED`}</span>
                 )}
-                {profile.followsYou && <span className={`${item} text-[11.5px] tracking-[0.08em] whitespace-nowrap sm:text-[13px]`}>Follows you</span>}
+                {streak === null && followsYou}
               </p>
+              {streak !== null && (
+                <p className={line}>
+                  <span className={small}>
+                    <span className="pr-1 text-black/70 dark:text-white/70">LOG STREAK</span>
+                    {`${streak.toLocaleString()} ${streak === 1 ? "DAY" : "DAYS"}`}
+                  </span>
+                  {followsYou}
+                </p>
+              )}
             </div>
           </div>
           <button
@@ -324,21 +335,16 @@ function Top({ profile, onOpen }: { profile: Profile; onOpen: (sheet: SheetName)
 }
 
 /**
- * How many days in a row have had an outfit logged, whoever can see those
- * (convex/wears.ts). Today's still to come until it's over.
+ * LOG STREAK: how many days in a row have had an outfit logged, whoever can
+ * see those (convex/wears.ts). Today's still to come until it's over. null
+ * isn't said: it's missing from a server that's yet to have it, and none is
+ * only for yourself to know.
  */
-function LogStreak({ profile: { streak, streakDay, you } }: { profile: Profile }) {
+function streakNow({ streak, streakDay, you }: Profile): number | null {
+  if (streak === undefined || (streak === 0 && !you)) return null
   const now = new Date()
   const yesterday = dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))
-  const days = you && (streakDay ?? "") < yesterday ? 0 : streak
-  // Missing from a server that's yet to have it. None is only said to yourself.
-  if (streak === undefined || (days === 0 && !you)) return null
-  return (
-    <p className="flex items-baseline gap-2.5 pt-4 text-[11.5px] tracking-[0.08em] tabular-nums sm:pt-5 sm:text-[13px]">
-      <span className="text-black/60 dark:text-white/60">LOG STREAK</span>
-      {`${days.toLocaleString()} ${days === 1 ? "DAY" : "DAYS"}`}
-    </p>
-  )
+  return you && (streakDay ?? "") < yesterday ? 0 : streak
 }
 
 // FOLLOW, on someone else's, and what it is once they are.
@@ -636,6 +642,7 @@ export function LoadingProfile() {
         <div className="flex flex-col gap-3.5 pb-1.5">
           <Skeleton className="h-8 w-32 rounded-md sm:h-12 sm:w-48" />
           <Skeleton className="h-2.5 w-44 rounded-full" />
+          <Skeleton className="-mt-1 h-2.5 w-28 rounded-full" />
         </div>
         <Skeleton className="h-[70px] w-[70px] shrink-0 rounded-full sm:h-24 sm:w-24" />
       </div>
