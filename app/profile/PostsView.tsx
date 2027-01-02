@@ -6,6 +6,7 @@ import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { agoInWords } from "../feed/ago"
 import { fromTop } from "../feed/place"
 import { PieceRow } from "../outfits/OutfitParts"
+import { SelfieCover } from "../outfits/SelfieCover"
 import { smallFront } from "../smallPhotos"
 import { Arriving } from "./Arriving"
 import { LikesSheet } from "./Likes"
@@ -85,13 +86,24 @@ function fly(picture: Element, from: DOMRect, to: DOMRect, { ms, fades = false }
   return { copy, done: moving.finished.catch(() => {}) }
 }
 
-/** The view coming in: its picture from its tile, where that's seen. */
+/** Whether the picture of a post that's showing is the one its tile in the grid is of. */
+const asItsTile = (pictures: HTMLElement) => pictures.dataset.asTile !== undefined
+
+/**
+ * The view coming in: its picture from its tile, where that's seen. One that
+ * starts with another than its tile's, a selfie, turns into that on the way.
+ */
 function enter(mine: HTMLElement, tile: HTMLElement | null, there: HTMLElement | null) {
   if (quiet() || !tile || !there || !isSeen(tile)) {
     mine.animate(quiet() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: EASE })
     return
   }
-  const { copy, done } = fly(tile, tile.getBoundingClientRect(), there.getBoundingClientRect(), { ms: FLY_MS })
+  const [from, to] = [tile.getBoundingClientRect(), there.getBoundingClientRect()]
+  const { copy, done } = fly(tile, from, to, { ms: FLY_MS })
+  const shown = asItsTile(there) ? null : there.querySelector("[data-shown]")
+  const turned = shown && fly(shown, from, to, { ms: FLY_MS }).copy
+  turned?.classList.add("overflow-hidden")
+  turned?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 1 }], { duration: FLY_MS, fill: "both" })
   mine.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: "ease-out" })
   tile.style.visibility = there.style.visibility = "hidden"
   void done.then(async () => {
@@ -101,6 +113,9 @@ function enter(mine: HTMLElement, tile: HTMLElement | null, there: HTMLElement |
     const drawn = () => [...there.querySelectorAll("img")].slice(0, 1).every((image) => image.complete)
     while (copy.isConnected && !drawn() && performance.now() - since < HOLD_MS) await new Promise(requestAnimationFrame)
     await new Promise(requestAnimationFrame)
+    turned?.remove()
+    // It wasn't there to turn into yet, so it does now.
+    if (turned && performance.now() - since > 60) await copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: "ease-out", fill: "forwards" }).finished.catch(() => {})
     copy.remove()
   })
 }
@@ -172,12 +187,12 @@ export function PostsView({
     mine.animate([{ opacity: 1 }, { opacity: 0 }], { duration: quiet() ? 160 : 240, easing: "ease-out", fill: "forwards" })
     if (quiet() || !tile || !picture || !isSeen(picture)) return void window.setTimeout(closePost, 220)
     goToTile(tile)
-    // Whichever of its pictures is showing; any but the first fades into the
-    // tile, which is of that.
-    const [shown, slide] = [picture.querySelector("[data-shown]") ?? picture, Number(picture.dataset.pictures)]
-    const { copy, done } = fly(shown, picture.getBoundingClientRect(), tile.getBoundingClientRect(), { ms: LEAVE_MS, fades: slide > 0 })
+    // Whichever of its pictures is showing; any but the one its tile's of fades
+    // into that.
+    const [shown, same] = [picture.querySelector("[data-shown]") ?? picture, asItsTile(picture)]
+    const { copy, done } = fly(shown, picture.getBoundingClientRect(), tile.getBoundingClientRect(), { ms: LEAVE_MS, fades: !same })
     copy.classList.add("bg-[#F3F3F3]", "dark:bg-[#191919]", "overflow-hidden")
-    if (slide === 0) tile.style.visibility = "hidden"
+    if (same) tile.style.visibility = "hidden"
     void done.then(() => {
       tile.style.visibility = ""
       copy.remove()
@@ -190,7 +205,7 @@ export function PostsView({
       const id = at.current?.id ?? first
       const [tile, picture] = [tileOf(id), cardIn(list.current, id)?.querySelector<HTMLElement>("[data-pictures]") ?? null]
       if (tile) goToTile(tile)
-      return { tile, picture, slide: Number(picture?.dataset.pictures ?? 0) }
+      return { tile, picture, same: !picture || asItsTile(picture) }
     },
     leaving: () => {
       leaving.current = true
@@ -433,9 +448,9 @@ function Pieces({ post }: { post: Extract<Post, { kind: "OUTFIT" }> }) {
 type Slide = { key: string; says: string; picture: ReactNode }
 
 /**
- * A post's pictures, swiped through: an outfit laid flat, a selfie in it, and
- * each of its pieces; or a piece's front and back. The first is as its tile
- * is. `full`: photos in full, not their small copies.
+ * A post's pictures, swiped through: a selfie in an outfit, if there is one,
+ * the outfit laid flat, and each of its pieces; or a piece's front and back.
+ * `full`: photos in full, not their small copies.
  */
 function Pictures({ post, full }: { post: Post; full: boolean }) {
   const { strip, at, go } = useStrip()
@@ -448,7 +463,13 @@ function Pictures({ post, full }: { post: Post; full: boolean }) {
 
   const slides: Slide[] = []
   const sharp = (index: number) => full && on === index
+  // The one its tile in the grid is of.
+  let tiled = 0
   if (post.kind === "OUTFIT") {
+    if (post.selfieUrl) {
+      tiled = 1
+      slides.push({ key: "selfie", says: "A selfie", picture: <SelfieCover url={post.selfieUrl} pieces={post.pieces} picture={post.pictureUrl} alt={`A selfie in ${postTitle(post)}`} /> })
+    }
     slides.push({
       key: "laid",
       says: "All the pieces",
@@ -458,7 +479,6 @@ function Pictures({ post, full }: { post: Post; full: boolean }) {
         </Arriving>
       ),
     })
-    if (post.selfieUrl) slides.push({ key: "selfie", says: "A selfie", picture: <img src={post.selfieUrl} alt={`A selfie in ${postTitle(post)}`} loading="lazy" className="absolute inset-0 h-full w-full object-cover" /> })
     for (const piece of post.pieces) {
       if (!piece.frontImageUrl) continue
       const name = piece.name ?? piece.code
@@ -483,7 +503,7 @@ function Pictures({ post, full }: { post: Post; full: boolean }) {
   return (
     <div role="group" aria-roledescription="carousel" aria-label={slides.length > 1 ? `Picture ${at + 1} of ${slides.length}` : undefined}>
       {/* On the same ground as its tile, and the same shape. */}
-      <div data-pictures={at} className="relative aspect-[4/5] w-full overflow-hidden bg-[#F3F3F3] sm:rounded-xl dark:bg-[#191919]">
+      <div data-pictures data-as-tile={at === tiled ? "" : undefined} className="relative aspect-[4/5] w-full overflow-hidden bg-[#F3F3F3] sm:rounded-xl dark:bg-[#191919]">
         <div
           {...strip}
           // At the first, a swipe the other way is back to the profile.

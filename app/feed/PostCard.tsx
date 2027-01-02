@@ -5,6 +5,7 @@ import Link from "next/link"
 import type { FunctionReturnType } from "convex/server"
 import type { api } from "@/convex/_generated/api"
 import { ChevronRightIcon, MoreIcon } from "@/components/icons"
+import { SelfieCover } from "../outfits/SelfieCover"
 import { Arriving } from "../profile/Arriving"
 import { openPost } from "../profile/openPost"
 import { profileHref } from "../profile/People"
@@ -35,27 +36,11 @@ type About = {
 /** What it is, under its name: how many pieces an outfit has, or a piece's brand and type. */
 const kindOf = (post: FeedPost) => (post.kind === "OUTFIT" ? `${post.pieces.length} ${post.pieces.length === 1 ? "piece" : "pieces"}` : postKind(post))
 
-/** A selfie that fills its tile, and the outfit it's in, in the corner, out of the way while `away`. */
-function Selfie({ post, away = false }: { post: Extract<FeedPost, { kind: "OUTFIT" }>; away?: boolean }) {
-  return (
-    <>
-      <img src={post.selfieUrl!} alt="" loading="lazy" draggable={false} className="absolute inset-0 h-full w-full object-cover" />
-      <span
-        className={`absolute right-2 bottom-2 block aspect-[4/5] w-[28%] overflow-hidden rounded-lg border border-black/10 bg-white transition-[opacity,scale] duration-300 ease-out dark:border-white/15 dark:bg-[#0E0E0E] ${
-          away ? "scale-90 opacity-0" : ""
-        }`}
-      >
-        <TilePicture pieces={post.pieces} picture={post.pictureUrl} label="" />
-      </span>
-    </>
-  )
-}
-
 /** Its pictures, the first of them the one it's known by. */
 function picturesOf(post: FeedPost, away?: boolean): ReactNode[] {
   if (post.kind === "PIECE") return sidesOf(post).map(({ side, small, flip }) => <TilePicture key={side} photo={small} flip={flip} label="" />)
   const laid = <TilePicture key="laid" pieces={post.pieces} picture={post.pictureUrl} label="" />
-  return post.selfieUrl ? [<Selfie key="selfie" post={post} away={away} />, laid] : [laid]
+  return post.selfieUrl ? [<SelfieCover key="selfie" url={post.selfieUrl} pieces={post.pieces} picture={post.pictureUrl} away={away} />, laid] : [laid]
 }
 
 function ByLine({ post: { by, createdAt }, now, onAbout }: Pick<About, "post" | "now" | "onAbout">) {

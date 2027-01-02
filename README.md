@@ -137,7 +137,8 @@ Built with Next.js, Convex and the Anthropic API.
   post it, or its sheet to add to it. The arrows, or a swipe on it, go to other
   weeks, and the feed's icon is on the days you've posted
   (`app/feed/YourWeek.tsx`). An outfit posted with a selfie shows that first,
-  with the outfit in its corner. FEED LAYOUT, in SETTINGS → APPEARANCE, puts the
+  with the outfit in its corner, wherever the post's opened
+  (`app/outfits/SelfieCover.tsx`). FEED LAYOUT, in SETTINGS → APPEARANCE, puts the
   posts side by side, with what each is coming out as it's pressed
   (`app/feed/Across.tsx`).
   A post of a piece with a back photo is swiped between the two. Pulled down

@@ -7,6 +7,7 @@ import { useDeviceQuery } from "@/contexts/device"
 import { FlatLay } from "@/components/FlatLay"
 import { Sheet } from "@/components/Sheet"
 import { categoryDisplayName, PieceRow, Viewer } from "../outfits/OutfitParts"
+import { loadAhead } from "../loadAhead"
 import { smallBack, smallFront } from "../smallPhotos"
 import { closePost } from "./openPost"
 import { sidesOf, useStrip } from "./Pictures"
@@ -87,6 +88,8 @@ export function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
+      // What it opens at, if that isn't what's here, a moment sooner.
+      onPointerDown={() => post.kind === "OUTFIT" && loadAhead([post.selfieUrl])}
       // Where it comes in from as it opens, and goes back to (./PostsView.tsx).
       data-tile={post._id}
       aria-label={`Open ${postTitle(post)}`}

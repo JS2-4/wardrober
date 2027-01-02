@@ -19,8 +19,8 @@ const CORNERS = 28
 
 const quiet = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
-/** Where the post that's showing goes: its tile, its pictures, and which of them is showing. */
-export type Home = { tile: HTMLElement | null; picture: HTMLElement | null; slide: number }
+/** Where the post that's showing goes: its tile, its pictures, and whether the one that's showing is the one its tile is of. */
+export type Home = { tile: HTMLElement | null; picture: HTMLElement | null; same: boolean }
 
 type Moved = { x: number; y: number; size: number }
 const asStyle = ({ x, y, size }: Moved) => `translate3d(${x}px, ${y}px, 0) scale(${size})`
@@ -40,7 +40,7 @@ export function useSwipeAway(
   useEffect(() => {
     const [page, dim] = [view.current, shade.current]
     if (!page || !dim) return
-    let to: Home = { tile: null, picture: null, slide: 0 }
+    let to: Home = { tile: null, picture: null, same: true }
     // Where the finger took hold, and how it's been moved since.
     let held = { x: 0, y: 0 }
     let now: Moved = { x: 0, y: 0, size: 1 }
@@ -65,9 +65,8 @@ export function useSwipeAway(
       held = (event as CustomEvent<SwipeBegins>).detail
       now = { x: 0, y: 0, size: 1 }
       to = pickUp()
-      // Its tile is of its first picture. With another showing, it's there to
-      // fade into.
-      if (to.tile && to.slide === 0) to.tile.style.visibility = "hidden"
+      // With another picture showing than its tile's, it's there to fade into.
+      if (to.tile && to.same) to.tile.style.visibility = "hidden"
       Object.assign(page.style, { transformOrigin: "0 0", clipPath: `inset(0px round ${CORNERS}px)`, willChange: "transform, clip-path" })
       dim.style.opacity = "1"
       put()
@@ -96,7 +95,7 @@ export function useSwipeAway(
       left = true
       letGo()
       page!.style.pointerEvents = "none"
-      const { tile, picture, slide } = to
+      const { tile, picture, same } = to
       const seen = picture?.getBoundingClientRect()
       const there = tile?.getBoundingClientRect()
       const [wide, tall] = [window.innerWidth, window.innerHeight]
@@ -120,7 +119,7 @@ export function useSwipeAway(
         page!.animate([start, end], { duration: ms, easing: EASE, fill: "forwards" }),
         dim!.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms * 0.7, easing: "ease-out", fill: "forwards" }),
       ]
-      if (slide > 0 && !quiet()) going.push(page!.animate([{ opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: ms, fill: "forwards" }))
+      if (!same && !quiet()) going.push(page!.animate([{ opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: ms, fill: "forwards" }))
       going[0].finished.then(
         () => {
           if (tile) tile.style.visibility = ""

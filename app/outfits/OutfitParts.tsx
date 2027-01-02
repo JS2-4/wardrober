@@ -10,6 +10,7 @@ import { useAsLeft } from "@/components/asLeft"
 import { FlyingPhoto, isHere } from "@/components/FlyingPhoto"
 import { pieceHref } from "../pieceHref"
 import { smallFront } from "../smallPhotos"
+import { SelfieCover } from "./SelfieCover"
 
 // The parts of an outfit's page that show it, shared by its own page
 // (app/outfits/[id]/page.web.tsx) and the page a shared link opens, read-only
@@ -74,7 +75,7 @@ export type Tab = "overview" | "suggestions" | "whenToWear"
 
 export const label = "text-[11px] tracking-[0.2em] text-black/50 dark:text-white/50"
 
-// The outfit laid out flat, then a selfie in it if it's a post with one, then
+// The outfit laid out flat, after a selfie in it if it's a post with one, then
 // each piece's photo, one at a time: swiped through on a phone, or picked by
 // the dots or the pieces below it. On the
 // page's own colours, like the closet's tiles. Each piece's picture opens
@@ -114,7 +115,8 @@ export function Viewer({
     if (el && first > 0) el.scrollTo({ left: first * el.clientWidth, behavior: "instant" })
   }, [first])
   // What comes before the pieces.
-  const before = ["All the pieces", ...(selfieUrl ? [`A selfie in ${title}`] : [])]
+  const before = [...(selfieUrl ? [`A selfie in ${title}`] : []), "All the pieces"]
+  const laid = before.length - 1
   const slides = before.length + outfit.pieces.length
   // The one it's come to rest on, whose full photo is loaded: not those it
   // slides past on the way.
@@ -141,6 +143,11 @@ export function Viewer({
         }}
         className="tile-spotlight no-scrollbar flex aspect-[4/5] w-full snap-x snap-mandatory overflow-x-auto overflow-y-hidden rounded-2xl bg-black/[0.02] lg:max-h-[62vh] dark:bg-white/[0.02]"
       >
+        {selfieUrl && (
+          <div className="relative h-full w-full shrink-0 snap-center overflow-hidden">
+            <SelfieCover url={selfieUrl} pieces={outfit.pieces} picture={outfit.pictureUrl} alt={`A selfie in ${title}`} />
+          </div>
+        )}
         <div className="relative flex h-full w-full shrink-0 snap-center items-center justify-center">
           {outfit.pieces.some((piece) => piece.frontImageUrl) ? (
             <div className={`${landing ? "" : "animate-fade-in"} absolute inset-[5%]`}>
@@ -149,15 +156,14 @@ export function Viewer({
                 picture={outfit.pictureUrl}
                 label={`The pieces of ${title}, laid out`}
                 flies={flies}
-                onShow={slide === 0}
-                loading={loading && slide === 0}
+                onShow={slide === laid}
+                loading={loading && slide === laid}
               />
             </div>
           ) : (
             <span className="text-xs tracking-widest text-black/40 dark:text-white/40">NO PHOTOS YET</span>
           )}
         </div>
-        {selfieUrl && <img src={selfieUrl} alt={`A selfie in ${title}`} className="h-full w-full shrink-0 snap-center object-cover" />}
         {outfit.pieces.map((piece, i) => (
           <PieceSlide key={piece._id} piece={piece} linked={linked} from={from}>
             {/* The small copy, until it's the one showing. */}
