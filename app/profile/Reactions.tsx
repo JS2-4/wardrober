@@ -120,7 +120,7 @@ export function Reactions({
                   aria-label={n === 1 ? "1 star" : `${n} stars`}
                   title={given === n ? "Tap again to take it back" : undefined}
                   onClick={() => tapStar(n)}
-                  className="flex h-11 w-[34px] items-center justify-center transition-transform active:scale-90"
+                  className="flex h-11 w-[var(--star,34px)] items-center justify-center transition-transform active:scale-90"
                 >
                   <StarIcon
                     filled={n <= (given ?? 0)}

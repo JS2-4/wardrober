@@ -1,5 +1,5 @@
 // What everything that's swiped across to another has in common: a page's tabs
-// (./SwipeTabs.tsx) and a profile's months (app/outfits/Months.tsx). How far
+// (./SwipeTabs.tsx), and months and weeks (./useSlides.ts). How far
 // it has to go, how it gives past the last one, and how it slides to its place
 // once it's let go of.
 

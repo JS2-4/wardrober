@@ -7,7 +7,8 @@ import { note, softButton } from "../profile/parts"
 // What the feed's two tabs share: the column they're in, and what they say
 // when there's nothing to show.
 
-export const column = `mx-auto w-full max-w-[520px] px-5 sm:px-0 ${clearsPhoneNav}`
+export const width = "mx-auto w-full max-w-[520px] px-5 sm:px-0"
+export const column = `${width} ${clearsPhoneNav}`
 
 /** A quiet word in the middle of a tab, and what to do about it. */
 export function Quiet({ icon, title, children, action }: { icon: ReactNode; title: string; children: ReactNode; action?: ReactNode }) {

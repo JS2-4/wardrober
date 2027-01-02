@@ -88,6 +88,7 @@ export const add = mutation({
       outfitId: args.outfitId,
       caption: tidy(args.caption, LONGEST_PROFILE.caption, CAPTION_LINES),
       selfieId: args.selfie,
+      day: args.wornOn?.day,
       createdAt: Date.now(),
       canLike: args.canLike,
       canRate: args.canRate,

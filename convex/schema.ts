@@ -798,6 +798,9 @@ export default defineSchema({
     // An outfit's: a selfie in it, taken for the post, for whoever sees the
     // post. Not the calendar's (wears, above), which nobody else sees.
     selfieId: v.optional(v.id("_storage")),
+    // An outfit's: the day of the calendar it was posted for, marked worn as
+    // it was. Only its closet's to know (wears.getWears).
+    day: v.optional(v.string()),
     createdAt: v.number(),
     canLike: v.optional(v.boolean()),
     canRate: v.optional(v.boolean()),

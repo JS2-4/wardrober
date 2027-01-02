@@ -16,6 +16,7 @@ import { NewPostSheet } from "../profile/NewPost"
 import { usePosting } from "../profile/postAsked"
 import { PeopleTab } from "./PeopleTab"
 import { PostsTab } from "./PostsTab"
+import { useWeek } from "./YourWeek"
 
 // FEED: what the people you follow have posted, newest first, and beside it
 // PEOPLE, to find them. Which of the two is in the address, so a link can go
@@ -54,9 +55,16 @@ function Feed() {
   const mine = useDeviceQuery(api.profiles.mine)
   const [posting, setPosting] = usePosting()
   const [needs, setNeeds] = useState<Reason | null>(null)
+  // The week of your outfits it's on, for as long as the feed's open.
+  const week = useWeek()
   // The part that scrolls, which each tab has of its own.
   const posts = useRef<HTMLDivElement>(null)
   const people = useRef<HTMLDivElement>(null)
+  const again = () => {
+    const page = (tab === "posts" ? posts : people).current
+    page?.scrollTo({ top: 0, behavior: "smooth" })
+    page?.querySelector("[data-across]")?.scrollTo({ left: 0, behavior: "smooth" })
+  }
   const newPost = () => (mine ? setPosting({ first: "OUTFITS" }) : mine === null && setNeeds("post"))
 
   return (
@@ -113,14 +121,14 @@ function Feed() {
       >
         {(key) =>
           key === "posts" ? (
-            <PostsTab scroller={posts} enter={key === tab ? enter : ""} canReact={!!mine} onNeedProfile={() => setNeeds("react")} />
+            <PostsTab scroller={posts} enter={key === tab ? enter : ""} canReact={!!mine} onNeedProfile={() => setNeeds("react")} week={mine === null ? null : week} onPost={setPosting} />
           ) : (
             <PeopleTab scroller={people} enter={key === tab ? enter : ""} />
           )
         }
       </SwipeTabs>
 
-      <PhoneNav current="feed" add={{ label: "NEW POST", onClick: newPost }} onAgain={() => (tab === "posts" ? posts : people).current?.scrollTo({ top: 0, behavior: "smooth" })} />
+      <PhoneNav current="feed" add={{ label: "NEW POST", onClick: newPost }} onAgain={again} />
       {mine && posting && <NewPostSheet {...posting} onClose={() => setPosting(null)} />}
       {needs && <NeedProfileSheet reason={needs} onClose={() => setNeeds(null)} />}
       {/* This page's small tutorial (components/Tips.tsx). */}

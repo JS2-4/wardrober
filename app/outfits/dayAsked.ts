@@ -5,8 +5,8 @@ import { useSyncExternalStore } from "react"
 // opened from comes back up with the day open. The day's in the address both
 // ways, so it's still there if the page is loaded again on the way.
 
-// The pages with a calendar on them.
-const CALENDARS = ["/outfits", "/profile"] as const
+// The pages with a calendar on them, or a week of one.
+const CALENDARS = ["/outfits", "/profile", "/feed"] as const
 const calendarPage = (path: string | null) => CALENDARS.find((page) => page === path) ?? "/outfits"
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -31,3 +31,15 @@ export const useDayAsked = () => useSyncExternalStore(never, inAddress, () => nu
 
 /** Out of the address once it's open, so loading the page again doesn't open it again. */
 export const forgetDay = () => window.history.replaceState(null, "", `${window.location.pathname}${window.location.hash}`)
+
+// The other way: from the feed's week to your profile's CALENDAR, on the month
+// it was on.
+const MONTH = /^\d{4}-\d{2}$/
+export const calendarAt = (month: string) => `/profile?calendar=${month}`
+const monthInAddress = () => {
+  const month = new URLSearchParams(window.location.search).get("calendar")
+  return month && MONTH.test(month) ? month : null
+}
+
+/** The month your profile's been asked to open CALENDAR on, till forgetDay. */
+export const useMonthAsked = () => useSyncExternalStore(never, monthInAddress, () => null)

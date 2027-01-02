@@ -16,7 +16,8 @@ import { useAsLeft } from "@/components/asLeft"
 import { AddIcon, CameraIcon, ChevronRightIcon, CloseIcon } from "@/components/icons"
 import { smallJpeg } from "../photoPipeline"
 import { buildFor, forgetDay, useDayAsked } from "./dayAsked"
-import { dayOf, dayTitle, LoadingMonth, MonthBar, MonthDays, MonthName, monthOf, thisMonth, useMonth, Weekdays, type Month, type MonthOn } from "./Month"
+import { dayOf, dayTitle } from "./days"
+import { LoadingMonth, MonthBar, MonthDays, MonthName, monthOf, thisMonth, useMonth, Weekdays, type Month, type MonthOn } from "./Month"
 import { Months, usePicturesAhead } from "./Months"
 import type { PieceView } from "./OutfitParts"
 import { ShareWorn } from "./ShareWorn"
@@ -88,29 +89,8 @@ export function WearCalendar({
   // calendar, which followers can see too.
   look?: (worn: DayWorn) => React.ReactNode
 }) {
-  const today = dayOf(new Date())
   const [chosen, setShows] = useShows()
   const shows = look ? "OUTFITS" : chosen
-  const [openDay, setOpenDay] = useState<string | null>(null)
-  // The last day opened, kept while its sheet slides away.
-  const [shownDay, setShownDay] = useState<string | null>(null)
-  const [lookingAt, setLookingAt] = useState<string | null>(null)
-  const edit = (day: string) => {
-    setOpenDay(day)
-    setShownDay(day)
-  }
-
-  // Back from the builder, with an outfit made for a day (./dayAsked.ts).
-  const asked = useDayAsked()
-  const [answered, setAnswered] = useState<string | null>(null)
-  if (asked && asked !== answered) {
-    setAnswered(asked)
-    if (asked <= today) edit(asked)
-  }
-  useEffect(() => {
-    if (answered) forgetDay()
-  }, [answered])
-
   const wears = useDeviceQuery(api.wears.getWears, { from: month.from, to: month.to })
   // With the months to either side, where they're swiped to.
   const [before, after] = [monthOf(month.name, -1), monthOf(month.name, 1)]
@@ -119,21 +99,13 @@ export function WearCalendar({
   const byId = new Map(outfits.map((outfit) => [outfit._id as string, outfit]))
   usePicturesAhead([...(wearsBefore ?? []), ...(wearsAfter ?? [])].map((wear) => byId.get(wear.outfitId)))
 
-  // Outfits worn before there was a calendar get their days, once.
-  const seed = useDeviceMutation(api.wears.seedWears)
-  const seeded = useRef(false)
-  useEffect(() => {
-    if (seeded.current) return
-    seeded.current = true
-    seed({ tzOffset: new Date().getTimezoneOffset() }).catch((error) => console.warn("Couldn't fill in the calendar:", error))
-  }, [seed])
-
   const wornIn = new Map([
     [before.name, wearsBefore],
     [month.name, wears],
     [after.name, wearsAfter],
   ])
   const onThis = (day: string) => (wornIn.get(day.slice(0, 7)) ?? []).filter((wear) => wear.day === day && byId.has(wear.outfitId))
+  const { open, sheets } = useDays({ outfits, onThis, look })
   const daysWorn = (of: Month) => {
     const worn = wornIn.get(of.name)
     return worn && new Set(worn.filter((wear) => byId.has(wear.outfitId)).map((wear) => wear.day)).size
@@ -154,7 +126,7 @@ export function WearCalendar({
           kept: marksKept && worn.length > 0 && worn.every((wear) => wear.shared === false),
         }
       }}
-      onDay={(day) => (look && onThis(day).length > 0 ? setLookingAt(day) : edit(day))}
+      onDay={open}
     />
   )
 
@@ -195,6 +167,55 @@ export function WearCalendar({
         </>
       )}
 
+      {sheets}
+    </div>
+  )
+}
+
+/** An outfit, worn on a day. `shared` and `posted` are missing from a server that's yet to have them. */
+export type Wear = { _id: Id<"wears">; day: string; outfitId: Id<"outfits">; selfieUrl: string | null; shared?: boolean; posted?: boolean }
+
+// Whether the outfits worn before there was a calendar have been given their
+// days, this visit.
+let seeded = false
+
+/**
+ * What a day opens, tapped: what was worn on it, the way `look` shows it, or
+ * its own sheet, to add to it. For a calendar, and the feed's week
+ * (app/feed/YourWeek.tsx), which draw `sheets`.
+ */
+export function useDays({ outfits, onThis, look }: { outfits: CalendarOutfit[]; onThis: (day: string) => Wear[]; look?: (worn: DayWorn) => React.ReactNode }) {
+  const today = dayOf(new Date())
+  const [openDay, setOpenDay] = useState<string | null>(null)
+  // The last day opened, kept while its sheet slides away.
+  const [shownDay, setShownDay] = useState<string | null>(null)
+  const [lookingAt, setLookingAt] = useState<string | null>(null)
+  const edit = (day: string) => {
+    setOpenDay(day)
+    setShownDay(day)
+  }
+
+  // Back from the builder, with an outfit made for a day (./dayAsked.ts).
+  const asked = useDayAsked()
+  const [answered, setAnswered] = useState<string | null>(null)
+  if (asked && asked !== answered) {
+    setAnswered(asked)
+    if (asked <= today) edit(asked)
+  }
+  useEffect(() => {
+    if (answered) forgetDay()
+  }, [answered])
+
+  const seed = useDeviceMutation(api.wears.seedWears)
+  useEffect(() => {
+    if (seeded) return
+    seeded = true
+    seed({ tzOffset: new Date().getTimezoneOffset() }).catch((error) => console.warn("Couldn't fill in the calendar:", error))
+  }, [seed])
+
+  const byId = new Map(outfits.map((outfit) => [outfit._id as string, outfit]))
+  const sheets = (
+    <>
       {look &&
         lookingAt &&
         look({
@@ -215,12 +236,10 @@ export function WearCalendar({
         outfits={outfits}
         onClose={() => setOpenDay(null)}
       />
-    </div>
+    </>
   )
+  return { open: (day: string) => (look && onThis(day).length > 0 ? setLookingAt(day) : edit(day)), sheets }
 }
-
-// `shared` is missing from a server that's yet to have it.
-type Wear = { _id: Id<"wears">; day: string; outfitId: Id<"outfits">; selfieUrl: string | null; shared?: boolean }
 
 // A day: what you wore, each with its selfie, and the outfits to add. On a
 // phone a sheet from the bottom, as OUTFIT OPTIONS is; on a wider screen a

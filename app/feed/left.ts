@@ -12,7 +12,8 @@ export const left = {
   // The post at the top of the screen, and how far down from the top of the
   // feed's own part of it that is: null is at the very top. By the post rather
   // than how far it's scrolled, since newer ones may have come in above.
-  posts: { limit: PAGE, at: null as { id: string; from: number } | null },
+  // And side by side, how far across it the first that's in sight is.
+  posts: { limit: PAGE, at: null as { id: string; from: number } | null, across: null as { id: string; from: number } | null },
   people: { typed: "", list: "following" as "following" | "followers", top: 0 },
 }
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import localFont from "next/font/local"
 import { createPortal } from "react-dom"
 import type { FunctionReturnType } from "convex/server"
@@ -12,7 +12,7 @@ import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { useAsLeft } from "@/components/asLeft"
 import { FadesIn, SwipeTabs, useStill } from "@/components/SwipeTabs"
 import { CalendarIcon, CameraIcon, ChevronRightIcon, GridIcon, LockIcon, LookbookDrawing, MoreIcon, PencilIcon, ShareIcon } from "@/components/icons"
-import { useDayAsked } from "../outfits/dayAsked"
+import { forgetDay, useDayAsked, useMonthAsked } from "../outfits/dayAsked"
 import { thisMonth, useMonth, type MonthOn } from "../outfits/Month"
 import { usePicturesAhead } from "../outfits/Months"
 import { WearCalendar } from "../outfits/WearCalendar"
@@ -93,6 +93,17 @@ export function ProfileView({
   // The month the calendar's on, for as long as the profile's open: between its
   // tabs, and whatever's opened over it. Come back to, it's on this one.
   const month = useMonth(useState(thisMonth))
+  // Come to from the feed's week of outfits, it's CALENDAR, on the month that was of.
+  const monthAsked = useMonthAsked()
+  const [shownMonth, setShownMonth] = useState<string | null>(null)
+  if (monthAsked && monthAsked !== shownMonth) {
+    setShownMonth(monthAsked)
+    setTab("calendar")
+    if (monthAsked <= thisMonth()) month.show(monthAsked)
+  }
+  useEffect(() => {
+    if (shownMonth) forgetDay()
+  }, [shownMonth])
   const [sheet, setSheet] = useState<SheetName | null>(null)
   const [reporting, setReporting] = useState(false)
   const closeSheet = () => setSheet(null)
@@ -144,7 +155,7 @@ export function ProfileView({
         {(shown) =>
           shown === "calendar" ? (
             <FadesIn className={`pt-5 sm:pt-8 ${gutter}`}>
-              {own ? <OwnCalendar month={month} onEdit={() => setSheet("edit")} /> : <FollowerCalendar username={profile.username} month={month} />}
+              {own ? <OwnCalendar month={month} onEdit={() => setSheet("edit")} onPost={onPosting} /> : <FollowerCalendar username={profile.username} month={month} />}
             </FadesIn>
           ) : profile.canSee ? (
             <Posts
@@ -500,7 +511,7 @@ function CalendarAhead({ username, month: { from, to }, own }: { username: strin
 }
 
 /** The closet's own calendar, and who else sees it. */
-function OwnCalendar({ month, onEdit }: { month: MonthOn; onEdit: () => void }) {
+function OwnCalendar({ month, onEdit, onPost }: { month: MonthOn; onEdit: () => void; onPost?: (posting: Posting) => void }) {
   const outfits = useDeviceQuery(api.outfits.getAllOutfits)
   const mine = useDeviceQuery(api.profiles.mine)
   if (outfits === undefined || !mine) {
@@ -513,7 +524,7 @@ function OwnCalendar({ month, onEdit }: { month: MonthOn; onEdit: () => void }) 
   }
   return (
     <div className="flex flex-col gap-6">
-      <WearCalendar outfits={outfits} month={month} marksKept={mine.showCalendar} look={(worn) => <DayLook {...worn} />} />
+      <WearCalendar outfits={outfits} month={month} marksKept={mine.showCalendar} look={(worn) => <DayLook {...worn} onPost={onPost} />} />
       <HelpNote id="ownCalendar" centered>
         {!mine.showCalendar
           ? "Only you see this."

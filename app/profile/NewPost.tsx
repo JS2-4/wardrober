@@ -13,7 +13,7 @@ import { Foot } from "@/components/MenuFoot"
 import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { AddIcon, CalendarIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, HangerDrawing } from "@/components/icons"
-import { dayOf, dayTitle } from "../outfits/Month"
+import { dayOf, dayTitle } from "../outfits/days"
 import { MOST_A_DAY, SELFIE_SIDE } from "../outfits/WearCalendar"
 import { usePendingUploads } from "../PendingUploadsContext"
 import { smallJpeg, uploadImage } from "../photoPipeline"
@@ -50,7 +50,7 @@ type Choice = {
 /** The day an outfit's marked worn on, till another's picked. */
 const dayWorn = ({ lastWornAt = 0 }: Choice) => dayOf(Date.now() - lastWornAt < LATELY_MS ? new Date(lastWornAt) : new Date())
 
-export function NewPostSheet({ first, pick, onClose }: Posting & { onClose: () => void }) {
+export function NewPostSheet({ first, pick, day: wornDay, onClose }: Posting & { onClose: () => void }) {
   const pathname = usePathname()
   const { pendingUploads } = usePendingUploads()
   const items = useDeviceQuery(api.items.getAllItems)
@@ -68,7 +68,7 @@ export function NewPostSheet({ first, pick, onClose }: Posting & { onClose: () =
   const [canLike, setCanLike] = useCanLike()
   const [canRate, setCanRate] = useCanRate()
   const [onCalendar, setOnCalendar] = useOnCalendar()
-  const [day, setDay] = useState<string | null>(null)
+  const [day, setDay] = useState<string | null>(wornDay ?? null)
 
   const examples = new Set((items ?? []).filter((item) => item.example).map((item) => item._id as string))
   const done = new Set<string>(posted ?? [])
@@ -98,8 +98,8 @@ export function NewPostSheet({ first, pick, onClose }: Posting & { onClose: () =
           }))
   const loading = items === undefined || outfits === undefined || posted === undefined
 
-  // Come back with an outfit just made for it: it's the one, unless it can't
-  // be posted after all.
+  // Come back with an outfit just made for it, or opened for one: it's the
+  // one, unless it can't be posted after all.
   const [picked, setPicked] = useState(false)
   if (pick && !picked && !loading) {
     setPicked(true)

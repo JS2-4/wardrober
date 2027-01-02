@@ -1,21 +1,26 @@
 "use client"
 
 import { useRef, useState } from "react"
+import { api } from "@/convex/_generated/api"
 import type { Id } from "@/convex/_generated/dataModel"
+import { useDeviceQuery } from "@/contexts/device"
 import { FlatLay } from "@/components/FlatLay"
+import { FeedIcon } from "@/components/icons"
 import { Sheet } from "@/components/Sheet"
 import { PieceRow, type PieceView } from "../outfits/OutfitParts"
-import { dayTitle } from "../outfits/Month"
+import { dayTitle } from "../outfits/days"
 import { ShareWorn } from "../outfits/ShareWorn"
 import { TagPills } from "./Post"
-import { quietButton } from "./parts"
+import { quietButton, softButton } from "./parts"
+import type { Posting } from "./postAsked"
 
 // A day on a profile's calendar, laid out as an outfit's post is: its name,
 // its tags, its pictures and its pieces. The pictures are the outfit and the
 // selfie taken in it, if there is one: on your own calendar, or one that shows
 // them (SHOW MY FIT PICTURES). Otherwise nobody else is told there is one
 // (convex/profiles.ts calendar). On your own, each has a switch for whether
-// it's shared.
+// it's shared, and, if it isn't on your profile yet, a way to post it. The
+// feed's week opens the same (app/feed/YourWeek.tsx).
 
 export type OutfitWorn = {
   _id: Id<"outfits">
@@ -27,35 +32,63 @@ export type OutfitWorn = {
   shared?: boolean
 }
 
-export function DayLook({ day, outfits, onClose, onEdit }: { day: string; outfits: OutfitWorn[]; onClose: () => void; onEdit?: () => void }) {
+export function DayLook({
+  day,
+  outfits,
+  onClose,
+  onEdit,
+  onPost,
+}: {
+  day: string
+  outfits: OutfitWorn[]
+  onClose: () => void
+  onEdit?: () => void
+  onPost?: (posting: Posting) => void
+}) {
+  const posted = useDeviceQuery(api.posts.posted, onPost ? {} : "skip")
   return (
     <Sheet title={dayTitle(day)} onClose={onClose} width="sm:w-[520px]">
-      <div className="flex flex-col gap-10 pb-1">
-        {outfits.map((outfit) => {
-          const name = outfit.name ?? "Untitled outfit"
-          return (
-            <section key={outfit._id} className="flex flex-col gap-5">
-              <div className="flex flex-col gap-2.5">
-                <h3 className="text-[18px] leading-snug tracking-[0.1em]">{name}</h3>
-                <p className="text-[11px] tracking-[0.15em] text-black/55 dark:text-white/55">OUTFIT</p>
-                <TagPills tags={outfit.tags ?? []} />
-              </div>
-              <Pictures name={name} pieces={outfit.pieces} picture={outfit.pictureUrl} selfieUrl={outfit.selfieUrl ?? null} own={onEdit !== undefined} />
-              {onEdit && <ShareWorn outfitId={outfit._id} name={name} day={day} shared={outfit.shared} />}
-              <ul className="w-full">
-                {outfit.pieces.map((piece) => (
-                  <PieceRow key={piece._id} piece={piece} linked={false} />
-                ))}
-              </ul>
-            </section>
-          )
-        })}
-        {onEdit && (
-          <button type="button" onClick={onEdit} className={`${quietButton} -mt-4`}>
-            EDIT THIS DAY
-          </button>
-        )}
-      </div>
+      {(close) => (
+        <div className="flex flex-col gap-10 pb-1">
+          {outfits.map((outfit) => {
+            const name = outfit.name ?? "Untitled outfit"
+            return (
+              <section key={outfit._id} className="flex flex-col gap-5">
+                <div className="flex flex-col gap-2.5">
+                  <h3 className="text-[18px] leading-snug tracking-[0.1em]">{name}</h3>
+                  <p className="text-[11px] tracking-[0.15em] text-black/55 dark:text-white/55">OUTFIT</p>
+                  <TagPills tags={outfit.tags ?? []} />
+                </div>
+                <Pictures name={name} pieces={outfit.pieces} picture={outfit.pictureUrl} selfieUrl={outfit.selfieUrl ?? null} own={onEdit !== undefined} />
+                {onEdit && <ShareWorn outfitId={outfit._id} name={name} day={day} shared={outfit.shared} />}
+                {onPost && posted && !posted.includes(outfit._id) && outfit.pieces.some((piece) => piece.frontImageUrl) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close()
+                      onPost({ first: "OUTFITS", pick: outfit._id, day })
+                    }}
+                    className={`${softButton} rise-in h-11! gap-2.5`}
+                  >
+                    <FeedIcon className="h-[18px] w-[18px]" />
+                    POST THIS OUTFIT
+                  </button>
+                )}
+                <ul className="w-full">
+                  {outfit.pieces.map((piece) => (
+                    <PieceRow key={piece._id} piece={piece} linked={false} />
+                  ))}
+                </ul>
+              </section>
+            )
+          })}
+          {onEdit && (
+            <button type="button" onClick={onEdit} className={`${quietButton} -mt-4`}>
+              EDIT THIS DAY
+            </button>
+          )}
+        </div>
+      )}
     </Sheet>
   )
 }

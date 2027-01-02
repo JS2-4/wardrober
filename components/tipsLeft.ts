@@ -38,6 +38,7 @@ export const NOTES = {
   shareOutfit: { in: "SHARE OUTFIT", all: true },
   typeHeadings: { in: "APPEARANCE", all: true },
   outfitView: { in: "APPEARANCE", all: true },
+  feedLayout: { in: "APPEARANCE", all: true },
   backups: { in: "CODES & BACKUPS", all: true },
   garment: { in: "SIZING HELP", all: true },
   tape: { in: "SIZING HELP", all: true },

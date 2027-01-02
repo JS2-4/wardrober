@@ -7,8 +7,8 @@ import { useEffect, useState, useSyncExternalStore } from "react"
 // the way.
 
 export type Kind = "OUTFITS" | "CLOTHES"
-/** NEW POST: what it offers first, and the outfit it's come back with, if any. */
-export type Posting = { first: Kind; pick?: string }
+/** NEW POST: what it offers first, and the outfit it's come back with, or is opened for, if any, with the day that was worn. */
+export type Posting = { first: Kind; pick?: string; day?: string }
 
 // The pages NEW POST opens on.
 const postingPage = (path: string | null) => (path && /^\/(profile|feed|u\/[\w.%-]+)$/.test(path) ? path : "/profile")

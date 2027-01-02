@@ -1,4 +1,4 @@
-import { mutation, query, type MutationCtx } from "./_generated/server"
+import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server"
 import type { Doc, Id } from "./_generated/dataModel"
 import { ConvexError, v } from "convex/values"
 import { ownerOf, owns } from "./device"
@@ -83,7 +83,7 @@ function wornAt(day: string, tzOffset: number): number {
   return day === today ? now : midnight + tzOffset * 60_000 + 12 * HOUR
 }
 
-async function wearsOf(ctx: MutationCtx, outfitId: Id<"outfits">) {
+async function wearsOf(ctx: QueryCtx, outfitId: Id<"outfits">) {
   return await ctx.db
     .query("wears")
     .withIndex("by_outfit", (q) => q.eq("outfitId", outfitId))
@@ -249,7 +249,34 @@ export const setWearShared = mutation({
   },
 })
 
-/** The days from `from` to `to` (both "YYYY-MM-DD"), each outfit worn, its selfie, and whether it's shared. */
+/**
+ * The day each of these outfits was posted for, for those that are on the
+ * closet's profile. One posted before that was kept is taken to be of the day
+ * it was worn that's nearest to when it was.
+ */
+async function daysPosted(ctx: QueryCtx, owner: string, outfits: Set<Id<"outfits">>): Promise<Map<Id<"outfits">, string>> {
+  const days = new Map<Id<"outfits">, string>()
+  for (const id of outfits) {
+    const post = await ctx.db
+      .query("posts")
+      .withIndex("by_outfit", (q) => q.eq("outfitId", id))
+      .first()
+    if (!post || post.owner !== owner) continue
+    if (post.day) {
+      days.set(id, post.day)
+      continue
+    }
+    const off = ({ at }: Doc<"wears">) => Math.abs(at - post.createdAt)
+    const [nearest] = (await wearsOf(ctx, id)).sort((a, b) => off(a) - off(b))
+    if (nearest) days.set(id, nearest.day)
+  }
+  return days
+}
+
+/**
+ * The days from `from` to `to` (both "YYYY-MM-DD"), each outfit worn, its
+ * selfie, whether it's shared, and whether it's been posted for that day.
+ */
 export const getWears = query({
   args: { device: v.string(), from: v.string(), to: v.string() },
   returns: v.array(
@@ -259,6 +286,7 @@ export const getWears = query({
       outfitId: v.id("outfits"),
       selfieUrl: v.union(v.string(), v.null()),
       shared: v.boolean(),
+      posted: v.boolean(),
     })
   ),
   handler: async (ctx, args) => {
@@ -268,6 +296,7 @@ export const getWears = query({
       .query("wears")
       .withIndex("by_owner", (q) => q.eq("owner", owner).gte("day", args.from).lte("day", args.to))
       .take(31 * MOST_A_DAY * 2)
+    const posted = await daysPosted(ctx, owner, new Set(wears.map((wear) => wear.outfitId)))
     return await Promise.all(
       wears.map(async (wear) => ({
         _id: wear._id,
@@ -275,6 +304,7 @@ export const getWears = query({
         outfitId: wear.outfitId,
         selfieUrl: wear.selfieId ? await ctx.storage.getUrl(wear.selfieId) : null,
         shared: wear.hidden !== true,
+        posted: posted.get(wear.outfitId) === wear.day,
       }))
     )
   },

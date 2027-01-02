@@ -670,6 +670,24 @@ describe("an outfit's post, on the calendar", () => {
     expect(await worn(t, ann.other)).toHaveLength(1)
   })
 
+  test("is known for that day, and no other it's worn on", async () => {
+    const { t, ann } = await town()
+    const marked = async () => (await t.query(api.wears.getWears, { device: ANN, from: "2026-11-01", to: "2026-11-30" })).filter((wear) => wear.posted).map(({ day, outfitId }) => [day, outfitId])
+    for (const day of ["2026-11-05", "2026-11-27"]) await t.mutation(api.wears.logWearOn, { device: ANN, id: ann.other, day, tzOffset: 0 })
+    expect(await marked()).toEqual([])
+    await post(t, ann.other, { day: DAY })
+    expect(await marked()).toEqual([[DAY, ann.other]])
+    // Nobody else is told which day that was.
+    const [{ _id: id, ...shown }] = (await list(t, ANN, "ann"))!.posts
+    expect(JSON.stringify(shown)).not.toContain(DAY)
+    // One posted before it was kept: the nearest day to when it was.
+    await t.run((ctx) => ctx.db.patch(id, { day: undefined, createdAt: Date.UTC(2026, 10, 26, 12) }))
+    expect(await marked()).toEqual([["2026-11-27", ann.other]])
+    // Someone else's calendar has none of it, and nor has this one once it's off.
+    await t.mutation(api.posts.remove, { device: ANN, id })
+    expect(await marked()).toEqual([])
+  })
+
   test("once a day, and a selfie that's there already stays", async () => {
     const { t, ann } = await town()
     const [first, second] = [await store(t), await store(t)]

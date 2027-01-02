@@ -3,32 +3,13 @@ import { ChevronLeftIcon, ChevronRightIcon, LockIcon } from "@/components/icons"
 import { FlatLay, type FlatLayInput } from "@/components/FlatLay"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { useDayAsked } from "./dayAsked"
+import { dayOf, dayTitle } from "./days"
 
 // A month of a calendar: which one it is, its name between its arrows, and its
 // days, each with what was worn. The outfits page's has one at a time
 // (./WearCalendar.tsx), and a profile's are slid between (./Months.tsx).
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"]
-
-/** A date's day, where you are: "2026-06-15". */
-export function dayOf(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0")
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-/** "SATURDAY, JUNE 13", or "SAT, JUN 13", and the year when it isn't this one. */
-export function dayTitle(day: string, length: "long" | "short" = "long"): string {
-  const [year, month, date] = day.split("-").map(Number)
-  const at = new Date(year, month - 1, date)
-  return at
-    .toLocaleDateString(undefined, {
-      weekday: length,
-      month: length,
-      day: "numeric",
-      ...(year === new Date().getFullYear() ? {} : { year: "numeric" }),
-    })
-    .toUpperCase()
-}
 
 /** This month, as they're named here: "2026-06". */
 export const thisMonth = () => dayOf(new Date()).slice(0, 7)
@@ -54,7 +35,7 @@ export function useMonth([name, setName]: readonly [string, (name: string) => vo
     setAnswered(asked)
     if (asked <= dayOf(new Date())) setName(asked.slice(0, 7))
   }
-  return { ...monthOf(name), step: (by: 1 | -1) => setName(monthOf(name, by).name) }
+  return { ...monthOf(name), step: (by: 1 | -1) => setName(monthOf(name, by).name), show: setName }
 }
 export type MonthOn = ReturnType<typeof useMonth>
 

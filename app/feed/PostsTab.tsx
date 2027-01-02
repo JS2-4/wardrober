@@ -2,36 +2,45 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
 import Link from "next/link"
-import type { FunctionReturnType } from "convex/server"
 import { api } from "@/convex/_generated/api"
 import { useConvex } from "convex/react"
 import { useDevice, useDeviceResult } from "@/contexts/device"
-import { FeedIcon, HangerDrawing, MoreIcon, PersonIcon } from "@/components/icons"
+import { useFeedLayout } from "@/contexts/feedLayout"
+import { FeedIcon, HangerDrawing, PersonIcon } from "@/components/icons"
 import { PullToReload } from "@/components/PullToReload"
 import { useStill } from "@/components/SwipeTabs"
 import { Sheet } from "@/components/Sheet"
+import { clearsPhoneNav } from "@/components/PhoneNav"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
-import { Arriving } from "../profile/Arriving"
 import { NeedProfile } from "../profile/NeedProfile"
-import { closePost, openPost, useOpenPost } from "../profile/openPost"
+import { closePost, useOpenPost } from "../profile/openPost"
 import { profileHref, UnfollowSheet } from "../profile/People"
-import { Dots, sidesOf, useStrip } from "../profile/Pictures"
-import { PostSheet, postKind, postTitle, TilePicture, useShownPost } from "../profile/Post"
+import { PostSheet, useShownPost } from "../profile/Post"
+import type { Posting } from "../profile/postAsked"
 import { ReportSheet } from "../profile/Report"
-import { Avatar, doneButton, note } from "../profile/parts"
-import { Reactions, ShareButton } from "../profile/Reactions"
+import { doneButton, note } from "../profile/parts"
 import { SharePostSheet } from "../profile/ShareProfile"
-import { agoOf } from "./ago"
+import { Across, LoadingAcross } from "./Across"
 import { left, PAGE, useLastShown } from "./left"
-import { column, DidntLoad, Quiet, useSlow } from "./parts"
+import { DidntLoad, Quiet, useSlow, width } from "./parts"
 import { fromTop, lookingAt } from "./place"
+import { PostCard, SideCard, type FeedPost } from "./PostCard"
+import { YourWeek, type WeekOn } from "./YourWeek"
 
 // POSTS: everything the people you follow have posted (convex/feed.ts),
-// newest first. More come as the end gets near, and it opens where it was
-// left (./left.ts).
+// newest first, down the page or side by side (FEED LAYOUT, in SETTINGS). More
+// come as the end gets near, and it opens where it was left (./left.ts). Over
+// them, for whoever has a profile, is their own week (./YourWeek.tsx).
 
-type FeedPost = NonNullable<FunctionReturnType<typeof api.feed.list>>["posts"][number]
-type Props = { scroller: RefObject<HTMLDivElement | null>; enter: string; canReact: boolean; onNeedProfile: () => void }
+type Props = {
+  scroller: RefObject<HTMLDivElement | null>
+  enter: string
+  canReact: boolean
+  onNeedProfile: () => void
+  /** null without a profile. */
+  week: WeekOn | null
+  onPost: (posting: Posting) => void
+}
 
 export function PostsTab(props: Props) {
   // Asking again is putting it up afresh.
@@ -39,8 +48,9 @@ export function PostsTab(props: Props) {
   return <Posts key={turn} {...props} onRetry={() => setTurn(turn + 1)} />
 }
 
-function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { onRetry: () => void }) {
+function Posts({ scroller, enter, canReact, onNeedProfile, week, onPost, onRetry }: Props & { onRetry: () => void }) {
   const still = useStill()
+  const sideways = useFeedLayout()[0] === "HORIZONTAL"
   const [limit, setLimit] = useState(left.posts.limit)
   const { data: fresh, error } = useDeviceResult(api.feed.list, { limit })
   // What was showing stays while more are on their way.
@@ -94,12 +104,20 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
         left.posts.limit = limit + PAGE
         setLimit(limit + PAGE)
       },
-      { root: scroller.current, rootMargin: "0px 0px 900px 0px" }
+      sideways ? { root: end.current.closest("[data-across]"), rootMargin: "0px 900px 0px 0px" } : { root: scroller.current, rootMargin: "0px 0px 900px 0px" }
     )
     watch.observe(end.current)
     return () => watch.disconnect()
-  }, [more, limit, scroller])
+  }, [more, limit, scroller, sideways])
 
+  const cardOf = (post: FeedPost) => ({
+    post,
+    now: Math.max(now, post.createdAt),
+    canReact,
+    onNeedProfile,
+    onShare: () => setSharing(post),
+    onAbout: () => setAbout(post),
+  })
   return (
     <PullToReload
       scroller={scroller}
@@ -111,55 +129,70 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
       }}
       className="no-scrollbar flex-1 overflow-x-hidden overflow-y-auto [overflow-anchor:none]"
     >
-      <div className={`${column} ${still ? "" : enter}`}>
-        {error ? (
-          <DidntLoad what="Your feed" onRetry={onRetry} />
-        ) : feed === undefined ? (
-          slow ? <DidntLoad what="Your feed" slow onRetry={onRetry} /> : <LoadingPosts />
-        ) : feed === null ? (
-          <div className="mx-auto flex max-w-[360px] flex-col gap-5 pt-12">
-            <h2 className="text-[16px] leading-snug tracking-[0.12em] text-balance">See what your friends are wearing</h2>
-            <NeedProfile reason="feed" />
+      <div className={`${clearsPhoneNav} ${still ? "" : enter}`}>
+        {week && feed !== null && (
+          <div className={width}>
+            <YourWeek week={week} onPost={onPost} />
           </div>
-        ) : feed.posts.length === 0 ? (
-          feed.following === 0 ? (
-            <Quiet
-              icon={<PersonIcon className="h-6 w-6" />}
-              title="FOLLOW SOMEONE TO START"
-              action={
-                <Link href="/feed?tab=people" replace scroll={false} className={doneButton}>
-                  FIND PEOPLE
-                </Link>
-              }
-            >
-              Posts from the people you follow show up here, newest first.
-            </Quiet>
-          ) : (
-            <Quiet icon={<FeedIcon className="h-6 w-6" />} title="NOTHING SHARED YET">
-              When someone you follow shares an outfit or a piece, it shows up here.
-            </Quiet>
-          )
+        )}
+        {sideways && !error && posts && posts.length > 0 ? (
+          <Across posts={posts} back={back} more={feed?.more === true} end={end}>
+            {(post, isOpen, press) => <SideCard {...cardOf(post)} open={isOpen} onPress={press} />}
+          </Across>
+        ) : sideways && !error && feed === undefined && !slow ? (
+          <LoadingAcross />
         ) : (
-          <>
-            <ul ref={list}>
-              {feed.posts.map((post, i) => (
-                <li key={post._id} data-post={post._id} className="border-b border-black/10 pt-3 pb-4 last:border-b-0 dark:border-white/10">
-                  <div className={back.has(post._id) ? "" : "rise-in"} style={{ animationDelay: `${Math.min(i, 3) * 90}ms` }}>
-                    <PostCard post={post} now={Math.max(now, post.createdAt)} canReact={canReact} onNeedProfile={onNeedProfile} onShare={() => setSharing(post)} onAbout={() => setAbout(post)} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <div ref={end} />
-            {feed.more ? (
-              <div role="status" className="flex justify-center pt-7">
-                <span className="sr-only">Loading more</span>
-                <HangerDrawing className="breathe w-11" />
+          <div className={width}>
+            {error ? (
+              <DidntLoad what="Your feed" onRetry={onRetry} />
+            ) : feed === undefined ? (
+              slow ? <DidntLoad what="Your feed" slow onRetry={onRetry} /> : <LoadingPosts />
+            ) : feed === null ? (
+              <div className="mx-auto flex max-w-[360px] flex-col gap-5 pt-12">
+                <h2 className="text-[16px] leading-snug tracking-[0.12em] text-balance">See what your friends are wearing</h2>
+                <NeedProfile reason="feed" />
               </div>
+            ) : feed.posts.length === 0 ? (
+              feed.following === 0 ? (
+                <Quiet
+                  icon={<PersonIcon className="h-6 w-6" />}
+                  title="FOLLOW SOMEONE TO START"
+                  action={
+                    <Link href="/feed?tab=people" replace scroll={false} className={doneButton}>
+                      FIND PEOPLE
+                    </Link>
+                  }
+                >
+                  Posts from the people you follow show up here, newest first.
+                </Quiet>
+              ) : (
+                <Quiet icon={<FeedIcon className="h-6 w-6" />} title="NOTHING SHARED YET">
+                  When someone you follow shares an outfit or a piece, it shows up here.
+                </Quiet>
+              )
             ) : (
-              <p className={`${note} pt-6 text-center`}>You&apos;re all caught up.</p>
+              <>
+                <ul ref={list}>
+                  {feed.posts.map((post, i) => (
+                    <li key={post._id} data-post={post._id} className="border-b border-black/10 pt-3 pb-4 last:border-b-0 dark:border-white/10">
+                      <div className={back.has(post._id) ? "" : "rise-in"} style={{ animationDelay: `${Math.min(i, 3) * 90}ms` }}>
+                        <PostCard {...cardOf(post)} />
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <div ref={end} />
+                {feed.more ? (
+                  <div role="status" className="flex justify-center pt-7">
+                    <span className="sr-only">Loading more</span>
+                    <HangerDrawing className="breathe w-11" />
+                  </div>
+                ) : (
+                  <p className={`${note} pt-6 text-center`}>You&apos;re all caught up.</p>
+                )}
+              </>
             )}
-          </>
+          </div>
         )}
       </div>
 
@@ -215,92 +248,6 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
 }
 
 const option = "flex min-h-12 w-full items-center border-b border-black/10 text-left text-xs tracking-[0.16em] last:border-b-0 dark:border-white/10"
-
-function PostCard({
-  post,
-  now,
-  canReact,
-  onNeedProfile,
-  onShare,
-  onAbout,
-}: {
-  post: FeedPost
-  now: number
-  canReact: boolean
-  onNeedProfile: () => void
-  onShare: () => void
-  onAbout: () => void
-}) {
-  const { by } = post
-  const title = postTitle(post)
-  const show = () => openPost(post._id)
-  const { strip, at } = useStrip()
-  const pictures =
-    post.kind === "OUTFIT"
-      ? [<TilePicture key="laid" pieces={post.pieces} picture={post.pictureUrl} label="" />]
-      : sidesOf(post).map(({ side, small, flip }) => <TilePicture key={side} photo={small} flip={flip} label="" />)
-  return (
-    <article aria-label={`${title}, from ${by.username}`} className="flex flex-col">
-      <div className="flex items-center gap-2 pb-2">
-        <Link href={profileHref(by.username)} className="flex min-h-11 min-w-0 items-center gap-2.5">
-          <Avatar username={by.username} url={by.pictureUrl} className="h-8 w-8 text-[13px]" />
-          <span className="as-typed truncate text-[15.5px]">{by.username}</span>
-        </Link>
-        <time
-          dateTime={new Date(post.createdAt).toISOString()}
-          title={new Date(post.createdAt).toLocaleString()}
-          className="as-typed shrink-0 text-[12px] text-black/55 dark:text-white/50"
-        >
-          {agoOf(post.createdAt, now)}
-        </time>
-        <button type="button" onClick={onAbout} aria-label={`Options for ${by.username}'s post`} className="-mr-3 ml-auto flex h-11 w-11 shrink-0 items-center justify-center text-black/70 dark:text-white/75">
-          <MoreIcon className="h-5 w-5" />
-        </button>
-      </div>
-
-      {/* A piece's front and back, swiped between, each opening it. */}
-      <div
-        className={`tile-spotlight relative w-full overflow-hidden rounded-xl border border-black/10 bg-black/[0.02] dark:border-white/10 dark:bg-white/[0.02] ${
-          post.kind === "OUTFIT" ? "aspect-[4/5]" : "aspect-square"
-        }`}
-      >
-        <div {...strip}>
-          {pictures.map((picture, index) => (
-            <button
-              key={index}
-              type="button"
-              onClick={show}
-              tabIndex={index === at ? undefined : -1}
-              aria-hidden={index !== at}
-              aria-label={`Open ${title}`}
-              className="relative block h-full w-full shrink-0 snap-center snap-always overflow-hidden"
-            >
-              <Arriving>{picture}</Arriving>
-            </button>
-          ))}
-        </div>
-        {pictures.length > 1 && <Dots of={pictures.length} at={at} className="pointer-events-none absolute inset-x-0 bottom-2.5" />}
-      </div>
-
-      <div className="flex flex-col">
-        <div className="flex items-start gap-2">
-          <h2 className="min-w-0 flex-1">
-            <button type="button" onClick={show} className="block w-full pt-3 text-left">
-              <span className="line-clamp-2 text-[14px] leading-snug tracking-[0.12em] uppercase [overflow-wrap:anywhere]">{title}</span>
-              <span className="block pt-1 text-[10.5px] tracking-[0.14em] text-black/60 uppercase dark:text-white/60">{postKind(post)}</span>
-            </button>
-          </h2>
-          {/* As tall as it is, it's level with the name's first line. */}
-          <ShareButton onShare={onShare} className="-mr-2.5" />
-        </div>
-        {post.caption && <p className="as-typed line-clamp-3 pt-2 text-[14px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
-        <div className="pt-1.5">
-          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} />
-        </div>
-      </div>
-    </article>
-  )
-}
 
 const LoadingPosts = () => (
   <SkeletonPage label="Loading your feed" className="flex flex-col gap-8 pt-4">

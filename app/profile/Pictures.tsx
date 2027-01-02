@@ -54,8 +54,8 @@ export function Photo({ small, full, flip, alt }: { small: string | null; full: 
 // The most dots there are, before those furthest off are smaller, and then not there.
 const DOTS = 5
 
-/** Which of them is showing. */
-export function Dots({ of, at, className = "h-7" }: { of: number; at: number; className?: string }) {
+/** Which of them is showing. `onPhoto`: over one that fills its tile, which can be any colour. */
+export function Dots({ of, at, onPhoto = false, className = "h-7" }: { of: number; at: number; onPhoto?: boolean; className?: string }) {
   const start = Math.max(0, Math.min(at - Math.floor(DOTS / 2), of - DOTS))
   const last = start + DOTS - 1
   return (
@@ -65,7 +65,9 @@ export function Dots({ of, at, className = "h-7" }: { of: number; at: number; cl
         const size = off > 0 ? "w-0 opacity-0" : (i === start && start > 0) || (i === last && last < of - 1) ? "w-3 *:scale-60" : "w-3"
         return (
           <span key={i} className={`flex justify-center transition-[width,opacity] duration-300 ${size}`}>
-            <span className={`h-1.5 w-1.5 shrink-0 rounded-full transition-[scale,background-color] duration-300 ${i === at ? "bg-black dark:bg-white" : "bg-black/25 dark:bg-white/30"}`} />
+            <span className={`h-1.5 w-1.5 shrink-0 rounded-full transition-[scale,background-color] duration-300 ${
+                onPhoto ? (i === at ? "bg-white" : "bg-white/50") : i === at ? "bg-black dark:bg-white" : "bg-black/25 dark:bg-white/30"
+              }`} />
           </span>
         )
       })}

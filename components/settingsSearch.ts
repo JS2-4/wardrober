@@ -71,6 +71,7 @@ const SETTINGS: Setting[] = [
   { name: "DARK MODE", page: "appearance", words: "light theme night black white color colour display" },
   { name: "GROUP BY TYPE", page: "appearance", words: "wardrobe headings closet sort order categories clothing" },
   { name: "OUTFIT VIEW", page: "appearance", words: "wardrobe models flat lay switch" },
+  { name: "FEED LAYOUT", page: "appearance", words: "posts horizontal vertical side by side scroll swipe sideways direction" },
   { name: "START THE DEMO OVER", page: "appearance", at: "EXAMPLES", words: "wardrobe sample reset restart closet", when: (have) => have.demo },
   { name: "REMOVE EXAMPLE PIECES", page: "appearance", at: "EXAMPLES", words: "wardrobe sample delete demo closet", when: (have) => have.examples },
   { name: "NOTIFICATION PREFERENCES", page: "notifications", words: "alerts bell push likes follows ratings" },

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import { useTheme } from "@/contexts/ThemeContext"
+import { FEED_LAYOUTS, useFeedLayout } from "@/contexts/feedLayout"
 import { useTypeHeadings } from "@/contexts/typeHeadings"
 import { useDeviceQuery } from "@/contexts/device"
 import { SERVICES, useAccount } from "@/contexts/account"
@@ -90,6 +91,43 @@ function OutfitView() {
       </div>
       <HelpNote id="outfitView" textId="outfit-view-note">
         Shows each outfit as its pieces laid out flat. Seeing them on a model is coming soon.
+      </HelpNote>
+    </div>
+  )
+}
+
+/** Whether the feed's posts go down the page or side by side (contexts/feedLayout.ts). */
+function FeedLayoutSetting() {
+  const [layout, setLayout] = useFeedLayout()
+  return (
+    <div data-setting="FEED LAYOUT" className="flex flex-col gap-2">
+      <div className="flex min-h-6 items-center justify-between gap-3">
+        <span id="feed-layout-label" className={settingName}>
+          FEED LAYOUT
+        </span>
+        <span role="group" aria-labelledby="feed-layout-label" aria-describedby="feed-layout-note" className="relative flex shrink-0 rounded-lg border border-black/15 p-0.5 dark:border-white/15">
+          {/* It slides from the one to the other. */}
+          <span
+            aria-hidden
+            className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-md bg-black transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none dark:bg-white ${layout === "HORIZONTAL" ? "translate-x-full" : ""}`}
+          />
+          {FEED_LAYOUTS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={layout === option}
+              onClick={() => setLayout(option)}
+              className={`relative h-7 w-[92px] rounded-md text-[10px] tracking-[0.12em] transition-colors duration-300 ${
+                layout === option ? "text-white dark:text-black" : "text-black/55 hover:text-black dark:text-white/55 dark:hover:text-white"
+              }`}
+            >
+              {option}
+            </button>
+          ))}
+        </span>
+      </div>
+      <HelpNote id="feedLayout" textId="feed-layout-note">
+        Horizontal puts the feed&apos;s posts side by side. Press one to see its details.
       </HelpNote>
     </div>
   )
@@ -467,6 +505,7 @@ function SettingsModal({
                         </HelpNote>
                       </div>
                       <OutfitView />
+                      <FeedLayoutSetting />
                       <ExamplePiecesSection isOpen={isOpen} />
                     </>
                   )}

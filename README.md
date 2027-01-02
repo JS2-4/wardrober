@@ -132,6 +132,14 @@ Built with Next.js, Convex and the Anthropic API.
   SUGGESTED: your followers, who your friends follow, and public profiles. A
   private profile's only suggested to someone who could see it in a list
   already, and none with SUGGEST MY PROFILE off (EDIT PROFILE).
+  Over the posts, YOUR OUTFITS is what you wore each day of the week, from your
+  calendar, for only you to see: a day opens what was worn on it, with a way to
+  post it, or its sheet to add to it. The arrows, or a swipe on it, go to other
+  weeks, and the feed's icon is on the days you've posted
+  (`app/feed/YourWeek.tsx`). An outfit posted with a selfie shows that first,
+  with the outfit in its corner. FEED LAYOUT, in SETTINGS → APPEARANCE, puts the
+  posts side by side, with what each is coming out as it's pressed
+  (`app/feed/Across.tsx`).
   A post of a piece with a back photo is swiped between the two. Pulled down
   from the top, FEED and PROFILE reload: a circle of lines lights
   up the further they're pulled, and let go with them all lit, it goes round
