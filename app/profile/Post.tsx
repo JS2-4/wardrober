@@ -7,8 +7,9 @@ import { useDeviceQuery } from "@/contexts/device"
 import { FlatLay } from "@/components/FlatLay"
 import { Sheet } from "@/components/Sheet"
 import { categoryDisplayName, PieceRow, Viewer } from "../outfits/OutfitParts"
-import { loadAhead } from "../loadAhead"
+import { SelfieCover } from "../outfits/SelfieCover"
 import { smallBack, smallFront } from "../smallPhotos"
+import { Arriving } from "./Arriving"
 import { closePost } from "./openPost"
 import { sidesOf, useStrip } from "./Pictures"
 import { Reactions, ShareButton } from "./Reactions"
@@ -88,14 +89,20 @@ export function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      // What it opens at, if that isn't what's here, a moment sooner.
-      onPointerDown={() => post.kind === "OUTFIT" && loadAhead([post.selfieUrl])}
       // Where it comes in from as it opens, and goes back to (./PostsView.tsx).
       data-tile={post._id}
       aria-label={`Open ${postTitle(post)}`}
       className="relative block aspect-[4/5] w-full overflow-hidden bg-[#F3F3F3] transition-colors hover:bg-[#ECECEC] dark:bg-[#191919] dark:hover:bg-[#212121]"
     >
-      {post.kind === "OUTFIT" ? <TilePicture pieces={post.pieces} picture={post.pictureUrl} label="" /> : <TilePicture {...frontOf(post)} label="" />}
+      {post.kind === "PIECE" ? (
+        <TilePicture {...frontOf(post)} label="" />
+      ) : post.selfieUrl ? (
+        <Arriving>
+          <SelfieCover url={post.selfieUrl} pieces={post.pieces} picture={post.pictureUrl} />
+        </Arriving>
+      ) : (
+        <TilePicture pieces={post.pieces} picture={post.pictureUrl} label="" />
+      )}
     </button>
   )
 }
