@@ -136,7 +136,7 @@ export function MonthDays({
             disabled={future || (worn === 0 && !emptyOpens)}
             onClick={() => onDay(day)}
             aria-label={`${dayTitle(day)}${worn > 0 ? `: ${names}` : ""}${kept ? ". Only you see it" : ""}`}
-            // One that can't be tapped is still swiped from (./Months.tsx).
+            // One that can't be tapped is still swiped from (components/SwipeTabs.tsx).
             className={`relative flex aspect-[4/5] flex-col disabled:pointer-events-none overflow-hidden rounded-lg border text-left transition-colors duration-150 ${
               day === today
                 ? "border-black dark:border-white"

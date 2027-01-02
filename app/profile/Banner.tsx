@@ -24,7 +24,7 @@ export function BannerPhoto({ url }: { url: string }) {
         alt=""
         draggable={false}
         onLoad={() => setLoaded(true)}
-        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${loaded ? "" : "opacity-0"}`}
+        className={`absolute inset-0 h-full w-full rounded-[inherit] object-cover transition-opacity duration-300 ${loaded ? "" : "opacity-0"}`}
       />
       <span
         aria-hidden

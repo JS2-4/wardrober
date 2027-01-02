@@ -115,7 +115,8 @@ export function ProfileView({
   // An open post is over the grid it's in.
   const shownTab = calendar && !open ? tab : "posts"
   return (
-    // Swiped right on the calendar, someone else's goes to their posts, and only
+    // Swiped right on the calendar, but for the month's name (../outfits/Months.tsx),
+    // someone else's goes to their posts, and only
     // from the screen's edge back to the page before.
     <div data-swipe-edge={!own && shownTab === "calendar" ? "" : undefined} className="mx-auto w-full max-w-[820px]">
       <Top profile={profile} onOpen={setSheet} />
@@ -235,7 +236,7 @@ function Top({ profile, onOpen }: { profile: Profile; onOpen: (sheet: SheetName)
   return (
     <div className="px-4 sm:px-8">
       <div
-        className={`relative flex aspect-[2/1] w-full flex-col justify-end sm:aspect-[5/2] ${
+        className={`relative flex aspect-[2/1] w-full flex-col justify-end rounded-xl sm:aspect-[5/2] ${
           bannerUrl ? "" : "tile-spotlight bg-linear-to-t from-black/0 to-black/[0.045] dark:from-white/0 dark:to-white/[0.07]"
         }`}
       >
@@ -603,7 +604,7 @@ function MoreSheet({ profile, onReport, onClose }: { profile: Profile; onReport:
 export function LoadingProfile() {
   return (
     <SkeletonPage label="Loading the profile" className="mx-auto w-full max-w-[820px] px-4 sm:px-8">
-      <div className="flex aspect-[2/1] w-full items-end justify-between gap-4 bg-black/[0.02] px-3.5 pb-3 sm:aspect-[5/2] sm:px-7 sm:pb-6 dark:bg-white/[0.025]">
+      <div className="flex aspect-[2/1] w-full items-end justify-between gap-4 rounded-xl bg-black/[0.02] px-3.5 pb-3 sm:aspect-[5/2] sm:px-7 sm:pb-6 dark:bg-white/[0.025]">
         <div className="flex flex-col gap-3.5 pb-1.5">
           <Skeleton className="h-8 w-32 rounded-md sm:h-12 sm:w-48" />
           <Skeleton className="h-2.5 w-44 rounded-full" />

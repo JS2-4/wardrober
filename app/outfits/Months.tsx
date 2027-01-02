@@ -8,16 +8,16 @@ import { loadAhead } from "../loadAhead"
 import { smallFront } from "../smallPhotos"
 import { LoadingMonth, monthOf, MonthBar, MonthName, Weekdays, type Month, type MonthOn } from "./Month"
 
-// A profile's calendar, a month at a time: swiped anywhere on the month, or
-// with the arrows, the days slide off to one side as the next month's come in
-// from the other, and the one name fades into the other. What's under the
+// A profile's calendar, a month at a time: swiped on the month's name, or with
+// the arrows beside it, the days slide off to one side as the next month's come
+// in from the other, and the one name fades into the other. What's under the
 // calendar goes up or down with how many weeks the month has. There's nothing
 // after this month, and it only gives a little.
 //
-// The rest of the page is still swiped between POSTS and CALENDAR
+// The days, as the rest of the page, are swiped between POSTS and CALENDAR
 // (components/SwipeTabs.tsx), and from the screen's edge, in the app, someone
 // else's is gone back from (components/SwipeBack.tsx). Both leave what has a
-// `touch-action` of its own, as this has, to itself.
+// `touch-action` of its own, as the name's row has, to itself.
 
 // How far a month's name goes as its days go all the way: clear of the other's.
 const NAME_GOES = 160
@@ -54,6 +54,7 @@ export function Months({
   children: (of: Month) => ReactNode
 }) {
   const area = useRef<HTMLDivElement>(null)
+  const row = useRef<HTMLDivElement>(null)
   const box = useRef<HTMLDivElement>(null)
   // The two there are while it's going from one to the other.
   const [pair, setPair] = useState<{ from: Month; to: Month } | null>(null)
@@ -68,7 +69,7 @@ export function Months({
   const press = useRef<(by: 1 | -1) => void>(() => {})
 
   useEffect(() => {
-    const [whole, days] = [area.current!, box.current!]
+    const [whole, swiped, days] = [area.current!, row.current!, box.current!]
     let drag: Drag | null = null
     // Gone to with an arrow, and not yet under way.
     let pressed: Slide | null = null
@@ -210,35 +211,38 @@ export function Months({
       settle(now, event.type !== "touchcancel" && now.to !== null && goesFrom(now.dx, now.width, speed), speed)
     }
 
-    whole.addEventListener("touchstart", onStart, { passive: true })
+    swiped.addEventListener("touchstart", onStart, { passive: true })
     // Not passive: a swipe that's begun stops the page scrolling with it.
-    whole.addEventListener("touchmove", onMove, { passive: false })
-    whole.addEventListener("touchend", onEnd)
-    whole.addEventListener("touchcancel", onEnd)
+    swiped.addEventListener("touchmove", onMove, { passive: false })
+    swiped.addEventListener("touchend", onEnd)
+    swiped.addEventListener("touchcancel", onEnd)
     return () => {
       window.clearTimeout(timer)
       cancelAnimationFrame(drawing)
-      whole.removeEventListener("touchstart", onStart)
-      whole.removeEventListener("touchmove", onMove)
-      whole.removeEventListener("touchend", onEnd)
-      whole.removeEventListener("touchcancel", onEnd)
+      swiped.removeEventListener("touchstart", onStart)
+      swiped.removeEventListener("touchmove", onMove)
+      swiped.removeEventListener("touchend", onEnd)
+      swiped.removeEventListener("touchcancel", onEnd)
     }
   }, [])
 
   const both = pair ? [pair.from, pair.to] : [month]
   const isOn = (one: Month) => one.name === month.name
   return (
-    <div ref={area} className="flex touch-pan-y flex-col gap-5">
-      <MonthBar month={{ ...month, step: (by) => press.current(by) }}>
-        {/* They fade out before they're at the arrows. */}
-        <div className="relative flex-1 overflow-x-clip [mask-image:linear-gradient(to_right,transparent,black_1rem,black_calc(100%-1rem),transparent)]">
-          {both.map((one) => (
-            <div key={one.name} data-name={one.name} aria-hidden={!isOn(one)} className={isOn(one) ? "" : "absolute inset-x-0 top-0"}>
-              <MonthName month={one} daysWorn={daysWorn(one)} />
-            </div>
-          ))}
-        </div>
-      </MonthBar>
+    <div ref={area} className="flex flex-col gap-5">
+      {/* With a little room over and under it for a finger. */}
+      <div ref={row} className="-my-2.5 touch-pan-y py-2.5">
+        <MonthBar month={{ ...month, step: (by) => press.current(by) }}>
+          {/* They fade out before they're at the arrows. */}
+          <div className="relative flex-1 overflow-x-clip [mask-image:linear-gradient(to_right,transparent,black_1rem,black_calc(100%-1rem),transparent)]">
+            {both.map((one) => (
+              <div key={one.name} data-name={one.name} aria-hidden={!isOn(one)} className={isOn(one) ? "" : "absolute inset-x-0 top-0"}>
+                <MonthName month={one} daysWorn={daysWorn(one)} />
+              </div>
+            ))}
+          </div>
+        </MonthBar>
+      </div>
       <Weekdays>
         <div className="relative">
           {/* As wide as the page, for them to go all the way off it. */}

@@ -67,7 +67,7 @@ Built with Next.js, Convex and the Anthropic API.
   you accept see the posts; switching PRIVATE PROFILE either way first says
   what that changes. SHOW MY CALENDAR lets followers see the outfits
   worn each day too, and SHOW MY FIT PICTURES the calendar's selfies. A
-  profile's calendar is swiped from month to month, anywhere on the month, and
+  profile's calendar is swiped from month to month, on the month's name, and
   stays on the one it's on until the profile's left (`app/outfits/Months.tsx`).
   Each outfit on a day has SHARE ON MY PROFILE, to keep that one out of it
   (`app/outfits/ShareWorn.tsx`). A post of yours says how many like it and what
