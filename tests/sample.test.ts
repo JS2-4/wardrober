@@ -181,7 +181,7 @@ describe("the sample closet", () => {
 })
 
 describe("publishing the sample again", () => {
-  test("reaches a new visitor, and one who had it once they start over, and says what changed", async () => {
+  test("reaches a new visitor, and one who has it already, and says what changed", async () => {
     const t = convexTest(schema, modules)
     const a = await closet(t)
     await t.mutation(internal.sample.publish, { code: codeOf(A) })
@@ -194,7 +194,9 @@ describe("publishing the sample again", () => {
       (await t.query(api.items.getAllItems, { device })).find((piece) => piece.name === "White Tee")?.frontImageId
     await t.mutation(api.sample.loadSample, { device: C })
     expect(await teePhoto(C)).toBe(photo)
-    expect(await teePhoto(B)).toBe(a.files.front)
+    // By itself, a moment after it's published.
+    for (let i = 0; i < 100 && (await teePhoto(B)) !== photo; i++) await new Promise((next) => setTimeout(next, 5))
+    expect(await teePhoto(B)).toBe(photo)
     await t.mutation(api.sample.restartDemo, { device: B })
     expect(await teePhoto(B)).toBe(photo)
     // Nothing's changed since.
@@ -409,6 +411,117 @@ describe("updating the sample", () => {
     const t = convexTest(schema, modules)
     await closet(t)
     await expect(t.mutation(internal.sample.publish, { code: codeOf(A), update: true, dryRun: true })).rejects.toThrow("there's no demo to update yet")
+  })
+})
+
+describe("bringing the demos up to date", () => {
+  const [D, E] = ["D", "E"].map((letter) => letter.repeat(25))
+  const items = async (t: T, device: string) => Object.fromEntries((await t.query(api.items.getAllItems, { device })).map((piece) => [piece.name ?? piece.code, piece]))
+  const outfits = async (t: T, device: string) => Object.fromEntries((await t.query(api.outfits.getAllOutfits, { device })).map((outfit) => [outfit.name ?? "(unnamed)", outfit]))
+  const update = (t: T) => t.action(internal.sample.updateDemos, {})
+
+  /** A's closet with a hoodie and a bomber in it too, published; `change` renames the hoodie, gives it a new photo, and takes the bomber out. */
+  async function published() {
+    const t = convexTest(schema, modules)
+    const a = await closet(t)
+    const insert = async (createdAt: number, fields: Record<string, unknown>, photo: number) =>
+      (await t.run(async (ctx) => ctx.db.insert("items", { owner: A, category: "OUTERWEAR", createdAt, ...fields, frontImageId: await ctx.storage.store(new Blob([new Uint8Array(64).fill(photo)], { type: "image/png" })) } as never))) as Id<"items">
+    const hoodie = await insert(10, { subcategory: "HOODIES", code: "HD-04", name: "Gray Hoodie", material: "fleece" }, 11)
+    const bomber = await insert(11, { subcategory: "JACKETS", code: "JK-01", name: "No-Seam Bomber" }, 12)
+    const outfit = (createdAt: number, name: string, over: Record<string, unknown>) =>
+      t.run((ctx) => ctx.db.insert("outfits", { owner: A, shirtId: a.shirt, pantsId: a.pants, shoesId: a.shoes, accessoryIds: [], createdAt, name, rating: 6, ...over } as never))
+    const grayDay = await outfit(20, "Gray Day", { hoodieId: hoodie })
+    await outfit(21, "Bomber Day", { jacketId: bomber })
+    await t.mutation(internal.sample.publish, { code: codeOf(A) })
+    const change = async () => {
+      const photo = await file(t, 30)
+      await t.run(async (ctx) => {
+        await ctx.db.patch("items", hoodie, { name: "Heather Zip Hoodie", material: undefined, brand: "YEEZY", frontImageId: photo })
+        await ctx.db.patch("outfits", grayDay as Id<"outfits">, { name: "Heather Day", rating: 8 })
+      })
+      await t.mutation(internal.sample.publish, { code: codeOf(A), update: true, leaveOut: ["no-seam bomber"] })
+      return photo
+    }
+    return { t, change }
+  }
+
+  test("has every one be as the sample is now, in place, whatever it's of in them", async () => {
+    const { t, change } = await published()
+    await t.mutation(api.sample.loadSample, { device: B })
+    const before = await items(t, B)
+    const photo = await change()
+    const done = await update(t)
+    // It may have been done already, on being published.
+    expect([done.demos, done.piecesUpdated]).toEqual([1, 4])
+    const after = await items(t, B)
+    expect(Object.keys(after).sort()).toEqual(["Heather Zip Hoodie", "PT-01", "SN-01", "White Tee"])
+    const hoodie = after["Heather Zip Hoodie"]
+    expect(hoodie).toMatchObject({ _id: before["Gray Hoodie"]._id, frontImageId: photo, brand: "YEEZY", example: true, timesWorn: before["Gray Hoodie"].timesWorn, demoWears: before["Gray Hoodie"].demoWears })
+    expect(hoodie.itemValue).toBe(before["Gray Hoodie"].itemValue)
+    expect(hoodie.material).toBeUndefined()
+    // The owner's price, size and wears are still nowhere in it.
+    expect(JSON.stringify(after)).not.toMatch(/437|"size"|GOOD/)
+    const looks = await outfits(t, B)
+    expect(Object.keys(looks).sort()).toEqual(["Easy Sunday", "Heather Day"])
+    expect(looks["Heather Day"]).toMatchObject({ rating: 8, hoodieId: hoodie._id, shirtId: after["White Tee"]._id })
+    // The photos it had are the sample's, which are never deleted.
+    expect(await exists(t, before["Gray Hoodie"].frontImageId!)).toBe(true)
+    // Again, it changes nothing.
+    expect(await update(t)).toEqual({ demos: 1, piecesUpdated: 4, piecesRemoved: 0 })
+    expect(await items(t, B)).toEqual(after)
+  })
+
+  test("keeps what's been made and marked there, and a piece of their own", async () => {
+    const { t, change } = await published()
+    for (const device of [B, D]) await t.mutation(api.sample.loadSample, { device })
+    const had = await items(t, B)
+    const looks = await outfits(t, B)
+    await t.mutation(api.items.toggleFavorite, { device: B, id: had["Gray Hoodie"]._id })
+    const mine = await t.mutation(api.outfits.createOutfit, { device: B, shirtId: had["White Tee"]._id, pantsId: had["PT-01"]._id, shoesId: had["SN-01"]._id, jacketId: had["No-Seam Bomber"]._id, accessoryIds: [] })
+    await t.mutation(api.wears.logWearOn, { device: B, id: looks["Easy Sunday"]._id, day: "2026-12-01", tzOffset: 0 })
+    await t.mutation(api.collections.saveCollection, { device: B, name: "Mine", outfitIds: [looks["Bomber Day"]._id, mine] })
+    // D has put a photo of their own on the demo's pants, and added a shirt, which takes the example one out.
+    const own = await file(t, 40)
+    await t.run(async (ctx) => void (await ctx.db.patch("items", (await ctx.db.query("items").withIndex("by_owner", (q) => q.eq("owner", D)).collect()).find((piece) => piece.code === "PT-01")!._id, { frontImageId: own, name: "My pants" })))
+    await t.mutation(api.items.createItem, { device: D, category: "SHIRTS", code: "SH-09", name: "My shirt" })
+    // And E's closet has nothing of the demo in it.
+    await t.run((ctx) => ctx.db.insert("items", { owner: E, category: "OUTERWEAR", code: "JK-01", name: "My bomber", createdAt: 11 } as never))
+
+    await change()
+    await update(t)
+    const now = await items(t, B)
+    expect(now["Heather Zip Hoodie"].favorite).toBe(true)
+    expect(now["No-Seam Bomber"]).toBeUndefined()
+    const left = await t.query(api.outfits.getAllOutfits, { device: B })
+    expect(left.map((outfit) => outfit.name ?? "(mine)").sort()).toEqual(["(mine)", "Easy Sunday", "Heather Day"])
+    // Theirs goes on without the piece.
+    expect(left.find((outfit) => outfit._id === mine)!.pieces.map((piece) => piece.code).sort()).toEqual(["PT-01", "SH-01", "SN-01"])
+    expect((await t.query(api.collections.getCollections, { device: B })).map(({ outfitIds }) => outfitIds)).toEqual([[mine]])
+    expect((await t.query(api.wears.getWears, { device: B, from: "2026-12-01", to: "2026-12-01" })).map((wear) => wear.outfitId)).toEqual([looks["Easy Sunday"]._id])
+
+    const theirs = await items(t, D)
+    expect(Object.keys(theirs).sort()).toEqual(["Heather Zip Hoodie", "My pants", "My shirt", "SN-01"])
+    expect(theirs["My pants"].frontImageId).toBe(own)
+    expect(await exists(t, own)).toBe(true)
+    expect(Object.keys(await items(t, E))).toEqual(["My bomber"])
+    // And the closet it's published from is as it was.
+    expect(Object.keys(await items(t, A)).sort()).toEqual(["Heather Zip Hoodie", "No-Seam Bomber", "PT-01", "SN-01", "White Tee"])
+  })
+
+  test("gives a demo that has nothing of the sample's any more the one there is", async () => {
+    const { t } = await published()
+    await t.mutation(api.sample.loadSample, { device: B })
+    await t.run((ctx) => ctx.db.insert("items", { owner: E, category: "SHIRTS", code: "SH-01", name: "Another", createdAt: 500 } as never))
+    await t.mutation(internal.sample.publish, { code: codeOf(E) })
+    await update(t)
+    expect(Object.keys(await items(t, B))).toEqual(["Another"])
+  })
+
+  test("does nothing with no sample, or nobody with any of it", async () => {
+    const t = convexTest(schema, modules)
+    expect(await update(t)).toEqual({ demos: 0, piecesUpdated: 0, piecesRemoved: 0 })
+    await closet(t)
+    expect(await update(t)).toEqual({ demos: 0, piecesUpdated: 0, piecesRemoved: 0 })
   })
 })
 

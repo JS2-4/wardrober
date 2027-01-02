@@ -484,6 +484,9 @@ key.
   monthly spend limit in the Anthropic console is a good backstop. Each
   device can keep up to 300 pieces and 30 size charts, so nobody passing
   through can fill your free Convex storage.
+- **How many people there are** (`convex/stats.ts`): `npm run live -- run
+  stats:people` counts the browsers that have opened the app, those with clothes
+  of their own in it, accounts and profiles. Only counts, and nobody's closet.
 - **The sample closet** (`convex/sample.ts`) is a copy of one closet, which a
   new device loads as its example pieces (`convex/examples.ts`), and an empty
   closet can load again. Publish yours, and again whenever it should change,
@@ -500,8 +503,12 @@ key.
   was left out of it or added since (`notInDemo`). Either way `sinceLast` says
   what's new, gone, renamed or has another photo since the last one. The code has to be from where you see
   your own pieces: a browser showing the demo has a code too, and that one's
-  turned down. A browser that already has the demo keeps its copy until
-  SETTINGS → APPEARANCE → START THE DEMO OVER. What you paid, label sizes, condition and
+  turned down. Every browser that already has the demo is brought up to date
+  with it a moment after: its pieces and outfits are as they are in the new one,
+  and what was taken out is gone, but anything made or marked there stays.
+  `npm run live -- run sample:updateDemos` does that by itself, and says how
+  many there were. (A piece that's new to the demo is only in one that's opened,
+  or started over in SETTINGS → APPEARANCE, from then on.) What you paid, label sizes, condition and
   wears are never published: a demo's pieces get made-up wears and prices
   instead (`convex/demoNumbers.ts`). Copies share its photos rather than
   duplicating them, and those photos are never deleted with anything

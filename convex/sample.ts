@@ -1,10 +1,13 @@
-import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server"
+import { internalAction, internalMutation, mutation, query, type MutationCtx } from "./_generated/server"
+import { internal } from "./_generated/api"
 import type { Doc, Id } from "./_generated/dataModel"
-import { ConvexError, v } from "convex/values"
+import { ConvexError, v, type Infer } from "convex/values"
 import { keyFromCode, LIMITS, ownerOf } from "./device"
-import { isSampleFile, smallCopyOf } from "./files"
+import { deleteFiles, filesOfPiece, isSampleFile, smallCopyOf } from "./files"
 import { jobFields, MissingLink, shapeOf, swapIds } from "./backup"
-import { pieceIdsOf } from "./outfits"
+import { forgetPicturesWith, pieceIdsOf, rateAgainWithout, removeOutfit } from "./outfits"
+import { forgetPieceRatings } from "./pieceShare"
+import { closetAfter } from "./stats"
 import { removeExamples } from "./examples"
 import { demoPrice, demoWears } from "./demoNumbers"
 
@@ -39,6 +42,11 @@ import { demoPrice, demoWears } from "./demoNumbers"
 // what's different from the sample there was (sinceLast). A browser that's
 // showing the demo has a code too, and publishing that closet would only put
 // the same demo back, so it's turned down.
+//
+// Every closet that has the demo, or some of it still, is brought up to date
+// with it after (updateDemos), which can be done by itself too:
+//
+//   npx convex run sample:updateDemos
 //
 // A copy has its own documents but shares the files, photos and outfit
 // pictures alike, rather than duplicating them for everyone who looks.
@@ -318,7 +326,124 @@ export const publish = internalMutation({
       false,
       skip
     )
+    await ctx.scheduler.runAfter(0, internal.sample.updateDemos, {})
     return { pieces: copied.items, outfits: copied.outfits, ...said }
+  },
+})
+
+// What's a closet's own on its copy of something in the sample, and stays as it
+// is when that's brought up to date.
+const THEIRS: Record<SampleTable, Set<string>> = {
+  items: new Set([...LEFT_OUT.items, "favorite", "deletedAt"]),
+  outfits: new Set([...LEFT_OUT.outfits, "favorite", "deletedAt"]),
+}
+
+/** What to change on a copy for it to be as the sample has it, `mine` being the ids it has its pieces by. */
+function asSampled<Table extends SampleTable>(table: Table, copy: Doc<Table>, sampled: Doc<Table>, mine: Map<string, string> = new Map()): Record<string, unknown> {
+  const [theirs, jobs] = [new Set(THEIRS[table]), jobFields(table)]
+  if (table === "outfits" && (copy as unknown as Doc<"outfits">).tagsEdited) theirs.add("tags").add("tagsEdited")
+  const counts = (field: string) => !field.startsWith("_") && field !== "owner" && !jobs.has(field) && !theirs.has(field)
+  const fields = Object.fromEntries(Object.entries(sampled).filter(([field]) => counts(field)))
+  const swapped = swapIds(fields, shapeOf(table), (target, id) => (target === "_storage" ? id : mine.get(id)), false, { count: 0 }) as Record<string, unknown>
+  for (const field of Object.keys(copy)) if (counts(field) && !(field in swapped)) swapped[field] = undefined
+  return swapped
+}
+
+// An outfit that came with the demo is from before its closet had it. One
+// that's made there is made and saved at once.
+const CAME_WITH_MS = 60 * 1000
+const cameWith = (outfit: Doc<"outfits">) => outfit._creationTime - outfit.createdAt > CAME_WITH_MS
+
+/**
+ * Brings the next closet after this one that has any of the demo up to date
+ * with the sample: its example pieces, and the outfits that came with them,
+ * are as the sample has them now, and what the sample hasn't got any more is
+ * gone. What's been made there stays: an outfit with a piece that's gone goes
+ * on without it, as when a piece is deleted. So do an example piece with a
+ * photo of their own on it, hearts, wears and prices. null when there are no
+ * more closets.
+ */
+export const updateNext = internalMutation({
+  args: { after: v.string() },
+  returns: v.union(v.null(), v.object({ closet: v.string(), updated: v.number(), removed: v.number() })),
+  handler: async (ctx, args) => {
+    const owner = await closetAfter(ctx, args.after)
+    if (owner === null) return null
+    const all = async <Table extends SampleTable>(table: Table, whose: string) =>
+      (await ctx.db
+        .query(table as "items")
+        .withIndex("by_owner", (q) => q.eq("owner", whose))
+        .collect()) as unknown[] as Doc<Table>[]
+    const examples = []
+    const pieces = await all("items", owner)
+    for (const piece of pieces) {
+      if (piece.example && (!piece.frontImageId || (await isSampleFile(ctx, piece.frontImageId)))) examples.push(piece)
+    }
+    const sample = examples.length > 0 ? await all("items", SAMPLE) : []
+    if (sample.length === 0) return { closet: owner, updated: 0, removed: 0 }
+    const sampled = inSample(examples, sample)
+    // A demo from before all of what's in the sample now.
+    if (sampled.size === 0 && examples.length === pieces.length) {
+      await removeExamples(ctx, owner)
+      return { closet: owner, updated: (await copyCloset(ctx, SAMPLE, owner, async () => {}, true)).items, removed: examples.length }
+    }
+
+    const going = examples.filter((piece) => !sampled.has(piece._id))
+    const gone = new Set<string>(going.map((piece) => piece._id))
+    for (const outfit of await all("outfits", owner)) {
+      if (cameWith(outfit) && pieceIdsOf(outfit).some((id) => gone.has(id))) await removeOutfit(ctx, outfit)
+    }
+    for (const piece of going) {
+      await forgetPicturesWith(ctx, owner, piece._id)
+      await rateAgainWithout(ctx, owner, piece._id)
+      await deleteFiles(ctx, filesOfPiece(piece))
+      await forgetPieceRatings(ctx, piece._id)
+      await ctx.db.delete("items", piece._id)
+    }
+
+    // The sample's ids for its pieces, as this closet's for its copies.
+    const mine = new Map<string, string>()
+    for (const piece of examples) {
+      const now = sampled.get(piece._id)
+      if (!now) continue
+      mine.set(now._id, piece._id)
+      const change = asSampled("items", piece, now)
+      const kept = new Set<unknown>(Object.values(change))
+      await ctx.db.patch("items", piece._id, change as Partial<Doc<"items">>)
+      await deleteFiles(ctx, filesOfPiece(piece).filter((file) => !kept.has(file)))
+    }
+    const outfits = (await all("outfits", owner)).filter(cameWith)
+    const outfitsSampled = inSample(outfits, await all("outfits", SAMPLE))
+    for (const outfit of outfits) {
+      const now = outfitsSampled.get(outfit._id)
+      if (!now) continue
+      // Made of something else here since, it's theirs.
+      const [madeOf, ofNow] = [pieceIdsOf(outfit), pieceIdsOf(now).map((id) => mine.get(id))]
+      if (madeOf.length !== ofNow.length || !madeOf.every((id) => ofNow.includes(id))) continue
+      await ctx.db.patch("outfits", outfit._id, asSampled("outfits", outfit, now, mine) as Partial<Doc<"outfits">>)
+    }
+    return { closet: owner, updated: examples.length - going.length, removed: going.length }
+  },
+})
+
+const vBroughtUpToDate = v.object({ demos: v.number(), piecesUpdated: v.number(), piecesRemoved: v.number() })
+
+/** Brings every closet that has any of the demo up to date with it (updateNext), and says how many, and what came of it. */
+export const updateDemos = internalAction({
+  args: {},
+  returns: vBroughtUpToDate,
+  handler: async (ctx): Promise<Infer<typeof vBroughtUpToDate>> => {
+    const done = { demos: 0, piecesUpdated: 0, piecesRemoved: 0 }
+    for (let after = ""; ; ) {
+      const next: { closet: string; updated: number; removed: number } | null = await ctx.runMutation(internal.sample.updateNext, { after })
+      if (!next) break
+      after = next.closet
+      if (next.updated + next.removed > 0) done.demos++
+      done.piecesUpdated += next.updated
+      done.piecesRemoved += next.removed
+    }
+    console.log(`Demos brought up to date: ${done.demos} (${done.piecesUpdated} pieces, and ${done.piecesRemoved} taken out)`)
+    return done
   },
 })
 

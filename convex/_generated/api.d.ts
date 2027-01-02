@@ -58,6 +58,7 @@ import type * as scentWhen from "../scentWhen.js";
 import type * as signInServices from "../signInServices.js";
 import type * as sizing from "../sizing.js";
 import type * as sizingRead from "../sizingRead.js";
+import type * as stats from "../stats.js";
 import type * as stylist from "../stylist.js";
 import type * as tone from "../tone.js";
 import type * as utilization from "../utilization.js";
@@ -123,6 +124,7 @@ declare const fullApi: ApiFromModules<{
   signInServices: typeof signInServices;
   sizing: typeof sizing;
   sizingRead: typeof sizingRead;
+  stats: typeof stats;
   stylist: typeof stylist;
   tone: typeof tone;
   utilization: typeof utilization;

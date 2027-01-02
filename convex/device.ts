@@ -31,6 +31,8 @@ export function keyFromCode(code: string): string | null {
   return KEY_FORMAT.test(key) ? key : null
 }
 
+export const isKey = (owner: string): boolean => KEY_FORMAT.test(owner)
+
 /** The owner to read and write as. Throws for anything that isn't a key. */
 export function ownerOf(device: string): string {
   if (!KEY_FORMAT.test(device)) {
