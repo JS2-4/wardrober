@@ -63,6 +63,9 @@ Built with Next.js, Convex and the Anthropic API.
   (`app/profile/swipeAway.ts`).
   Each has a share button, there and on the feed: the profile's link, opened
   at that post, for whoever can see the profile (`app/profile/ShareProfile.tsx`).
+  One of your own has SAVE IMAGE there too: its selfie with the outfit on a card
+  in the corner, or the outfit or piece by itself, with Wardrober's mark and
+  name (`app/watermark.ts`) and the day it was worn (`app/profile/postPicture.ts`).
   It starts private: people ask to follow it, and only those
   you accept see the posts; switching PRIVATE PROFILE either way first says
   what that changes. SHOW MY CALENDAR lets followers see the outfits

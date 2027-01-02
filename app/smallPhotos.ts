@@ -80,22 +80,51 @@ async function work() {
 
 let worker: Worker | null = null
 
-// One request at a time (work, above), so the next reply is this one's.
-function make(request: SmallPhotoRequest): Promise<Blob> {
+const newWorker = () => new Worker(new URL("./smallPhotos.worker.ts", import.meta.url), { type: "module" })
+// One request at a time to each, so the next reply is this one's.
+function askOf(one: Worker, request: SmallPhotoRequest): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    worker ??= new Worker(new URL("./smallPhotos.worker.ts", import.meta.url), { type: "module" })
-    worker.onmessage = ({ data }: MessageEvent<SmallPhotoReply>) =>
+    one.onmessage = ({ data }: MessageEvent<SmallPhotoReply>) =>
       "picture" in data ? resolve(data.picture) : reject(new Error(data.error))
-    worker.onerror = (event) => {
-      worker?.terminate()
-      worker = null
-      reject(new Error(event.message || "The worker stopped"))
-    }
-    worker.postMessage(request)
+    one.onerror = (event) => reject(new Error(event.message || "The worker stopped"))
+    one.postMessage(request)
   })
 }
+async function make(request: SmallPhotoRequest): Promise<Blob> {
+  worker ??= newWorker()
+  const one = worker
+  try {
+    return await askOf(one, request)
+  } catch (error) {
+    // It may have stopped altogether: the next has another.
+    one.terminate()
+    if (worker === one) worker = null
+    throw error
+  }
+}
 
-async function photoAt(url: string): Promise<Blob> {
+type Laid = Pick<Outfits[number]["pieces"][number], "_id" | "category" | "subcategory" | "slot" | "needsFlip" | "frontImageUrl" | "frontSmallUrl">
+
+/** These pieces laid out flat as one picture, now, for one that hasn't been made yet. */
+export async function layOut(pieces: Laid[]): Promise<Blob> {
+  const one = newWorker()
+  try {
+    return await askOf(one, { task: "lay", pieces: await toLay(pieces) })
+  } finally {
+    one.terminate()
+  }
+}
+
+async function toLay(pieces: Laid[]): Promise<PieceToLay[]> {
+  const laid: PieceToLay[] = []
+  for (const piece of pieces) {
+    const url = smallFront(piece)
+    if (url) laid.push({ id: piece._id, category: piece.category, subcategory: piece.subcategory, slot: piece.slot, flip: piece.needsFlip, photo: await photoAt(url) })
+  }
+  return laid
+}
+
+export async function photoAt(url: string): Promise<Blob> {
   const response = await fetch(url)
   if (!response.ok) throw new Error(`Couldn't load the photo (HTTP ${response.status})`)
   return await response.blob()
@@ -159,20 +188,7 @@ export function useOutfitPictures(outfits: Pick<Outfits[number], "_id" | "pieces
       [...byKey].map(([key, { pieces }]) => ({
         key,
         save,
-        make: async () => {
-          const toLay: PieceToLay[] = []
-          for (const piece of pieces) {
-            toLay.push({
-              id: piece._id,
-              category: piece.category,
-              subcategory: piece.subcategory,
-              slot: piece.slot,
-              flip: piece.needsFlip,
-              photo: await photoAt(piece.frontSmallUrl!),
-            })
-          }
-          return await make({ task: "lay", pieces: toLay })
-        },
+        make: async () => await make({ task: "lay", pieces: await toLay(pieces) }),
       }))
     )
   }, [outfits, generateUploadUrl, savePictures])

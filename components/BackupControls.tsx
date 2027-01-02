@@ -23,6 +23,7 @@ import {
   type RestoreProgress,
   type RestoreResult,
 } from "@/app/backup"
+import { saveFile } from "@/app/saveFile"
 
 // As SETTINGS' other buttons, and the app's dialogs' (components/SettingsModal.tsx).
 const button =
@@ -61,32 +62,6 @@ function errorText(error: unknown, fallback: string): string {
 
 function sizeText(bytes: number): string {
   return bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1e3))} KB`
-}
-
-// Phones get the share sheet, where "Save to Files" puts the backup somewhere
-// you can find it; a plain download from an app added to the home screen can
-// end up nowhere. Everywhere else it downloads like any file. Returns false
-// if the share sheet was dismissed without saving.
-async function saveFile(file: File): Promise<boolean> {
-  const touch = window.matchMedia?.("(pointer: coarse)").matches
-  if (touch && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] })
-      return true
-    } catch (error) {
-      if ((error as Error).name === "AbortError") return false
-      // Sharing isn't allowed here after all: download it instead.
-    }
-  }
-  const url = URL.createObjectURL(file)
-  const link = document.createElement("a")
-  link.href = url
-  link.download = file.name
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 60_000)
-  return true
 }
 
 /**
