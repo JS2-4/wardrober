@@ -12,6 +12,7 @@ import { Id } from "@/convex/_generated/dataModel"
 import { asTaken, cutOutPhoto, ENHANCE_ENABLED, keepCutOut, uploadImage, useHeadStart } from "../../photoPipeline"
 import { keepFile, keepsTaken, whenCutOut } from "../../cutOuts"
 import { type Enhancing, holdPhoto, isLoading, useEnhancing } from "../../enhancing"
+import { nameIsHere, useNameToCome } from "../../namesToCome"
 import { useObjectUrl } from "../../useObjectUrl"
 import { categoryDisplayName, isFragrance, type Category, categories, subcategoryOptions, colorOptions, categoryColorOptions, shadeHex, colorWords, titleCase } from "./pieceInfo"
 import { FragrancePanel } from "./fragrance"
@@ -337,6 +338,8 @@ function ItemDetailPageContent({
   const enhanceError = enhancing.front.error ?? enhancing.back.error
   // Whether each has its silhouette: that, or there's no photo there yet.
   const loading: Record<PhotoSide, boolean> = { front: isLoading(enhancing.front), back: isLoading(enhancing.back) }
+  // Nobody's named it, and it isn't all here yet: so its name isn't either.
+  const unnamed = useNameToCome(id, loading.front || loading.back)
   // As they are now, for what SAVE's to do about each.
   const editPhotos: Photo[] = [
     { side: "front", chosen: editFrontImageFile !== null, saved: !!item?.frontImageUrl || enhancing.front.bare, version: item?.frontPhotoVersion ?? null, busy: enhancing.front.busy, aside: enhancing.front.aside },
@@ -635,7 +638,7 @@ function ItemDetailPageContent({
         )}
       </p>
       <h1 className="mt-0.5 text-[18px] leading-[1.25] tracking-[0.04em] lg:mt-[10px] lg:text-[28px] lg:font-medium">
-        {item ? item.name ?? item.code : <Skeleton fade className="my-1 h-6 w-3/5 rounded-md lg:h-9" />}
+        {item && !unnamed ? (item.name ?? item.code) : <Skeleton fade className="my-1 h-6 w-3/5 rounded-md lg:h-9" />}
       </h1>
       {/* The brand, when analysis found one or it was set by hand. */}
       {item?.brand && (
@@ -722,6 +725,7 @@ function ItemDetailPageContent({
       const front = await newPhoto("front", editFrontImageFile)
       const back = await newPhoto("back", editBackImageFile)
 
+      if (editName !== (item?.name ?? "")) nameIsHere(id)
       await updateItem({
         id,
         category: editCategory,

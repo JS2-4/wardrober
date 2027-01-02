@@ -36,6 +36,7 @@ import { Tips, useTips } from "@/components/Tips"
 import { AddMoreTip, type First } from "./AddMoreTip"
 import { FirstPhotoTutorial } from "./FirstPhotoTutorial"
 import { hasOwnPiece } from "./firstPiece"
+import { nameToCome } from "./namesToCome"
 import { firstLook, suggestedCategory } from "./firstLook"
 import { FirstLookLine } from "./FirstLookLine"
 import { backToPosting } from "./profile/postAsked"
@@ -974,6 +975,7 @@ function HomePageContent() {
       console.error(err)
       alert("Upload failed — check the terminal running npx convex dev for details.")
     } finally {
+      if (newItemId && !nameForUpload) nameToCome(newItemId)
       removePendingUpload(localId, newItemId)
     }
   }

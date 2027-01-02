@@ -6,8 +6,8 @@ import { MOST_FOLLOWING } from "./follows"
 import { shownTo } from "./posts"
 import { cardOf, profileOf, seenBy, type Seen } from "./profiles"
 
-// THE FEED (app/feed): what the people you follow have posted, newest first,
-// and nothing else. Who can see what is the profile's own rule (seenBy,
+// THE FEED (app/feed): what you and the people you follow have posted, newest
+// first, and nothing else. Who can see what is the profile's own rule (seenBy,
 // convex/profiles.ts): a post's in it only while its page would show it.
 
 // How many of someone's posts are read at a time, as the feed needs them.
@@ -39,8 +39,8 @@ function postsBy(ctx: QueryCtx, owner: string) {
 }
 
 /**
- * The newest `limit` posts of everyone this closet's profile follows, each
- * with who it's by, and whether there are more. `following`: how many people
+ * The newest `limit` posts of this closet's profile and everyone it follows,
+ * each with who it's by, and whether there are more. `following`: how many people
  * it follows. null without a profile, which following takes.
  */
 export const list = query({
@@ -64,8 +64,7 @@ export const list = query({
       card?: Awaited<ReturnType<typeof cardOf>>
     }
     const authors: Author[] = []
-    for (const row of rows) {
-      const profile = await ctx.db.get("profiles", row.followed)
+    for (const profile of [me, ...(await Promise.all(rows.map((row) => ctx.db.get("profiles", row.followed))))]) {
       if (!profile) continue
       const posts = postsBy(ctx, profile.owner)
       authors.push({ profile, posts, newest: await posts.next() })

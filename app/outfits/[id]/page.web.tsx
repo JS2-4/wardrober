@@ -197,7 +197,7 @@ export default function OutfitDetailPage() {
   const rated = analyzing
     ? {
         ...outfit,
-        name: outfit.namedEarly ? outfit.name : undefined,
+        name: undefined,
         description: undefined,
         kind: undefined,
         rating: undefined,
@@ -212,7 +212,7 @@ export default function OutfitDetailPage() {
       }
     : outfit
   const wornToday = today > 0 && outfit.lastWornAt !== undefined && outfit.lastWornAt >= today
-  const title = outfit.name ?? outfit.pieces.map((piece) => piece.code).join(" · ")
+  const title = rated.name ?? outfit.pieces.map((piece) => piece.code).join(" · ")
   const wornLine =
     outfit.lastWornAt !== undefined && today > 0
       ? `${(outfit.timesWorn ?? 0) === 1 ? "WORN ONCE" : `WORN ${outfit.timesWorn ?? 0} TIMES`}${
@@ -290,10 +290,11 @@ export default function OutfitDetailPage() {
           <div className="animate-fade-in-up relative flex flex-col gap-3 has-[[data-tag-picker]]:z-20 lg:max-w-[900px]">
             <p className={label}>OUTFIT</p>
             <div className="flex items-start justify-between gap-4">
-              {/* Until its analysis names it, which it does first, a bar where
-                  the name will be (with no name it's its pieces' codes). */}
+              {/* Its name comes with the rest of its rating, and till then
+                  there's a bar where it'll be (with no name it's its pieces'
+                  codes). */}
               <h1 className="min-w-0 flex-1 text-[21px] leading-snug tracking-[0.08em] lg:text-[32px] lg:font-light">
-                {analyzing && !outfit.namedEarly ? (
+                {analyzing ? (
                   <LoadingBar label="Naming it" className="mt-1 h-[24px] w-[min(100%,320px)] lg:mt-1.5 lg:h-[34px] lg:w-[min(100%,480px)]" />
                 ) : (
                   title

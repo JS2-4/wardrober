@@ -22,6 +22,7 @@ import { COLLECTION_SORTS, collectionTabs, foundOutfits, sortOutfits, SORTS, use
 import { ListControls } from "./ListControls"
 import { LoadingBar } from "./OutfitParts"
 import { OutfitOptions } from "./OutfitOptions"
+import { titleOf, useOutfits } from "./useOutfits"
 import { useDayAsked } from "./dayAsked"
 import { cardPicture, OUTFITS_TAB } from "./fromCard"
 import { useComesInAgain } from "./popping"
@@ -55,7 +56,7 @@ const TABS: { key: Tab; label: string }[] = [
 
 const TAB_KEYS = TABS.map(({ key }) => key)
 
-type Outfit = NonNullable<ReturnType<typeof useDeviceQuery<typeof api.outfits.getAllOutfits>>>[number]
+type Outfit = NonNullable<ReturnType<typeof useOutfits>>[number]
 
 // What a tab with nothing in it says, and how to change that.
 function EmptyTab({ title, hint }: { title: string; hint: string }) {
@@ -104,7 +105,7 @@ function OutfitCard({
   // Inside a collection of your own: taking it out of that one.
   onRemoveFromCollection?: () => void
 }) {
-  const name = outfit.name ?? "Untitled outfit"
+  const name = titleOf(outfit)
   const href = pageOf("outfit", outfit._id)
   const picture = cardPicture(outfit._id, tab)
   const [landing] = useState(() => isHere(picture))
@@ -222,8 +223,8 @@ function OutfitCard({
             under it, how many pieces and the heart. */}
         <div className="flex flex-col px-1.5 pt-3.5 pb-0.5">
           <Link href={href}>
-            {/* While its analysis is still deciding the name, a shimmering
-                bar in its place, as the outfit's own page has. */}
+            {/* Until its rating's done, a shimmering bar where its name will
+                be, as the outfit's own page has. */}
             {stillLoading ? (
               <LoadingBar label="Naming it" className="my-[3px] h-[10px] w-28 sm:h-[11px] sm:w-32" />
             ) : (
@@ -336,7 +337,7 @@ function EmptyOutfits({ closetEmpty }: { closetEmpty: boolean }) {
 }
 
 export default function OutfitsPage() {
-  const outfits = useDeviceQuery(api.outfits.getAllOutfits)
+  const outfits = useOutfits()
   useOutfitPictures(outfits)
   useNoteOutfits(outfits)
   // Only read when there are no outfits, for what the empty page says.
@@ -735,7 +736,7 @@ export default function OutfitsPage() {
         outfit={
           options && {
             id: options.outfit._id,
-            name: options.outfit.name ?? "Untitled outfit",
+            name: titleOf(options.outfit),
             onRemoveFromCollection: options.inCollection
               ? () =>
                   setInCollection({ id: options.inCollection!._id, outfitId: options.outfit._id, inIt: false }).catch((error) =>
@@ -752,7 +753,7 @@ export default function OutfitsPage() {
       {outfitPendingDelete && (
         <DeletePopup
           what="OUTFIT"
-          name={outfitPendingDelete.name ?? "Untitled outfit"}
+          name={titleOf(outfitPendingDelete)}
           example={outfitPendingDelete.example}
           deleting={isDeletingOutfit}
           onDelete={handleConfirmDelete}

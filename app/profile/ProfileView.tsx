@@ -16,6 +16,7 @@ import { forgetDay, useDayAsked, useMonthAsked } from "../outfits/dayAsked"
 import { dayOf } from "../outfits/days"
 import { thisMonth, useMonth, type MonthOn } from "../outfits/Month"
 import { usePicturesAhead } from "../outfits/Months"
+import { useOutfits } from "../outfits/useOutfits"
 import { WearCalendar } from "../outfits/WearCalendar"
 import { BannerPhoto } from "./Banner"
 import { FollowerCalendar } from "./FollowerCalendar"
@@ -535,7 +536,7 @@ function CalendarAhead({ username, month: { from, to }, own }: { username: strin
 
 /** The closet's own calendar, and who else sees it. */
 function OwnCalendar({ month, onEdit, onPost }: { month: MonthOn; onEdit: () => void; onPost?: (posting: Posting) => void }) {
-  const outfits = useDeviceQuery(api.outfits.getAllOutfits)
+  const outfits = useOutfits()
   const mine = useDeviceQuery(api.profiles.mine)
   if (outfits === undefined || !mine) {
     return (

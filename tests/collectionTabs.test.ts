@@ -51,8 +51,8 @@ describe("the COLLECTIONS side tabs", () => {
     expect(list.map((o) => o.id).join("")).toBe("abc")
   })
 
-  test("ALL OUTFITS is sorted by name, when it was added, or favorites", () => {
-    expect(SORTS.map(({ label }) => label)).toEqual(["NAME", "RECENTLY ADDED", "FAVORITES"])
+  test("ALL OUTFITS is sorted by when it was added, name, or favorites", () => {
+    expect(SORTS.map(({ label }) => label)).toEqual(["RECENTLY ADDED", "NAME", "FAVORITES"])
   })
 
   test("searched for by their own names and their pieces', every word of it", () => {

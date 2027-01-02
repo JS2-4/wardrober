@@ -18,7 +18,18 @@ import { note, Problem, softButton, useAttempt } from "./parts"
 type Page = "options" | "edit" | "remove"
 const TITLES = { options: "POST OPTIONS", edit: "EDIT POST", remove: "REMOVE POST" }
 
-export function PostOptions({ post, onRemoved, onClose }: { post: Post; onRemoved: () => void; onClose: () => void }) {
+export function PostOptions({
+  post,
+  from = `/profile#post-${post._id}`,
+  onRemoved,
+  onClose,
+}: {
+  post: Post
+  /** Where its piece goes back to. */
+  from?: string
+  onRemoved: () => void
+  onClose: () => void
+}) {
   const remove = useDeviceMutation(api.posts.remove)
   const { busy, problem, attempt } = useAttempt()
   const [page, setPage] = useState<Page>("options")
@@ -59,8 +70,7 @@ export function PostOptions({ post, onRemoved, onClose }: { post: Post; onRemove
                 EDIT POST
               </button>
               {post.source && (
-                // Back from a piece is back to the post.
-                <Link href={post.kind === "PIECE" ? pageOf("item", post.source, { from: `/profile#post-${post._id}` }) : pageOf("outfit", post.source)} className={plain}>
+                <Link href={post.kind === "PIECE" ? pageOf("item", post.source, { from }) : pageOf("outfit", post.source)} className={plain}>
                   <GridIcon className="h-[22px] w-[22px] shrink-0" />
                   OPEN IN YOUR CLOSET
                 </Link>

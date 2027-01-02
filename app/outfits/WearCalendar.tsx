@@ -21,6 +21,7 @@ import { LoadingMonth, MonthBar, MonthDays, MonthName, monthOf, thisMonth, useMo
 import { Months, usePicturesAhead } from "./Months"
 import type { PieceView } from "./OutfitParts"
 import { ShareWorn } from "./ShareWorn"
+import { titleOf } from "./useOutfits"
 
 // CALENDAR on the outfits page: a month of the days you wore an outfit, each
 // with the outfit laid flat, or, switched to SELFIES, the selfie you took of
@@ -401,7 +402,7 @@ function DaySheet({
             {worn.map((wear) => {
               const outfit = byId.get(wear.outfitId)
               if (!outfit) return null
-              const name = outfit.name ?? "Untitled outfit"
+              const name = titleOf(outfit)
               return (
                 <li key={wear._id}>
                   <div className={row}>
@@ -516,7 +517,7 @@ function DaySheet({
                         )}
                       </span>
                       <span className="min-w-0 flex-1 truncate text-[12px] tracking-[0.15em] uppercase">
-                        {outfit.name ?? "Untitled outfit"}
+                        {titleOf(outfit)}
                       </span>
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center text-black/55 dark:text-white/55">
                         {busy === `add-${outfit._id}` ? <span className="text-[8px] tracking-[0.1em]">…</span> : <AddIcon className="h-4 w-4" />}

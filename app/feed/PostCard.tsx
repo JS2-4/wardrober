@@ -31,6 +31,8 @@ type About = {
   onNeedProfile: () => void
   onShare: () => void
   onAbout: () => void
+  /** On one of your own: who likes it. */
+  onLikes: () => void
 }
 
 /** What it is, under its name: how many pieces an outfit has, or a piece's brand and type. */
@@ -44,10 +46,10 @@ function picturesOf(post: FeedPost, away?: boolean): ReactNode[] {
 }
 
 /** `close`: nearer its picture, side by side. */
-function ByLine({ post: { by, createdAt }, now, onAbout, close = false }: Pick<About, "post" | "now" | "onAbout"> & { close?: boolean }) {
+function ByLine({ post: { by, createdAt, source }, now, onAbout, close = false }: Pick<About, "post" | "now" | "onAbout"> & { close?: boolean }) {
   return (
     <div className={`flex items-center gap-2 ${close ? "pb-0.5" : "pb-2"}`}>
-      <Link href={profileHref(by.username)} className="flex min-h-11 min-w-0 items-center gap-2.5">
+      <Link href={source ? "/profile" : profileHref(by.username)} className="flex min-h-11 min-w-0 items-center gap-2.5">
         <Avatar username={by.username} url={by.pictureUrl} className="h-8 w-8 text-[13px]" />
         <span className="as-typed truncate text-[15.5px]">{by.username}</span>
       </Link>
@@ -58,14 +60,14 @@ function ByLine({ post: { by, createdAt }, now, onAbout, close = false }: Pick<A
       >
         {agoOf(createdAt, now)}
       </time>
-      <button type="button" onClick={onAbout} aria-label={`Options for ${by.username}'s post`} className="-mr-3 ml-auto flex h-11 w-11 shrink-0 items-center justify-center text-black/70 dark:text-white/75">
+      <button type="button" onClick={onAbout} aria-label={source ? "Options for your post" : `Options for ${by.username}'s post`} className="-mr-3 ml-auto flex h-11 w-11 shrink-0 items-center justify-center text-black/70 dark:text-white/75">
         <MoreIcon className="h-5 w-5" />
       </button>
     </div>
   )
 }
 
-export function PostCard({ post, now, canReact, onNeedProfile, onShare, onAbout }: About) {
+export function PostCard({ post, now, canReact, onNeedProfile, onShare, onAbout, onLikes }: About) {
   const title = postTitle(post)
   const show = () => openPost(post._id)
   const { strip, at } = useStrip()
@@ -112,7 +114,7 @@ export function PostCard({ post, now, canReact, onNeedProfile, onShare, onAbout 
         </div>
         {post.caption && <p className="as-typed line-clamp-3 pt-2 text-[14px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
         <div className="pt-1.5">
-          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} />
+          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} onLikes={onLikes} />
         </div>
       </div>
     </article>
@@ -120,7 +122,7 @@ export function PostCard({ post, now, canReact, onNeedProfile, onShare, onAbout 
 }
 
 /** One beside another: only who it's from and its picture, till it's pressed (`open`). */
-export function SideCard({ post, now, canReact, onNeedProfile, onShare, onAbout, open, onPress }: About & { open: boolean; onPress: (event: MouseEvent) => void }) {
+export function SideCard({ post, now, canReact, onNeedProfile, onShare, onAbout, onLikes, open, onPress }: About & { open: boolean; onPress: (event: MouseEvent) => void }) {
   const title = postTitle(post)
   const details = useId()
   const [picture] = picturesOf(post, open)
@@ -176,7 +178,7 @@ export function SideCard({ post, now, canReact, onNeedProfile, onShare, onAbout,
           {/* Five stars, as wide as there's room for. */}
           <div {...line(2)}>
             <div className="min-h-2 pt-0.5 [--star:min(34px,calc((var(--card)-92px)/5))]">
-              <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} />
+              <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} onLikes={onLikes} short />
             </div>
           </div>
         </div>

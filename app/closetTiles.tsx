@@ -9,6 +9,7 @@ import type { PendingUpload } from "./PendingUploadsContext"
 import { categoryDisplayName, getImageScale, skeletonShape } from "./closetCatalog"
 import { typeHeading } from "./closetSort"
 import { isLoading, useEnhancing } from "./enhancing"
+import { useNameToCome } from "./namesToCome"
 import { smallBack, smallFront } from "./smallPhotos"
 import { pageOf } from "./address"
 
@@ -62,6 +63,7 @@ export function ClosetTile({
   // Being enhanced, from its page: the loading tile's silhouette and sweeps
   // are here too meanwhile.
   const enhancing = isLoading(useEnhancing(item._id, backFirst ? "back" : "front"))
+  const unnamed = useNameToCome(item._id, enhancing)
   // Its silhouette goes straight on from the loading tile's, so it's one wait.
   const [goesOn] = useState(landed && enhancing)
   // Its photo's flying back from its page: it's just there, for it to land on.
@@ -197,7 +199,13 @@ export function ClosetTile({
                ellipsis is the tidier failure. */
             className="min-w-0 text-xs tracking-widest uppercase line-clamp-2 sm:truncate"
           >
-            {item.name ?? item.code}
+            {unnamed ? (
+              <span role="status" className="animate-shimmer my-0.5 block h-3 w-24 rounded-sm bg-neutral-200 dark:bg-neutral-700">
+                <span className="sr-only">Naming it</span>
+              </span>
+            ) : (
+              (item.name ?? item.code)
+            )}
           </Link>
 
           {/* Fill vs stroke is the entire state readout, so the icon swaps
@@ -306,7 +314,7 @@ export function LoadingTile({ pending }: { pending: PendingUpload }) {
         // the same revealDelayMs-based animationDelay, so they move in one
         // rhythm.
         <div
-          className="animate-shimmer mt-3 h-3 w-24 rounded-sm bg-neutral-200 dark:bg-neutral-700"
+          className="animate-shimmer mt-3.5 mb-0.5 h-3 w-24 rounded-sm bg-neutral-200 dark:bg-neutral-700"
           style={{ animationDelay: shimmerDelay }}
         />
       )}

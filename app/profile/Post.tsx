@@ -10,8 +10,10 @@ import { categoryDisplayName, PieceRow, Viewer } from "../outfits/OutfitParts"
 import { SelfieCover } from "../outfits/SelfieCover"
 import { smallBack, smallFront } from "../smallPhotos"
 import { Arriving } from "./Arriving"
+import { LikesSheet } from "./Likes"
 import { closePost } from "./openPost"
 import { sidesOf, useStrip } from "./Pictures"
+import { PostOptions } from "./PostOptions"
 import { Reactions, ShareButton } from "./Reactions"
 import { quietButton } from "./parts"
 import { ReportSheet } from "./Report"
@@ -142,7 +144,11 @@ export function PostSheet({
   const title = postTitle(post)
   const [reporting, setReporting] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [liked, setLiked] = useState(false)
+  const [options, setOptions] = useState(false)
   // In its place, rather than over it. It's back once it's been shared.
+  if (options) return <PostOptions post={post} from="/feed" onRemoved={onClose} onClose={() => setOptions(false)} />
+  if (liked) return <LikesSheet post={post} onClose={() => setLiked(false)} />
   if (reporting) return <ReportSheet of={{ post: post._id }} onClose={onClose} />
   if (by && sharing) return <SharePostSheet post={post} username={by.username} isPrivate={by.isPrivate} onClose={() => setSharing(false)} />
   return (
@@ -164,12 +170,12 @@ export function PostSheet({
           <p className="text-[11px] tracking-[0.15em] text-black/60 uppercase dark:text-white/60">{postKind(post)}</p>
           {post.kind === "OUTFIT" && <TagPills tags={post.tags} />}
           {post.caption && <p className="as-typed pt-1 text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
-          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} explain="pb-1" />
+          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} onLikes={() => setLiked(true)} explain="pb-1" />
           <time dateTime={new Date(post.createdAt).toISOString()} className="text-[12px] text-black/55 dark:text-white/50">
             {new Date(post.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
           </time>
-          <button type="button" onClick={() => setReporting(true)} className={`${quietButton} -mb-2 self-start`}>
-            REPORT POST
+          <button type="button" onClick={() => (post.source ? setOptions(true) : setReporting(true))} className={`${quietButton} -mb-2 self-start`}>
+            {post.source ? "POST OPTIONS" : "REPORT POST"}
           </button>
         </div>
         {post.kind === "OUTFIT" && post.pieces.length > 0 && (

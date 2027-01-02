@@ -74,25 +74,47 @@ async function town() {
 }
 
 describe("the feed", () => {
-  test("is what the people you follow posted, pieces and outfits, newest first, and who by", async () => {
+  test("is what you and the people you follow posted, pieces and outfits, newest first, and who by", async () => {
     const t = await town()
     await share(t, DEE, "Dee one")
     await share(t, ANN, "Ann one")
     await shareOutfit(t, DEE, "Dee fit")
     await share(t, CAT, "Cat one")
     await share(t, BEN, "Ben's own")
-    expect(await feed(t, BEN)).toMatchObject({ posts: [], following: 0, more: false })
+    expect(await feed(t, BEN)).toMatchObject({ posts: [{ name: "Ben's own" }], following: 0, more: false })
     await follow(t, BEN, "dee.k")
     await follow(t, BEN, "ann")
     // Ann's private, and hasn't said yes.
-    expect(await names(t, BEN)).toEqual(["Dee fit", "Dee one"])
+    expect(await names(t, BEN)).toEqual(["Ben's own", "Dee fit", "Dee one"])
     await answer(t, ANN, "ben")
-    expect(await names(t, BEN)).toEqual(["Dee fit", "Ann one", "Dee one"])
-    const { posts } = (await feed(t, BEN))!
+    expect(await names(t, BEN)).toEqual(["Ben's own", "Dee fit", "Ann one", "Dee one"])
+    const [own, ...posts] = (await feed(t, BEN))!.posts
+    expect(own).toMatchObject({ by: { username: "ben" }, caption: "about Ben's own" })
     expect(posts.map((post) => [post.kind, post.by.username])).toEqual([["OUTFIT", "dee.k"], ["PIECE", "ann"], ["PIECE", "dee.k"]])
     expect(posts[1]).toMatchObject({ caption: "about Ann one", source: null, likes: { count: 0, yours: false }, stars: { yours: null, raters: null, average: null } })
     // Nothing that isn't on the profile itself.
     expect(JSON.stringify(posts)).not.toMatch(new RegExp(`SECRET|${ANN}|${DEE}|"owner"|ImageId`))
+  })
+
+  test("has your own as your profile does: whose they are, what they've been given, and private or not", async () => {
+    const t = await town()
+    expect(await feed(t, ANN)).toMatchObject({ posts: [], following: 0 })
+    await share(t, ANN, "Ann one")
+    await share(t, DEE, "Dee one")
+    const itemId = await share(t, ANN, "Ann two")
+    await follow(t, ANN, "dee.k")
+    await follow(t, BEN, "ann")
+    await answer(t, ANN, "ben")
+    expect(await names(t, ANN)).toEqual(["Ann two", "Dee one", "Ann one"])
+    const [two] = (await feed(t, ANN))!.posts
+    await like(t, BEN, two._id)
+    await rate(t, BEN, two._id, 4)
+    expect((await feed(t, ANN))!.posts[0]).toMatchObject({ source: itemId, by: { username: "ann", isPrivate: true }, likes: { count: 1, yours: false }, stars: { raters: 1, average: 4 } })
+    // Whoever follows her isn't told whose closet it's in, or how it's rated.
+    expect((await feed(t, BEN))!.posts[0]).toMatchObject({ name: "Ann two", source: null, stars: { yours: 4, raters: null, average: null } })
+    expect(await names(t, CAT)).toEqual([])
+    await t.mutation(api.posts.remove, { device: ANN, id: two._id })
+    expect(await names(t, ANN)).toEqual(["Dee one", "Ann one"])
   })
 
   test("drops someone's the moment you stop following, they remove you, or either blocks", async () => {

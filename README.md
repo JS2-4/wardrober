@@ -136,8 +136,8 @@ Built with Next.js, Convex and the Anthropic API.
 - **The small print.** PRIVACY, TERMS and ACCESSIBILITY, linked from SETTINGS
   and TRY WARDROBER. Each has to stay true, so change it, and its date, along
   with anything it describes.
-- **Feed.** FEED is what the people you follow have posted, newest first and
-  in no other order. PEOPLE, beside it, finds someone by their username or
+- **Feed.** FEED is what you and the people you follow have posted, newest
+  first and in no other order. PEOPLE, beside it, finds someone by their username or
   name, and lists who you follow and who follows you. Under those are a few
   SUGGESTED: your followers, who your friends follow, and public profiles. A
   private profile's only suggested to someone who could see it in a list

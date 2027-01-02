@@ -14,9 +14,11 @@ import { clearsPhoneNav } from "@/components/PhoneNav"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { NeedProfile } from "../profile/NeedProfile"
 import { closePost, useOpenPost } from "../profile/openPost"
+import { LikesSheet } from "../profile/Likes"
 import { profileHref, UnfollowSheet } from "../profile/People"
 import { PostSheet, useShownPost } from "../profile/Post"
 import type { Posting } from "../profile/postAsked"
+import { PostOptions } from "../profile/PostOptions"
 import { ReportSheet } from "../profile/Report"
 import { caughtUp, doneButton } from "../profile/parts"
 import { SharePostSheet } from "../profile/ShareProfile"
@@ -27,7 +29,7 @@ import { fromTop, lookingAt } from "./place"
 import { PostCard, SideCard, type FeedPost } from "./PostCard"
 import { YourWeek, type WeekOn } from "./YourWeek"
 
-// POSTS: everything the people you follow have posted (convex/feed.ts),
+// POSTS: everything you and the people you follow have posted (convex/feed.ts),
 // newest first, down the page or side by side (FEED LAYOUT, in SETTINGS). More
 // come as the end gets near, and it opens where it was left (./left.ts). Over
 // them, for whoever has a profile, is their own week (./YourWeek.tsx).
@@ -65,6 +67,10 @@ function Posts({ scroller, enter, canReact, onNeedProfile, week, onPost, onRetry
   const [reporting, setReporting] = useState<FeedPost | null>(null)
   const [leaving, setLeaving] = useState<FeedPost["by"] | null>(null)
   const [sharing, setSharing] = useState<FeedPost | null>(null)
+  // And of your own: its options, and who likes it.
+  const [options, setOptions] = useState<FeedPost | null>(null)
+  const [liked, setLiked] = useState<FeedPost | null>(null)
+  const asItIs = (post: FeedPost) => posts?.find(({ _id }) => _id === post._id) ?? post
 
   // Pulled down: one post's asked for by itself, which nothing else does, so
   // the server has to answer, and by then the ones here are as new as it.
@@ -116,7 +122,8 @@ function Posts({ scroller, enter, canReact, onNeedProfile, week, onPost, onRetry
     canReact,
     onNeedProfile,
     onShare: () => setSharing(post),
-    onAbout: () => setAbout(post),
+    onAbout: () => (post.source ? setOptions(post) : setAbout(post)),
+    onLikes: () => setLiked(post),
   })
   return (
     <PullToReload
@@ -154,17 +161,7 @@ function Posts({ scroller, enter, canReact, onNeedProfile, week, onPost, onRetry
               </div>
             ) : feed.posts.length === 0 ? (
               feed.following === 0 ? (
-                <Quiet
-                  icon={<PersonIcon className="h-6 w-6" />}
-                  title="FOLLOW SOMEONE TO START"
-                  action={
-                    <Link href="/feed?tab=people" replace scroll={false} className={doneButton}>
-                      FIND PEOPLE
-                    </Link>
-                  }
-                >
-                  Posts from the people you follow show up here, newest first.
-                </Quiet>
+                <FollowSomeone />
               ) : (
                 <Quiet icon={<FeedIcon className="h-6 w-6" />} title="NOTHING SHARED YET">
                   When someone you follow shares an outfit or a piece, it shows up here.
@@ -182,7 +179,10 @@ function Posts({ scroller, enter, canReact, onNeedProfile, week, onPost, onRetry
                   ))}
                 </ul>
                 <div ref={end} />
-                {feed.more ? (
+                {!feed.more && feed.following === 0 ? (
+                  // Only your own, so far.
+                  <FollowSomeone />
+                ) : feed.more ? (
                   <div role="status" className="flex justify-center pt-7">
                     <span className="sr-only">Loading more</span>
                     <HangerDrawing className="breathe w-11" />
@@ -240,12 +240,28 @@ function Posts({ scroller, enter, canReact, onNeedProfile, week, onPost, onRetry
           )}
         </Sheet>
       )}
+      {options && <PostOptions post={asItIs(options)} from="/feed" onRemoved={() => setOptions(null)} onClose={() => setOptions(null)} />}
+      {liked && <LikesSheet post={asItIs(liked)} onClose={() => setLiked(null)} />}
       {reporting && <ReportSheet of={{ post: reporting._id }} onClose={() => setReporting(null)} />}
       {leaving && <UnfollowSheet username={leaving.username} isPrivate={leaving.isPrivate} onClose={() => setLeaving(null)} />}
       {sharing && <SharePostSheet post={sharing} username={sharing.by.username} isPrivate={sharing.by.isPrivate} onClose={() => setSharing(null)} />}
     </PullToReload>
   )
 }
+
+const FollowSomeone = () => (
+  <Quiet
+    icon={<PersonIcon className="h-6 w-6" />}
+    title="FOLLOW SOMEONE TO START"
+    action={
+      <Link href="/feed?tab=people" replace scroll={false} className={doneButton}>
+        FIND PEOPLE
+      </Link>
+    }
+  >
+    Posts from the people you follow show up here, newest first.
+  </Quiet>
+)
 
 const option = "flex min-h-12 w-full items-center border-b border-black/10 text-left text-xs tracking-[0.16em] last:border-b-0 dark:border-white/10"
 

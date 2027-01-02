@@ -18,7 +18,7 @@ import { PeopleTab } from "./PeopleTab"
 import { PostsTab } from "./PostsTab"
 import { useWeek } from "./YourWeek"
 
-// FEED: what the people you follow have posted, newest first, and beside it
+// FEED: what you and the people you follow have posted, newest first, and beside it
 // PEOPLE, to find them. Which of the two is in the address, so a link can go
 // to either and coming back from a profile is to the one you left.
 export default function FeedPage() {

@@ -8,6 +8,7 @@ import type { Id } from "@/convex/_generated/dataModel"
 import { useDeviceMutation } from "@/contexts/device"
 import { FlatLay, type FlatLayInput } from "@/components/FlatLay"
 import { AddIcon, CheckIcon } from "@/components/icons"
+import { titleOf } from "./useOutfits"
 
 // The dialogs of the COLLECTIONS tab (app/outfits/page.tsx) for collections
 // of your own (convex/collections.ts): making or changing one, putting an
@@ -123,7 +124,7 @@ export function CollectionEditor({
           <ul aria-label="Outfits" className="no-scrollbar grid max-h-[44dvh] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
             {outfits.map((outfit) => {
               const on = picked.includes(outfit._id)
-              const outfitName = outfit.name ?? "Untitled outfit"
+              const outfitName = titleOf(outfit)
               return (
                 <li key={outfit._id}>
                   <button
@@ -199,7 +200,7 @@ export function AddToCollection({
     <Modal label="ADD TO COLLECTION" onClose={onClose}>
       <div className="flex flex-col gap-1">
         <h2 className="text-xs tracking-widest">ADD TO COLLECTION</h2>
-        <p className="truncate text-[11.5px] tracking-[0.08em] text-black/50 dark:text-white/50">{outfit.name ?? "Untitled outfit"}</p>
+        <p className="truncate text-[11.5px] tracking-[0.08em] text-black/50 dark:text-white/50">{titleOf(outfit)}</p>
       </div>
       <ul aria-label="Your collections" className="no-scrollbar -mx-3 flex max-h-[50dvh] flex-col overflow-y-auto">
         {collections.length === 0 && (

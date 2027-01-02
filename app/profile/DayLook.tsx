@@ -10,6 +10,7 @@ import { Sheet } from "@/components/Sheet"
 import { PieceRow, type PieceView } from "../outfits/OutfitParts"
 import { dayTitle } from "../outfits/days"
 import { ShareWorn } from "../outfits/ShareWorn"
+import { titleOf } from "../outfits/useOutfits"
 import { TagPills } from "./Post"
 import { quietButton, softButton } from "./parts"
 import type { Posting } from "./postAsked"
@@ -51,7 +52,7 @@ export function DayLook({
       {(close) => (
         <div className="flex flex-col gap-10 pb-1">
           {outfits.map((outfit) => {
-            const name = outfit.name ?? "Untitled outfit"
+            const name = titleOf(outfit)
             return (
               <section key={outfit._id} className="flex flex-col gap-5">
                 <div className="flex flex-col gap-2.5">

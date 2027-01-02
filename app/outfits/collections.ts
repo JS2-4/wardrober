@@ -12,8 +12,8 @@ type Sorts = { key: OutfitSort; label: string }[]
 
 /** SORT BY on ALL OUTFITS. */
 export const SORTS: Sorts = [
-  { key: "name", label: "NAME" },
   { key: "newest", label: "RECENTLY ADDED" },
+  { key: "name", label: "NAME" },
   { key: "favorites", label: "FAVORITES" },
 ]
 

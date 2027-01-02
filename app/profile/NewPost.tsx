@@ -14,6 +14,7 @@ import { Sheet } from "@/components/Sheet"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { AddIcon, CalendarIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon, HangerDrawing } from "@/components/icons"
 import { dayOf, dayTitle } from "../outfits/days"
+import { titleOf, useOutfits } from "../outfits/useOutfits"
 import { MOST_A_DAY, SELFIE_SIDE } from "../outfits/WearCalendar"
 import { usePendingUploads } from "../PendingUploadsContext"
 import { smallJpeg, uploadImage } from "../photoPipeline"
@@ -54,7 +55,7 @@ export function NewPostSheet({ first, pick, day: wornDay, onClose }: Posting & {
   const pathname = usePathname()
   const { pendingUploads } = usePendingUploads()
   const items = useDeviceQuery(api.items.getAllItems)
-  const outfits = useDeviceQuery(api.outfits.getAllOutfits)
+  const outfits = useOutfits()
   const posted = useDeviceQuery(api.posts.posted)
   const add = useDeviceMutation(api.posts.add)
   const generateUploadUrl = useDeviceMutation(api.items.generateUploadUrl)
@@ -92,7 +93,7 @@ export function NewPostSheet({ first, pick, day: wornDay, onClose }: Posting & {
           .map((outfit) => ({
             of: { outfitId: outfit._id },
             id: outfit._id,
-            title: outfit.name ?? "Untitled outfit",
+            title: titleOf(outfit),
             lastWornAt: outfit.lastWornAt,
             picture: <TilePicture pieces={outfit.pieces} picture={outfit.pictureUrl} label="" />,
           }))

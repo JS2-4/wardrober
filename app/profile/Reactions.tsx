@@ -22,6 +22,7 @@ export function Reactions({
   onLikes,
   onShare,
   explain,
+  short = false,
 }: {
   post: Post
   /** Whether whoever's looking has a profile to do it with. */
@@ -32,6 +33,8 @@ export function Reactions({
   onShare?: (post: Post) => void
   /** Says who sees a rating, where there's room to, and the room under that. */
   explain?: "pb-1" | "pb-2.5"
+  /** Where there isn't room to say how many ratings there are in words. */
+  short?: boolean
 }) {
   const like = useDeviceMutation(api.posts.like)
   const rate = useDeviceMutation(api.posts.rate)
@@ -46,7 +49,7 @@ export function Reactions({
   if (post.source) {
     const rated = stars !== null && stars.average !== null
     return (
-      <div className="flex min-h-11 items-center justify-between gap-5 text-[11.5px] tracking-[0.08em] tabular-nums">
+      <div className="flex min-h-11 items-center justify-between gap-5 text-[11.5px] tracking-[0.08em] whitespace-nowrap tabular-nums">
         {likes ? (
           <button
             type="button"
@@ -65,7 +68,15 @@ export function Reactions({
           {stars && (
             <span className="flex items-center gap-2">
               <StarIcon filled={rated} className="h-5 w-5" />
-              {rated ? `${stars.average!.toFixed(1)} from ${stars.raters === 1 ? "1 rating" : `${stars.raters} ratings`}` : "0 ratings"}
+              {!rated ? (
+                "0 ratings"
+              ) : short ? (
+                <span aria-label={`${stars.average!.toFixed(1)} from ${stars.raters === 1 ? "1 rating" : `${stars.raters} ratings`}`} role="img">
+                  {stars.average!.toFixed(1)} ({stars.raters})
+                </span>
+              ) : (
+                `${stars.average!.toFixed(1)} from ${stars.raters === 1 ? "1 rating" : `${stars.raters} ratings`}`
+              )}
             </span>
           )}
           {onShare && <ShareButton onShare={() => onShare(post)} className="-mr-3" size="h-5 w-5" />}

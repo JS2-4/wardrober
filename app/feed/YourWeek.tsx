@@ -10,6 +10,7 @@ import { useSlides } from "@/components/useSlides"
 import { calendarAt, useDayAsked } from "../outfits/dayAsked"
 import { dayOf, dayTitle } from "../outfits/days"
 import { usePicturesAhead } from "../outfits/Months"
+import { useOutfits } from "../outfits/useOutfits"
 import { useDays, type CalendarOutfit, type Wear } from "../outfits/WearCalendar"
 import { DayLook } from "../profile/DayLook"
 import type { Posting } from "../profile/postAsked"
@@ -46,7 +47,7 @@ const arrow =
 const nudge = "h-6 w-6 transition-transform duration-200 ease-out motion-reduce:transform-none"
 
 export function YourWeek({ week, onPost }: { week: WeekOn; onPost: (posting: Posting) => void }) {
-  const outfits = useDeviceQuery(api.outfits.getAllOutfits)
+  const outfits = useOutfits()
   const wears = useDeviceQuery(api.wears.getWears, { from: week.from, to: week.to })
   // With the weeks to either side, where they're swiped to.
   const [before, after] = [weekOf(week.name, -1), weekOf(week.name, 1)]
