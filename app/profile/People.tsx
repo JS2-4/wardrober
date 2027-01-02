@@ -48,7 +48,7 @@ export function PersonRow({
             <span className="truncate text-[12px] text-black/55 dark:text-white/55">
               <span className="as-typed">{person.name}</span>
               {person.name && about && " · "}
-              {about && <span className="as-typed">{about}</span>}
+              {about && <span className="text-[10.5px] tracking-[0.1em]">{about}</span>}
             </span>
           )}
           {under && <span className="truncate text-[10.5px] tracking-[0.1em] text-black/55 dark:text-white/55">{under}</span>}

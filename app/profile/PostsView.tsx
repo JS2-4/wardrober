@@ -355,6 +355,7 @@ const PostCard = memo(function PostCard({
   onOptions: (post: Post) => void
 }) {
   const title = post.name ?? (post.kind === "PIECE" ? post.code : null)
+  const made = post.kind === "OUTFIT" && post.pieces.length > 0 ? post : null
   return (
     <article aria-label={`${postTitle(post)}, from ${whose.username}`}>
       <div className="flex items-center gap-3 px-4 pt-1 pb-2.5 sm:px-0">
@@ -376,16 +377,19 @@ const PostCard = memo(function PostCard({
 
       <Pictures post={post} full={here} />
 
-      <div className="flex flex-col gap-1.5 px-4 sm:px-0">
-        <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} onLikes={onLikes} onShare={onShare} explain={explain} />
+      {/* Each line 25 pixels under the one before it, and the first 30 under
+          the likes. What's pressed is taller than its line, and goes over
+          the lines round it. */}
+      <div className="flex flex-col px-4 sm:px-0">
+        <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} onLikes={onLikes} onShare={onShare} explain={explain ? "pb-2.5" : undefined} />
         {title && <h3 className="text-[13.5px] leading-snug tracking-[0.12em] uppercase [overflow-wrap:anywhere]">{title}</h3>}
         {post.caption && (
-          <p className="as-typed text-[14.5px] leading-[1.4] whitespace-pre-line [overflow-wrap:anywhere]">
+          <p className={`as-typed ${title ? "pt-1.5" : ""} text-[14.5px] leading-[1.4] whitespace-pre-line [overflow-wrap:anywhere]`}>
             <span className="font-semibold">{whose.username}</span> {post.caption}
           </p>
         )}
-        {post.kind === "OUTFIT" && post.pieces.length > 0 && <Pieces post={post} />}
-        <time dateTime={new Date(post.createdAt).toISOString()} title={new Date(post.createdAt).toLocaleString()} className="sentence pt-0.5 text-[12.5px] text-black/55 dark:text-white/55">
+        {made && <Pieces post={made} />}
+        <time dateTime={new Date(post.createdAt).toISOString()} title={new Date(post.createdAt).toLocaleString()} className={`sentence ${made ? "-mt-px" : "pt-1.5"} text-[12.5px] text-black/55 dark:text-white/55`}>
           {agoInWords(post.createdAt)}
         </time>
       </div>
@@ -415,7 +419,7 @@ function Pieces({ post }: { post: Extract<Post, { kind: "OUTFIT" }> }) {
               <TagPills tags={post.tags} />
             </div>
           )}
-          <ul className="pb-3">
+          <ul className="pb-5">
             {post.pieces.map((piece) => (
               <PieceRow key={piece._id} piece={piece} linked={false} />
             ))}

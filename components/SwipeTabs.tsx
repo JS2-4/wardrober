@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { IPHONE_APP } from "@/app/address"
 import { EDGE as BACK_EDGE, isSideways, onlyWay } from "./sideways"
+import { BROWSER_EDGE, goesFrom, pastTheLast, quiet, since, slideHome, SLOP, speedOf, type Past } from "./swiping"
 
 // What's under a row of tabs, swiped left and right to go from one to the
 // next: the closet's categories, the outfits' tabs, and the feed's two. The
@@ -28,12 +29,6 @@ import { EDGE as BACK_EDGE, isSideways, onlyWay } from "./sideways"
 // page of its own rather than a tab. There the left edge of the screen is for
 // going back (`edgeGoesBack`, ./SwipeBack.tsx) in the app too.
 
-const SLOP = 9
-const EDGE = 26
-// How far across, or how fast (pixels a millisecond), it has to be let go.
-const FAR = 0.33
-const FAST = 0.3
-
 const Still = createContext(false)
 
 /** Whether this was put up by a swipe, and so is just there rather than coming in. */
@@ -55,8 +50,6 @@ function scrollerOf(element: HTMLElement): HTMLElement | null {
   }
   return null
 }
-
-const quiet = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
 /** Has a row of tabs that scrolls show one of them (`data-tab`), in its middle if there's room for that. */
 export function showTab(row: HTMLElement | null, tab: string) {
@@ -81,7 +74,7 @@ type Drag<Tab> = {
   down: number
   rest: number
   goal: number
-  past: { x: number; at: number }[]
+  past: Past
 }
 
 export function SwipeTabs<Tab extends string>({
@@ -161,7 +154,7 @@ export function SwipeTabs<Tab extends string>({
       if (coming) coming.style.transform = `translate3d(${dx + side(now) * now.width}px, 0, 0)`
     }
     // Past the last one it gives less and less.
-    const given = ({ to, dx, width }: Drag<Tab>) => (to !== null ? dx : Math.sign(dx) * width * (1 - 1 / ((Math.abs(dx) * 0.35) / width + 1)))
+    const given = ({ to, dx, width }: Drag<Tab>) => (to !== null ? dx : pastTheLast(dx, width))
     place.current = () => {
       if (!drag?.going) return
       drag.goal = goalOf(drag)
@@ -191,15 +184,11 @@ export function SwipeTabs<Tab extends string>({
       drawing = 0
       const from = given(now)
       const end = goes ? -side(now) * now.width : 0
-      const rest = Math.abs(end - from)
-      // It carries on at the speed the finger had, and slows to its place.
-      const pace = Math.max(0, speed * Math.sign(end - from))
-      const ms = quiet() ? 0 : Math.round(Math.min(360, Math.max(200, (rest * 2.2) / Math.max(0.9, pace))))
-      const start = Math.min(3.4, Math.max(1.2, (pace * ms) / Math.max(1, rest)))
+      const { ms, easing } = slideHome(end - from, speed)
       put(now, from)
       void whole.offsetWidth
       for (const one of [panel(now.from), panel(now.to)]) {
-        if (one) one.style.transition = `transform ${ms}ms cubic-bezier(0.25, ${(0.25 * start).toFixed(3)}, 0.3, 1)`
+        if (one) one.style.transition = `transform ${ms}ms ${easing}`
       }
       put(now, end)
       const { to } = now
@@ -233,7 +222,7 @@ export function SwipeTabs<Tab extends string>({
       const { tabs, at, edgeGoesBack } = latest.current
       if (finish || event.touches.length !== 1 || !(event.target instanceof Element) || !tabs.includes(at) || tabs.length < 2) return
       const { clientX: x, clientY: y } = event.touches[0]
-      if (!IPHONE_APP && (x < EDGE || x > window.innerWidth - EDGE)) return
+      if (!IPHONE_APP && (x < BROWSER_EDGE || x > window.innerWidth - BROWSER_EDGE)) return
       if (edgeGoesBack && x <= BACK_EDGE) return
       if (isSideways(event.target, under)) return
       for (let element: Element | null = event.target; element && element !== under; element = element.parentElement) {
@@ -262,7 +251,7 @@ export function SwipeTabs<Tab extends string>({
       if (event.cancelable) event.preventDefault()
       const { tabs } = latest.current
       drag.dx = Math.max(-drag.width, Math.min(drag.width, x - drag.x))
-      drag.past = [...drag.past.filter(({ at }) => event.timeStamp - at < 90), { x, at: event.timeStamp }]
+      drag.past = since(drag.past, event)
       const to = drag.dx === 0 ? drag.to : (tabs[tabs.indexOf(drag.from) + (drag.dx < 0 ? 1 : -1)] ?? null)
       if (to !== drag.to) {
         drag.to = to
@@ -279,13 +268,8 @@ export function SwipeTabs<Tab extends string>({
       const now = drag
       drag = null
       if (!now?.going) return
-      const [first, last] = [now.past[0], now.past.at(-1)!]
-      const speed = event.timeStamp - last.at > 60 ? 0 : (last.x - first.x) / Math.max(1, last.at - first.at)
-      // Which way it's going, and how fast that way.
-      const way = Math.sign(now.dx)
-      const along = speed * way
-      const goes = event.type !== "touchcancel" && now.to !== null && (Math.abs(now.dx) > now.width * FAR ? along > -FAST : along > FAST && Math.abs(now.dx) > 16)
-      settle(now, goes, speed)
+      const speed = speedOf(now.past, event)
+      settle(now, event.type !== "touchcancel" && now.to !== null && goesFrom(now.dx, now.width, speed), speed)
     }
 
     under.addEventListener("touchstart", onStart, { passive: true })

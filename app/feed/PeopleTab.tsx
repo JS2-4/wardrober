@@ -168,7 +168,7 @@ function Rows({ people, onReady }: { people: People; onReady: () => void }) {
             className="rise-in"
             style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}
             person={person}
-            about={person.followsYou ? "Follows You" : undefined}
+            about={person.followsYou ? "Follows you" : undefined}
           >
             <FollowButton person={person} onProblem={setProblem} />
           </PersonRow>
@@ -282,7 +282,7 @@ function Suggested({ again }: { again: Suggestions | undefined }) {
                 className="rise-in"
                 style={{ animationDelay: `${i * 45}ms` }}
                 person={person}
-                about={person.followsYou ? "Follows You" : undefined}
+                about={person.followsYou ? "Follows you" : undefined}
                 under={
                   through.length > 0 && (
                     <>

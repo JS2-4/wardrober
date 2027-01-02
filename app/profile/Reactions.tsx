@@ -20,7 +20,7 @@ export function Reactions({
   onNeedProfile,
   onLikes,
   onShare,
-  explain = false,
+  explain,
 }: {
   post: Post
   /** Whether whoever's looking has a profile to do it with. */
@@ -29,8 +29,8 @@ export function Reactions({
   /** On a post of your own: to see who likes it. */
   onLikes?: (post: Post) => void
   onShare?: (post: Post) => void
-  /** Says who sees a rating, where there's room to. */
-  explain?: boolean
+  /** Says who sees a rating, where there's room to, and the room under that. */
+  explain?: "pb-1" | "pb-2.5"
 }) {
   const like = useDeviceMutation(api.posts.like)
   const rate = useDeviceMutation(api.posts.rate)
@@ -146,7 +146,7 @@ export function Reactions({
         </div>
       </div>
       {explain && stars && (
-        <HelpNote id="ratings" className="pt-0.5 pb-1">
+        <HelpNote id="ratings" className={`pt-0.5 ${explain}`}>
           Only whoever posted it sees ratings, and never who gave them.{given !== null && " Tap your star again to take it back."}
         </HelpNote>
       )}

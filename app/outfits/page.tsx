@@ -24,7 +24,7 @@ import { OutfitOptions } from "./OutfitOptions"
 import { useDayAsked } from "./dayAsked"
 import { cardPicture, OUTFITS_TAB } from "./fromCard"
 import { useComesInAgain } from "./popping"
-import { WearCalendar } from "./WearCalendar"
+import { OutfitsCalendar } from "./WearCalendar"
 import { useOutfitPictures } from "../smallPhotos"
 import { edgeFade } from "@/components/EdgeFade"
 import { isHere } from "@/components/FlyingPhoto"
@@ -452,7 +452,7 @@ export default function OutfitsPage() {
       const found = foundOutfits(worn, search)
       return found.length > 0 ? grid(tab, found, (outfit) => `WORN ${wornWhen(outfit.lastWornAt!, today)}`) : nothingFound
     }
-    if (tab === "CALENDAR") return <WearCalendar outfits={newestFirst} />
+    if (tab === "CALENDAR") return <OutfitsCalendar outfits={newestFirst} />
     const found = foundOutfits(sortOutfits(newestFirst, sort), search)
     return found.length > 0 ? grid(tab, found) : nothingFound
   }

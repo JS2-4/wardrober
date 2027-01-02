@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import localFont from "next/font/local"
 import { createPortal } from "react-dom"
 import type { FunctionReturnType } from "convex/server"
@@ -13,9 +13,9 @@ import { useAsLeft } from "@/components/asLeft"
 import { FadesIn, SwipeTabs, useStill } from "@/components/SwipeTabs"
 import { CalendarIcon, CameraIcon, ChevronRightIcon, GridIcon, LockIcon, LookbookDrawing, MoreIcon, PencilIcon, ShareIcon } from "@/components/icons"
 import { useDayAsked } from "../outfits/dayAsked"
-import { dayOf, WearCalendar } from "../outfits/WearCalendar"
-import { loadAhead } from "../loadAhead"
-import { smallFront } from "../smallPhotos"
+import { thisMonth, useMonth, type MonthOn } from "../outfits/Month"
+import { usePicturesAhead } from "../outfits/Months"
+import { WearCalendar } from "../outfits/WearCalendar"
 import { BannerPhoto } from "./Banner"
 import { FollowerCalendar } from "./FollowerCalendar"
 import { DayLook } from "./DayLook"
@@ -90,6 +90,9 @@ export function ProfileView({
     setAnswered(asked)
     setTab("calendar")
   }
+  // The month the calendar's on, for as long as the profile's open: between its
+  // tabs, and whatever's opened over it. Come back to, it's on this one.
+  const month = useMonth(useState(thisMonth))
   const [sheet, setSheet] = useState<SheetName | null>(null)
   const [reporting, setReporting] = useState(false)
   const closeSheet = () => setSheet(null)
@@ -140,7 +143,7 @@ export function ProfileView({
         {(shown) =>
           shown === "calendar" ? (
             <FadesIn className={`pt-5 sm:pt-8 ${gutter}`}>
-              {own ? <OwnCalendar onEdit={() => setSheet("edit")} /> : <FollowerCalendar username={profile.username} />}
+              {own ? <OwnCalendar month={month} onEdit={() => setSheet("edit")} /> : <FollowerCalendar username={profile.username} month={month} />}
             </FadesIn>
           ) : profile.canSee ? (
             <Posts
@@ -170,7 +173,7 @@ export function ProfileView({
           )
         }
       </SwipeTabs>
-      {calendar && shownTab === "posts" && <CalendarAhead username={profile.username} own={own} />}
+      {calendar && shownTab === "posts" && <CalendarAhead username={profile.username} month={month} own={own} />}
 
       {posting && <NewPostSheet {...posting} onClose={() => onPosting?.(null)} />}
       {sheet === "edit" && <EditSheet onClose={closeSheet} />}
@@ -289,7 +292,7 @@ function Top({ profile, onOpen }: { profile: Profile; onOpen: (sheet: SheetName)
                     {`${posted.toLocaleString().padStart(2, "0")} ${posted === 1 ? "OUTFIT" : "OUTFITS"} POSTED`}
                   </span>
                 )}
-                {profile.followsYou && <span className={`${item} as-typed text-[13px] whitespace-nowrap`}>Follows You</span>}
+                {profile.followsYou && <span className={`${item} text-[11.5px] tracking-[0.08em] whitespace-nowrap sm:text-[13px]`}>Follows you</span>}
               </p>
             </div>
           </div>
@@ -485,23 +488,18 @@ function Posts({
   )
 }
 
-/** Has this month of the calendar here, and its pictures, before it's gone to. */
-function CalendarAhead({ username, own }: { username: string; own: boolean }) {
-  const now = new Date()
-  const month = { from: dayOf(new Date(now.getFullYear(), now.getMonth(), 1)), to: dayOf(new Date(now.getFullYear(), now.getMonth() + 1, 0)) }
+/** Has the month the calendar's on here, and its pictures, before it's gone to. */
+function CalendarAhead({ username, month: { from, to }, own }: { username: string; month: MonthOn; own: boolean }) {
   const outfits = useDeviceQuery(api.outfits.getAllOutfits, own ? {} : "skip")
-  const wears = useDeviceQuery(api.wears.getWears, own ? month : "skip")
-  const theirs = useDeviceQuery(api.profiles.calendar, own ? "skip" : { username, ...month })
+  const wears = useDeviceQuery(api.wears.getWears, own ? { from, to } : "skip")
+  const theirs = useDeviceQuery(api.profiles.calendar, own ? "skip" : { username, from, to })
   const worn = own ? outfits?.filter((outfit) => wears?.some((wear) => wear.outfitId === outfit._id)) : theirs?.outfits
-  const pictures = (worn ?? []).flatMap((outfit) => outfit.pictureUrl ?? outfit.pieces.map(smallFront)).join(" ")
-  useEffect(() => {
-    if (pictures) loadAhead(pictures.split(" "))
-  }, [pictures])
+  usePicturesAhead(worn ?? [])
   return null
 }
 
 /** The closet's own calendar, and who else sees it. */
-function OwnCalendar({ onEdit }: { onEdit: () => void }) {
+function OwnCalendar({ month, onEdit }: { month: MonthOn; onEdit: () => void }) {
   const outfits = useDeviceQuery(api.outfits.getAllOutfits)
   const mine = useDeviceQuery(api.profiles.mine)
   if (outfits === undefined || !mine) {
@@ -514,7 +512,7 @@ function OwnCalendar({ onEdit }: { onEdit: () => void }) {
   }
   return (
     <div className="flex flex-col gap-6">
-      <WearCalendar outfits={outfits} marksKept={mine.showCalendar} look={(worn) => <DayLook {...worn} />} />
+      <WearCalendar outfits={outfits} month={month} marksKept={mine.showCalendar} look={(worn) => <DayLook {...worn} />} />
       <HelpNote id="ownCalendar" centered>
         {!mine.showCalendar
           ? "Only you see this."

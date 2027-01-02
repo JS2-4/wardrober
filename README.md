@@ -61,13 +61,15 @@ Built with Next.js, Convex and the Anthropic API.
   profile's over and under it, to scroll through (`app/profile/PostsView.tsx`).
   Swiped back, the page shrinks into its place in the grid
   (`app/profile/swipeAway.ts`).
-  Each has a share button: the profile's link, opened at that post, for
-  whoever can see the profile (`app/profile/ShareProfile.tsx`).
+  Each has a share button, there and on the feed: the profile's link, opened
+  at that post, for whoever can see the profile (`app/profile/ShareProfile.tsx`).
   It starts private: people ask to follow it, and only those
   you accept see the posts; switching PRIVATE PROFILE either way first says
   what that changes. SHOW MY CALENDAR lets followers see the outfits
-  worn each day too, and SHOW MY FIT PICTURES the calendar's selfies. Each
-  outfit on a day has SHARE ON MY PROFILE, to keep that one out of it
+  worn each day too, and SHOW MY FIT PICTURES the calendar's selfies. A
+  profile's calendar is swiped from month to month, anywhere on the month, and
+  stays on the one it's on until the profile's left (`app/outfits/Months.tsx`).
+  Each outfit on a day has SHARE ON MY PROFILE, to keep that one out of it
   (`app/outfits/ShareWorn.tsx`). A post of yours says how many like it and what
   it's rated from the start, and the number of likes opens who they're from
   (`app/profile/Likes.tsx`). Anyone can be blocked.

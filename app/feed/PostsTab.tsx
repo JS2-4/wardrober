@@ -20,6 +20,7 @@ import { PostSheet, postKind, postTitle, TilePicture, useShownPost } from "../pr
 import { ReportSheet } from "../profile/Report"
 import { Avatar, doneButton, note } from "../profile/parts"
 import { Reactions } from "../profile/Reactions"
+import { SharePostSheet } from "../profile/ShareProfile"
 import { agoOf } from "./ago"
 import { left, PAGE, useLastShown } from "./left"
 import { column, DidntLoad, Quiet, useSlow } from "./parts"
@@ -53,6 +54,7 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
   const [about, setAbout] = useState<FeedPost | null>(null)
   const [reporting, setReporting] = useState<FeedPost | null>(null)
   const [leaving, setLeaving] = useState<FeedPost["by"] | null>(null)
+  const [sharing, setSharing] = useState<FeedPost | null>(null)
 
   // Pulled down: one post's asked for by itself, which nothing else does, so
   // the server has to answer, and by then the ones here are as new as it.
@@ -143,7 +145,7 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
               {feed.posts.map((post, i) => (
                 <li key={post._id} data-post={post._id} className="border-b border-black/10 pt-3 pb-4 last:border-b-0 dark:border-white/10">
                   <div className={back.has(post._id) ? "" : "rise-in"} style={{ animationDelay: `${Math.min(i, 3) * 90}ms` }}>
-                    <PostCard post={post} now={Math.max(now, post.createdAt)} canReact={canReact} onNeedProfile={onNeedProfile} onAbout={() => setAbout(post)} />
+                    <PostCard post={post} now={Math.max(now, post.createdAt)} canReact={canReact} onNeedProfile={onNeedProfile} onShare={() => setSharing(post)} onAbout={() => setAbout(post)} />
                   </div>
                 </li>
               ))}
@@ -165,6 +167,7 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
         <PostSheet
           key={open._id}
           post={open}
+          by={"by" in open ? open.by : undefined}
           canReact={canReact}
           onNeedProfile={() => {
             closePost()
@@ -206,13 +209,28 @@ function Posts({ scroller, enter, canReact, onNeedProfile, onRetry }: Props & { 
       )}
       {reporting && <ReportSheet of={{ post: reporting._id }} onClose={() => setReporting(null)} />}
       {leaving && <UnfollowSheet username={leaving.username} isPrivate={leaving.isPrivate} onClose={() => setLeaving(null)} />}
+      {sharing && <SharePostSheet post={sharing} username={sharing.by.username} isPrivate={sharing.by.isPrivate} onClose={() => setSharing(null)} />}
     </PullToReload>
   )
 }
 
 const option = "flex min-h-12 w-full items-center border-b border-black/10 text-left text-xs tracking-[0.16em] last:border-b-0 dark:border-white/10"
 
-function PostCard({ post, now, canReact, onNeedProfile, onAbout }: { post: FeedPost; now: number; canReact: boolean; onNeedProfile: () => void; onAbout: () => void }) {
+function PostCard({
+  post,
+  now,
+  canReact,
+  onNeedProfile,
+  onShare,
+  onAbout,
+}: {
+  post: FeedPost
+  now: number
+  canReact: boolean
+  onNeedProfile: () => void
+  onShare: () => void
+  onAbout: () => void
+}) {
   const { by } = post
   const title = postTitle(post)
   const show = () => openPost(post._id)
@@ -273,7 +291,7 @@ function PostCard({ post, now, canReact, onNeedProfile, onAbout }: { post: FeedP
         </h2>
         {post.caption && <p className="as-typed line-clamp-3 pt-2 text-[14px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
         <div className="pt-1.5">
-          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} />
+          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} onShare={onShare} />
         </div>
       </div>
     </article>

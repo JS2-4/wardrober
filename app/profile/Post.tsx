@@ -13,6 +13,7 @@ import { sidesOf, useStrip } from "./Pictures"
 import { Reactions } from "./Reactions"
 import { quietButton } from "./parts"
 import { ReportSheet } from "./Report"
+import { SharePostSheet } from "./ShareProfile"
 
 // A post (convex/posts.ts): its tile in a profile's grid, and opened from the
 // feed, the same for a piece and an outfit: its picture first, then what it
@@ -101,7 +102,7 @@ export function PostTile({ post, onOpen }: { post: Post; onOpen: () => void }) {
  * when it's older than those or opened from a notification. One that isn't
  * there any more, as when it's just been removed, is taken out of the address.
  */
-export function useShownPost(id: string | null, posts: Post[] | undefined): Post | null | undefined {
+export function useShownPost<P extends Post>(id: string | null, posts: P[] | undefined): P | Post | null | undefined {
   const here = id === null ? undefined : posts?.find((post) => post._id === id)
   const fetched = useDeviceQuery(api.posts.one, id !== null && posts && !here ? { id } : "skip")
   const gone = id !== null && !here && fetched === null
@@ -116,19 +117,24 @@ export function useShownPost(id: string | null, posts: Post[] | undefined): Post
 /** A post from the feed, opened. (A profile's open one after another: ./PostsView.tsx.) */
 export function PostSheet({
   post,
+  by,
   canReact,
   onNeedProfile,
   onClose,
 }: {
   post: Post
+  /** Whose it is, to share it: not known of one that isn't in the feed. */
+  by?: { username: string; isPrivate: boolean }
   canReact: boolean
   onNeedProfile: () => void
   onClose: () => void
 }) {
   const title = postTitle(post)
   const [reporting, setReporting] = useState(false)
-  // In its place, rather than over it.
+  const [sharing, setSharing] = useState(false)
+  // In its place, rather than over it. It's back once it's been shared.
   if (reporting) return <ReportSheet of={{ post: post._id }} onClose={onClose} />
+  if (by && sharing) return <SharePostSheet post={post} username={by.username} isPrivate={by.isPrivate} onClose={() => setSharing(false)} />
   return (
     <Sheet title="POST" onClose={onClose} width="sm:w-[520px]">
       <div className="flex flex-col gap-5 pb-1">
@@ -145,7 +151,7 @@ export function PostSheet({
           <p className="text-[11px] tracking-[0.15em] text-black/60 uppercase dark:text-white/60">{postKind(post)}</p>
           {post.kind === "OUTFIT" && <TagPills tags={post.tags} />}
           {post.caption && <p className="as-typed pt-1 text-[15px] leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{post.caption}</p>}
-          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} explain />
+          <Reactions post={post} canReact={canReact} onNeedProfile={onNeedProfile} onShare={by && (() => setSharing(true))} explain="pb-1" />
           <time dateTime={new Date(post.createdAt).toISOString()} className="text-[12px] text-black/55 dark:text-white/50">
             {new Date(post.createdAt).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}
           </time>
