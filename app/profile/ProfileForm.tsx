@@ -177,7 +177,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
       </label>
       <label className="flex flex-col gap-2">
         <span className={fieldName}>NAME</span>
-        <input value={name} onChange={(event) => setName(event.target.value)} maxLength={LONGEST_PROFILE.name} placeholder="Optional" className={`${field} h-11`} />
+        <input value={name} onChange={(event) => setName(event.target.value)} maxLength={LONGEST_PROFILE.name} placeholder="OPTIONAL" className={`${field} h-11`} />
       </label>
       <label className="flex flex-col gap-2">
         <span className="flex items-baseline justify-between">
@@ -191,7 +191,7 @@ export function ProfileForm({ profile, onDone, onDeleted }: { profile: OwnProfil
           onChange={(event) => setBio(event.target.value)}
           maxLength={LONGEST_PROFILE.bio}
           rows={3}
-          placeholder="Optional"
+          placeholder="OPTIONAL"
           className={`${field} resize-none py-2.5 leading-relaxed`}
         />
       </label>

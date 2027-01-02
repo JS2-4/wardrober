@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, typ
 import { ChevronLeftIcon, ChevronRightIcon, HangerDrawing } from "@/components/icons"
 import { Skeleton, SkeletonPage } from "@/components/Skeleton"
 import { quiet } from "@/components/swiping"
-import { note } from "../profile/parts"
+import { caughtUp } from "../profile/parts"
 import { left } from "./left"
 
 // The feed's posts side by side, newest first, with FEED LAYOUT on HORIZONTAL
@@ -94,7 +94,7 @@ export function Across<T extends { _id: string }>({
               <HangerDrawing className="breathe w-11" />
             </span>
           ) : (
-            <p className={`${note} text-center`}>You&apos;re all caught up.</p>
+            <p className={caughtUp}>YOU&apos;RE ALL CAUGHT UP.</p>
           )}
         </li>
       </ul>

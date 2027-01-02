@@ -1687,7 +1687,7 @@ function HomePageContent() {
               <PhotoTile
                 label="BACK"
                 preview={backPreviewUrl}
-                sub={backImageFile ? "Tap to change" : "Optional"}
+                sub={backImageFile ? "Tap to change" : "OPTIONAL"}
                 onClick={() => backPhotoInput.current?.click()}
                 onRemove={backImageFile ? () => setBackImageFile(null) : undefined}
                 removeLabel="Remove back photo"

@@ -63,7 +63,7 @@ export function ReportSheet({ of, onClose }: { of: { post: Id<"posts"> } | { use
             </fieldset>
             <label className="flex flex-col gap-2">
               <span className={fieldName}>ANYTHING ELSE</span>
-              <textarea value={more} onChange={(event) => setMore(event.target.value)} maxLength={300} rows={3} placeholder="Optional" className={`${field} as-typed py-2.5`} />
+              <textarea value={more} onChange={(event) => setMore(event.target.value)} maxLength={300} rows={3} placeholder="OPTIONAL" className={`${field} as-typed py-2.5`} />
             </label>
             <Foot>
               <Problem>{problem}</Problem>

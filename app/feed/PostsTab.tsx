@@ -18,7 +18,7 @@ import { profileHref, UnfollowSheet } from "../profile/People"
 import { PostSheet, useShownPost } from "../profile/Post"
 import type { Posting } from "../profile/postAsked"
 import { ReportSheet } from "../profile/Report"
-import { doneButton, note } from "../profile/parts"
+import { caughtUp, doneButton } from "../profile/parts"
 import { SharePostSheet } from "../profile/ShareProfile"
 import { Across, LoadingAcross } from "./Across"
 import { left, PAGE, useLastShown } from "./left"
@@ -188,7 +188,7 @@ function Posts({ scroller, enter, canReact, onNeedProfile, week, onPost, onRetry
                     <HangerDrawing className="breathe w-11" />
                   </div>
                 ) : (
-                  <p className={`${note} pt-6 text-center`}>You&apos;re all caught up.</p>
+                  <p className={`${caughtUp} pt-6`}>YOU&apos;RE ALL CAUGHT UP.</p>
                 )}
               </>
             )}

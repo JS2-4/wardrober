@@ -37,7 +37,7 @@ export function EditPost({ post, onBack, onSaved }: { post: Post; onBack: () => 
           onChange={(event) => setCaption(event.target.value)}
           maxLength={LONGEST_PROFILE.caption}
           rows={3}
-          placeholder="Optional"
+          placeholder="OPTIONAL"
           className={`${field} resize-none py-2.5 leading-relaxed`}
         />
       </label>

@@ -7,7 +7,7 @@ import { SERVICE_NAMES, SIGN_IN, type Service } from "@/convex/signInServices"
 // with PRIVACY (README, "Sign-in"). Not a lawyer's work: it's worth one
 // reading it before there's money in it. Change UPDATED along with it.
 
-const UPDATED = "December 28, 2026"
+const UPDATED = "January 2, 2027"
 
 export const metadata: Metadata = {
   title: "Terms of service · Wardrober",
@@ -67,10 +67,10 @@ export default function TermsPage() {
       <Section title="WHAT YOU CAN'T POST">
         <p>This goes for posts, selfies, captions, profiles and anything you share with a link:</p>
         <List>
-          <li>Nudity or anything sexual.</li>
           <li>Hate, threats, bullying or harassment.</li>
           <li>Photos of other people without their permission, or anyone&apos;s private details.</li>
           <li>Someone else&apos;s work that you don&apos;t have the right to use.</li>
+          <li>Nudity or anything sexual.</li>
           <li>Pretending to be someone you&apos;re not.</li>
           <li>Spam, scams, or anything against the law.</li>
         </List>

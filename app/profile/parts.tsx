@@ -19,6 +19,8 @@ export const doneButton =
 export const quietButton =
   "min-h-11 text-[10px] tracking-[0.2em] text-black/55 transition-colors hover:text-black disabled:opacity-40 dark:text-white/50 dark:hover:text-white"
 export const note = "sentence text-black/60 dark:text-white/60"
+/** What the feed ends with, in capitals, at the size of SETTINGS' (app/globals.css). */
+export const caughtUp = `${note} text-center text-[11px] tracking-[0.08em]`
 export const fieldName = "text-[11px] tracking-[0.2em] text-black/55 dark:text-white/50"
 export const field =
   "min-w-0 rounded-lg border border-black/15 bg-transparent px-3 text-base text-black outline-none placeholder:text-black/55 focus:border-black/40 sm:text-sm dark:border-white/15 dark:text-white dark:placeholder:text-white/50 dark:focus:border-white/40"

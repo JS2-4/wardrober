@@ -177,7 +177,7 @@ export function NewPostSheet({ first, pick, day: wornDay, onClose }: Posting & {
                 onChange={(event) => setCaption(event.target.value)}
                 maxLength={LONGEST_PROFILE.caption}
                 rows={3}
-                placeholder="Optional"
+                placeholder="OPTIONAL"
                 className={`${field} resize-none py-2.5 leading-relaxed`}
               />
             </label>
