@@ -571,6 +571,14 @@ A photo starts being cut out the moment it's picked, while the rest of the form
 is filled in, one photo at a time (`useHeadStart` in `app/photoPipeline.ts`): it
 takes around ten seconds, and nearly all of that is the model.
 
+In the iPhone app, from iOS 17, iOS takes the background out instead, in about a
+moment: what lifts off when you hold a finger on a photo in Photos
+(`CutOutPlugin` in `ios/App/App/CapacitorView.swift`, asked by `app/byPhone.ts`).
+What comes after is the same for both: gaps, colours, edges, framing. Where iOS
+finds nothing, goes wrong, or doesn't cut an enhanced photo out cleanly, the
+model below does it, so the app still has that in it. It can't be tried in the
+Simulator.
+
 Photos are cut out in the browser by `@imgly/background-removal`, using about
 100MB of model files that the app serves itself from `public/bg-removal/` (see
 `BG_REMOVAL_PUBLIC_PATH` in `app/photoPipeline.ts`). They aren't in this

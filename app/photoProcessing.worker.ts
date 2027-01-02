@@ -35,7 +35,7 @@
 //   prepare  an already-saved cut-out, turned into that small copy, for
 //            cleaning up a piece from before its photos were kept as taken
 
-import { removeBackground } from "@imgly/background-removal"
+import type { Mask } from "./byPhone"
 import {
   AI_INPUT_FALLBACK_SIDE,
   AI_INPUT_MAX_SIDE,
@@ -57,7 +57,8 @@ import { clearSlivers, cutOutCleanly, fillGaps, gapRuleFor, softenEdges } from "
 // Claude's vision API (convex/analyze.ts) caps images at 10MB, and a
 // transparent PNG straight off a phone camera can blow past that easily.
 // Shrinks so the longest edge is at most maxDimension; never enlarges.
-async function resizeImage(blob: Blob, maxDimension = 1568): Promise<Blob> {
+const CUT_OUT_SIDE = 1568
+async function resizeImage(blob: Blob, maxDimension = CUT_OUT_SIDE): Promise<Blob> {
   const bitmap = await createImageBitmap(blob)
   const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height))
   if (scale >= 1) {
@@ -71,6 +72,66 @@ async function resizeImage(blob: Blob, maxDimension = 1568): Promise<Blob> {
   ctx.drawImage(bitmap, 0, 0, width, height)
   bitmap.close()
   return await canvas.convertToBlob({ type: "image/png" })
+}
+
+// A photo with its background taken out, no bigger than CUT_OUT_SIDE. By the
+// phone, where it's asked to and can (./byPhone.ts), or by the model.
+async function cutOut(photo: Blob, { publicPath, byPhone }: { publicPath: string; byPhone?: boolean }): Promise<{ blob: Blob; byPhone: boolean }> {
+  const quick = byPhone ? await cutOutByPhone(photo) : null
+  if (quick) return { blob: quick, byPhone: true }
+  // Only loaded when it's needed: the phone's has no use for it.
+  const { removeBackground } = await import("@imgly/background-removal")
+  const removedBgBlob = await removeBackground(photo, { publicPath, output: { format: "image/png" } })
+  return { blob: await resizeImage(removedBgBlob), byPhone: false }
+}
+
+// The photo as it is, with how much of each pixel the phone says is the piece
+// as how solid it is: what the model's would be, so all that comes after is
+// the same for both. null for the model to do it: there's no answer, or it's
+// that nothing is the piece, or everything.
+async function cutOutByPhone(photo: Blob): Promise<Blob | null> {
+  const bitmap = await createImageBitmap(photo)
+  const { width, height } = fitWithin(bitmap.width, bitmap.height, CUT_OUT_SIDE)
+  const canvas = new OffscreenCanvas(width, height)
+  const ctx = canvas.getContext("2d", { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D
+  ctx.imageSmoothingQuality = "high"
+  ctx.drawImage(bitmap, 0, 0, width, height)
+  bitmap.close()
+  const mask = await askThePhone(await canvas.convertToBlob({ type: "image/jpeg", quality: 0.92 }))
+  if (!mask) return null
+  const alpha = mask.width === width && mask.height === height ? mask.alpha : resizeMask(mask, width, height)
+  const image = ctx.getImageData(0, 0, width, height)
+  let piece = 0
+  for (let i = 0; i < alpha.length; i++) {
+    image.data[i * 4 + 3] = alpha[i]
+    if (alpha[i] >= 128) piece++
+  }
+  const share = piece / alpha.length
+  return share > LEAST_PIECE && share < MOST_PIECE ? await toPng(image) : null
+}
+const LEAST_PIECE = 0.005
+const MOST_PIECE = 0.97
+
+function resizeMask(mask: Mask, width: number, height: number): Uint8Array {
+  const from = new OffscreenCanvas(mask.width, mask.height)
+  const pixels = new ImageData(mask.width, mask.height)
+  for (let i = 0; i < mask.alpha.length; i++) pixels.data[i * 4 + 3] = mask.alpha[i]
+  ;(from.getContext("2d") as OffscreenCanvasRenderingContext2D).putImageData(pixels, 0, 0)
+  const to = new OffscreenCanvas(width, height).getContext("2d", { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D
+  to.imageSmoothingQuality = "high"
+  to.drawImage(from, 0, 0, width, height)
+  const { data } = to.getImageData(0, 0, width, height)
+  return Uint8Array.from({ length: width * height }, (_, i) => data[i * 4 + 3])
+}
+
+// Only the page can ask the phone anything, so it's asked for this, and sends
+// the answer back (runPhotoTask in ./photoPipeline.ts).
+let answered: (mask: Mask | null) => void = () => {}
+function askThePhone(toCutOut: Blob): Promise<Mask | null> {
+  return new Promise((resolve) => {
+    answered = resolve
+    self.postMessage({ toCutOut })
+  })
 }
 
 // The model's edge, made a short clean ramp with the piece's own colour
@@ -304,16 +365,18 @@ async function makeAiInput(cutout: Blob): Promise<{ blob: Blob; backdrop: Backdr
 // category and subcategory say what kind of piece it is, for how readily a
 // gap inside it is put back (gapRuleFor in ./matte).
 type Request =
-  | { task: "cut"; file: Blob; publicPath: string }
+  | { task: "cut"; file: Blob; publicPath: string; byPhone?: boolean }
   | { task: "process"; file: Blob; cutout: Blob; prepareAiInput?: boolean; category?: string; subcategory?: string }
-  | { task: "finish"; file: Blob; publicPath: string; category?: string; subcategory?: string }
+  | { task: "finish"; file: Blob; publicPath: string; byPhone?: boolean; category?: string; subcategory?: string }
   | { task: "prepare"; file: Blob }
 
 // Each worker handles one request (see runPhotoTask in app/photoPipeline.ts,
 // which creates a fresh worker per job — so there's never more than one job in
 // flight on a given worker instance, and no request-id bookkeeping is needed
-// here). Posts back the result, or { error } on failure.
+// here). Posts back the result, or { error } on failure; and may ask for the
+// phone's answer on the way, which is what comes with a `mask`.
 self.onmessage = async (event: MessageEvent) => {
+  if ("mask" in event.data) return answered(event.data.mask)
   const request = event.data as Request
   try {
     if (request.task === "prepare") {
@@ -328,26 +391,18 @@ self.onmessage = async (event: MessageEvent) => {
       // The model's picture was lit as a product shot already, so it skips
       // the colour pass: white-balancing it again would correct a correction.
       const photo = await readable(request.file)
-      const removedBgBlob = await removeBackground(photo, {
-        publicPath: request.publicPath,
-        output: { format: "image/png" },
-      })
-      const resizedBlob = await resizeImage(removedBgBlob)
+      const { blob: resizedBlob, byPhone } = await cutOut(photo, request)
       const repairedBlob = await repairGaps(resizedBlob, photo, request)
       const edgedBlob = await cleanEdges(repairedBlob)
       const edged = await readPixels(edgedBlob)
       const clean = cutOutCleanly(edged, await readPixels(photo, edged))
       const finalBlob = await cropToContent(edgedBlob)
-      self.postMessage({ blob: finalBlob, shape: await measure(finalBlob), clean })
+      self.postMessage({ blob: finalBlob, shape: await measure(finalBlob), clean, byPhone })
       return
     }
 
     if (request.task === "cut") {
-      const removedBgBlob = await removeBackground(await readable(request.file), {
-        publicPath: request.publicPath,
-        output: { format: "image/png" },
-      })
-      self.postMessage({ blob: await resizeImage(removedBgBlob) })
+      self.postMessage(await cutOut(await readable(request.file), request))
       return
     }
 

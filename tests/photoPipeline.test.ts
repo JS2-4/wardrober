@@ -137,3 +137,27 @@ test("one that goes wrong is tried again when it's saved, and one that's lost do
   await workers[2].answer({ blob: new Blob(["cut"]) })
   expect(going()).toEqual(["cut shirt"])
 })
+
+test("in the iPhone app, a made picture iOS can't cut out cleanly is done again by the model", async () => {
+  vi.resetModules()
+  vi.stubEnv("NEXT_PUBLIC_IPHONE_APP", "1")
+  vi.stubGlobal("window", { location: { origin: "capacitor://localhost" }, wardroberCutOut: true })
+  const { finishedPhoto: finish } = await import("../app/photoPipeline")
+  const shape = { coverage: 1, aspect: 1 }
+  const good = new Blob(["good"])
+  const made = finish("https://photos/made", null, kind)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(workers[0].asked).toMatchObject({ task: "finish", byPhone: true })
+  await workers[0].answer({ blob: new Blob(["bad"]), shape, clean: false, byPhone: true })
+  expect(workers[1].asked).toMatchObject({ task: "finish", byPhone: false })
+  await workers[1].answer({ blob: good, shape, clean: true, byPhone: false })
+  expect(await made).toBe(good)
+  // Done by the model already, there's no more to try.
+  const other = finish("https://photos/made", null, kind)
+  const refused = expect(other).rejects.toThrow("didn't cut out cleanly")
+  await vi.advanceTimersByTimeAsync(0)
+  await workers[2].answer({ blob: new Blob(["bad"]), shape, clean: false, byPhone: false })
+  await refused
+  expect(workers).toHaveLength(3)
+  vi.unstubAllEnvs()
+})

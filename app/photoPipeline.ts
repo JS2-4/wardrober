@@ -11,7 +11,8 @@
 //
 //   1. app/photoProcessing.worker.ts — background removal, the free colour
 //      clean-up (app/photoMath.ts), resize, edge hardening and framing. All on
-//      the device; nothing leaves it.
+//      the device; nothing leaves it. In the iPhone app, iOS takes the
+//      background out where it can (./byPhone.ts), and the rest is the same.
 //   2. Optionally, the AI clean-up (convex/enhance.ts): the photo as it was
 //      taken goes to Google's Nano Banana 3, which redraws it as
 //      the product photo a store would show of that side of the piece (laid
@@ -33,6 +34,7 @@
 import { useEffect } from "react"
 import { ConvexError } from "convex/values"
 import type { Id } from "../convex/_generated/dataModel"
+import { maskByPhone, phoneCutsOut } from "./byPhone"
 import { type Backdrop, TAKEN_MAX_SIDE } from "./photoMath"
 
 // Where the background-removal model's files are served from. Self-hosted in
@@ -41,7 +43,7 @@ export const BG_REMOVAL_PUBLIC_PATH = "/bg-removal/"
 
 type Shape = { coverage: number; aspect: number }
 type AiInput = { blob: Blob; backdrop: Backdrop }
-type WorkerReply = { blob?: Blob; shape?: Shape; clean?: boolean; aiInput?: AiInput; error?: string }
+type WorkerReply = { blob?: Blob; shape?: Shape; clean?: boolean; byPhone?: boolean; aiInput?: AiInput; error?: string; toCutOut?: Blob }
 
 // Spins up a fresh worker per call (rather than one shared worker) so
 // concurrent uploads — e.g. submitting a second Add Item while an earlier one
@@ -62,6 +64,11 @@ function runPhotoTask(message: Record<string, unknown>, notWanted?: AbortSignal)
     const lost = setTimeout(() => stop(new Error("It took too long")), LOST_MS)
     notWanted?.addEventListener("abort", () => stop(new NotWanted()), { once: true })
     worker.onmessage = (event: MessageEvent<WorkerReply>) => {
+      // Something for the phone to do, which only the page can ask it.
+      if (event.data?.toCutOut) {
+        void maskByPhone(event.data.toCutOut).then((mask) => worker.postMessage({ mask }, mask ? [mask.alpha.buffer] : []))
+        return
+      }
       worker.terminate()
       clearTimeout(lost)
       if (event.data?.error) reject(new Error(event.data.error))
@@ -110,7 +117,7 @@ function cutOutOf(file: Blob): CutOut {
   one.picture = inTurn(
     () => one.saved,
     async () => {
-      const { blob } = await runPhotoTask({ task: "cut", file, publicPath: bgRemovalPath() }, notWanted.signal)
+      const { blob } = await runPhotoTask({ task: "cut", file, publicPath: bgRemovalPath(), byPhone: phoneCutsOut() }, notWanted.signal)
       if (!blob) throw new Error("Photo processing returned nothing")
       return blob
     }
@@ -321,13 +328,15 @@ export async function photoForAi(url: string): Promise<AiInput & { shape: Shape 
  */
 export async function finishedPhoto(url: string, original: Shape | null, { category, subcategory }: { category: string; subcategory?: string }): Promise<Blob> {
   const file = await photoAt(url)
-  const finished = await inTurn(
-    () => true,
-    () => runPhotoTask({ task: "finish", file, publicPath: bgRemovalPath(), category, subcategory })
-  )
-  if (!finished.blob || !finished.shape) throw new Error("The cleaned-up photo couldn't be processed")
-  if (original ? !plausibleCutout(original, finished.shape, subcategory) : finished.clean === false) {
-    throw new CantUse("The cleaned-up photo didn't cut out cleanly, so the original was kept")
+  // By the phone, where it can be; and if that won't do, by the model.
+  for (const byPhone of phoneCutsOut() ? [true, false] : [false]) {
+    const finished = await inTurn(
+      () => true,
+      () => runPhotoTask({ task: "finish", file, publicPath: bgRemovalPath(), byPhone, category, subcategory })
+    )
+    if (!finished.blob || !finished.shape) throw new Error("The cleaned-up photo couldn't be processed")
+    if (original ? plausibleCutout(original, finished.shape, subcategory) : finished.clean !== false) return finished.blob
+    if (!finished.byPhone) break
   }
-  return finished.blob
+  throw new CantUse("The cleaned-up photo didn't cut out cleanly, so the original was kept")
 }

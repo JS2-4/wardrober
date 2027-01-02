@@ -1,6 +1,8 @@
 import SwiftUI
 import UIKit
 import WebKit
+import Accelerate
+import Vision
 import Capacitor
 
 public struct CapacitorView: UIViewControllerRepresentable {
@@ -31,9 +33,19 @@ class WardroberViewController: CAPBridgeViewController {
         if #available(iOS 26.0, *) {
             webView?.scrollView.topEdgeEffect.isHidden = true
             bridge?.registerPluginInstance(GlassBarPlugin())
-            let says = WKUserScript(source: "window.wardroberGlassBar = true", injectionTime: .atDocumentStart, forMainFrameOnly: true)
-            webView?.configuration.userContentController.addUserScript(says)
+            tellPages("wardroberGlassBar")
         }
+        // And so are photos cut out, where iOS can (app/byPhone.ts).
+        if #available(iOS 17.0, *) {
+            bridge?.registerPluginInstance(CutOutPlugin())
+            tellPages("wardroberCutOut")
+        }
+    }
+
+    /// Before the first of them loads.
+    private func tellPages(_ what: String) {
+        let says = WKUserScript(source: "window.\(what) = true", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        webView?.configuration.userContentController.addUserScript(says)
     }
 
     // Opening. iOS shows LaunchScreen first, before anything here runs, so it
@@ -130,6 +142,114 @@ struct PageRouter: Router {
     private func isFile(_ path: String) -> Bool {
         var isDirectory: ObjCBool = false
         return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && !isDirectory.boolValue
+    }
+}
+
+/// Cuts a photo out as iOS itself does, for what lifts off when you hold a
+/// finger on one in Photos: in a moment, on the phone's own chip, where the
+/// pages' model takes many seconds (app/photoProcessing.worker.ts, which does
+/// it wherever this can't, and puts the two together).
+///
+/// `mask` is given a photo, upright, and says how much of each pixel is the
+/// piece, 0 to 255, row by row from the top; or that it found nothing.
+@objc(CutOutPlugin)
+public class CutOutPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "CutOutPlugin"
+    public let jsName = "CutOut"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "mask", returnType: CAPPluginReturnPromise)
+    ]
+
+    private struct Mask {
+        let pixels: Data
+        let width: Int
+        let height: Int
+    }
+
+    @objc func mask(_ call: CAPPluginCall) {
+        guard #available(iOS 17.0, *) else {
+            call.reject("iOS can't cut photos out here.")
+            return
+        }
+        guard let given = call.getString("photo"), let photo = Data(base64Encoded: given) else {
+            call.reject("There's no photo.")
+            return
+        }
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                if let mask = try CutOutPlugin.cutOut(photo) {
+                    call.resolve(["found": true, "mask": mask.pixels.base64EncodedString(), "width": mask.width, "height": mask.height])
+                } else {
+                    call.resolve(["found": false])
+                }
+            } catch {
+                call.reject(error.localizedDescription)
+            }
+        }
+    }
+
+    @available(iOS 17.0, *)
+    private static func cutOut(_ photo: Data) throws -> Mask? {
+        let request = VNGenerateForegroundInstanceMaskRequest()
+        let handler = VNImageRequestHandler(data: photo, options: [:])
+        try handler.perform([request])
+        guard let found = request.results?.first else { return nil }
+        let things = mainThings(in: found)
+        guard !things.isEmpty else { return nil }
+        return read(try found.generateScaledMaskForImage(forInstances: things, from: handler))
+    }
+
+    /// All it found, a pair of shoes being two, but for what's less than a
+    /// tenth the size of the biggest: a pen on the bed, not the piece.
+    @available(iOS 17.0, *)
+    private static func mainThings(in found: VNInstanceMaskObservation) -> IndexSet {
+        // A small picture with each thing's number where it is, and 0 elsewhere.
+        let picture = found.instanceMask
+        guard CVPixelBufferGetPixelFormatType(picture) == kCVPixelFormatType_OneComponent8 else { return found.allInstances }
+        CVPixelBufferLockBaseAddress(picture, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(picture, .readOnly) }
+        guard let start = CVPixelBufferGetBaseAddress(picture) else { return found.allInstances }
+        let width = CVPixelBufferGetWidth(picture)
+        let rowBytes = CVPixelBufferGetBytesPerRow(picture)
+        var sizes = [Int](repeating: 0, count: 256)
+        for y in 0..<CVPixelBufferGetHeight(picture) {
+            let row = start.advanced(by: y * rowBytes).assumingMemoryBound(to: UInt8.self)
+            for x in 0..<width { sizes[Int(row[x])] += 1 }
+        }
+        let biggest = sizes.dropFirst().max() ?? 0
+        return found.allInstances.filteredIndexSet { thing in
+            thing < sizes.count && sizes[thing] * 10 >= biggest
+        }
+    }
+
+    /// Apple doesn't say which of these a mask comes as. Anything else is as
+    /// good as nothing found, and the pages' model does it.
+    private static func read(_ mask: CVPixelBuffer) -> Mask? {
+        CVPixelBufferLockBaseAddress(mask, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(mask, .readOnly) }
+        guard let start = CVPixelBufferGetBaseAddress(mask) else { return nil }
+        let width = CVPixelBufferGetWidth(mask)
+        let height = CVPixelBufferGetHeight(mask)
+        let rowBytes = CVPixelBufferGetBytesPerRow(mask)
+        let format = CVPixelBufferGetPixelFormatType(mask)
+        var pixels = Data(count: width * height)
+        let done = pixels.withUnsafeMutableBytes { (bytes: UnsafeMutableRawBufferPointer) -> Bool in
+            guard let into = bytes.baseAddress else { return false }
+            switch format {
+            case kCVPixelFormatType_OneComponent32Float:
+                var from = vImage_Buffer(data: start, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: rowBytes)
+                var to = vImage_Buffer(data: into, height: vImagePixelCount(height), width: vImagePixelCount(width), rowBytes: width)
+                return vImageConvert_PlanarFtoPlanar8(&from, &to, 1, 0, vImage_Flags(kvImageNoFlags)) == kvImageNoError
+            case kCVPixelFormatType_OneComponent8:
+                for y in 0..<height {
+                    memcpy(into.advanced(by: y * width), start.advanced(by: y * rowBytes), width)
+                }
+                return true
+            default:
+                return false
+            }
+        }
+        return done ? Mask(pixels: pixels, width: width, height: height) : nil
     }
 }
 
